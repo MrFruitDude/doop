@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
 import { fixtureUrl, pagePerTest } from './browser'
@@ -14,7 +14,9 @@ type Harness = {
 }
 
 /* The Prototype tab of the element panel writes interactions into the frame
-   HTML through the ordinary save path, one undo step per change. */
+   HTML through the ordinary save path, one undo step per change. The panel
+   updates before its PATCH reaches the interception handler, so each check
+   waits for `saved` rather than reading it once the panel has changed. */
 describe.skipIf(!findBrowserPath())('interactions panel', { timeout: 30_000 }, () => {
   const pages = pagePerTest()
   let page: Page
@@ -57,19 +59,19 @@ describe.skipIf(!findBrowserPath())('interactions panel', { timeout: 30_000 }, (
     await tab!.click()
     await page.locator('button[aria-label="Add interaction"]').click()
     await page.waitForFunction(() => !!document.querySelector('select[aria-label="Trigger 1"]'))
-    expect(saved.html).toContain('data-doop-on="click"')
-    expect(saved.html).toContain('data-doop-action="back"')
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-on="click"'))
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-action="back"'))
 
     await page.select('select[aria-label="Trigger 1"]', 'key')
     await page.waitForFunction(() => !!document.querySelector('input[aria-label="Key 1"]'))
-    expect(saved.html).toContain('data-doop-on="key:ArrowRight"')
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-on="key:ArrowRight"'))
 
     await page.evaluate(() => (window as unknown as Harness).elementPanelHarness.undo())
     await page.waitForFunction(() => !document.querySelector('input[aria-label="Key 1"]'))
-    expect(saved.html).toContain('data-doop-on="click"')
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-on="click"'))
 
     await page.locator('button[aria-label="Remove interaction 1"]').click()
     await page.waitForFunction(() => !document.querySelector('select[aria-label="Trigger 1"]'))
-    expect(saved.html).not.toContain('data-doop-')
+    await vi.waitFor(() => expect(saved.html).not.toContain('data-doop-'))
   })
 })
