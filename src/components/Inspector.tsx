@@ -70,7 +70,6 @@ export function Inspector({
   style?: CSSProperties
 }) {
   const t = useT()
-  const select = useStore((s) => s.select)
   const [draft, setDraft] = useState(frame.html)
   const [saveState, setSaveState] = useState<'idle' | 'dirty' | 'saved'>('idle')
   const [copiedUrl, setCopiedUrl] = useState(false)
@@ -255,7 +254,9 @@ export function Inspector({
           <FrameIcon className="size-3.5 flex-none text-ink-faint" />
           <NameInput key={frame.id} value={frame.name} onCommit={(v) => v.trim() && commitMeta({ name: v.trim() })} />
         </span>
-        <PanelClose onClick={() => select(null)} />
+        {/* closing keeps the frame selected and the slot shut: the next
+            frame's name does not bring it back until the rail opens it */}
+        <PanelClose onClick={() => useStore.getState().closeProperties()} />
       </PanelHeader>
       {frame.locked && (
         <div className="flex items-center justify-between gap-2 border-b border-line-soft bg-sub py-1.5 pr-2 pl-3">

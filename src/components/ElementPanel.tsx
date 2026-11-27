@@ -273,7 +273,7 @@ export function ElementPanel({
      and grips in place, and later picks leave it closed until the rail's
      button opens it again */
   function close() {
-    useStore.getState().closeElementPanel()
+    useStore.getState().closeProperties()
   }
 
   const name = node ? layerName(node) : selector.split(' > ').at(-1)

@@ -18,6 +18,7 @@ import { documentRect } from '../lib/frameBleed'
 import { drawingDropFrame, moveDrawing, type DrawingHit } from '../lib/drawingMove'
 import { useElementMove } from './ElementMove'
 import { FrameLabelLayer } from './FrameLabelLayer'
+import { MOBILE_QUERY } from '../hooks/use-mobile'
 import { PathEditor } from './PathEditor'
 import { loadPathEdit, type PathEditSource } from '../lib/pathEditing'
 import { currentPageCanvas } from '../lib/pages'
@@ -970,8 +971,14 @@ export const FrameView = memo(function FrameView({
          resize reflows the document under the outline, so it lets go. */
       else if (moved && mode === 'move') closeElementPopovers()
       else if (moved) closePopovers()
-      /* a click (no drag) on the frame name opens the details panel */
-      if (!moved && panelOnClick) useStore.getState().setInspectorOpen(true)
+      /* a click (no drag) on the frame name opens the details panel, unless
+         the person closed it; a phone has no rail to reopen it from, so there
+         the name is the way back and opens the slot again */
+      if (!moved && panelOnClick) {
+        const s = useStore.getState()
+        if (window.matchMedia(MOBILE_QUERY).matches) s.openInspector()
+        else s.showInspector()
+      }
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)

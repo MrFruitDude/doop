@@ -772,7 +772,7 @@ export function CanvasPage({
   const uiHidden = useStore((s) => s.uiHidden) && hideUiActive
   /* the element panel takes the frame inspector's spot once a pick opens
      it; it follows the element selection until it is closed, and a person
-     who closed it keeps it closed across picks (`elementPanelClosed`) */
+     who closed it keeps it closed across picks (`propertiesClosed`) */
   const selectedElement = useStore((s) => s.selectedElement)
   const elementPanelOpen = useStore((s) => s.elementPanelOpen)
   const elementPicked = !!selectedFrame && selectedElement?.frameId === selectedFrame.id
@@ -1199,10 +1199,9 @@ export function CanvasPage({
                   if (propertiesShown) {
                     /* the element panel and the inspector share the slot —
                        hiding it closes whichever is showing */
-                    if (panelElement) s.closeElementPanel()
-                    s.setInspectorOpen(false)
+                    s.closeProperties()
                   } else if (elementPicked) s.openElementPanel()
-                  else s.setInspectorOpen(true)
+                  else s.openInspector()
                 }}
                 guest={guest}
               />
