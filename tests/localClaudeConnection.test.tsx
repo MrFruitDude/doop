@@ -182,7 +182,9 @@ describe('a connected Plan', () => {
     /* off: still connected, cannot be the default, and its switch brings it back */
     expect(button('Connect')).toBeUndefined()
     expect(openMenu('More for Claude Plan')('Make default')?.getAttribute('aria-disabled')).toBe('true')
-    act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
     await act(async () => toggle().click())
     expect(mocks.select).toHaveBeenCalledExactlyOnceWith('alice', { enabled: true, model: 'claude-opus-5' })
     mocks.select.mockClear()

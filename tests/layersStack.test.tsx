@@ -219,7 +219,7 @@ describe('LayersPanel stacking', () => {
     press('ArrowDown')
     expect(stack()).toEqual(['f2', 'f1', 's1'])
     await act(async () => {
-      undo()
+      await undo()
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(stack()).toEqual(['f2', 's1', 'f1'])

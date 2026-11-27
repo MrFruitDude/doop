@@ -189,18 +189,20 @@ it('blocks context-menu approval from the first HTML keystroke until the debounc
   type('<h1>Edited</h1>')
   type('<h1>Latest edit</h1>')
   expect(useFrameSaves.getState().pending.f).toBe(1)
-  act(() =>
+  act(() => {
     container
       .querySelector('[data-test-menu]')!
-      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 })),
-  )
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }))
+  })
   const item = () =>
     [...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent === 'Mark ready for dev')!
   expect(item().hasAttribute('data-disabled')).toBe(true)
   expect(toggle().disabled).toBe(true)
   await act(async () => setFramesApproval([frame], 'ready_for_dev'))
   expect(approve).not.toHaveBeenCalled()
-  act(() => vi.advanceTimersByTime(700))
+  act(() => {
+    vi.advanceTimersByTime(700)
+  })
   expect(update).toHaveBeenCalledWith('f', { html: '<h1>Latest edit</h1>' })
   expect(item().hasAttribute('data-disabled')).toBe(true)
   await act(async () => finish({ ...frame, updatedAt: 11, html: '<h1>Latest edit</h1>' }))

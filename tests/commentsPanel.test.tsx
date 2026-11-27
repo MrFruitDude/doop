@@ -158,7 +158,10 @@ it('sends only the latest pick of a shared name, and forgets picks once the repl
       input.setSelectionRange(text.length, text.length)
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
-  const key = (k: string) => act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })))
+  const key = (k: string) =>
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
+    })
   const settle = () => act(() => new Promise((r) => setTimeout(r, 40)))
 
   type('@sa')

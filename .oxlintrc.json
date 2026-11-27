@@ -161,7 +161,7 @@
       "plugins": ["react"]
     },
     {
-      "files": ["src/**/*.{ts,tsx}", "server/**/*.ts", "shared/**/*.ts", "tests/**/*.ts"],
+      "files": ["src/**/*.{ts,tsx}", "server/**/*.ts", "shared/**/*.ts", "tests/**/*.{ts,tsx}"],
       "rules": {
         "typescript/no-floating-promises": "error"
       }
