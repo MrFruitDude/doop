@@ -81,8 +81,8 @@ const writes = (messages: { type: string }[]) =>
 const settle = () => new Promise((resolve) => setTimeout(resolve, 300))
 
 async function reboot() {
-  /* long enough for the debounced frame writes of what did land */
-  await new Promise((resolve) => setTimeout(resolve, 700))
+  /* the debounced frame writes of what did land */
+  await server.settleWrites()
   const dataDir = server.dataDir
   server.stop({ keepData: true })
   await server.stopped
@@ -215,7 +215,7 @@ describe('a request that lands', () => {
 describe('a canvas write that rejects', () => {
   /** Restart on the same database with this parse budget. */
   async function restartWithBudget(mb: string) {
-    await new Promise((resolve) => setTimeout(resolve, 700))
+    await server.settleWrites()
     const dataDir = server.dataDir
     server.stop({ keepData: true })
     await server.stopped

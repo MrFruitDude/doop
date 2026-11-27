@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
 import { Client, startServer, type Server } from './harness'
+import { until } from './support/until'
 
 /*
  * Earlier revisions of a component stay on the server: the room's `init`, its `component`
@@ -32,16 +33,6 @@ function joinRoom(server: Server, client: Client, canvasId: string) {
   ws.on('message', (data) => messages.push(JSON.parse(String(data)) as WireMessage))
   ws.on('error', () => {})
   return { messages, close: () => ws.close() }
-}
-
-async function until<T>(read: () => T | undefined | Promise<T | undefined>): Promise<T> {
-  const deadline = Date.now() + 10_000
-  for (;;) {
-    const value = await read()
-    if (value !== undefined) return value
-    if (Date.now() > deadline) throw new Error('timed out waiting')
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
 }
 
 describe('component revisions over HTTP and the room', () => {
@@ -157,7 +148,7 @@ describe('component revisions over HTTP and the room', () => {
 
   it('still merges a stale save after a restart, from the revisions the database kept', async () => {
     /* the instance has caught up with its main before the server goes down */
-    await until(async () => ((await frameHtml(owner, pageFrameId)).includes('data-doop-rev="3"') ? true : undefined))
+    await until(async () => (await frameHtml(owner, pageFrameId)).includes('data-doop-rev="3"'))
     const before = await revisionsOf(owner, canvasId)
 
     server.stop({ keepData: true })

@@ -80,7 +80,7 @@ it('creates, reorders and copies pages while preserving frame membership and acc
   expect((await save([second])).status).toBe(200)
 
   // Reopen the same database to verify actual durable writes, not just memory.
-  await new Promise((resolve) => setTimeout(resolve, 600))
+  await server.settleWrites()
   server.stop({ keepData: true })
   await server.stopped
   server = await startServer({}, server.dataDir)

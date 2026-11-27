@@ -42,8 +42,13 @@ import type {
  * Nothing on the live path (presence, cursors, reveal ticks) awaits the DB.
  */
 
+/* the writes nobody awaits, while they run: what `settleWrites` waits for */
+const unawaitedWrites = new Set<Promise<unknown>>()
+
 function swallow(p: Promise<unknown>) {
-  p.catch((err) => console.error('[db] write failed', err))
+  const write = p.catch((err) => console.error('[db] write failed', err))
+  unawaitedWrites.add(write)
+  void write.finally(() => unawaitedWrites.delete(write))
 }
 
 /* Frames at rest (server/frameRest.ts): the HTML of a frame's row, and of a version of it,
@@ -1335,6 +1340,32 @@ export async function flush(getFrame: (id: string) => Frame | undefined): Promis
   )
   await pendingVersionWrites(() => true)
   await pendingComponentWrites()
+}
+
+/** For tests only (`POST /test/settle-writes`, behind DOOP_TEST_HOOKS): the writes this module
+ *  has waiting, landed, so a test reads stored state or restarts the server without sleeping past
+ *  FRAME_DEBOUNCE_MS. A debounced frame row is written now instead of when its timer fires; then
+ *  queued version and component writes and every fire-and-forget write (`swallow`) are awaited, again while
+ *  one leaves another behind. Unlike `flush` it leaves the server as it runs: a failed component write keeps its retry wait (up to 35 s),
+ *  and a frame whose write failed is not tried again. */
+export async function settleWrites(getFrame: (id: string) => Frame | undefined): Promise<void> {
+  const idle = () => !frameTimers.size && !versionWrites.size && !componentWrites.size && !unawaitedWrites.size
+  for (let round = 0; round < 20; round++) {
+    const due = [...frameTimers]
+    frameTimers.clear()
+    for (const [, timer] of due) clearTimeout(timer)
+    await Promise.allSettled(
+      due.map(([id]) => {
+        const f = getFrame(id)
+        return f ? writeFrame(f) : Promise.resolve()
+      }),
+    )
+    await pendingVersionWrites(() => true)
+    await pendingComponentWrites()
+    await Promise.allSettled([...unawaitedWrites])
+    if (idle()) return
+  }
+  throw new Error('database writes kept coming after 20 rounds')
 }
 
 /* ------------------------------------------------------------------ */

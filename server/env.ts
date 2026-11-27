@@ -181,6 +181,9 @@ const schema = {
      forms the database holds (server/frameRest.ts). To be removed once compact storage
      has run in production */
   DOOP_COMPACT_FRAME_STORAGE: bool({ default: true }),
+  /* for tests: serve POST /test/settle-writes, so a test awaits the database writes the
+     server has waiting instead of sleeping past their debounce (server/index.ts) */
+  DOOP_TEST_HOOKS: bool({ default: false }),
   /* what one operation (a request, a tool call, one frame of the propagation queue) may
      hand the component engine's HTML parser, and how long it may spend in it
      (server/workBudget.ts); 0 lifts a limit */

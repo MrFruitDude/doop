@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
 import { Client, startServer, type Server } from './harness.ts'
 import type { ElementComment } from '../shared/types.ts'
+import { until } from './support/until.ts'
 
 /**
  * POST /api/canvases/:id/comments against the REAL server (see ./harness.ts):
@@ -51,10 +52,6 @@ function listen(client: Client): Promise<{ messages: Record<string, unknown>[]; 
 async function frameNow(id: string): Promise<{ html: string; updatedAt: number; approval?: { status: string } }> {
   const canvas = await (await owner.get(`/api/canvases/${canvasId}`)).json()
   return canvas.frames.find((f: { id: string }) => f.id === id)
-}
-
-const until = async (check: () => boolean) => {
-  for (let i = 0; i < 40 && !check(); i++) await new Promise((r) => setTimeout(r, 50))
 }
 
 describe('POST /api/canvases/:id/comments', () => {
@@ -402,6 +399,8 @@ it('retains the element placement across a server restart', async () => {
       elementOrigin: { x: 10, y: 20 },
     })
   ).json()
+  /* the comment's row is written beside the answer, not before it */
+  await server.settleWrites()
   const { dataDir, port } = server
   server.stop({ keepData: true })
   await server.stopped

@@ -38,6 +38,11 @@ export interface Server {
   /** Resolves after the child process exits; useful before reopening its data directory. */
   stopped: Promise<void>
   stop(opts?: { keepData?: boolean }): void
+  /** Resolves once the writes the server's persistence has waiting have landed (a frame row on
+   *  its debounce, a version, a component, a canvas row; persist.settleWrites): what a test
+   *  awaits before it stops the server to read or reboot its database, instead of sleeping past
+   *  the debounce. */
+  settleWrites(): Promise<void>
 }
 
 /** An OS-assigned port, released again so a child can bind it. */
@@ -119,6 +124,8 @@ async function boot(
         /* a store write outside any write boundary is an error here (server/journal.ts),
              so a path that escapes the all-or-nothing guarantee fails the test that takes it */
         DOOP_WRITE_BOUNDARY: 'throw',
+        /* POST /test/settle-writes, behind Server.settleWrites */
+        DOOP_TEST_HOOKS: 'true',
         ...env,
       },
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -151,6 +158,11 @@ async function boot(
       stop({ keepData }: { keepData?: boolean } = {}) {
         proc.kill()
         if (!keepData) rmSync(dataDir, { recursive: true, force: true })
+      },
+      async settleWrites() {
+        /* under the 30 s test timeout, so a write that never lands fails here, by name */
+        const res = await fetch(`${base}/test/settle-writes`, { method: 'POST', signal: AbortSignal.timeout(25_000) })
+        if (!res.ok) throw new Error(`settling the server's writes failed: ${res.status} ${await res.text()}`)
       },
     }
   }

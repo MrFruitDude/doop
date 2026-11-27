@@ -30,11 +30,6 @@ const LOST_USE_ATTR = 'data-doop-lost-use'
 
 type Statement = [sql: string, params?: unknown[]]
 
-/** Frame rows are written on a 400 ms debounce. A server told to stop writes what is still
- *  waiting, but gives itself only a moment to: on a busy machine the write is given its
- *  debounce here first, so what a test reads from the database does not depend on that. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, 700))
-
 const QUERY = `
 import { PGlite } from '@electric-sql/pglite'
 const [dir, statements] = process.argv.slice(1)
@@ -152,7 +147,7 @@ describe.each([
   /** Stop the server, run `edit` on its database, read what it holds, and start the server
    *  again on it: after this no frame HTML is in memory. */
   async function restart(edit: Statement[] = []): Promise<Rows & { edited: Record<string, unknown>[][] }> {
-    await settled()
+    await server.settleWrites()
     server.stop({ keepData: true })
     await server.stopped
     try {
@@ -450,7 +445,7 @@ describe('a database holding both forms', () => {
       )
     const rendered = await framesOf()
     const reboot = async (env: Record<string, string>) => {
-      await settled()
+      await server.settleWrites()
       server.stop({ keepData: true })
       await server.stopped
       const [rows = []] = sql(server.dataDir, [['select id, html from frames']])

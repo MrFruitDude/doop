@@ -73,7 +73,7 @@ it('stores guides per page, broadcasts them live, gates them by access and survi
   const current = await (await owner.get(`/api/canvases/${canvas.id}`)).json()
   expect(current.guides).toEqual([{ ...horizontal, at: -60 }])
 
-  await new Promise((resolve) => setTimeout(resolve, 600))
+  await server.settleWrites()
   server.stop({ keepData: true })
   await server.stopped
   server = await startServer({}, server.dataDir)
