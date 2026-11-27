@@ -911,7 +911,7 @@ describe('component definitions through the canvas write entry', () => {
 
   it('costs a request what calling the action did: no view is built unless asked', async () => {
     /* what a write parses, in an operation of its own, on a canvas of its own */
-    const parsed = async (write: () => Promise<unknown> | unknown) => {
+    const parsed = async (write: () => unknown) => {
       canvasId = store.createCanvas('cost', 'ada').id
       let bytes = 0
       await runOperation('cost', canvasId, async () => {

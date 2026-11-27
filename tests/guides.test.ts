@@ -108,7 +108,9 @@ it('copies guides with a page or canvas and drops them with a deleted page', asy
   })
   expect(remove.status).toBe(200)
   const after = await (await owner.get(`/api/canvases/${canvas.id}`)).json()
-  expect(after.guides.map((g: CanvasGuide) => g.pageId).sort()).toEqual([copy.page.id, first.id].sort())
+  expect(after.guides.map((g: CanvasGuide) => g.pageId).sort((a: string, b: string) => a.localeCompare(b))).toEqual(
+    [copy.page.id, first.id].sort((a, b) => a.localeCompare(b)),
+  )
 }, 60_000)
 
 it('tells the room which guides left with a deleted page', async () => {

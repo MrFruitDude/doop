@@ -121,7 +121,11 @@ describe('sealed columns', () => {
     expect(sealedKeyId(await storedKey('u1'))).toBe('b')
     stubEnv('SECRETS_ENCRYPTION_KEYS', KEY_B)
     const rows = await db.select().from(schema.modelAccounts)
-    expect(rows.map((r) => r.apiKey).sort()).toEqual(['AIza-legacy', 'sk-legacy', 'sk-two'])
+    expect(rows.map((r) => r.apiKey ?? '').sort((a, b) => a.localeCompare(b))).toEqual([
+      'AIza-legacy',
+      'sk-legacy',
+      'sk-two',
+    ])
     expect(await resealSecrets(db)).toEqual({ resealed: 0, failed: 0 })
   })
 })

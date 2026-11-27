@@ -245,8 +245,8 @@ function titleFromRoute(route: string): string {
 /** Framework from package.json dependencies; null when nothing recognizable. */
 export function detectFramework(pkg: Record<string, unknown> | null): string | null {
   const deps = {
-    ...((pkg?.dependencies as Record<string, string>) ?? {}),
-    ...((pkg?.devDependencies as Record<string, string>) ?? {}),
+    ...(pkg?.dependencies as Record<string, string> | undefined),
+    ...(pkg?.devDependencies as Record<string, string> | undefined),
   }
   if (deps.next) return 'next'
   if (deps['@sveltejs/kit']) return 'sveltekit'
@@ -299,7 +299,7 @@ export function detectScreens(paths: string[], pkg: Record<string, unknown> | nu
     m = p.match(new RegExp(`(?:^|/)pages/(.+)\\.(?:${PAGE_EXT})$`))
     if (m) {
       const rel = m[1]!
-      if (rel.startsWith('api/') || /^_/.test(rel.split('/').pop() ?? '')) continue
+      if (rel.startsWith('api/') || (rel.split('/').pop() ?? '').startsWith('_')) continue
       addPage('/' + rel.replace(/(?:^|\/)index$/, ''), p)
       continue
     }

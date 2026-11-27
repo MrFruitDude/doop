@@ -19,7 +19,7 @@ let container: HTMLDivElement
 const onChange = vi.fn()
 const input = () => container.querySelector<HTMLInputElement>('input[type="range"]')!
 const slideTo = (i: number) =>
-  act(() => {
+  act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), String(i))
     input().dispatchEvent(new Event('input', { bubbles: true }))
   })

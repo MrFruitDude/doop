@@ -277,7 +277,7 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     expect(await page.$$('iframe[data-doop-frame]')).toHaveLength(before + 1)
     const deleted = page.waitForResponse(
       (response) =>
-        response.request().method() === 'DELETE' && /^\/api\/frames\//.test(new URL(response.url()).pathname),
+        response.request().method() === 'DELETE' && new URL(response.url()).pathname.startsWith('/api/frames/'),
     )
     await page.keyboard.press('Backspace')
     expect((await deleted).ok()).toBe(true)

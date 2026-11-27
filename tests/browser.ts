@@ -249,7 +249,7 @@ export function pagePerTest(options: { permissions?: Permission[] } = {}): TestP
     /* a page Chromium lost can no longer be closed politely (closing the
        context at the end of the file takes it); every other page of the test
        still closes here, so nothing of it runs on into the next test */
-    await Promise.all(pages.map((page) => (page.isClosed() || crashed.has(page) ? undefined : page.close())))
+    await Promise.all(pages.filter((page) => !page.isClosed() && !crashed.has(page)).map((page) => page.close()))
     expect([...crashed.values()], 'Chromium lost a page during this test').toEqual([])
   })
 

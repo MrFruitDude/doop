@@ -2003,7 +2003,9 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         const content: ResultBlock[] = [{ type: 'text' as const, text: `Logo results for "${query}":` }]
         const brandBlocks: ResultBlock[] = []
         if (brands.length > 0) {
-          const thumbs = await Promise.all(brands.map((b) => b.thumb ?? imageSearch.fetchThumb(b.thumb_url)))
+          const thumbs = await Promise.all(
+            brands.map(async (b) => b.thumb ?? (await imageSearch.fetchThumb(b.thumb_url))),
+          )
           brands.forEach((b, i) => {
             const thumb = thumbs[i]
             if (thumb) brandBlocks.push({ type: 'image' as const, data: thumb.data, mimeType: thumb.mime })

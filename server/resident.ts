@@ -440,7 +440,7 @@ export function createFrameInput(
     ...size,
     html: raw.html,
     ...(pageId ? { pageId } : {}),
-    ...(chosen ?? beside ?? {}),
+    ...(chosen ?? beside),
   }
 }
 
@@ -2286,7 +2286,9 @@ async function runResidentTool(
         const blocks: Blocks = [{ type: 'text', text: `Logo results for "${query}":` }]
         const brandBlocks: Blocks = []
         if (brands.length > 0) {
-          const thumbs = await Promise.all(brands.map((b) => b.thumb ?? imageSearch.fetchThumb(b.thumb_url)))
+          const thumbs = await Promise.all(
+            brands.map(async (b) => b.thumb ?? (await imageSearch.fetchThumb(b.thumb_url))),
+          )
           brands.forEach((b, i) => {
             const thumb = thumbs[i]
             if (thumb)

@@ -5,6 +5,7 @@ import WebSocket from 'ws'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { COMPONENT_ATTR, INSTANCE_ATTR } from '../shared/components.ts'
 import { COMPOSES_HEADER } from '../shared/frameCompose.ts'
+import { withDefaultHeaders } from '../server/defaultHeaders.ts'
 import { findBrowserPath } from '../server/screenshot.ts'
 import type { Canvas, Frame, ServerMessage, WireFrame } from '../shared/types.ts'
 import { Client, startServer, type Server } from './harness.ts'
@@ -132,7 +133,7 @@ describe.each([
   }
 
   const composing = (pathname: string, init: RequestInit = {}) =>
-    owner.req(pathname, { ...init, headers: { [COMPOSES_HEADER]: '1', ...init.headers } })
+    owner.req(pathname, { ...init, headers: withDefaultHeaders({ [COMPOSES_HEADER]: '1' }, init.headers) })
   const json = async <T>(response: Promise<Response>): Promise<T> => {
     const answered = await response
     expect(answered.status).toBe(200)
@@ -422,7 +423,7 @@ describe('a database holding both forms', () => {
     server = await startServer({ DOOP_COMPACT_FRAME_STORAGE: 'false' })
     const owner = await new Client(server).signUp('mixed@test.dev', 'Owner')
     const composing = (pathname: string, init: RequestInit = {}) =>
-      owner.req(pathname, { ...init, headers: { [COMPOSES_HEADER]: '1', ...init.headers } })
+      owner.req(pathname, { ...init, headers: withDefaultHeaders({ [COMPOSES_HEADER]: '1' }, init.headers) })
     const canvas = (await (await owner.post('/api/canvases', { name: 'Mixed' })).json()) as Canvas
     expect(
       (await owner.post(`/api/canvases/${canvas.id}/components`, { name: 'Badge', html: badge(BLUE) })).status,

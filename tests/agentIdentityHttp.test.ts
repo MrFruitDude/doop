@@ -78,7 +78,7 @@ it('keeps two accounts’ agents named "Claude" apart', async () => {
 
   const { agents: faces, open } = await roomState()
   const claudes = faces.filter((p) => p.name === 'Claude')
-  expect(claudes.map((p) => p.owner).sort()).toEqual(['Ana', 'Ben'])
+  expect(claudes.map((p) => p.owner ?? '').sort((a, b) => a.localeCompare(b))).toEqual(['Ana', 'Ben'])
   expect(new Set(claudes.map((p) => p.clientId)).size).toBe(2)
   const claudeTasks = open.filter((t) => t.agentName === 'Claude')
   expect(claudeTasks.map((t) => t.status).sort()).toEqual(['Building the footer', 'Reviewing the hero'])

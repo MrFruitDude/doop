@@ -26,7 +26,7 @@ describe('conditional frame saves', () => {
         owner.patch(`/api/frames/${frame.id}`, { html, expectedUpdatedAt: frame.updatedAt }),
       ),
     )
-    expect(responses.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
     const winner = (await responses.find((r) => r.status === 200)!.json()) as Frame
     const conflict = await responses.find((r) => r.status === 409)!.json()
     expect(winner.updatedAt).toBeGreaterThan(frame.updatedAt)

@@ -12,9 +12,9 @@
 
 - `bun run lint` runs `oxlint --type-aware --deny-warnings .` and then `eslint . --max-warnings 0`;
   a warning from either fails CI the same as an error. oxlint
-  (`.oxlintrc.json`, generated from the old ESLint config with `@oxlint/migrate`) carries the whole
-  rule set: ESLint recommended, typescript recommended, the React Compiler / hooks rules for
-  `src/`, and the type-aware rules through tsgolint. ESLint (`eslint.config.js`) remains for what
+  (`.oxlintrc.json`) carries the whole rule set: oxlint's entire `correctness` category at `error`
+  (so an upgrade's new rules apply; the few it turns off say why), the type-aware rules through
+  tsgolint, the rest of ESLint and typescript recommended, and the React Compiler / hooks rules for `src/`. ESLint (`eslint.config.js`) remains for what
   oxlint cannot cover: the `no-restricted-syntax` selectors that ban `process.env` outside
   `server/env.ts` and, in `src/pages/**`, `src/components/**` and `src/integrations/**`, raw
   `<button>` / `<input>` / `<select>` / `<textarea>`, `role="button"` / `role="link"` on a plain
@@ -29,7 +29,7 @@
   from a changed prop during render (the `seen`/`setSeen` pattern), not in an effect; a genuine
   external-system sync may carry a scoped `eslint-disable-next-line` with a reason (oxlint honours
   `eslint-disable` comments).
-- `typescript/no-floating-promises` is `error` across `src/`, `server/`, `shared/` and `tests/`.
+- `typescript/no-floating-promises` is `error` everywhere, `.tsx` tests and `scripts/` included.
   Await, `.catch`, or `void` a promise on purpose; `void fn()` is for callees that already handle
   their own errors.
 - `typescript/no-explicit-any` is `error`. The server exchanges broad JSON shapes with itself at

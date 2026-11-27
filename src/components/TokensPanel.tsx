@@ -375,7 +375,7 @@ function draftOf(
     type,
     value: token?.value ?? (initialValue || DEFAULT_VALUE[type]),
     description: token?.description ?? '',
-    themes: { ...(token?.themes ?? {}) },
+    themes: { ...token?.themes },
   }
 }
 

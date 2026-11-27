@@ -210,7 +210,7 @@ describe('design tokens over MCP', () => {
 
   it('survives a restart', async () => {
     const dataDir = server.dataDir
-    await server.stop({ keepData: true })
+    server.stop({ keepData: true })
     server = await startServer(undefined, dataDir)
     const list = (await (await owner.get(`/api/canvases/${canvasId}/tokens`)).json()) as DesignToken[]
     expect(list.map((t) => [t.name, t.value])).toEqual([

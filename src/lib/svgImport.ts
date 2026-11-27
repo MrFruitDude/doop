@@ -758,7 +758,7 @@ class Writer {
     const gradient = this.find(id)
     if (
       !gradient ||
-      !/Gradient$/.test(gradient.localName) ||
+      !gradient.localName.endsWith('Gradient') ||
       gradient.getAttribute('gradientUnits') !== 'userSpaceOnUse'
     )
       return value

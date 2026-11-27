@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { withDefaultHeaders } from '../server/defaultHeaders.ts'
 import { Client, startServer, type Server } from './harness.ts'
 
 /*
@@ -16,12 +17,14 @@ async function api(path: string, init: RequestInit & { as?: string } = {}) {
   const { as = key, ...rest } = init
   return fetch(`${server.base}/api/v1${path}`, {
     ...rest,
-    headers: {
-      ...(as ? { Authorization: `Bearer ${as}` } : {}),
-      'Doop-Agent': 'Tester',
-      ...(rest.body === undefined ? {} : { 'Content-Type': 'text/html' }),
-      ...rest.headers,
-    },
+    headers: withDefaultHeaders(
+      {
+        ...(as ? { Authorization: `Bearer ${as}` } : {}),
+        'Doop-Agent': 'Tester',
+        ...(rest.body === undefined ? {} : { 'Content-Type': 'text/html' }),
+      },
+      rest.headers,
+    ),
   })
 }
 

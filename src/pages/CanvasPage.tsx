@@ -2297,7 +2297,8 @@ function GithubSection({
   const [pickerRepos, setPickerRepos] = useState<InstallationRepo[] | null>(null)
   const [repo, setRepo] = useState('')
   const [token, setToken] = useState('')
-  const [busy, setBusy] = useState<'connecting' | string | null>(null)
+  /* 'connecting', or the id of the connection being opened */
+  const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(installError)
   const [forbidden, setForbidden] = useState(false)
 

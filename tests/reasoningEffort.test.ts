@@ -78,6 +78,6 @@ it('reports a server default outside the four, which the pickers then show as it
     expect(reasoningEffortOptions('max').map((o) => o.id)).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
     expect(reasoningEffortOptions('high')).toBe(REASONING_EFFORT_OPTIONS)
   } finally {
-    await strict.stop()
+    strict.stop()
   }
 }, 60000)

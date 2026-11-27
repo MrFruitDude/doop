@@ -423,7 +423,7 @@ export interface AzureConfig {
  *  front door, say) is used as given. */
 export function azureResponsesUrl(endpoint: string): string {
   const base = endpoint.replace(/\/+$/, '')
-  const url = /\/responses$/.test(new URL(base).pathname) ? base : `${base}/openai/v1/responses`
+  const url = new URL(base).pathname.endsWith('/responses') ? base : `${base}/openai/v1/responses`
   return AZURE_API_VERSION ? `${url}?api-version=${encodeURIComponent(AZURE_API_VERSION)}` : url
 }
 

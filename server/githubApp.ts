@@ -1,4 +1,5 @@
 import { env } from './env.ts'
+import { withDefaultHeaders } from './defaultHeaders.ts'
 import { createHmac, createSign, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /**
@@ -91,13 +92,15 @@ export function appJwt(now = Date.now()): string {
 async function appFetch(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(env.GITHUB_API_URL + path, {
     ...init,
-    headers: {
-      Authorization: `Bearer ${appJwt()}`,
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'doop-import',
-      ...init.headers,
-    },
+    headers: withDefaultHeaders(
+      {
+        Authorization: `Bearer ${appJwt()}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'doop-import',
+      },
+      init.headers,
+    ),
   })
 }
 

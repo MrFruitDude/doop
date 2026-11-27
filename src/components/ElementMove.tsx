@@ -820,9 +820,9 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     async function shown(into: string | undefined) {
       const frames = useStore.getState().canvas?.frames ?? []
       await Promise.all(
-        [frame.id, into].map((id) => {
+        [frame.id, into].map(async (id) => {
           const live = id ? frames.find((f) => f.id === id) : undefined
-          return live ? frameShows(live.id, live.html) : undefined
+          if (live) await frameShows(live.id, live.html)
         }),
       )
     }

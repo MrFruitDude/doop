@@ -588,12 +588,13 @@ function lineBefore(node: Text, offset: number): Range | null {
 export function prepareText(el: Element): void {
   // Pre-wrapped newlines are separate visual lines, but native list commands
   // only understand DOM line breaks. Convert before editing/undo begins.
-  if (!/^pre/.test(getComputedStyle(el).whiteSpace)) return
+  if (!getComputedStyle(el).whiteSpace.startsWith('pre')) return
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
   const nodes: Node[] = []
   while (walker.nextNode()) nodes.push(walker.currentNode)
   nodes.forEach((node) => {
-    if (node.nodeValue!.indexOf('\n') === -1 || !/^pre/.test(getComputedStyle(node.parentElement!).whiteSpace)) return
+    if (node.nodeValue!.indexOf('\n') === -1 || !getComputedStyle(node.parentElement!).whiteSpace.startsWith('pre'))
+      return
     const fragment = document.createDocumentFragment()
     node.nodeValue!.split('\n').forEach((line, index) => {
       if (index) fragment.appendChild(document.createElement('br'))

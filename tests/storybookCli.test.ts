@@ -50,7 +50,7 @@ describe.skipIf(!findBrowserPath())('the Storybook CLI', () => {
 
   afterAll(async () => {
     storybook?.close()
-    await server?.stop()
+    server?.stop()
   })
 
   it('lists a local Storybook and pushes it onto a canvas', async () => {

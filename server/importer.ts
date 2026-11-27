@@ -381,7 +381,7 @@ export interface ImportedPageResult {
 
 /** Capture several pages without opening an unbounded number of Chromium tabs. */
 export async function importSitePages(rawUrls: string[], concurrency = 3): Promise<ImportedPageResult[]> {
-  const results = new Array<ImportedPageResult>(rawUrls.length)
+  const results = Array.from<ImportedPageResult>({ length: rawUrls.length })
   let cursor = 0
   async function worker() {
     for (;;) {

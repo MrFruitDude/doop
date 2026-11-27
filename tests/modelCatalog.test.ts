@@ -177,7 +177,7 @@ beforeAll(async () => {
 }, 60000)
 
 afterAll(async () => {
-  await server?.stop()
+  server?.stop()
   await new Promise<void>((resolve) => provider.close(() => resolve()))
 })
 

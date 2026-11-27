@@ -469,12 +469,12 @@ function forPages(conn: Conn, msg: ServerMessage, composed?: (frame: WireFrame) 
 }
 
 /** The canvas as `init` sends it: every frame's metadata, and the HTML of the
- *  frames on `pageId` (every page, for a join from before page loading) where
- *  the whole page is in memory. Those pages are listed in `loadedPageIds`; the
+ *  frames on `pageId` (`'all'`: every page, for a join from before page loading;
+ *  `'none'`: no page) where the whole page is in memory. Those pages are listed in `loadedPageIds`; the
  *  browser asks for any other with `page:load`. */
 function canvasForInit(
   canvas: Canvas,
-  pageId: string | 'all',
+  pageId: string,
   conn: Pick<Conn, 'composes' | 'sent' | 'canvasId'>,
 ): { canvas: WireCanvas; loadedPageIds: string[] } {
   const asked = pageId === 'all' ? canvasPages(canvas).map((page) => page.id) : [pageId]

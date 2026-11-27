@@ -83,8 +83,8 @@ const shapeOf = (els: Element[]) =>
       el.childNodes.map((child) => child.nodeName),
       el.attrs
         .filter((a) => a.name !== 'class')
-        .map((a) => [a.name, a.value])
-        .sort(),
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((a) => [a.name, a.value]),
       el.childNodes.filter((child): child is Tree.TextNode => child.nodeName === '#text').map((child) => child.value),
     ]),
   )

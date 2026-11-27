@@ -298,7 +298,7 @@ async function main() {
         captures.push(await acquireComponent(tab, base, component, { inline: true }))
         console.log(`  rendered ${component.name}`)
       } catch (error) {
-        console.warn(`  ${component.name}: ${error instanceof Error ? error.message : error}`)
+        console.warn(`  ${component.name}: ${error instanceof Error ? error.message : String(error)}`)
       } finally {
         await tab.close()
       }

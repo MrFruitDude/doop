@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { inject } from 'vitest'
 import WebSocket from 'ws'
+import { withDefaultHeaders } from '../server/defaultHeaders.ts'
 
 /**
  * Shared rig for the integration tests: a REAL server, spawned as a child
@@ -217,7 +218,7 @@ export class Client {
   async req(pathname: string, init: RequestInit = {}): Promise<Response> {
     const res = await fetch(this.server.base + pathname, {
       ...init,
-      headers: { 'Content-Type': 'application/json', Cookie: this.header(), ...init.headers },
+      headers: withDefaultHeaders({ 'Content-Type': 'application/json', Cookie: this.header() }, init.headers),
       redirect: 'manual',
     })
     for (const c of res.headers.getSetCookie()) {

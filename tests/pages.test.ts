@@ -100,7 +100,7 @@ it('rejects stale page replacements instead of removing another collaborator’s
     save([...canvas.pages, { id: 'alice', name: 'Alice' }]),
     save([...canvas.pages, { id: 'bob', name: 'Bob' }]),
   ])
-  expect(results.map((r) => r.status).sort()).toEqual([200, 409])
+  expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
   const current = await (await owner.get(`/api/canvases/${canvas.id}`)).json()
   expect(current.pages).toHaveLength(2)
   expect(
@@ -242,7 +242,7 @@ it('serializes concurrent duplicates so names stay unique and the page limit hol
   const pair = await Promise.all([owner.post(url), owner.post(url)])
   expect(pair.map((r) => r.status)).toEqual([200, 200])
   const copies = await Promise.all(pair.map((r) => r.json()))
-  expect(copies.map((c) => c.page.name).sort()).toEqual(['Page 1 copy', 'Page 1 copy 2'])
+  expect(copies.map((c) => c.page.name).sort((a, b) => a.localeCompare(b))).toEqual(['Page 1 copy', 'Page 1 copy 2'])
   const after = await (await owner.get(`/api/canvases/${canvas.id}`)).json()
   expect(after.pages.map((p: { name: string }) => p.name)).toEqual(['Page 1', 'Page 1 copy 2', 'Page 1 copy'])
 
@@ -256,7 +256,7 @@ it('serializes concurrent duplicates so names stay unique and the page limit hol
     ).status,
   ).toBe(200)
   const atLimit = await Promise.all([owner.post(url), owner.post(url)])
-  expect(atLimit.map((r) => r.status).sort()).toEqual([200, 400])
+  expect(atLimit.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 400])
   const full = await (await owner.get(`/api/canvases/${canvas.id}`)).json()
   expect(full.pages).toHaveLength(100)
   expect((await owner.post(url)).status).toBe(400)
