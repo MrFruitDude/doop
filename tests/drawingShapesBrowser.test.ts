@@ -11,6 +11,7 @@ import {
   visibleDrawing,
   waitForFrames,
 } from './drawingPage'
+import type { Frame as PuppeteerFrame } from 'puppeteer-core'
 import type { Frame } from '../shared/types'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
@@ -107,6 +108,40 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.mouse.click(800, 700)
     expect(await page.$('textarea[data-drawing-input]')).toBeNull()
     expect(saved).toHaveLength(2)
+  })
+
+  it('types over drawn text opened by a double-click, without the keys reaching the canvas tools', async () => {
+    await page.keyboard.press('t')
+    await page.mouse.click(400, 300)
+    await page.waitForSelector('textarea[data-drawing-input]')
+    await page.keyboard.type('test')
+    await page.keyboard.down('Control')
+    await page.keyboard.press('Enter')
+    await page.keyboard.up('Control')
+    await waitForFrames(1)
+    /* the runtime has put the drawn text in: a double-click before that would reach an empty document */
+    const drawn = await (await page.waitForSelector('iframe[title="Text"]'))!.contentFrame()
+    await drawn.waitForFunction(() => document.querySelector('[data-doop-drawing="text"]')?.textContent === 'test')
+    expect(await page.evaluate(() => window.drawingHarness.state().tool)).toBe('select')
+    /* the shape is picked already: a double-click opens its text, all of it selected */
+    const at = await page.$eval('iframe[title="Text"]', (el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + 12, y: r.top + 14 }
+    })
+    await page.mouse.click(at.x, at.y, { count: 2 })
+    /* waitForFrame only asks again when a frame attaches or navigates: the edit starts later */
+    let frame: PuppeteerFrame | undefined
+    for (let i = 0; i < 100 && !frame; i++) {
+      for (const f of page.frames())
+        if (f !== page.mainFrame() && !f.detached && (await f.$('style[data-v-edit]').catch(() => null))) frame = f
+      if (!frame) await new Promise((r) => setTimeout(r, 100))
+    }
+    if (!frame) throw new Error('the text never entered editing')
+    await frame.waitForFunction(() => getSelection()?.toString() === 'test')
+    /* T is the Text tool and R the rectangle on the canvas: here they are letters */
+    await page.keyboard.type('tart')
+    expect(await frame.$eval('[data-doop-drawing="text"]', (p) => p.textContent)).toBe('tart')
+    expect(await page.evaluate(() => window.drawingHarness.state().tool)).toBe('select')
   })
 
   it('draws smooth Bézier curves by dragging anchors, including a curved closed path', async () => {

@@ -1912,6 +1912,13 @@ export const FrameView = memo(function FrameView({
       )
     }
     setEditing(true)
+    /* the keyboard goes to the frame's document, so the next keys type into
+       the text rather than reach the canvas's shortcuts (T, R, …). The
+       double-click landed on the shield, out here: the sandboxed document
+       had no click of its own, and without one the browser does not
+       reliably let its own focus() on the text take the page's keyboard.
+       The page can hand it over. */
+    iframeRef.current?.focus({ preventScroll: true })
     /* the point goes along so the runtime edits the text under it straight
        away, all of it selected, as a double-click does in Figma */
     iframeRef.current?.contentWindow?.postMessage({ type: 'doop:edit', on: true, x: at?.x, y: at?.y }, '*')
