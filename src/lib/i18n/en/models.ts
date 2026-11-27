@@ -145,10 +145,13 @@ export const models = {
   lastTaskFailed: 'Last task failed',
 
   /* ImageModelCard */
-  imageNeedsOpenai: 'Needs a ChatGPT subscription or OpenAI API key connected above (or a server key).',
-  imageNeedsOpenaiKey: 'Needs an OpenAI API key connected above. A ChatGPT subscription can’t choose its image model.',
-  imageNeedsGemini: 'Needs a Gemini API key connected above (or a server key).',
-  imageNeedsArk: 'Not configured on this server (its operator sets ARK_API_KEY).',
+  imageNeedsOpenai:
+    'Needs a ChatGPT subscription or OpenAI API key connected above, or a custom provider that serves it (or a server key).',
+  imageNeedsOpenaiKey:
+    'Needs an OpenAI API key or a custom provider that serves it. A ChatGPT subscription can’t choose its image model.',
+  imageNeedsGemini: 'Needs a Gemini API key connected above, or a custom provider that serves it (or a server key).',
+  imageNeedsArk: 'Needs a custom provider that serves it, or a server key (its operator sets ARK_API_KEY).',
+  imageVia: 'Draws through {name}, your custom provider.',
   imageGptBlurb: 'ChatGPT picks the model (GPT Image 2 today). Also runs on an OpenAI API key.',
   imageFamilyChatgpt: 'GPT Image via ChatGPT subscription',
   imageFamilyApi: 'GPT Image API',
@@ -162,6 +165,9 @@ export const models = {
   imageNanoBananaBlurb: 'Google’s image model — photoreal scenes, editing, 4K.',
   imageSeedreamProBlurb: 'ByteDance’s top image model — rich, painterly quality.',
   imageSeedreamLiteBlurb: 'Faster, cheaper Seedream tier.',
+  imageOwnTitle: 'Your own image provider',
+  imageOwnShort: 'Any endpoint with the OpenAI Images API',
+  imageOwnAction: 'Add',
   imageModelTitle: 'Image model',
 
   /* custom providers (CustomProviderForm, ModelAccount) */
@@ -202,6 +208,18 @@ export const models = {
   customAddModel: 'Add model',
   customModelsHint:
     'Each model appears under this provider in the model picker. Turn on Sees images only for models that accept image input: the agent reviews its designs from screenshots.',
+  customImageModels: 'Image models',
+  customImageModelsHint:
+    'Doop’s image models this endpoint serves through its Images API (/images/generations). Each one ticked can be picked under Image model. If the endpoint knows a model by another id, type that id.',
+  customImageModelId: 'Id of {name} on this endpoint',
+  customImageTitle: 'Image provider',
+  customImageLede:
+    'Connect any endpoint that serves Doop’s image models through the OpenAI Images API: a gateway, a reseller, or models you host. The key is stored encrypted on the server and never shown again.',
+  customBaseUrlImagesHint: 'Doop adds /images/generations to it.',
+  customChatModelsOptional: 'Chat models (optional)',
+  customImagesBadge: 'Images',
+  customDraws: 'Draws {models}',
+  customAlsoDraws: '{host} · also draws {models}',
   customAdvanced: 'Advanced',
   customHeaders: 'Extra headers',
   customHeadersHint: 'One per line, as Name: value. Stored encrypted.',

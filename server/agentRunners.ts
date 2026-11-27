@@ -12,6 +12,7 @@ import { readConnections } from './agentDefaults.ts'
 import {
   accountModelFor,
   chatgptConnectEnabled,
+  runsAgent,
   statusOf,
   takesReasoningEffort,
   type AccountStatus,
@@ -73,7 +74,7 @@ export async function listRunners(userId: string): Promise<AgentRunners> {
     })
   }
   for (const account of connections.accounts) {
-    if (!account.enabled) continue
+    if (!account.enabled || !runsAgent(account)) continue
     const effort = takesReasoningEffort(account.kind) ? effortFor(account) : undefined
     runners.push({
       provider: account.kind,

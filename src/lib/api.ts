@@ -372,6 +372,14 @@ export interface ImageModelStatus {
   id: string
   available: boolean
   selected: boolean
+  /** the custom provider that would draw it, when one does */
+  via?: string
+}
+
+export interface ImageModels {
+  models: ImageModelStatus[]
+  /** false when the server has switched custom providers off */
+  customProviders?: boolean
 }
 
 export interface WebsiteImportResult {
@@ -927,9 +935,9 @@ export const api = {
   /** one turn that must call a tool, on `model` */
   testCustomProvider: (input: CustomProviderInput & { model: string; kind?: CustomProviderKind }) =>
     req<{ ok: true; model: string }>('/api/custom-providers/test', { method: 'POST', body: JSON.stringify(input) }),
-  imageModels: () => req<{ models: ImageModelStatus[] }>('/api/image-model'),
+  imageModels: () => req<ImageModels>('/api/image-model'),
   setImageModel: (model: string) =>
-    req<{ models: ImageModelStatus[] }>('/api/image-model', { method: 'PUT', body: JSON.stringify({ model }) }),
+    req<ImageModels>('/api/image-model', { method: 'PUT', body: JSON.stringify({ model }) }),
   addCard: (
     canvasId: string,
     title: string,

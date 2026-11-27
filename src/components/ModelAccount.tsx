@@ -8,7 +8,7 @@ import type { AgentModelCatalog, AgentModelOption, DeviceFlow, ModelAccountKind,
 import type { RunnerProvider } from '../../shared/agentRunner'
 import { AvailableRow, ConnectionRow, FieldError, ConnectionSection, ModelSelect } from './ConnectionTable'
 import { CustomProviderForm } from './CustomProviderForm'
-import { isCustomProviderKind, type CustomProviderKind } from '../../shared/customProvider'
+import { drawsOnly, isCustomProviderKind, type CustomProviderKind } from '../../shared/customProvider'
 import { useLocalAgent } from '../lib/localAgent'
 import { posthog } from '../lib/posthog'
 import { useStore } from '../lib/store'
@@ -17,7 +17,8 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Modal, ModalActions, ModalLede, ModalTitle } from './ui/modal'
 import { Dot } from './ui/dot'
-import { isReasoningEffort, reasoningEffortOptions, type ReasoningEffort } from '../../shared/modelMenu'
+import { IMAGE_MODELS, isReasoningEffort, reasoningEffortOptions, type ReasoningEffort } from '../../shared/modelMenu'
+import { Badge } from './ui/badge'
 import { t as translate, useT, type PlainMessageKey } from '../lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -42,10 +43,13 @@ export function useModelAccounts(): {
   set: (next: ModelAccounts) => void
 } {
   const [view, setView] = useState<ModelAccounts | null>(null)
+  /* a connection added elsewhere on the page (an image provider from Image
+     model) bumps this, so the lists here show it */
+  const version = useStore((state) => state.allowanceVersion)
   const refresh = useCallback(() => {
     api.modelAccounts().then(setView, () => {})
   }, [])
-  useEffect(refresh, [refresh])
+  useEffect(refresh, [refresh, version])
   return { view, refresh, set: setView }
 }
 
@@ -662,6 +666,20 @@ export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
     const kind = account.kind
     if (!isCustomProviderKind(kind) || !account.custom) return []
     const { name } = account.custom
+    /* what it draws, by the catalogue's names; an image-only provider is a
+       connection like any other, but never the agent's */
+    const draws = (account.custom.imageModels ?? []).flatMap(
+      (entry) => IMAGE_MODELS.find((option) => option.id === entry.catalog)?.name ?? [],
+    )
+    const imageOnly = drawsOnly(account.custom)
+    const host = hostOf(account.custom.baseUrl)
+    /* one whose image models all left the catalogue draws nothing: its host */
+    const lede =
+      imageOnly && draws.length
+        ? t('models.customDraws', { models: draws.join(', ') })
+        : draws.length
+          ? t('models.customAlsoDraws', { host, models: draws.join(', ') })
+          : host
     return [
       {
         connected: true,
@@ -670,13 +688,14 @@ export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
             key={kind}
             mark={<AppIcon brand="headless" />}
             name={name}
-            sub={catalogs[kind]?.error ?? subFor(kind, hostOf(account.custom.baseUrl))}
+            sub={imageOnly ? lede : (catalogs[kind]?.error ?? subFor(kind, lede))}
             state={account.enabled ? 'on' : 'off'}
             isDefault={view.default === kind}
             busy={busy}
-            model={modelCell(kind, name)}
+            model={imageOnly ? null : modelCell(kind, name)}
+            {...(imageOnly ? { tag: <Badge>{t('models.customImagesBadge')}</Badge> } : {})}
             onToggle={(on) => void toggle(kind, on)}
-            onMakeDefault={() => void makeDefault(kind)}
+            {...(imageOnly ? { canBeDefault: false } : { onMakeDefault: () => void makeDefault(kind) })}
             onDisconnect={() => void remove(kind)}
             menuItems={[{ label: t('models.customEdit'), onSelect: () => setCustomForm(kind) }]}
             error={errorFor(kind)}

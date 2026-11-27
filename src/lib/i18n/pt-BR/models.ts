@@ -148,11 +148,14 @@ export const models: Catalog['models'] = {
 
   /* ImageModelCard */
   imageNeedsOpenai:
-    'Precisa de uma assinatura do ChatGPT ou de uma chave de API da OpenAI conectada acima (ou de uma chave do servidor).',
+    'Precisa de uma assinatura do ChatGPT ou de uma chave de API da OpenAI conectada acima, ou de um provedor personalizado que o ofereça (ou de uma chave do servidor).',
   imageNeedsOpenaiKey:
-    'Precisa de uma chave de API da OpenAI conectada acima. Uma assinatura do ChatGPT não pode escolher o modelo de imagem.',
-  imageNeedsGemini: 'Precisa de uma chave de API do Gemini conectada acima (ou de uma chave do servidor).',
-  imageNeedsArk: 'Não configurado neste servidor (o operador define ARK_API_KEY).',
+    'Precisa de uma chave de API da OpenAI ou de um provedor personalizado que o ofereça. Uma assinatura do ChatGPT não pode escolher o modelo de imagem.',
+  imageNeedsGemini:
+    'Precisa de uma chave de API do Gemini conectada acima, ou de um provedor personalizado que o ofereça (ou de uma chave do servidor).',
+  imageNeedsArk:
+    'Precisa de um provedor personalizado que o ofereça, ou de uma chave do servidor (o operador define ARK_API_KEY).',
+  imageVia: 'Desenha pelo {name}, seu provedor personalizado.',
   imageGptBlurb: 'O ChatGPT escolhe o modelo (hoje o GPT Image 2). Também funciona com uma chave de API da OpenAI.',
   imageFamilyChatgpt: 'GPT Image pela assinatura do ChatGPT',
   imageFamilyApi: 'GPT Image API',
@@ -166,6 +169,9 @@ export const models: Catalog['models'] = {
   imageNanoBananaBlurb: 'O modelo de imagem do Google — cenas fotorrealistas, edição, 4K.',
   imageSeedreamProBlurb: 'O melhor modelo de imagem da ByteDance — qualidade rica, quase pictórica.',
   imageSeedreamLiteBlurb: 'Versão mais rápida e barata do Seedream.',
+  imageOwnTitle: 'Seu próprio provedor de imagens',
+  imageOwnShort: 'Qualquer endpoint com a OpenAI Images API',
+  imageOwnAction: 'Adicionar',
   imageModelTitle: 'Modelo de imagem',
 
   customRowTitle: 'Provedor personalizado',
@@ -205,6 +211,18 @@ export const models: Catalog['models'] = {
   customAddModel: 'Adicionar modelo',
   customModelsHint:
     'Cada modelo aparece sob este provedor no seletor de modelos. Ative Vê imagens só para modelos que aceitam imagens: o agente revisa seus designs por capturas de tela.',
+  customImageModels: 'Modelos de imagem',
+  customImageModelsHint:
+    'Os modelos de imagem do Doop que este endpoint oferece pela sua Images API (/images/generations). Cada um marcado pode ser escolhido em Modelo de imagem. Se o endpoint conhece um modelo por outro id, digite esse id.',
+  customImageModelId: 'Id de {name} neste endpoint',
+  customImageTitle: 'Provedor de imagens',
+  customImageLede:
+    'Conecte qualquer endpoint que ofereça os modelos de imagem do Doop pela OpenAI Images API: um gateway, um revendedor ou modelos que você hospeda. A chave fica guardada criptografada no servidor e nunca é mostrada de novo.',
+  customBaseUrlImagesHint: 'O Doop acrescenta /images/generations a ela.',
+  customChatModelsOptional: 'Modelos de chat (opcional)',
+  customImagesBadge: 'Imagens',
+  customDraws: 'Desenha {models}',
+  customAlsoDraws: '{host} · também desenha {models}',
   customAdvanced: 'Avançado',
   customHeaders: 'Cabeçalhos extras',
   customHeadersHint: 'Um por linha, como Nome: valor. Guardados criptografados.',

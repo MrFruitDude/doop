@@ -24,6 +24,7 @@ import {
   isCustomProviderKind,
   parseCustomHeaders,
   parseCustomProviderConfig,
+  drawsOnly,
   type CustomModel,
   type CustomProviderConfig,
   type CustomProviderKind,
@@ -167,7 +168,7 @@ export function chatgptConnectEnabled(): boolean {
  *  way out so a row written by another build can never run half-valid. */
 function customOf(row: typeof modelAccounts.$inferSelect): Pick<ModelAccount, 'custom' | 'headers'> | null {
   if (!customProvidersEnabled()) return null
-  const config = parseCustomProviderConfig(row.custom)
+  const config = parseCustomProviderConfig(row.custom, { stored: true })
   if (!config.ok) {
     console.warn(`[doop-agent] ignoring custom provider ${row.kind} for user ${row.userId}: ${config.error}`)
     return null
@@ -341,6 +342,12 @@ export function accountModelFor(account: PolicySubject & Pick<ModelAccount, 'mod
 /** Whether the picker may set this id on this account. */
 export function isKnownAccountModel(account: PolicySubject, model: string): boolean {
   return policyFor(account).isKnown(model)
+}
+
+/** Whether this account can run the agent: every one but a custom provider
+ *  that only draws images. */
+export function runsAgent(account: Pick<ModelAccount, 'custom'>): boolean {
+  return !account.custom || !drawsOnly(account.custom)
 }
 
 /** The custom provider model this account resolves to, with its flags. */

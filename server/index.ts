@@ -1533,10 +1533,11 @@ app.put('/api/agent-runners/default', async (req, res) => {
   if (!isRunnerProvider(provider)) return res.status(400).json({ error: 'unknown connection' })
   try {
     const userId = req.user!.id
+    const account = provider === 'claude-local' ? null : await modelAccounts.getAccount(userId, provider)
     const usable =
       provider === 'claude-local'
         ? (await getLocalAgentPreference(userId)).enabled
-        : (await modelAccounts.getAccount(userId, provider))?.enabled
+        : account?.enabled && modelAccounts.runsAgent(account)
     if (!usable) return res.status(400).json({ error: 'connect and switch that on first' })
     await setStoredDefault(userId, provider)
     res.json(await accountsView(userId))
@@ -1805,7 +1806,8 @@ app.delete('/api/model-account/:kind', async (req, res) => {
 
 app.get('/api/image-model', (req, res) => {
   imageModelAvailability(req.user!.id)
-    .then((models) => res.json({ models }))
+    /* whether the card may offer to add an image provider of one's own */
+    .then((models) => res.json({ models, customProviders: customProvidersEnabled() }))
     .catch(() => res.status(500).json({ error: 'image models unavailable' }))
 })
 
@@ -1817,7 +1819,7 @@ app.put('/api/image-model', async (req, res) => {
     if (!entry) throw new Error('unknown image model')
     if (!entry.available) throw new Error('that image model is not available on your account or this server')
     await setImagePref(req.user!.id, model)
-    res.json({ models: await imageModelAvailability(req.user!.id) })
+    res.json({ models: await imageModelAvailability(req.user!.id), customProviders: customProvidersEnabled() })
   } catch (e) {
     res.status(400).json({ error: e instanceof Error ? e.message : 'could not change the image model' })
   }
