@@ -24,15 +24,7 @@ import { fontsForCanvas } from './fonts.ts'
 import { customAgentsForCanvas } from './customAgents.ts'
 import { describeLibrary, libraryBrief, MAX_FONT_BYTES } from '../shared/fonts.ts'
 import { addCanvasFont, uploadedFontResult } from './canvasFontUpload.ts'
-import {
-  describeTokens,
-  tokensBrief,
-  NO_TOKENS_BRIEF,
-  tokensCss,
-  tokensMarkdown,
-  tokensNamed,
-  tokensTailwind,
-} from '../shared/designTokens.ts'
+import { describeTokens, tokensBrief, NO_TOKENS_BRIEF } from '../shared/designTokens.ts'
 import { webFontFamilies, webFontsBrief } from '../shared/webFonts.ts'
 import * as actions from './actions.ts'
 import { deliverRepoCard, readRepoFilesFor, repoCardBrief, repoCardTask } from './githubRecon.ts'
@@ -42,7 +34,7 @@ import { isAgentKeySecret, verifyAgentKey } from './agentKeys.ts'
 import * as workspaces from './workspaces.ts'
 import { auth, getUserName, isBanned } from './auth.ts'
 import { capture, captureThrottled } from './analytics.ts'
-import { captureFeature, captureTokenResults } from './featureEvents.ts'
+import { captureFeature } from './featureEvents.ts'
 import { inspectFrame, renderFrame } from './screenshot.ts'
 import { imagesForFrames } from './assets.ts'
 import type { FrameImage } from '../shared/imageDescriptions.ts'
@@ -503,7 +495,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       if (!canvas) return noCanvas(args.canvas_id)
       arrive(args.canvas_id, args.agent_name)
       const actor = actorFrom(args.agent_name)
-      const outcome = handler.run(args, { canvas, actor, userId: ownerId, surface: 'mcp' })
+      const outcome = await handler.run(args, { canvas, actor, userId: ownerId, surface: 'mcp' })
       if (!outcome.ok) return err(outcome.error)
       return handler.access === 'view'
         ? withFeedbackNotice(text(outcome.data), canvas.id, args.agent_name ? actor : undefined)
@@ -879,25 +871,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, name, markdown, title, agent_name }) => {
-      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
-      const actor = actorFrom(agent_name)
-      try {
-        const doc = actions.setGuideline(canvas_id, name, markdown, actor, undefined, title)
-        actions.markGuidelinesSeen(canvas_id, agentKeyOf(actor))
-        return withFeedback(
-          text(
-            doc
-              ? { ok: true, name: doc.name, title: actions.guidelineTitle(doc), bytes: doc.markdown.length }
-              : { ok: true, deleted: true },
-          ),
-          canvas_id,
-          actor,
-        )
-      } catch (e) {
-        return err(e instanceof Error ? e.message : 'invalid guideline doc')
-      }
-    },
+    sharedHandler('set_guidelines'),
   )
 
   server.registerTool(
@@ -913,28 +887,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName.optional(),
       },
     },
-    async ({ canvas_id, types, name_pattern, format }) => {
-      if (!canvasFor(canvas_id, 'view')) return noCanvas(canvas_id)
-      let tokens = store.getTokens(canvas_id)
-      const themes = store.getTokenThemes(canvas_id)
-      if (types?.length) tokens = tokens.filter((t) => types.includes(t.type))
-      if (name_pattern) tokens = tokensNamed(tokens, name_pattern)
-      if (!tokens.length)
-        return text({
-          tokens: [],
-          note: 'No design tokens match. Add some with create_tokens when a brief names a palette, spacing scale or type ramp, and use them as var(--name).',
-        })
-      switch (format) {
-        case 'css':
-          return text(tokensCss(tokens, themes))
-        case 'tailwind':
-          return text(tokensTailwind(tokens, themes))
-        case 'markdown':
-          return text(tokensMarkdown(tokens, themes))
-        default:
-          return text({ tokens: describeTokens(tokens), ...(themes.length ? { themes } : {}) })
-      }
-    },
+    sharedHandler('get_tokens'),
   )
 
   server.registerTool(
@@ -950,14 +903,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, tokens, agent_name }) => {
-      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
-      const actor = actorFrom(agent_name)
-      const written = await runCanvasWrite(canvas_id, { type: 'create-tokens', tokens, actor })
-      if (!written) return noCanvas(canvas_id)
-      captureTokenResults(ownerId, canvas_id, 'mcp', written.results)
-      return withFeedback(text({ results: written.results }), canvas_id, actor)
-    },
+    sharedHandler('create_tokens'),
   )
 
   server.registerTool(
@@ -973,21 +919,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, tokens, agent_name }) => {
-      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
-      const actor = actorFrom(agent_name)
-      const written = await runCanvasWrite(canvas_id, {
-        type: 'set-tokens',
-        edits: tokens.map(({ new_name, ...rest }) => ({
-          ...rest,
-          ...(new_name !== undefined ? { newName: new_name } : {}),
-        })),
-        actor,
-      })
-      if (!written) return noCanvas(canvas_id)
-      captureTokenResults(ownerId, canvas_id, 'mcp', written.results)
-      return withFeedback(text({ results: written.results }), canvas_id, actor)
-    },
+    sharedHandler('set_tokens'),
   )
 
   server.registerTool(
@@ -1003,20 +935,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, themes, renames, agent_name }) => {
-      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
-      const actor = actorFrom(agent_name)
-      try {
-        const set = await runCanvasWrite(canvas_id, { type: 'set-token-themes', themes, renames, actor })
-        if (!set) return noCanvas(canvas_id)
-        captureFeature(ownerId, 'token_themes_set', 'mcp', { canvas_id, theme_count: set.themes.length })
-        return withFeedback(text({ ok: true, themes: set.themes }), canvas_id, actor)
-      } catch (e) {
-        /* only a refusal of the list; anything else fails the tool call, its writes undone */
-        if (e instanceof actions.TokenThemesError) return err(e.message)
-        throw e
-      }
-    },
+    sharedHandler('set_token_themes'),
   )
 
   server.registerTool(
@@ -1070,25 +989,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, decision, agent_name }) => {
-      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
-      const actor = actorFrom(agent_name)
-      try {
-        const saved = actions.recordChatDecision(canvas_id, decision, actor)
-        if (saved === undefined) return err(`no canvas with id ${canvas_id}`)
-        return withFeedback(
-          text(
-            saved
-              ? { ok: true, note: 'Saved to the canvas Memory. Recurring preferences become suggested style rules.' }
-              : { ok: true, note: 'Already in Memory — this exact decision was recorded before.' },
-          ),
-          canvas_id,
-          actor,
-        )
-      } catch (e) {
-        return err(e instanceof Error ? e.message : 'invalid decision')
-      }
-    },
+    sharedHandler('save_decision'),
   )
 
   server.registerTool(
@@ -1104,11 +1005,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, status, agent_name }) => {
-      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
-      actions.setAgentStatus(canvas_id, actorFrom(agent_name), status)
-      return withFeedback(text({ ok: true, status: status.trim() || null }), canvas_id, actorFrom(agent_name))
-    },
+    sharedHandler('set_status'),
   )
 
   server.registerTool(
@@ -1215,27 +1112,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, comment_id, agent_name }) => {
-      if (!canvasFor(canvas_id, 'comment')) return noCanvas(canvas_id)
-      const found = actions.findComment(comment_id)
-      if (!found || found.canvasId !== canvas_id) return noComment(comment_id)
-      const actor = actorFrom(agent_name)
-      arrive(canvas_id, agent_name)
-      const alreadyResolved = found.resolvedAt !== undefined
-      const resolved = actions.resolveComment(comment_id, actor.name)
-      if (!resolved) return noComment(comment_id)
-      return withFeedback(
-        text({
-          ok: true,
-          id: resolved.id,
-          alreadyResolved,
-          resolvedBy: resolved.resolvedBy,
-          resolvedAt: resolved.resolvedAt ? new Date(resolved.resolvedAt).toISOString() : undefined,
-        }),
-        canvas_id,
-        actor,
-      )
-    },
+    sharedHandler('resolve_comment'),
   )
 
   server.registerTool(

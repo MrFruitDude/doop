@@ -13,17 +13,7 @@ import { libraryBrief, MAX_FONT_BYTES } from '../shared/fonts.ts'
 import { addCanvasFont, uploadedFontResult } from './canvasFontUpload.ts'
 import { inlineDataRefusal, storedHtmlOf } from './inlineData.ts'
 import { webFontsBrief } from '../shared/webFonts.ts'
-import {
-  TOKEN_TYPES,
-  describeTokens,
-  tokensBrief,
-  NO_TOKENS_BRIEF,
-  tokensCss,
-  tokensMarkdown,
-  tokensNamed,
-  tokensTailwind,
-  type TokenResult,
-} from '../shared/designTokens.ts'
+import { tokensBrief, NO_TOKENS_BRIEF } from '../shared/designTokens.ts'
 import {
   type AgentTurnRequest,
   ModelAuthError,
@@ -33,7 +23,7 @@ import {
 } from './agentModel.ts'
 import { RESIDENT_TASK_LIMIT } from './allowance.ts'
 import * as actions from './actions.ts'
-import { captureFeature, captureTokenResults } from './featureEvents.ts'
+import { captureFeature } from './featureEvents.ts'
 import { inspectFrame, renderFrame } from './screenshot.ts'
 import { FIT_ON, fitNotes, fitWrittenFrame, readFitAxes, updateFrameMetaWithFit } from './frameFit.ts'
 import { AGENT_ROLES, DEFAULT_ROLE_ID, roleById, roleByAgentName, roleName } from '../shared/agents.ts'
@@ -473,11 +463,6 @@ export function deliveredWork(
     runState.arrangeWrites > 0 ||
     runState.componentWrites > 0
   )
-}
-
-/** How many of a token call's results took. Exported for tests. */
-export function tokenWritesIn(results: readonly TokenResult[]): number {
-  return results.filter((r) => r.result !== 'error').length
 }
 
 /** What the run has changed on this canvas and not yet looked at (server/changeChecks.ts).
@@ -1940,10 +1925,6 @@ async function runResidentTool(
     /* a check right after a component change sees it, not the frame as it was queued */
     await settleForRead(block.name, [canvasId])
     switch (block.name) {
-      case 'set_status': {
-        actions.setAgentStatus(canvasId, actor, String(input.status ?? ''))
-        return ok('ok')
-      }
       case 'create_frame': {
         const raw = block.input as {
           name?: string
@@ -2462,18 +2443,6 @@ async function runResidentTool(
         blocks.push({ type: 'text', text: INSPIRATION_USAGE_NOTE })
         return ok(blocks)
       }
-      case 'save_decision': {
-        const decision = String(input.decision ?? '')
-        try {
-          const saved = actions.recordChatDecision(canvasId, decision, actor)
-          if (saved === undefined) return fail('canvas not found')
-          return ok(
-            saved ? 'saved to the canvas Memory' : 'already in Memory — this exact decision was recorded before',
-          )
-        } catch (e) {
-          return fail(e instanceof Error ? e.message : 'invalid decision')
-        }
-      }
       case 'reply_to_comment': {
         const awaiting = (block.input as { awaiting_answer?: unknown }).awaiting_answer === true
         const commentId = String(input.comment_id ?? '')
@@ -2511,14 +2480,6 @@ async function runResidentTool(
         runState.arrangeWrites += 1
         return ok(status === 'ready_for_dev' ? `marked ready for dev for ${name}` : 'moved back to draft')
       }
-      case 'resolve_comment': {
-        const id = String(input.comment_id ?? '')
-        const found = actions.findComment(id)
-        if (!found || found.canvasId !== canvasId) return fail('no such comment on this canvas')
-        const already = found.resolvedAt !== undefined
-        actions.resolveComment(id, actor.name)
-        return ok(already ? 'that thread was already resolved' : 'resolved')
-      }
       case 'report_issue':
       case 'share_feedback': {
         const issue = block.name === 'report_issue'
@@ -2536,87 +2497,6 @@ async function runResidentTool(
           userId: runState.payerId ?? store.getCanvas(canvasId)?.ownerId,
         })
         return saved.ok ? ok('sent to the Doop team — carry on with the task') : fail(saved.error)
-      }
-      case 'set_guidelines': {
-        const raw = block.input as { name?: string; markdown?: string; title?: string }
-        if (typeof raw.name !== 'string' || !raw.name.trim()) return fail('name must be a non-empty slug')
-        if (typeof raw.markdown !== 'string') return fail('markdown must be a string (empty string deletes the doc)')
-        const doc = actions.setGuideline(canvasId, raw.name, raw.markdown, actor, undefined, raw.title)
-        if (doc === undefined) return fail('canvas not found')
-        return ok(
-          doc
-            ? `saved design guide "${actions.guidelineTitle(doc)}" (${doc.name}, ${doc.markdown.length} chars) — every actor on this canvas now inherits it`
-            : `deleted design guide ${raw.name.trim().toLowerCase()}`,
-        )
-      }
-      case 'get_tokens': {
-        const raw = block.input as { types?: unknown; name_pattern?: unknown; format?: unknown }
-        const types = Array.isArray(raw.types) ? raw.types.filter((t): t is string => typeof t === 'string') : []
-        const all = store.getTokens(canvasId)
-        let tokens = all
-        const themes = store.getTokenThemes(canvasId)
-        if (types.length) tokens = tokens.filter((t) => types.includes(t.type))
-        if (typeof raw.name_pattern === 'string' && raw.name_pattern) tokens = tokensNamed(tokens, raw.name_pattern)
-        if (!all.length) return ok('no design tokens on this canvas yet — add some with create_tokens')
-        if (!tokens.length) return ok('no design tokens match that filter')
-        if (raw.format === 'css') return ok(tokensCss(tokens, themes))
-        if (raw.format === 'tailwind') return ok(tokensTailwind(tokens, themes))
-        if (raw.format === 'markdown') return ok(tokensMarkdown(tokens, themes))
-        return ok(JSON.stringify({ tokens: describeTokens(tokens), ...(themes.length ? { themes } : {}) }))
-      }
-      case 'create_tokens': {
-        const raw = block.input as { tokens?: unknown }
-        if (!Array.isArray(raw.tokens) || !raw.tokens.length) return fail('tokens must be a non-empty array')
-        const written = await runCanvasWrite(canvasId, { type: 'create-tokens', tokens: raw.tokens, actor })
-        if (!written) return fail('canvas not found')
-        captureTokenResults(runState.requesterId, canvasId, 'resident', written.results)
-        runState.tokenWrites += tokenWritesIn(written.results)
-        return ok(JSON.stringify({ results: written.results }))
-      }
-      case 'set_tokens': {
-        const raw = block.input as { tokens?: unknown }
-        if (!Array.isArray(raw.tokens) || !raw.tokens.length) return fail('tokens must be a non-empty array')
-        const edits = raw.tokens.map((entry: unknown) => {
-          const e = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
-          return {
-            name: typeof e.name === 'string' ? e.name : '',
-            ...(typeof e.new_name === 'string' ? { newName: e.new_name } : {}),
-            ...(typeof e.type === 'string' ? { type: e.type as (typeof TOKEN_TYPES)[number] } : {}),
-            ...(typeof e.value === 'string' || typeof e.value === 'number' ? { value: e.value } : {}),
-            ...(typeof e.themes === 'object' && e.themes !== null
-              ? { themes: e.themes as Record<string, string | number | null> }
-              : {}),
-            ...(typeof e.description === 'string' ? { description: e.description } : {}),
-            ...(e.delete === true ? { delete: true } : {}),
-          }
-        })
-        const written = await runCanvasWrite(canvasId, { type: 'set-tokens', edits, actor })
-        if (!written) return fail('canvas not found')
-        captureTokenResults(runState.requesterId, canvasId, 'resident', written.results)
-        runState.tokenWrites += tokenWritesIn(written.results)
-        return ok(JSON.stringify({ results: written.results }))
-      }
-      case 'set_token_themes': {
-        const raw = block.input as { themes?: unknown; renames?: unknown }
-        try {
-          const set = await runCanvasWrite(canvasId, {
-            type: 'set-token-themes',
-            themes: raw.themes,
-            renames: raw.renames,
-            actor,
-          })
-          if (!set) return fail('canvas not found')
-          runState.tokenWrites += 1
-          captureFeature(runState.requesterId, 'token_themes_set', 'resident', {
-            canvas_id: canvasId,
-            theme_count: set.themes.length,
-          })
-          return ok(`token themes are now ${set.themes.length ? set.themes.join(', ') : 'none'}`)
-        } catch (e) {
-          /* only a refusal of the list; anything else fails the tool call (below), undone */
-          if (e instanceof actions.TokenThemesError) return fail(e.message)
-          throw e
-        }
       }
       case 'update_frame': {
         const raw = block.input as Record<string, unknown>
@@ -2724,7 +2604,7 @@ async function runResidentTool(
         if (shared) {
           const canvas = store.getCanvas(canvasId)
           if (!canvas) return fail('canvas not found')
-          const outcome = shared.run(block.input as Record<string, unknown>, {
+          const outcome = await shared.run(block.input as Record<string, unknown>, {
             canvas,
             actor,
             userId: runState.requesterId,
@@ -2732,7 +2612,8 @@ async function runResidentTool(
           })
           if (!outcome.ok) return fail(outcome.error)
           if (outcome.arranged) runState.arrangeWrites += 1
-          return ok(JSON.stringify(outcome.data))
+          runState.tokenWrites += outcome.tokenWrites ?? 0
+          return ok(typeof outcome.data === 'string' ? outcome.data : JSON.stringify(outcome.data))
         }
         if (!COMPONENT_TOOL_NAMES.includes(block.name)) return fail(`unknown tool ${block.name}`)
         const canvas = store.getCanvas(canvasId)
