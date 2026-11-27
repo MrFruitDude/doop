@@ -42,6 +42,17 @@
   (no-unused-expressions off, unused-vars allows caught errors) rather than the TS-project rules.
 - Run `bun run lint` / `bun run lint:fix` (`lint:fix` lets oxlint autofix; review its edits).
 
+## Layer boundaries
+
+`boundaries/layers` (an oxlint JS plugin, `scripts/lint-import-boundaries.mjs`, tested by
+`tests/importBoundariesLint.test.ts`) resolves every import and keeps the layers apart:
+
+- `shared/` imports only `shared/` and packages: it runs in the browser and on the server.
+- `src/` imports nothing from `server/`.
+- `server/` imports nothing from `src/`.
+
+What both sides need goes in `shared/`. `tests/`, `scripts/` and the other folders are not checked.
+
 ## Pre-commit (Husky + lint-staged)
 
 - `.husky/pre-commit` runs `bunx lint-staged`.

@@ -160,6 +160,17 @@
         "Promise": "readonly",
         "MutationObserver": "readonly"
       }
+    },
+    {
+      "files": [
+        "shared/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "server/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      ],
+      "jsPlugins": ["./scripts/lint-import-boundaries.mjs"],
+      "rules": {
+        "boundaries/layers": "error"
+      }
     }
   ]
 }
