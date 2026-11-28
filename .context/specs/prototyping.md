@@ -75,9 +75,14 @@ shrunk to fit but never enlarged past its design size, and stays live (each scre
 - `press` reverts (closes the overlay or goes back) on the next pointer release in any screen,
   while what it opened is still on top. The pressed screen reports that release even after the
   navigation has switched it off.
-- Keys go to the topmost screen's runtime. Escape, wherever the focus is (a screen relays it as
-  `doop:esc`), closes an open overlay, else runs the screen's `key:Escape` interaction, else exits the player when it was opened over the editor. While the
-  player is open no key reaches the editor.
+- Keys go to the topmost screen's runtime. Escape, wherever the focus is, goes to the frame's own
+  scripts first: a screen relays it as `doop:esc` only once its whole dispatch is over (a timer
+  in `keyRelay.ts`, since the design's listeners on document and window register after the
+  runtime's), and not at all when a script called `preventDefault()` on it or stopped it before
+  document, as an in-frame dropdown closing on Escape does. Otherwise it closes an open overlay,
+  else runs the screen's `key:Escape` interaction, else exits the player when it was opened over
+  the editor. Escape pressed on the player itself skips the first step. On the canvas the relay
+  stays immediate. While the player is open no key reaches the editor.
 - A click that hits no interaction flashes every hotspot of that screen (as Figma's hotspot
   hints do); the toolbar's hotspot button flashes them on demand. The toolbar also has Back,
   Restart, open-in-new-tab and Exit.

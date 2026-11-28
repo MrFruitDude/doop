@@ -267,9 +267,10 @@ export function installProto(): void {
   )
 
   /* registered before the runtime's own Escape relay: a key the design
-     handles is not also an "exit the player". Escape is left to that relay:
-     the player closes an open overlay first and only then offers the key
-     back through doop:proto-key, wherever the focus is. */
+     handles is not also an "exit the player". Escape is left to that relay,
+     which lets the design's own scripts prevent it first; the player then
+     closes an open overlay and only then offers the key back through
+     doop:proto-key, wherever the focus is. */
   document.addEventListener(
     'keydown',
     (ev) => {

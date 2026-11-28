@@ -15,6 +15,7 @@ import {
 } from './channel'
 import { dropPendingTextSave, editing, editTimer, endEditFromFrame } from './edit'
 import { protoOn } from './proto'
+import { setTimeout } from './timers'
 import { serialize } from './serialize'
 
 /* Focus stays in the frame after text editing ends, and the canvas page
@@ -97,8 +98,15 @@ export function installKeyRelay(): void {
      key event itself, so relay it (present mode closes on it) */
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return
-    if (protoOn && ev.defaultPrevented) return // the design's own script took it
-    if (editing) endEditFromFrame()
-    else parent.postMessage({ type: 'doop:esc' }, '*')
+    if (editing) return endEditFromFrame()
+    if (!protoOn) return parent.postMessage({ type: 'doop:esc' }, '*')
+    /* a playing prototype gives the design's own scripts the key first, as
+       an in-frame dropdown closing on Escape: they register after this
+       listener, on document and window too, so the relay waits until the
+       whole dispatch is over. One that called preventDefault() keeps it;
+       the player then neither closes an overlay nor exits */
+    setTimeout(() => {
+      if (!ev.defaultPrevented) parent.postMessage({ type: 'doop:esc' }, '*')
+    }, 0)
   })
 }

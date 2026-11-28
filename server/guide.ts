@@ -157,6 +157,9 @@ only run in the player):
   "navigate:abc"},{"on":"key:Escape","action":"back"}]' instead of the single attributes.
 - Wire screens only with these attributes: the player does not follow href links or script click
   handlers between frames.
+- Escape in the player closes an open overlay, else runs the screen's key:Escape, else exits. A
+  screen's own script that handles Escape (a dropdown or menu closing on it) should call
+  event.preventDefault(): the player then leaves that key press alone.
 - Use real frame ids from the canvas, never invented ones. Size overlay frames to the modal itself, not the page.
 - set_prototype_start picks the frame the flow starts on; get_prototype lists every interaction
   and flags targets that do not exist — call it after wiring and fix what it flags. The player

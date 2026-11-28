@@ -680,6 +680,54 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
       expect(await current()).toBe('HOME')
     })
 
+    /* a design whose own script listens for Escape, as an in-frame dropdown
+       does: registered after the runtime's listeners, on document or window */
+    const withEscapeScript = (script: string): Canvas => ({
+      ...FLOW,
+      frames: FLOW.frames.map((f) =>
+        f.id === 'menu' ? { ...f, html: f.html.replace('</body>', `<script>${script}</script></body>`) } : f,
+      ),
+    })
+    const escSeen = (menu: PuppeteerFrame) => menu.evaluate(() => (window as unknown as { escSeen?: number }).escSeen)
+    const openMenu = async (canvas: Canvas) => {
+      await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), canvas)
+      await page.evaluate(() => (window as unknown as Fixture).play('home'))
+      const home = await screen('home')
+      await clickUntil(home, '#help', async () => !!(await page.$('[data-proto-overlay="menu"]')))
+      const menu = await screen('menu')
+      expect(await escSeen(menu)).toBe(0)
+      await menu.$eval('#close', (el) => (el as HTMLElement).focus())
+      return menu
+    }
+
+    for (const target of ['document', 'window'])
+      it(`leaves Escape to a screen whose script prevents it on ${target}`, async () => {
+        const menu = await openMenu(
+          withEscapeScript(
+            `window.escSeen = 0; ${target}.addEventListener('keydown', (e) => { if (e.key === 'Escape') { window.escSeen++; e.preventDefault() } })`,
+          ),
+        )
+        await page.keyboard.press('Escape')
+        await menu.waitForFunction(() => (window as unknown as { escSeen?: number }).escSeen === 1)
+        await sleep(300)
+        /* the overlay stays open, its key:Escape does not run, the player stays */
+        expect(await page.$('[data-proto-overlay="menu"]')).not.toBeNull()
+        expect(await current()).toBe('HOME')
+        expect(await page.evaluate(() => (window as unknown as Fixture).playerClosed)).toBe(false)
+      })
+
+    it('still closes the overlay when a screen script sees Escape but leaves it', async () => {
+      await openMenu(
+        withEscapeScript(
+          `window.escSeen = 0; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.escSeen++ })`,
+        ),
+      )
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('[data-proto-overlay]'))
+      await sleep(300)
+      expect(await current()).toBe('HOME')
+    })
+
     /* only the top screen takes input: the screen an overlay covers stays put */
     const COVERED: Canvas = {
       ...CANVAS,
