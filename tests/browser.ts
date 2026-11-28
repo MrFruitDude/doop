@@ -154,6 +154,12 @@ async function warmBrowser(browser: Browser, origin: string): Promise<void> {
   }
 }
 
+/** Where a test writes a screenshot for a person to look at: the system's temp directory (`/tmp`
+ *  on Linux), which exists on every platform, where a literal `/tmp` does not on Windows. */
+export function screenshotPath(name: string): string {
+  return path.join(tmpdir(), name)
+}
+
 /** What a test file drives: pages in its own context of the shared browser. */
 export interface TestBrowser {
   newPage(): Promise<Page>

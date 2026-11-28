@@ -15,6 +15,7 @@ import {
   waitForFrames,
 } from './drawingPage'
 import type { Frame } from '../shared/types'
+import { screenshotPath } from './browser'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
   drawingPage()
@@ -201,7 +202,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     expect(saved[0]).toMatchObject({ x: source.x, y: source.y, width: source.width, height: source.height })
     expect(saved[0]!.html).toContain('<p id="sibling" style="margin:0">Keep me</p>')
     expect(await page.evaluate(() => window.drawingHarness.state().selectedElement?.selector)).toBe('#rect')
-    if (zoom === 1) await page.screenshot({ path: '/tmp/doop-layer-drag.png' })
+    if (zoom === 1) await page.screenshot({ path: screenshotPath('doop-layer-drag.png') })
     await page.evaluate(() => window.drawingHarness.undo())
     await expect.poll(async () => (await visibleDrawing('Layers', '#rect')).x).toBeCloseTo(before.x, 0)
     await page.evaluate(() => window.drawingHarness.redo())

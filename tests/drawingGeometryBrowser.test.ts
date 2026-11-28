@@ -13,6 +13,7 @@ import {
   waitForFrames,
 } from './drawingPage'
 import type { Frame } from '../shared/types'
+import { screenshotPath } from './browser'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
   drawingPage()
@@ -114,7 +115,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
         expect(Math.abs(current.y + current.height / 2 - to[1])).toBeLessThanOrEqual(slack)
         expect(await iframe.$eval('[data-doop-drawing]', (el) => getComputedStyle(el).width)).toBe('60px')
       }
-      await page.screenshot({ path: '/tmp/doop-transformed-drawing.png' })
+      await page.screenshot({ path: screenshotPath('doop-transformed-drawing.png') })
     },
   )
 

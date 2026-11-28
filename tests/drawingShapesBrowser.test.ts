@@ -13,6 +13,7 @@ import {
 } from './drawingPage'
 import type { Frame as PuppeteerFrame } from 'puppeteer-core'
 import type { Frame } from '../shared/types'
+import { screenshotPath } from './browser'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
   drawingPage()
@@ -75,7 +76,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.mouse.click(800, 420)
     await page.mouse.click(900, 500, { count: 2, delay: 60 })
     expect((await waitForFrames(5))[4]!.html).toContain('M 2 2 L 52 42')
-    await page.screenshot({ path: '/tmp/doop-drawing-desktop.png' })
+    await page.screenshot({ path: screenshotPath('doop-drawing-desktop.png') })
   })
 
   it('types literal multiline text without triggering shortcuts, keeps escaped text and drops empty drafts', async () => {
@@ -160,7 +161,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     const closed = (await waitForFrames(2))[1]!
     expect(closed.html.match(/ C /g)).toHaveLength(3)
     expect(closed.html).toContain(' Z"')
-    await page.screenshot({ path: '/tmp/doop-canvas-curves.png' })
+    await page.screenshot({ path: screenshotPath('doop-canvas-curves.png') })
     await page.evaluate(() => window.drawingHarness.undo())
     await waitForFrames(1)
     await page.evaluate(() => window.drawingHarness.redo())
@@ -181,7 +182,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.mouse.down()
     await page.mouse.move(350, 360, { steps: 5 })
     await page.waitForSelector('[data-drawing-drop-target="drawn-1"]')
-    await page.screenshot({ path: '/tmp/doop-canvas-drop.png' })
+    await page.screenshot({ path: screenshotPath('doop-canvas-drop.png') })
     await page.mouse.up()
     const inserted = await waitForFrames(2)
     expect(inserted[0]!.html).toContain('data-doop-drawing="circle"')
@@ -321,7 +322,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.click('[data-path-editor] button')
     await page.waitForSelector('[data-path-handle="0-handleOut"]')
     await page.waitForFunction(() => !document.body.textContent?.includes('Saving path…'))
-    await page.screenshot({ path: '/tmp/doop-path-editing.png' })
+    await page.screenshot({ path: screenshotPath('doop-path-editing.png') })
     await page.keyboard.press('Delete')
     await page.waitForFunction(() => document.querySelectorAll('[data-path-edit-anchor]').length === 2)
     await page.evaluate(() => window.drawingHarness.undo())
@@ -837,10 +838,10 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
         document.querySelector('[data-drawing-hint]')!.getBoundingClientRect().top,
     )
     expect(hintClear).toBe(true)
-    await page.screenshot({ path: '/tmp/doop-drawing-mobile-tools.png' })
+    await page.screenshot({ path: screenshotPath('doop-drawing-mobile-tools.png') })
     await page.touchscreen.tap(180, 250)
     expect((await waitForFrames(1))[0]!.name).toBe('Rectangle')
-    await page.screenshot({ path: '/tmp/doop-drawing-mobile.png' })
+    await page.screenshot({ path: screenshotPath('doop-drawing-mobile.png') })
     await page.click('[aria-label="Vector path"]')
     await page.touchscreen.touchStart(80, 450)
     await page.touchscreen.touchMove(80, 390)
@@ -850,7 +851,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.touchscreen.touchEnd()
     await page.click('[data-drawing-hint] button')
     expect((await waitForFrames(2))[1]!.html).toContain(' C ')
-    await page.screenshot({ path: '/tmp/doop-canvas-curves-mobile.png' })
+    await page.screenshot({ path: screenshotPath('doop-canvas-curves-mobile.png') })
   })
 
   it('paints a standalone path thick stroke past its box, and keeps the box', async () => {

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, pagePerTest, screenshotPath } from './browser'
 import type { Frame } from '../shared/types'
 import type { ElementInfo, GeometryEdit } from '../src/lib/frameBridge'
 
@@ -195,7 +195,7 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
     await page.click('[aria-label="Justify"]')
     await frame.waitForFunction(() => getComputedStyle(document.querySelector('#text')!).textAlign === 'justify')
     await expect.poll(() => saved.html).toContain('text-align: justify')
-    await page.screenshot({ path: '/tmp/narwhal-element-panel.png' })
+    await page.screenshot({ path: screenshotPath('narwhal-element-panel.png') })
 
     await page.evaluate(() => window.elementPanelHarness.select('#rtl'))
     await page.waitForSelector('[aria-label="Align right"][data-state="on"]')
@@ -324,7 +324,7 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
             { timeout: 5000 },
           )
           .toBe('1')
-        await page.screenshot({ path: '/tmp/doop-image-fill-editor.png' })
+        await page.screenshot({ path: screenshotPath('doop-image-fill-editor.png') })
         await page.keyboard.press('Escape')
         await page.waitForSelector('[aria-label="Image fill settings"]', { hidden: true })
         await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Image fill')
@@ -417,7 +417,7 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
       {},
       replacementUrl,
     )
-    await page.screenshot({ path: '/tmp/doop-image-fill.png' })
+    await page.screenshot({ path: screenshotPath('doop-image-fill.png') })
   })
 
   it('replaces CSS image fills without changing their positioning or background color', async () => {
@@ -820,7 +820,7 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
     await page.waitForFunction(
       () => document.querySelector<HTMLInputElement>('[aria-label="Rotation"]')?.value === '20',
     )
-    await page.screenshot({ path: '/tmp/narwhal-panel-controls.png' })
+    await page.screenshot({ path: screenshotPath('narwhal-panel-controls.png') })
     await selectLayer('#sibling')
     await page.waitForSelector('[aria-label="X position"][disabled]')
     expect(await frame.$eval('#sibling', (el) => el.getAttribute('style'))).toBeNull()
@@ -1163,7 +1163,7 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
     // The live canvas changes before release; reversing is relative to the same drag.
     await page.mouse.move(x + 14, y, { steps: 3 })
     await frame.waitForFunction(() => (document.querySelector('#scrub') as HTMLElement).style.width === '134px')
-    await page.screenshot({ path: '/tmp/doop-element-scrubbing.png' })
+    await page.screenshot({ path: screenshotPath('doop-element-scrubbing.png') })
     await page.mouse.up()
     await expect.poll(() => saved.html).toContain('width: 134px')
     await page.evaluate(() => window.elementPanelHarness.undo())
@@ -1481,7 +1481,7 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
 
     await drag('Width', 30)
     await expect.poll(() => saved.html).toContain('width: 180px')
-    await page.screenshot({ path: '/tmp/doop-linked-dimensions.png' })
+    await page.screenshot({ path: screenshotPath('doop-linked-dimensions.png') })
     await page.evaluate(() => window.elementPanelHarness.undo())
     await frame.waitForFunction(() => {
       const style = (document.querySelector('#scrub') as HTMLElement).style

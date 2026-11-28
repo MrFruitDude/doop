@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { pagePerTest, serveBuilt, type BuiltServer } from './browser'
+import { pagePerTest, serveBuilt, type BuiltServer, screenshotPath } from './browser'
 import { freePort, startServer, type Server } from './harness'
 
 describe.skipIf(!findBrowserPath())('page list controls and keyboard history', () => {
@@ -170,7 +170,7 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     )
     await page.keyboard.press('Delete')
     await page.waitForFunction(() => document.querySelectorAll('iframe[data-doop-frame]').length === 0)
-    await page.screenshot({ path: '/tmp/doop-pages-controls.png' })
+    await page.screenshot({ path: screenshotPath('doop-pages-controls.png') })
     await page.click('[data-page-id] button[aria-current="page"]', { button: 'right' })
     await page.waitForSelector('[role="menuitem"]')
     await page.click('[role="menuitem"]:last-child')
@@ -229,7 +229,7 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     expect(await page.$$('iframe[data-doop-frame]')).toHaveLength(1)
     expect(await page.$eval('button[aria-label="Rectangle"]', (b) => b.getAttribute('aria-pressed'))).toBe('false')
     expect(await page.$('[role="option"]')).not.toBeNull()
-    await page.screenshot({ path: '/tmp/doop-page-move.png' })
+    await page.screenshot({ path: screenshotPath('doop-page-move.png') })
     await page.click('[role="option"]')
     await page.waitForFunction(
       (name) => document.querySelector('[aria-current="page"]')?.textContent === name,

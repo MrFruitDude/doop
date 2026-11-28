@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
+import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Db } from '../server/db/index.ts'
 import * as schema from '../server/db/schema.ts'
@@ -74,7 +75,7 @@ describe('sealed columns', () => {
 
   beforeAll(async () => {
     await migrate(drizzle(client, { schema }), {
-      migrationsFolder: new URL('../server/db/migrations', import.meta.url).pathname,
+      migrationsFolder: fileURLToPath(new URL('../server/db/migrations', import.meta.url)),
     })
   }, 60_000)
   afterAll(() => client.close())

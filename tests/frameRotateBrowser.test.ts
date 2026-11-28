@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, pagePerTest, screenshotPath } from './browser'
 import type { Frame } from '../shared/types'
 import type { ElementInfo, GeometryEdit } from '../src/lib/frameBridge'
 import { ROTATE_ZONE_PX } from '../src/lib/frameRotate'
@@ -170,7 +170,7 @@ describe.skipIf(!findBrowserPath())('frame rotate zones', () => {
     expect(nw.right).toBeLessThan(surface.left)
     expect(nw.bottom).toBeLessThan(surface.top)
     for (const corner of ['nw', 'ne', 'se', 'sw']) expect(await cursorOf(corner)).toBe('rotate')
-    await page.screenshot({ path: '/tmp/doop-frame-rotate-zones.png' })
+    await page.screenshot({ path: screenshotPath('doop-frame-rotate-zones.png') })
   })
 
   it('keeps the zones at screen size when zoomed in', async () => {
@@ -208,7 +208,7 @@ describe.skipIf(!findBrowserPath())('frame rotate zones', () => {
     await expect.poll(() => saves).toBe(before + 1)
     expect(saved.rotation).toBe(45)
     expect(await transform()).toBe('rotate(45deg)')
-    await page.screenshot({ path: '/tmp/doop-frame-rotate-turned.png' })
+    await page.screenshot({ path: screenshotPath('doop-frame-rotate-turned.png') })
   })
 
   it('turns the rotate cursors with the frame', async () => {

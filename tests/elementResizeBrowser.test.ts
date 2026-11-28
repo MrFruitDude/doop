@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, pagePerTest, screenshotPath } from './browser'
 import type { Frame } from '../shared/types'
 import type { ElementInfo, GeometryEdit } from '../src/lib/frameBridge'
 
@@ -261,7 +261,7 @@ describe.skipIf(!findBrowserPath())('element resize handles', () => {
     expect(await computed('#box', 'height')).toBe('130px')
     await expect.poll(() => saved.html).toContain('width: 250px; height: 130px')
     expect(saves - before).toBe(1)
-    await page.screenshot({ path: '/tmp/doop-element-resize-grips.png' })
+    await page.screenshot({ path: screenshotPath('doop-element-resize-grips.png') })
     /* the outline, its grips and the size badge follow the new box */
     const grip = await handle('e')
     expect(Math.round(grip.x - gripBefore.x)).toBe(50)

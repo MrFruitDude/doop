@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, pagePerTest, screenshotPath } from './browser'
 import type { Frame } from '../shared/types'
 
 declare global {
@@ -293,7 +293,7 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
       const menu = document.querySelector('[role="menu"]')
       return menu && getComputedStyle(menu).opacity === '1'
     })
-    await page.screenshot({ path: '/tmp/doop-element-context-menu.png' })
+    await page.screenshot({ path: screenshotPath('doop-element-context-menu.png') })
     await chooseIn('Copy/Paste as', 'Copy HTML')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('id="text"')
   })

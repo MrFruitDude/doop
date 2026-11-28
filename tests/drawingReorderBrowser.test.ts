@@ -14,6 +14,7 @@ import {
   visibleDrawing,
 } from './drawingPage'
 import type { Frame } from '../shared/types'
+import { screenshotPath } from './browser'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
   drawingPage()
@@ -79,7 +80,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       )
       expect(indicator.height).toBeCloseTo(2, 1)
       expect(indicator.x).toBeCloseTo(into.x, 0)
-      if (zoom === 1) await page.screenshot({ path: '/tmp/doop-layout-drop.png' })
+      if (zoom === 1) await page.screenshot({ path: screenshotPath('doop-layout-drop.png') })
       await page.mouse.up()
       await expect.poll(() => patchRequests).toBe(1)
       const iframe = (await (await page.$('iframe[title="Layers"]'))!.contentFrame())!
