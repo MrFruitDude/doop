@@ -458,7 +458,7 @@ export function CanvasPage({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [canvasId, presenting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canvasId, presenting]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* Native copy/cut/paste events let us write the selection's token and read
      clipboard images without asking for clipboard-read permission. */
@@ -824,7 +824,7 @@ export function CanvasPage({
         else if (command === 'layers') s.setLayersOpen(!s.layersOpen)
         else if (command === 'agents') setShowActivity((open) => !open)
       }),
-    [hideUiActive], // eslint-disable-line react-hooks/exhaustive-deps
+    [hideUiActive], // oxlint-disable-line react-hooks/exhaustive-deps
   )
   useEffect(() => {
     syncViewMenu({
@@ -1060,10 +1060,10 @@ export function CanvasPage({
           <ErrorBoundary>
             <div className="pointer-events-none absolute top-3.5 right-[var(--chrome-right)] z-30 flex flex-col items-end gap-2 transition-[right] duration-150 [&>*]:pointer-events-auto max-md:top-[56px] max-md:right-2 max-md:left-2">
               {pendingProposal && mutedProposal !== pendingProposal.id && !(showActivity && panelTab === 'memory') && (
-                <div className="flex items-center rounded-[10px] bg-surface shadow-ring">
+                <div className="flex items-center rounded-pill bg-surface shadow-ring">
                   <Button
                     variant="bare"
-                    className="h-8 pr-1 pl-3 text-[12px] font-medium text-ink hover:bg-transparent hover:text-ink"
+                    className="h-8 pr-1 pl-3 text-label font-medium text-ink hover:bg-transparent hover:text-ink"
                     onClick={() => {
                       useStore.getState().setPanelTab('memory')
                       setShowActivity(true)
@@ -1074,7 +1074,7 @@ export function CanvasPage({
                   <Button
                     variant="bare"
                     size="icon-sm"
-                    className="mr-1 size-6 rounded-[6px] text-ink-faint"
+                    className="mr-1 size-6 rounded-row text-ink-faint"
                     title={t('canvas.hideForNow')}
                     aria-label={t('canvas.hideForNow')}
                     onClick={() => setMutedProposal(pendingProposal.id)}
@@ -1086,7 +1086,7 @@ export function CanvasPage({
               {decisionToast && (
                 <Button
                   variant="bare"
-                  className="max-w-full items-center gap-2.5 whitespace-normal rounded-[12px] bg-surface px-3.5 py-2.5 text-left font-normal shadow-pop transition-shadow hover:bg-surface hover:shadow-ring-hover sm:max-w-[320px] [&_svg]:text-ink-soft"
+                  className="max-w-full items-center gap-2.5 whitespace-normal rounded-card bg-surface px-3.5 py-2.5 text-left font-normal shadow-pop transition-shadow hover:bg-surface hover:shadow-ring-hover sm:max-w-[320px] [&_svg]:text-ink-soft"
                   title={t('canvas.openMemory')}
                   onClick={() => {
                     useStore.getState().setPanelTab('memory')
@@ -1096,8 +1096,8 @@ export function CanvasPage({
                 >
                   <BrainIcon className="size-4" />
                   <span>
-                    <b className="block text-[12.5px] font-medium text-ink">{t('canvas.savedToMemory')}</b>
-                    <span className="mt-[1px] block text-[12px] leading-[1.4] text-ink-soft">{decisionToast}</span>
+                    <b className="block text-body font-medium text-ink">{t('canvas.savedToMemory')}</b>
+                    <span className="mt-[1px] block text-label text-ink-soft">{decisionToast}</span>
                   </span>
                 </Button>
               )}

@@ -8,24 +8,9 @@ import tseslint from 'typescript-eslint'
    passes the rule, so a migrated file comes off, and the cap comes down, in the same change. */
 export const LEGACY_CHROME = [
   /* the canvas editor and its panels */
-  'src/pages/CanvasPage.tsx',
   'src/components/CanvasComments.tsx',
-  'src/components/CanvasDrawing.tsx',
   'src/components/CommentPopovers.tsx',
   'src/components/CommentsPanel.tsx',
-  'src/components/Cursors.tsx',
-  'src/components/DesktopTabs.tsx',
-  'src/components/FlowOverlay.tsx',
-  'src/components/FollowFrame.tsx',
-  'src/components/FrameView.tsx',
-  'src/components/GhostFrames.tsx',
-  'src/components/LivePresence.tsx',
-  'src/components/PathEditor.tsx',
-  'src/components/PeerAvatars.tsx',
-  'src/components/Stage.tsx',
-  'src/components/TopBar.tsx',
-  'src/components/WorkingNow.tsx',
-  'src/components/ZoomControls.tsx',
   /* the automation editor */
   'src/pages/AutomationEditor.tsx',
 ]

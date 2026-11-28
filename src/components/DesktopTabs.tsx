@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { navigate } from '../App'
 import { Logo } from './Logo'
 import { XIcon } from './ui/icons'
+import { Pressable } from './ui/pressable'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -206,16 +207,18 @@ export function DesktopTabs({ path }: { path: string }) {
       className="fixed inset-x-0 top-0 z-[800] flex h-10 items-end gap-[3px] border-b border-line bg-paper-deep px-2"
     >
       {hasInsetTrafficLights() && <div data-tauri-drag-region className="w-[70px] flex-none" />}
-      <button
+      <Pressable
+        layout="inline"
+        focus="ring"
         className={cn(
-          'mb-[4px] grid size-[30px] flex-none place-items-center rounded-lg border-0 bg-transparent text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink',
+          'mb-[4px] grid size-[30px] flex-none cursor-default place-items-center rounded-control text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink',
           !activeId && 'bg-ink/[0.08] text-ink',
         )}
         onClick={() => navigate('/')}
         title={withShortcut(t('canvas.allCanvases'), 0)}
       >
         <Logo className="size-[18px]" />
-      </button>
+      </Pressable>
       <div
         ref={listRef}
         role="tablist"
@@ -233,7 +236,7 @@ export function DesktopTabs({ path }: { path: string }) {
                   tabIndex={0}
                   title={withShortcut(tab.name, index + 1)}
                   className={cn(
-                    'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-[9px] border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-[12.5px] text-ink-soft',
+                    'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft',
                     on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]',
                   )}
                   onPointerDown={(e) => onTabPointerDown(e, tab, index)}
@@ -242,9 +245,11 @@ export function DesktopTabs({ path }: { path: string }) {
                   onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
                 >
                   <span className="min-w-0 flex-1 truncate">{tab.name}</span>
-                  <button
+                  <Pressable
+                    layout="inline"
+                    focus="ring"
                     className={cn(
-                      'grid size-[18px] flex-none place-items-center rounded-[5px] border-0 bg-transparent p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100',
+                      'grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100',
                       on && 'opacity-100',
                     )}
                     onClick={(e) => {
@@ -254,7 +259,7 @@ export function DesktopTabs({ path }: { path: string }) {
                     title={t('canvas.closeTab')}
                   >
                     <XIcon className="size-3" />
-                  </button>
+                  </Pressable>
                 </div>
               </ContextMenuTrigger>
               <TabContextMenu tab={tab} path={path} />
@@ -262,13 +267,15 @@ export function DesktopTabs({ path }: { path: string }) {
           )
         })}
       </div>
-      <button
-        className="mb-[4px] grid size-[30px] flex-none place-items-center rounded-lg border-0 bg-transparent text-[16px] leading-none text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink"
+      <Pressable
+        layout="inline"
+        focus="ring"
+        className="mb-[4px] grid size-[30px] flex-none cursor-default place-items-center rounded-control text-lead/none text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink"
         onClick={openNewCanvas}
         title={`${t('canvas.newCanvas')} (${chordHint(NEW_CANVAS_SHORTCUT)})`}
       >
         +
-      </button>
+      </Pressable>
       <WindowControls className="-mr-2 ml-auto" />
     </div>
   )

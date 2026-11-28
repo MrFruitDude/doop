@@ -201,7 +201,7 @@ function badgeBottom(frame: Frame): number {
    in front never covers the selection being worked on */
 const SELECTION_CHROME_Z = 1_000_000
 const EDITOR_CHIP =
-  'inline-flex items-center gap-1 rounded-full px-[7px] py-0.5 text-[10px] font-bold text-white animate-[chip-in_0.25s_ease] @max-[180px]/title:px-[4px] @max-[180px]/title:py-[3px]'
+  'inline-flex items-center gap-1 rounded-full px-[7px] py-0.5 text-micro font-semibold text-white animate-[chip-in_0.25s_ease] @max-[180px]/title:px-[4px] @max-[180px]/title:py-[3px]'
 /* a frame narrower on screen than a chip's words keeps only its icon, so
    neighbouring frames' chips never run into each other */
 const EDITOR_CHIP_TEXT = '@max-[180px]/title:hidden'
@@ -220,7 +220,7 @@ export function HiddenFrameView({ frame, stack }: { frame: Frame; stack?: number
     >
       <div
         className={cn(
-          'absolute -top-[26px] left-0 flex origin-bottom-left items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-ink-faint',
+          'absolute -top-[26px] left-0 flex origin-bottom-left items-center gap-1.5 whitespace-nowrap text-label/4.5 font-semibold text-ink-faint',
           COUNTER_SCALE,
         )}
       >
@@ -1428,7 +1428,7 @@ export const FrameView = memo(function FrameView({
       return
     }
     sendHover(at.x, at.y, true)
-  }, [runtimeDocument]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [runtimeDocument]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* a Layers row under the pointer outlines its element here, the same as a
      hover over the frame: ask the runtime where the element is, and draw the
@@ -1519,7 +1519,7 @@ export const FrameView = memo(function FrameView({
         '*',
       )
     }
-  }, [runtimeReady, runtimeDocument, html, frame.width, frame.height, commentKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [runtimeReady, runtimeDocument, html, frame.width, frame.height, commentKey]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* the selection outline follows its element across html updates (streams,
      agent edits) the same way pins do */
@@ -1547,7 +1547,7 @@ export const FrameView = memo(function FrameView({
   /* deselecting the frame drops its element selection too, so a stale
      outline never reappears when the frame is picked again */
   useLayoutEffect(() => {
-    // eslint-disable-next-line react/set-state-in-effect -- queued on purpose, see above
+    // oxlint-disable-next-line react/set-state-in-effect -- queued on purpose, see above
     if (!selected) setProbeState(null)
   }, [selected])
   const [wasSelected, setWasSelected] = useState(selected)
@@ -1624,7 +1624,7 @@ export const FrameView = memo(function FrameView({
   /* Returning to a frame-only link (or closing the element panel) also
      removes the previous element's outline. */
   useLayoutEffect(() => {
-    // eslint-disable-next-line react/set-state-in-effect -- queued on purpose, see above
+    // oxlint-disable-next-line react/set-state-in-effect -- queued on purpose, see above
     if (!wantedSel) setProbeState((p) => (p?.selector === FRAME_COMMENT_SELECTOR ? p : null))
   }, [wantedSel])
   /* the rest of a multi-element pick: each is outlined like the primary,
@@ -1838,7 +1838,7 @@ export const FrameView = memo(function FrameView({
       const s = useStore.getState()
       if (s.ctxMenu?.frameId === frame.id) s.closeCtxMenu()
     }
-  }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* ---- inline text editing ---- */
   /* a script in the document it shows, a component's framework script included */
@@ -1945,9 +1945,9 @@ export const FrameView = memo(function FrameView({
      frame, which an open edit blocks. The iframe is told to leave edit mode
      too, so this is a sync with it rather than a state reset. */
   useEffect(() => {
-    // eslint-disable-next-line react/set-state-in-effect -- exitEdit syncs the iframe's edit mode
+    // oxlint-disable-next-line react/set-state-in-effect -- exitEdit syncs the iframe's edit mode
     if (editing && tool !== 'select') exitEdit()
-  }, [tool]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tool]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* serialized edits stream out of the iframe; save through the human path */
   useEffect(() => {
@@ -2016,15 +2016,15 @@ export const FrameView = memo(function FrameView({
      store and the iframe has to be told, so this is a sync with an external
      system rather than derived state. */
   useEffect(() => {
-    // eslint-disable-next-line react/set-state-in-effect -- exitEdit syncs the iframe's edit mode
+    // oxlint-disable-next-line react/set-state-in-effect -- exitEdit syncs the iframe's edit mode
     if (!selected && editing) exitEdit()
-  }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected]) // oxlint-disable-line react-hooks/exhaustive-deps
   /* so does a lock arriving from a collaborator (or an agent) mid-session:
      what was typed so far is flushed by the exit, nothing more lands */
   useEffect(() => {
-    // eslint-disable-next-line react/set-state-in-effect -- exitEdit syncs the iframe's edit mode
+    // oxlint-disable-next-line react/set-state-in-effect -- exitEdit syncs the iframe's edit mode
     if ((frame.locked || readOnly) && editing) exitEdit()
-  }, [frame.locked, readOnly]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [frame.locked, readOnly]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* only while the chord is held: without it a click selects, so the link
      must look like any other layer */
@@ -2202,7 +2202,7 @@ export const FrameView = memo(function FrameView({
                Below 180px on screen (a container query on that width) the
                editor chips drop their words and move to the front, so on a
                zoomed-out canvas it is the name and badges that get cut off */
-              className="@container/title pointer-events-auto absolute bottom-full left-0 flex origin-bottom-left cursor-default select-none items-center gap-2 overflow-hidden whitespace-nowrap text-[12px] font-semibold text-ink-soft"
+              className="@container/title pointer-events-auto absolute bottom-full left-0 flex origin-bottom-left cursor-default select-none items-center gap-2 overflow-hidden whitespace-nowrap text-label/4.5 font-semibold text-ink-soft"
               style={{
                 width: 'calc(100% * var(--zoom, 1))',
                 transform: `scale(calc(1 / var(--zoom, 1))) translateY(-${LABEL_GAP}px)`,
@@ -2465,7 +2465,7 @@ export const FrameView = memo(function FrameView({
             {/* a standalone element is see-through: the paper's grid shows */}
             {!isCanvasElement(frame.html) && <PixelGrid layoutZoom={layoutZoom} />}
             {!frame.html && (
-              <div className="absolute inset-0 grid place-items-center bg-[repeating-linear-gradient(45deg,transparent_0_10px,rgba(28,26,21,0.025)_10px_20px)] text-[13px] text-ink-faint">
+              <div className="absolute inset-0 grid place-items-center bg-[repeating-linear-gradient(45deg,transparent_0_10px,rgba(28,26,21,0.025)_10px_20px)] text-body text-ink-faint">
                 empty frame — add HTML
               </div>
             )}
@@ -2515,7 +2515,7 @@ export const FrameView = memo(function FrameView({
               {linkHovered && hover?.linkRect && (
                 <div
                   data-link-outline=""
-                  className="pointer-events-none absolute z-[4] rounded-[calc(2px/var(--zoom,1))] bg-[color-mix(in_srgb,var(--brand)_8%,transparent)] shadow-[0_0_0_calc(1.5px/var(--zoom,1))_var(--brand)]"
+                  className="pointer-events-none absolute z-[4] rounded-mark bg-[color-mix(in_srgb,var(--brand)_8%,transparent)] shadow-[0_0_0_calc(1.5px/var(--zoom,1))_var(--brand)]"
                   style={{
                     left: hover.linkRect.x,
                     top: hover.linkRect.y,
@@ -2562,11 +2562,13 @@ export const FrameView = memo(function FrameView({
                     >
                       <span
                         className={cn(
-                          'absolute top-0 left-0 whitespace-nowrap bg-[#3c82f6] px-1.5 py-[3px] text-[10px] font-bold leading-none text-white [font-family:ui-monospace,monospace]',
+                          'absolute top-0 left-0 whitespace-nowrap px-1.5 py-[3px] text-micro/none font-semibold text-white [font-family:ui-monospace,monospace]',
                           hover.rect.y < 18
-                            ? 'origin-top-left rounded-[0_0_4px_0] [transform:translateY(0)_scale(min(calc(1/var(--zoom,1)),2.4))]'
-                            : 'origin-bottom-left rounded-[4px_4px_4px_0] [transform:translateY(-100%)_scale(min(calc(1/var(--zoom,1)),2.4))]',
+                            ? 'origin-top-left rounded-br-tag [transform:translateY(0)_scale(min(calc(1/var(--zoom,1)),2.4))]'
+                            : 'origin-bottom-left rounded-tag rounded-bl-none [transform:translateY(-100%)_scale(min(calc(1/var(--zoom,1)),2.4))]',
                         )}
+                        /* the element selection's blue, which no token carries */
+                        style={{ backgroundColor: '#3c82f6' }}
                       >
                         {hover.tag}
                       </span>

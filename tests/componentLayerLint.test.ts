@@ -65,7 +65,7 @@ describe('component-layer lint rule', () => {
 })
 
 /* The most files LEGACY_CHROME may hold. Taking a file off the list lowers it to the new length; it never goes up. */
-const LEGACY_CHROME_CAP = 19
+const LEGACY_CHROME_CAP = 4
 
 describe('LEGACY_CHROME', () => {
   const root = fileURLToPath(new URL('..', import.meta.url))

@@ -45,6 +45,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { Toolbar, ToolbarButton, ToolbarDivider, ToolbarHighlight } from './ui/toolbar'
 import { ZoomControls } from './ZoomControls'
 import { Tooltip } from './ui/tooltip'
+import { Pressable } from './ui/pressable'
 import {
   BoxIcon,
   CircleIcon,
@@ -534,7 +535,7 @@ export function Stage({
       if (now - start < DURATION) raf = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(raf)
-  }, [flyTo]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [flyTo]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* center one frame in the viewport and select it (shared frame links) */
   const focusFrame = useCallback(
@@ -1344,7 +1345,7 @@ export function Stage({
           {isDrawingTool(tool) && (
             <div
               data-drawing-hint
-              className="absolute bottom-full left-1/2 mb-2 flex w-max max-w-[min(340px,90vw)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-[10px] bg-surface px-3 py-2 text-center text-[12px] text-ink-soft shadow-pop md:top-0 md:bottom-auto md:left-full md:mb-0 md:ml-2.5 md:translate-x-0 md:justify-start md:text-left"
+              className="absolute bottom-full left-1/2 mb-2 flex w-max max-w-[min(340px,90vw)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-pill bg-surface px-3 py-2 text-center text-label text-ink-soft shadow-pop md:top-0 md:bottom-auto md:left-full md:mb-0 md:ml-2.5 md:translate-x-0 md:justify-start md:text-left"
             >
               <span>
                 {tool === 'path'
@@ -1357,17 +1358,18 @@ export function Stage({
               </span>
               {drawing.pathActive && (
                 <>
-                  <button
-                    type="button"
+                  <Pressable
+                    layout="inline"
+                    focus="ring"
                     className="font-semibold text-brand disabled:opacity-40"
                     disabled={!drawing.canFinishPath}
                     onClick={drawing.finish}
                   >
                     {t('stage.finishPath')}
-                  </button>
-                  <button type="button" onClick={drawing.cancel}>
+                  </Pressable>
+                  <Pressable layout="inline" focus="ring" onClick={drawing.cancel}>
                     {t('common.cancel')}
-                  </button>
+                  </Pressable>
                 </>
               )}
             </div>
