@@ -81,8 +81,7 @@ it('creates, reorders and copies pages while preserving frame membership and acc
 
   // Reopen the same database to verify actual durable writes, not just memory.
   await server.settleWrites()
-  server.stop({ keepData: true })
-  await server.stopped
+  await server.stop({ keepData: true })
   server = await startServer({}, server.dataDir)
   const persisted = await (await owner.get(`/api/canvases/${canvas.id}`)).json()
   expect(persisted.pages).toEqual([second])
@@ -209,8 +208,7 @@ it('duplicates a page with its frames right after the source, numbering the name
   ])
 
   // Reopen the database: the page and its frames were written as one unit.
-  server.stop({ keepData: true })
-  await server.stopped
+  await server.stop({ keepData: true })
   server = await startServer({}, server.dataDir)
   const persisted = await (await owner.get(`/api/canvases/${canvas.id}`)).json()
   expect(persisted.pages).toEqual(nested.pages)

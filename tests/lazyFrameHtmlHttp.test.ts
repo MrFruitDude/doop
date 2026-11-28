@@ -27,8 +27,7 @@ beforeAll(async () => {
   const kit: Canvas = await (await owner.post('/api/canvases', { name: 'Kit' })).json()
   const made = await owner.post(`/api/canvases/${kit.id}/components`, { name: 'Chip', html: '<span>New</span>' })
   expect(made.status).toBe(200)
-  first.stop({ keepData: true })
-  await first.stopped
+  await first.stop({ keepData: true })
   server = await startServer(env, first.dataDir)
   owner = new Client(server)
   const signIn = await owner.post('/api/auth/sign-in/email', { email: 'lazy@test.dev', password: 'password12345' })

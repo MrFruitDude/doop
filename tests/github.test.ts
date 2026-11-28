@@ -256,8 +256,8 @@ describe('github connect by link', () => {
     canvasId = (await (await owner.post('/api/canvases', { name: 'Linked' })).json()).id
   }, 70_000)
 
-  afterAll(() => {
-    linked?.stop()
+  afterAll(async () => {
+    await linked?.stop()
     fake?.close()
   })
 

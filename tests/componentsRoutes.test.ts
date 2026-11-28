@@ -103,8 +103,7 @@ describe('component routes', () => {
   })
 
   it('survives a restart, instances still following their main', async () => {
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     const dir = server.dataDir
     server = await startServer({}, dir)
     const again = new Client(server)

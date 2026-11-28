@@ -84,8 +84,7 @@ async function reboot() {
   /* the debounced frame writes of what did land */
   await server.settleWrites()
   const dataDir = server.dataDir
-  server.stop({ keepData: true })
-  await server.stopped
+  await server.stop({ keepData: true })
   server = await startServer({ DOOP_WORK_BUDGET_PARSE_MB: '1' }, dataDir)
 }
 
@@ -217,8 +216,7 @@ describe('a canvas write that rejects', () => {
   async function restartWithBudget(mb: string) {
     await server.settleWrites()
     const dataDir = server.dataDir
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     server = await startServer({ DOOP_WORK_BUDGET_PARSE_MB: mb }, dataDir)
   }
 

@@ -157,7 +157,7 @@ describe('the default workspace', () => {
   })
 
   it('survives a restart and reads as none once the workspace is gone', async () => {
-    server.stop({ keepData: true })
+    await server.stop({ keepData: true })
     server = await startServer({ ADMIN_EMAILS: 'boss@test.dev' }, server.dataDir)
     let view = await (await boss.get('/api/admin/instance-settings')).json()
     expect(view.settings.defaultWorkspaceId).toBe(workspaceId)

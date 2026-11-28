@@ -317,8 +317,8 @@ describe('app REST when configured', () => {
     })
   }, 70_000)
 
-  afterAll(() => {
-    configured?.stop()
+  afterAll(async () => {
+    await configured?.stop()
     fakeGithub?.close()
   })
 

@@ -136,7 +136,7 @@ describe.skipIf(!findBrowserPath())('components in the editor', { timeout: 60_00
     await page?.close()
     await browser?.close()
     await web?.close()
-    server?.stop()
+    await server?.stop()
   })
 
   it('makes a component from the layers menu', async () => {

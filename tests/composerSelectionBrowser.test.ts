@@ -34,7 +34,7 @@ describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
     symlinkSync(inject('browserRig')!.builtDir, path.join(server.dataDir, 'dist'), 'junction')
   }, 60_000)
   afterAll(async () => {
-    server?.stop()
+    await server?.stop()
     await new Promise<void>((resolve) => model.close(() => resolve()))
   })
 
@@ -78,8 +78,7 @@ describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
     expect(instructions.split('Frames currently on the canvas:')[1]).toContain(ids[3]!)
     expect(instructions).not.toContain('Deliver TWO new frames')
 
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     const db = new PGlite(path.join(server.dataDir, 'data', 'pg'))
     try {
       const { rows } = await db.query<{ scope: string }>('SELECT scope FROM tasks WHERE id = $1', [card.id])

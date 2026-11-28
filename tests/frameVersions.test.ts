@@ -165,8 +165,7 @@ describe('frame version history', () => {
     const [version] = await versionsOf(client, frame.id, 1)
 
     const dataDir = server.dataDir
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     server = await startServer({}, dataDir)
     const back = new Client(server)
     expect(

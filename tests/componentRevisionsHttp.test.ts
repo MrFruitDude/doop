@@ -151,8 +151,7 @@ describe('component revisions over HTTP and the room', () => {
     await until(async () => (await frameHtml(owner, pageFrameId)).includes('data-doop-rev="3"'))
     const before = await revisionsOf(owner, canvasId)
 
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     server = await startServer({}, server.dataDir)
     const again = new Client(server)
     again.cookies = owner.cookies

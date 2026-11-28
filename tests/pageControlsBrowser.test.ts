@@ -52,7 +52,7 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
   }, 60_000)
   afterAll(async () => {
     await web?.close()
-    server?.stop()
+    await server?.stop()
   })
 
   async function shortcut(redo = false) {

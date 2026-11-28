@@ -91,8 +91,7 @@ describe('POST /api/canvases/:id/comments', () => {
 
   it('survives a restart and comes back in the room state', async () => {
     const { dataDir } = server
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     server = await startServer({ RESIDENT_TASK_LIMIT: '0', PORT: String(server.port) }, dataDir)
     const ws = new WebSocket(`ws://localhost:${server.port}/ws`, { headers: { Cookie: owner.header() } })
     const init = await new Promise<{ comments: Record<string, unknown>[] }>((resolve, reject) => {
@@ -402,8 +401,7 @@ it('retains the element placement across a server restart', async () => {
   /* the comment's row is written beside the answer, not before it */
   await server.settleWrites()
   const { dataDir, port } = server
-  server.stop({ keepData: true })
-  await server.stopped
+  await server.stop({ keepData: true })
   server = await startServer({ PORT: String(port), RESIDENT_TASK_LIMIT: '0' }, dataDir)
   const reply = await (await owner.post(`/api/comments/${root.id}/replies`, { text: 'After restart' })).json()
   expect(reply).toMatchObject({ elementId: root.elementId, x: 45, y: 67, elementOrigin: { x: 10, y: 20 } })

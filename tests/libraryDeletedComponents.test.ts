@@ -76,8 +76,7 @@ describe('deleted components and the workspace library', () => {
      only once the server has exited, or the removal races its shutdown flush */
   afterAll(async () => {
     if (!server) return
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     rmSync(server.dataDir, { recursive: true, force: true })
   })
 

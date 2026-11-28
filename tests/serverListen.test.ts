@@ -20,8 +20,7 @@ it('listens on IPv4 and IPv6 interfaces by default', async () => {
     expect(server.startupUrl).toBe(`http://localhost:${server.port}`)
     expect((await fetch(`${server.base}/healthz`)).ok).toBe(true)
   } finally {
-    server.stop()
-    await server.stopped
+    await server.stop()
   }
 }, 30_000)
 
@@ -32,8 +31,7 @@ it('restricts connections to the configured interface', async () => {
     expect(server.startupUrl).toBe(`http://127.0.0.1:${server.port}`)
     await expect(connectToAlternateLoopback(server.port)).rejects.toMatchObject({ code: 'ECONNREFUSED' })
   } finally {
-    server.stop()
-    await server.stopped
+    await server.stop()
   }
 }, 30_000)
 
@@ -44,7 +42,6 @@ it('listens on the configured IPv6 interface and prints a valid URL', async () =
     expect((await fetch(`${server.startupUrl}/healthz`)).ok).toBe(true)
     await expect(connectToAlternateLoopback(server.port)).rejects.toMatchObject({ code: 'ECONNREFUSED' })
   } finally {
-    server.stop()
-    await server.stopped
+    await server.stop()
   }
 }, 30_000)

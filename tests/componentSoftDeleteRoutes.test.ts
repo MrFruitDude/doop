@@ -68,8 +68,7 @@ describe('soft-deleting a component over REST', () => {
      only once the server has exited, or the removal races its shutdown flush */
   afterAll(async () => {
     if (!server) return
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     rmSync(server.dataDir, { recursive: true, force: true })
   })
 
@@ -96,8 +95,7 @@ describe('soft-deleting a component over REST', () => {
 
   it('is still deleted after a restart, and comes back on its main', async () => {
     const before = await pageHtml()
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     server = await startServer({}, server.dataDir)
     const cookies = owner.cookies
     owner = new Client(server)

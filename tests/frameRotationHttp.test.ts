@@ -49,8 +49,7 @@ it('creates a frame already turned, and keeps the turn across a restart', async 
   expect(frame.rotation).toBe(-12.5)
 
   const dataDir = server.dataDir
-  server.stop({ keepData: true })
-  await server.stopped
+  await server.stop({ keepData: true })
   server = await startServer({}, dataDir)
 
   const again = new Client(server)

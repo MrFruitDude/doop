@@ -265,14 +265,27 @@ process.on('unhandledRejection', (reason) => {
 
 /* flush debounced frame writes before the process dies — with a hard-exit
    timeout so a wedged DB can never keep the process (and the port) alive */
-for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(sig, () => {
-    setTimeout(() => process.exit(0), 1500).unref()
-    persist
-      .flush((id) => store.getFrame(id))
-      .catch((err) => console.error('flush on shutdown failed', err))
-      .finally(() => process.exit(0))
+let shuttingDown = false
+function shutDown(): void {
+  if (shuttingDown) return
+  shuttingDown = true
+  setTimeout(() => process.exit(0), 1500).unref()
+  persist
+    .flush((id) => store.getFrame(id))
+    .catch((err) => console.error('flush on shutdown failed', err))
+    .finally(() => process.exit(0))
+}
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, shutDown)
+/* for tests only (tests/harness.ts spawns the server with an IPC channel): a `shutdown` message
+   stops the server the way SIGTERM does. On Windows a signal cannot be caught, so `kill()` ends
+   the process without the flush and a test restarting on the same database lost its writes. A
+   harness that goes away (its channel closes) takes the server with it, rather than leave it
+   holding the port and the data directory. */
+if (env.DOOP_TEST_HOOKS && process.channel) {
+  process.on('message', (message) => {
+    if (message === 'shutdown') shutDown()
   })
+  process.once('disconnect', shutDown)
 }
 
 /* ------------------------------------------------- realtime rooms */

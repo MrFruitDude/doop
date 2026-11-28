@@ -54,7 +54,7 @@ beforeAll(async () => {
   bob = await new Client(server).signUp('custom-bob@example.test', 'Bob')
 }, 60000)
 afterAll(async () => {
-  server?.stop()
+  await server?.stop()
   await new Promise<void>((resolve) => endpoint.close(() => resolve()))
 })
 

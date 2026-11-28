@@ -87,8 +87,7 @@ describe('update everywhere', () => {
     expect(edit.status, await edit.clone().text()).toBe(200)
     expect((await owner.post(`/api/canvases/${libraryId}/library/publish`, {})).status).toBe(200)
 
-    first.stop({ keepData: true })
-    await first.stopped
+    await first.stop({ keepData: true })
     server = await startServer(env, first.dataDir)
     owner = new Client(server)
     const signIn = await owner.post('/api/auth/sign-in/email', {

@@ -149,8 +149,7 @@ describe.each([
    *  again on it: after this no frame HTML is in memory. */
   async function restart(edit: Statement[] = []): Promise<Rows & { edited: Record<string, unknown>[][] }> {
     await server.settleWrites()
-    server.stop({ keepData: true })
-    await server.stopped
+    await server.stop({ keepData: true })
     try {
       const results = sql(server.dataDir, [
         ...edit,
@@ -447,8 +446,7 @@ describe('a database holding both forms', () => {
     const rendered = await framesOf()
     const reboot = async (env: Record<string, string>) => {
       await server.settleWrites()
-      server.stop({ keepData: true })
-      await server.stopped
+      await server.stop({ keepData: true })
       const [rows = []] = sql(server.dataDir, [['select id, html from frames']])
       server = await startServer(env, server.dataDir)
       return new Map(rows.map((row) => [String(row.id), String(row.html)]))

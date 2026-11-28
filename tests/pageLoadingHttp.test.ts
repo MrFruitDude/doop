@@ -39,8 +39,7 @@ beforeAll(async () => {
       html: '<p>other</p>',
     })
   ).json()
-  first.stop({ keepData: true })
-  await first.stopped
+  await first.stop({ keepData: true })
   server = await startServer(env, first.dataDir)
   owner = new Client(server)
   const signIn = await owner.post('/api/auth/sign-in/email', {

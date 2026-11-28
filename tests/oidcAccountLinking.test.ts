@@ -111,11 +111,11 @@ beforeAll(async () => {
   ])
 }, 70_000)
 
-afterAll(() => {
+afterAll(async () => {
   idp?.close()
-  server?.stop()
-  restricted?.stop()
-  verifying?.stop()
+  await server?.stop()
+  await restricted?.stop()
+  await verifying?.stop()
 })
 
 async function driveSsoCallback(client: Client, code: string): Promise<Response> {

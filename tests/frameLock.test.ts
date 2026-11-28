@@ -40,8 +40,7 @@ it('keeps the lock across a server restart', async () => {
   expect((await owner.patch(`/api/frames/${frame.id}`, { locked: true })).status).toBe(200)
 
   const dataDir = server.dataDir
-  server.stop({ keepData: true })
-  await server.stopped
+  await server.stop({ keepData: true })
   server = await startServer({}, dataDir)
 
   const again = new Client(server)

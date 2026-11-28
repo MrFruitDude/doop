@@ -62,7 +62,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const agent of agents) await agent.close()
-  server?.stop()
+  await server?.stop()
 })
 
 const status = (agent: McpClient, text: string, name = 'Claude') =>

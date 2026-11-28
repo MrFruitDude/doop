@@ -59,7 +59,7 @@ describe('the doop CLI', () => {
 
   afterAll(async () => {
     for (const dir of [home, work]) if (dir) rmSync(dir, { recursive: true, force: true })
-    server?.stop()
+    await server?.stop()
   })
 
   it('says what to do when there is no key, and signs in with one', async () => {

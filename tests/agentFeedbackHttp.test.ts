@@ -27,7 +27,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await agent?.close()
-  server?.stop()
+  await server?.stop()
 })
 
 it('records the client named at initialize on a later tool call, and lists it for admins only', async () => {
