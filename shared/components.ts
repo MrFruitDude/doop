@@ -257,6 +257,8 @@ export type ComponentIssueCode =
   | 'css_not_read'
   | 'empty_template'
   | 'unclosed_use'
+  | 'binding_carried'
+  | 'prop_unbound'
 
 /** Something an agent should hear about instead of finding out from a screenshot. */
 export interface ComponentIssue {

@@ -42,6 +42,8 @@ import {
 import { sortUnmatched, unmatchedSelectors, unreadCss } from './componentCss.ts'
 import {
   alignParts,
+  boundProps,
+  carryBindings,
   attrOf,
   compactDocument,
   detachedMarkup,
@@ -831,6 +833,12 @@ export const updateComponent = atomic(function updateComponent(
   }
 
   const nextProps = input.props !== undefined ? validProps(input.props) : undefined
+  const previousRoot = parseTemplateRoot(def.template)
+  /* a whole rewrite only: a find + replace edits the stored template, bindings and all, as asked */
+  const carried =
+    nextRoot && input.find === undefined
+      ? carryBindings(nextRoot, previousRoot, (prop) => !nextProps || nextProps.some((p) => p.name === prop))
+      : []
   const propsChanged = nextProps !== undefined && JSON.stringify(nextProps) !== JSON.stringify(def.props)
   /* this function is one unit (server/journal.ts): a refusal anywhere in it, the work budget
      included, undoes the name, props and revision saved below along with the main's write */
@@ -863,6 +871,15 @@ export const updateComponent = atomic(function updateComponent(
   /* the update has landed: a note that cannot be worked out within budget is left out,
      never turned into a refusal of what is already done */
   if (input.css) optional(() => reportUnmatchedCss(requireComponent(canvasId, def.id), input.css!))
+  optional(() =>
+    reportBindings(requireComponent(canvasId, def.id), {
+      carried,
+      wanted: nextProps
+        ? nextProps.filter((prop) => BOUND_TYPES.has(prop.type)).map((prop) => prop.name)
+        : boundProps(previousRoot),
+      instances: usage.instances,
+    }),
+  )
   actions.logComponent(canvasId, actor, `updated component “${meta.name}”`)
   return {
     component: requireComponent(canvasId, def.id),
@@ -870,6 +887,42 @@ export const updateComponent = atomic(function updateComponent(
     propagation: propagationOf(canvasId, def, impact),
   }
 })
+
+/* the prop types a data-doop-prop fills; an enum lives on the root, a boolean in data-doop-if */
+const BOUND_TYPES = new Set<string>(['text', 'image', 'link'])
+
+const quotedList = (names: readonly string[]) => names.map((name) => `“${name}”`).join(', ')
+
+/**
+ * What a rewrite did to the props its instances fill, said in the result of the call: the bindings
+ * carried over from the old main (`carryBindings`), and the props that are bound to nothing now,
+ * from those `props` lists or, with no `props`, those the old main bound. An unbound prop is dropped
+ * from the definition, so every instance shows the main's own content there; its value stays on the
+ * instances and is shown again once the prop is bound again.
+ */
+function reportBindings(
+  def: ComponentDef,
+  { carried, wanted, instances }: { carried: string[]; wanted: string[]; instances: number },
+) {
+  if (!def.mainFrameId) return
+  if (carried.length) {
+    actions.addComponentIssue(def.mainFrameId, {
+      code: 'binding_carried',
+      message: `the new markup for “${def.name}” left out the data-doop-prop of ${quotedList(carried)}: it was carried over from the old main to the element in the same place, so instances keep their values. get_component shows where it went; write data-doop-prop in the markup to say where a prop goes, or data-doop-prop="" on an element to bind nothing there.`,
+    })
+  }
+  const kept = new Set(def.props.map((prop) => prop.name))
+  const lost = [...new Set(wanted)].filter((name) => !kept.has(name))
+  if (!lost.length) return
+  const one = lost.length === 1
+  const used = instances
+    ? `, so its ${instances === 1 ? '1 instance shows' : `${instances} instances show`} the main's own content in its place`
+    : ''
+  actions.addComponentIssue(def.mainFrameId, {
+    code: 'prop_unbound',
+    message: `“${def.name}” has no ${one ? 'prop' : 'props'} ${quotedList(lost)} after this update: no element of its markup binds ${one ? 'it' : 'them'} with data-doop-prop (data-doop-if only shows or hides an element)${used}. Values instances set are kept and come back once bound again: put data-doop-prop="${lost[0]}" on the element that shows it and update_component again, or leave ${one ? 'it' : 'them'} out of props to drop ${one ? 'it' : 'them'} for good.`,
+  })
+}
 
 /** Put new markup in the main's place, or give the component a new main if it lost it. */
 const leadingTagOf = (markup: string) => /<([a-z][\w-]*)/i.exec(markup)?.[1]?.toLowerCase() ?? 'element'

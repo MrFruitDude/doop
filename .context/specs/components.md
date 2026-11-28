@@ -126,7 +126,9 @@ back to storing them.
   image sources and link targets. A name comes from `data-name`, else the last class that is not a
   utility class, else what the element or its nearest ancestor is (`h1`-`h6` title, `button` / `a`
   label, `img` image, `li` item, otherwise text); a link's target is `link` or `<name>-link`.
-  `create_component` lists them as `inferred_props`.
+  `create_component` lists them as `inferred_props`. A rewrite through `update_component` keeps them
+  (and any other binding) where an element lines up with the old main and binds nothing of its own
+  (`carryBindings`), and names a prop left bound to nothing (`prop_unbound`).
 - **CSS**: what is passed as `css` to `create_component` / `update_component` sits in the main's frame
   as `<style data-doop-component-source="<id>">`, the component's own CSS, kept apart from the page's.
   Its rules naming something in the main are kept as matched. One naming nothing in the main as it

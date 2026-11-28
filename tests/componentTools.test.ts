@@ -933,3 +933,114 @@ describe('setting up a component system in one call', () => {
     expect(activeComponents(store.getCanvas(canvas.id)!.components)).toEqual([])
   })
 })
+
+describe('rewriting a main', () => {
+  const PROPS = [
+    { name: 'label', type: 'text' },
+    { name: 'tone', type: 'enum', options: ['solid', 'ghost'] },
+  ]
+  const CARET = '<svg class="caret" data-doop-if="caret" viewBox="0 0 8 8"><path d="M0 2l4 4 4-4"></path></svg>'
+
+  async function kitButton(canvasId: string) {
+    const made = await call('create_components', {
+      canvas_id: canvasId,
+      components: [
+        { name: 'Button', html: '<button class="btn"><span class="label">Back up now</span></button>', props: PROPS },
+      ],
+    })
+    expect(made.data.results[0].component.signature).toContain('label')
+    return made
+  }
+
+  /* an agent session: the label create_components inferred and bound was gone after an update that
+     resent the markup with a caret added and listed label in props, and nothing said so */
+  it('keeps a bound prop when the new markup leaves the binding out', async () => {
+    const canvas = newCanvas()
+    await kitButton(canvas.id)
+    const frameId = await framed(canvas.id, '<doop-use component="Button" label="Restore"></doop-use>')
+    expect(renderedHtml(frameId)).toContain('>Restore<')
+
+    const updated = await call('update_component', {
+      canvas_id: canvas.id,
+      component: 'Button',
+      html: `<button class="btn"><span class="label">Back up now</span>${CARET}</button>`,
+      props: [...PROPS, { name: 'caret', type: 'boolean' }],
+    })
+    expect(updated.isError).toBe(false)
+    expect(updated.data.component.signature).toContain('label')
+    expect(updated.data.component.signature).toContain('caret')
+    expect(findComponent(canvas.id, 'Button')!.template).toMatch(/<span class="label"[^>]*data-doop-prop="label"/)
+    expect(renderedHtml(frameId)).toContain('>Restore<')
+    expect(updated.text).toContain('left out the data-doop-prop of “label”: it was carried over from the old main')
+    expect(updated.text).not.toContain('has no prop')
+  })
+
+  it('names a prop the new markup binds nowhere, and its instances get their values back once it is bound', async () => {
+    const canvas = newCanvas()
+    await kitButton(canvas.id)
+    const frameId = await framed(canvas.id, '<doop-use component="Button" label="Restore"></doop-use>')
+    /* the label moved into a new wrapper: nothing lines up with the old span */
+    const moved = await call('update_component', {
+      canvas_id: canvas.id,
+      component: 'Button',
+      html: `<button class="btn"><div class="row"><span class="label">Back up now</span>${CARET}</div></button>`,
+      props: [...PROPS, { name: 'caret', type: 'boolean' }],
+    })
+    expect(moved.isError).toBe(false)
+    expect(moved.data.component.signature).not.toContain('label')
+    expect(moved.text).toContain('“Button” has no prop “label” after this update')
+    expect(moved.text).toContain('its 1 instance shows the main')
+    expect(moved.text).toContain('data-doop-prop="label"')
+    /* not shown, but kept on the instance */
+    expect(renderedHtml(frameId)).not.toContain('>Restore<')
+    expect(renderedHtml(frameId)).toContain('{&quot;label&quot;:&quot;Restore&quot;}')
+
+    const bound = await call('update_component', {
+      canvas_id: canvas.id,
+      component: 'Button',
+      html: `<button class="btn"><div class="row"><span class="label" data-doop-prop="label">Back up now</span>${CARET}</div></button>`,
+    })
+    expect(bound.data.component.signature).toContain('label')
+    expect(bound.text).not.toContain('has no prop')
+    expect(renderedHtml(frameId)).toContain('>Restore<')
+  })
+
+  it('drops a binding when asked: props leaving it out, or data-doop-prop="" on the element', async () => {
+    const canvas = newCanvas()
+    await kitButton(canvas.id)
+    const empty = await call('update_component', {
+      canvas_id: canvas.id,
+      component: 'Button',
+      html: '<button class="btn"><span class="label" data-doop-prop="">Back up now</span></button>',
+    })
+    expect(empty.data.component.signature).not.toContain('label')
+    expect(empty.text).not.toContain('carried over')
+
+    const other = newCanvas('Other')
+    await kitButton(other.id)
+    const dropped = await call('update_component', {
+      canvas_id: other.id,
+      component: 'Button',
+      html: `<button class="btn"><span class="label">Back up now</span>${CARET}</button>`,
+      props: [PROPS[1], { name: 'caret', type: 'boolean' }],
+    })
+    expect(dropped.data.component.signature).not.toContain('label')
+    expect(dropped.text).not.toContain('carried over')
+    expect(dropped.text).not.toContain('has no prop')
+  })
+
+  it('leaves a find + replace that removes a binding as written', async () => {
+    const canvas = newCanvas()
+    await kitButton(canvas.id)
+    const replaced = await call('update_component', {
+      canvas_id: canvas.id,
+      component: 'Button',
+      find: ' data-doop-prop="label"',
+      replace: '',
+    })
+    expect(replaced.isError).toBe(false)
+    expect(replaced.data.component.signature).not.toContain('label')
+    expect(replaced.text).not.toContain('carried over')
+    expect(replaced.text).toContain('“Button” has no prop “label” after this update')
+  })
+})

@@ -288,7 +288,9 @@ needs a reusable piece the system lacks, add it, then use it.
 - After changing a component, use get_component_preview to check the appearance you edited. Omit props
   for the default, or pass e.g. {"tone": ["solid", "ghost"]} to compare two tones at the default size.
 - Keep data-doop-part, data-doop-prop, data-doop-if and data-doop-slot when editing a main: part
-  keys are how overrides stay attached.
+  keys are how overrides stay attached, and data-doop-prop is what fills a text, image or link prop
+  (data-doop-if only shows or hides). Props create inferred are written as data-doop-prop: read the
+  template with get_component before a rewrite.
 - update_component returns before the instances have followed: they are rewritten in the
   background, and its result says how many frames are queued. get_frame and get_frame_screenshot
   wait a moment for that.

@@ -1828,6 +1828,65 @@ function alignWith(next: Element, previous: Element | undefined, written: Set<st
   }
 }
 
+/** Every element of a template, nested instances left whole: their insides are their own. */
+function templateElements(root: Element): Element[] {
+  const order: Element[] = []
+  const stack: Element[] = [root]
+  for (let el = stack.pop(); el; el = stack.pop()) {
+    order.push(el)
+    if (el.tagName !== USE_TAG && !attrOf(el, DOOP_ATTR.instance)) stack.push(...elementKids(el).reverse())
+  }
+  return order
+}
+
+/** The props a template's `data-doop-prop` bindings fill, in template order. */
+export function boundProps(root: Element | undefined): string[] {
+  if (!root) return []
+  const names = templateElements(root).flatMap((el) =>
+    el.tagName === USE_TAG ? [] : parseBindings(attrOf(el, DOOP_ATTR.prop) ?? '', el.tagName).map(({ prop }) => prop),
+  )
+  return [...new Set(names)]
+}
+
+/**
+ * Carry the old bindings onto a rewritten template, after `alignParts`: an element that took an old
+ * element's key and says nothing about props gets that element's `data-doop-prop` back. An agent
+ * resending a main with a part added drops a binding create inferred (it never saw it written) and
+ * every instance's value for it with it. A binding is carried only when `keeps` wants its prop, the
+ * new markup binds that prop nowhere, and, for the text, the element still holds no elements, which
+ * the text would replace. `data-doop-prop=""` says to bind nothing there. Returns the props carried.
+ */
+export function carryBindings(next: Element, previous: Element | undefined, keeps: (prop: string) => boolean) {
+  if (!previous) return []
+  const old = new Map<string, Element>()
+  for (const el of templateElements(previous)) {
+    const key = attrOf(el, DOOP_ATTR.part)
+    if (key && el.tagName !== USE_TAG && attrOf(el, DOOP_ATTR.prop)) old.set(key, el)
+  }
+  const bound = new Set(boundProps(next))
+  const carried: string[] = []
+  for (const el of templateElements(next)) {
+    const key = attrOf(el, DOOP_ATTR.part)
+    const was = key ? old.get(key) : undefined
+    if (!was || was.tagName !== el.tagName || el.tagName === USE_TAG || attrOf(el, DOOP_ATTR.prop) !== undefined)
+      continue
+    const kept = parseBindings(attrOf(was, DOOP_ATTR.prop) ?? '', el.tagName).filter(
+      ({ target, prop }) => !bound.has(prop) && keeps(prop) && (target !== null || elementKids(el).length === 0),
+    )
+    if (!kept.length) continue
+    setAttr(
+      el,
+      DOOP_ATTR.prop,
+      kept.map(({ target, prop }) => (target === null ? prop : `${target}:${prop}`)).join(','),
+    )
+    for (const { prop } of kept) {
+      bound.add(prop)
+      carried.push(prop)
+    }
+  }
+  return carried
+}
+
 /* ------------------------------------------------------------------ */
 /* Props and slots from a template                                     */
 /* ------------------------------------------------------------------ */
