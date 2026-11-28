@@ -6,6 +6,7 @@ import { uploadImageFrames } from '../lib/frameClipboard'
 import { arrivedDeliverable } from '../lib/composerFlight'
 import { isResidentLimit, meterText, useAllowance } from './TeamAllowance'
 import { Button } from './ui/button'
+import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
 import { Note } from './ui/note'
 import { Tooltip } from './ui/tooltip'
@@ -393,7 +394,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           )}
         >
           <span
-            className="flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-[6px] pr-1 pl-2 text-[12px] text-ink-soft shadow-ring"
+            className="flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-row pr-1 pl-2 text-label text-ink-soft shadow-ring"
             title={
               chip.scope.additionalTargets
                 ? chip.label
@@ -427,11 +428,11 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {attachments.map((a) => (
-            <div key={a.preview} className="relative h-11 w-11 overflow-hidden rounded-[7px] bg-paper shadow-ring">
+            <div key={a.preview} className="relative h-11 w-11 overflow-hidden rounded-row bg-paper shadow-ring">
               <img src={a.preview} alt={a.file.name} className="block h-full w-full object-cover" />
               <Button
                 variant="bare"
-                className="absolute right-0.5 top-0.5 size-4 justify-center rounded-full bg-black/55 p-0 text-xs leading-none text-white hover:bg-black/70 hover:text-white"
+                className="absolute right-0.5 top-0.5 size-4 justify-center rounded-full bg-black/55 p-0 text-label leading-none text-white hover:bg-black/70 hover:text-white"
                 aria-label={t('panels.promptRemoveAttachment', { name: a.file.name })}
                 disabled={busy}
                 onClick={() => removeAttachment(a.preview)}
@@ -443,18 +444,20 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
         </div>
       )}
       <form
-        className="relative rounded-[10px]"
+        className="relative rounded-pill"
         onSubmit={(e) => {
           e.preventDefault()
           void submit(text)
         }}
       >
-        <input
+        <Input
           ref={fileRef}
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
           multiple
           hidden
+          className="hidden"
+          aria-label={t('panels.promptAttach')}
           onChange={(e) => {
             addFiles(e.target.files ?? [])
             e.target.value = '' // same file can be re-picked after removal
@@ -466,7 +469,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           variant="bare"
           rows={1}
           aria-label={t('panels.promptAria')}
-          className="block overflow-y-auto px-0.5 text-[12.5px] leading-[1.45] placeholder:text-ink-ghost md:text-[12.5px]"
+          className="block overflow-y-auto px-0.5 text-body placeholder:text-ink-ghost md:text-body"
           value={text}
           disabled={busy}
           placeholder={
@@ -490,7 +493,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           <Button
             variant="bare"
             size="icon-sm"
-            className="size-7 rounded-[7px] text-ink-faint hover:bg-paper-deep hover:text-ink"
+            className="size-7 rounded-row text-ink-faint hover:bg-paper-deep hover:text-ink"
             aria-label={t('panels.promptAttach')}
             title={t('panels.promptAttachTitle')}
             disabled={busy}
@@ -501,7 +504,7 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           <Button
             variant="bare"
             size="icon-sm"
-            className="size-7 rounded-[7px] text-ink-faint hover:bg-paper-deep hover:text-ink"
+            className="size-7 rounded-row text-ink-faint hover:bg-paper-deep hover:text-ink"
             aria-label={t('skills.menuLabel')}
             title={t('skills.menuButton')}
             disabled={busy}
@@ -538,13 +541,13 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
         </div>
       </form>
       {(error || sent) && (
-        <div className="text-[11px] leading-[1.4]">
+        <div className="text-caption">
           {error ? (
-            <Note tone="error" size="sm" className="text-[11px]">
+            <Note tone="error" size="sm" className="text-caption">
               {error}
             </Note>
           ) : (
-            <Note size="sm" className="text-[11px] text-ink-soft">
+            <Note size="sm" className="text-caption text-ink-soft">
               <DoopMark size={11} /> {t('panels.promptSent')}
             </Note>
           )}
