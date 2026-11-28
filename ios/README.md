@@ -157,6 +157,13 @@ HTML/CSS engine (Stylo + Taffy + Parley), compiled into the app as a static libr
   the native share sheet for compatible installed apps, exports HTML, or copies
   a link with the frame ID and element selector. Sharing a link does not change
   canvas access. Buttons retain accessible labels and 44-point touch targets.
+- **Disable editing**: a switch under the page list in Pages (the title's menu, or the
+  side panel with a rail) puts the app in read-only mode on this device, for every canvas
+  (`editingDisabled` in `UserDefaults`; a canvas reads it when it opens). The title shows a lock in front of the
+  canvas name; frames cannot be dragged, and Undo, Add frame, Frame properties, Paste,
+  Duplicate and Delete leave the chrome (`CanvasModel.canEdit` is false, so every edit
+  path refuses too). Panning, zooming, selecting, copying, exporting, commenting and
+  asking agents still work. Tapping the title opens Pages.
 - **Scoped prompts**: as on the web, the selection is the prompt bar's scope. A
   chip names the selected frame, or the picked element inside it, and the task is
   queued with that `scope` so the agent edits it in place; the chip's × asks about
