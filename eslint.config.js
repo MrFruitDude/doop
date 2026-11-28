@@ -1,16 +1,5 @@
 import tseslint from 'typescript-eslint'
 
-/* Screens compose primitives from src/components/ui; they do not draw their own buttons, fields or sizes (the
-   component-layer rule at the bottom of this file). The files below predate that rule and are exempt from it until
-   each one is moved onto the primitives and the named scale: the canvas editor's chrome, still drawn at exact pixel
-   sizes, and the modals and the automation editor that grew up beside it. The list only shrinks. Nothing new goes on
-   it: tests/componentLayerLint.test.ts caps its length, and fails while a listed file is missing or already
-   passes the rule, so a migrated file comes off, and the cap comes down, in the same change. */
-export const LEGACY_CHROME = [
-  /* the automation editor */
-  'src/pages/AutomationEditor.tsx',
-]
-
 const COMPONENT_LAYER_MESSAGE =
   'Compose the primitives in src/components/ui (Button, IconButton, Pressable, Input, SearchField, Textarea, Select…) instead of a raw element.'
 const TYPE_SCALE_MESSAGE =
@@ -47,10 +36,7 @@ const END = '($|[^\\w-])'
 /* the rule: raw elements, a plain element dressed up as a button or link,
    arbitrary and stock type sizes and radii, hand-set line height and
    tracking, heavy weights, and hex colours */
-/* the screens the rule covers */
-export const COMPONENT_LAYER_FILES = ['src/pages/**/*.tsx', 'src/components/**/*.tsx', 'src/integrations/**/*.tsx']
-
-export const COMPONENT_LAYER_SELECTORS = [
+const COMPONENT_LAYER_SELECTORS = [
   {
     selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]',
     message: COMPONENT_LAYER_MESSAGE,
@@ -164,10 +150,10 @@ export default tseslint.config(
        steps (no text-[Npx] / rounded-[Npx], no stock text-sm / rounded-lg, no
        leading-[…] / tracking-[…]), stops at font-semibold, and colours with
        tokens, not hex. The primitives themselves (src/components/ui) are where
-       raw elements and exact values belong; LEGACY_CHROME above waits for
-       its migration. Stories are the catalogue, not screens. */
-    files: COMPONENT_LAYER_FILES,
-    ignores: ['src/components/ui/**', ...LEGACY_CHROME],
+       raw elements and exact values belong. Stories are the catalogue, not
+       screens. */
+    files: ['src/pages/**/*.tsx', 'src/components/**/*.tsx', 'src/integrations/**/*.tsx'],
+    ignores: ['src/components/ui/**'],
     languageOptions: { parser: tseslint.parser },
     rules: { 'no-restricted-syntax': ['error', ...COMPONENT_LAYER_SELECTORS] },
   },
