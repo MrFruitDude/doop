@@ -403,7 +403,7 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
     expect(await page.$('[data-prototype-overlay]')).toBeNull()
 
     await page.evaluate(() => (window as unknown as Fixture).mountStage(true))
-    /* home → detail and home → menu; detail's Back and menu's Close are labels */
+    /* home → detail and home → menu; detail's Back and menu's Close are badges */
     await page.waitForFunction(() => document.querySelectorAll('[data-proto-connector]').length === 2)
     expect(await page.$eval('[data-flow-start]', (el) => (el as HTMLElement).dataset.flowStart)).toBe('home')
 
@@ -413,7 +413,7 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
       page.waitForFunction(
         (connectors, labels) =>
           document.querySelectorAll('[data-proto-connector]').length === connectors &&
-          document.querySelectorAll('[data-prototype-overlay] text').length === labels,
+          document.querySelectorAll('[data-proto-badge]').length === labels,
         {},
         connectors,
         labels,
@@ -434,6 +434,119 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
     await shown(1, 1)
     await page.evaluate(() => (window as unknown as Fixture).pickElement(null))
     await shown(2, 2)
+  })
+
+  it('lets a click on a badge reach the design beneath it', async () => {
+    await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), CANVAS)
+    await page.evaluate(() => (window as unknown as Fixture).mountStage(true))
+    const shown = (connectors: number, badges: number) =>
+      page.waitForFunction(
+        (connectors, badges) =>
+          document.querySelectorAll('[data-proto-connector]').length === connectors &&
+          document.querySelectorAll('[data-proto-badge]').length === badges,
+        {},
+        connectors,
+        badges,
+      )
+    await shown(2, 2)
+    /* detail's Back badge sits over detail's own frame */
+    const at = await page.$eval('[data-proto-label="Back"] [data-proto-badge] rect', (el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    })
+    expect(
+      await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-prototype-overlay]'), at),
+    ).toBe(false)
+    /* the click lands on the frame: detail comes into focus, so only its
+       incoming connector and its own badge stay */
+    await page.mouse.click(at.x, at.y)
+    await shown(1, 1)
+  })
+
+  it('gives side-by-side close buttons one badge, clear of the other badges', async () => {
+    /* a modal footer: Cancel and the primary button, both close-overlay,
+       with a Back button right beside them */
+    const modal = frame(
+      'modal',
+      `<div style="display:flex;gap:8px;padding-top:200px">
+         <button id="cancel" style="width:100px;height:32px" data-doop-on="click" data-doop-action="close-overlay">Cancel</button>
+         <button id="primary" style="width:140px;height:32px" data-doop-on="click" data-doop-action="close-overlay">Back up 3 files</button>
+         <button id="prev" style="width:80px;height:32px" data-doop-on="click" data-doop-action="back">Back</button>
+       </div>`,
+    )
+    await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), { ...CANVAS, frames: [modal] })
+    await page.evaluate(() => (window as unknown as Fixture).mountStage(true))
+    await page.waitForFunction(() => document.querySelectorAll('[data-proto-badge]').length === 2)
+    const badges = await page.$$eval('[data-proto-badge]', (els) =>
+      els.map((el) => {
+        const r = el.querySelector('rect')!.getBoundingClientRect()
+        return {
+          label: el.getAttribute('aria-label'),
+          title: el.querySelector('title')?.textContent,
+          text: el.querySelectorAll('text').length,
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+        }
+      }),
+    )
+    /* an icon each, no text on the canvas; what it does is its tooltip */
+    expect(badges.map((b) => b.label).sort((x, y) => x!.localeCompare(y!))).toEqual(['Back', 'Close overlay'])
+    for (const badge of badges) {
+      expect(badge.title).toBe(badge.label)
+      expect(badge.text).toBe(0)
+    }
+    const [a, b] = badges
+    const apart = a!.right <= b!.left || b!.right <= a!.left || a!.bottom <= b!.top || b!.bottom <= a!.top
+    expect(apart).toBe(true)
+    /* each badge sits right of its hotspot, whose outline is dotted, not filled */
+    const spots = await page.$$eval('[data-proto-hotspot]', (els) =>
+      els.map((el) => ({
+        right: el.getBoundingClientRect().right,
+        dash: el.getAttribute('stroke-dasharray'),
+        fill: el.getAttribute('fill'),
+      })),
+    )
+    expect(spots).toHaveLength(3)
+    for (const spot of spots) {
+      expect(spot.dash).toBeTruthy()
+      expect(spot.fill).toBe('none')
+    }
+    const close = badges.find((badge) => badge.label === 'Close overlay')!
+    const back = badges.find((badge) => badge.label === 'Back')!
+    expect(close.left).toBeGreaterThan(spots[1]!.right)
+    expect(back.left).toBeGreaterThan(spots[2]!.right)
+    /* a hollow node on each hotspot, and a curve from each into its badge:
+       Cancel and the primary button each draw their own to the one they share */
+    expect(await page.$$eval('[data-proto-node]', (els) => els.length)).toBe(3)
+    const ends = (label: string) =>
+      page.$$eval(`[data-proto-label="${label}"]`, ([group]) => {
+        const badge = group!.querySelector('[data-proto-badge] rect')!
+        const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(badge.getAttribute(a)))
+        return [...group!.querySelectorAll<SVGPathElement>('[data-proto-leader]')].map((path) => {
+          const end = path.getPointAtLength(path.getTotalLength())
+          const slack = 0.01
+          return end.x >= x! - slack && end.x <= x! + w! + slack && end.y >= y! - slack && end.y <= y! + h! + slack
+        })
+      })
+    expect(await ends('Close overlay')).toEqual([true, true])
+    expect(await ends('Back')).toEqual([true])
+    /* Cancel's node fits the gap before the primary button, clear of its outline */
+    const gap = await page.$$eval('[data-proto-node]', (nodes) =>
+      nodes.map((n) => {
+        const r = n.getBoundingClientRect()
+        return { left: r.left, right: r.right }
+      }),
+    )
+    const [cancelSpot, primarySpot] = await page.$$eval('[data-proto-hotspot]', (els) =>
+      els.slice(0, 2).map((el) => {
+        const r = el.getBoundingClientRect()
+        return { left: r.left, right: r.right }
+      }),
+    )
+    const cancelNode = gap.find((n) => n.left < primarySpot!.left && n.right > cancelSpot!.right - 4)!
+    expect(cancelNode.right).toBeLessThanOrEqual(primarySpot!.left + 1)
   })
 
   it('keeps interactions inert in a frame the editor drives', async () => {
@@ -569,11 +682,11 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
       frames: [hiddenHome, ...CANVAS.frames.slice(1)],
     })
     await page.evaluate(() => (window as unknown as Fixture).mountStage(true))
-    /* every hotspot box is a rect of the overlay: wait for the count, then
-       hold it a moment, so a late scan of the hidden ones would show */
+    /* count the hotspot boxes: wait for the count, then hold it a moment, so
+       a late scan of the hidden ones would show */
     const counts = () =>
       page.evaluate(() => [
-        document.querySelectorAll('[data-prototype-overlay] rect').length,
+        document.querySelectorAll('[data-proto-hotspot]').length,
         document.querySelectorAll('[data-proto-connector]').length,
       ])
     const drawn = async (rects: number, connectors: number) => {
