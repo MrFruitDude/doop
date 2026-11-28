@@ -7,10 +7,6 @@ import tseslint from 'typescript-eslint'
    it: tests/componentLayerLint.test.ts caps its length, and fails while a listed file is missing or already
    passes the rule, so a migrated file comes off, and the cap comes down, in the same change. */
 export const LEGACY_CHROME = [
-  /* the canvas editor and its panels */
-  'src/components/CanvasComments.tsx',
-  'src/components/CommentPopovers.tsx',
-  'src/components/CommentsPanel.tsx',
   /* the automation editor */
   'src/pages/AutomationEditor.tsx',
 ]
