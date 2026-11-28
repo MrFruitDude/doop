@@ -34,4 +34,32 @@ describe('signup domain restrictions', () => {
     const exists = await client.post('/api/account-exists', { email })
     expect(await exists.json()).toEqual({ exists: false })
   })
+
+  it('keeps a changed sign-in email inside the same domains', async () => {
+    /* or a leaver could move their account off the company domain before
+       the mailbox is closed (server/emailChange.ts) */
+    const person = await (
+      await new Client(server).signUp('mover@partner.test', 'Mover')
+    ).verifyEmail('mover@partner.test')
+    const outside = await person.post('/api/auth/change-email', {
+      newEmail: 'mover@example.com',
+      password: 'password12345',
+    })
+    expect(outside.status).toBe(400)
+    expect(await outside.json()).toMatchObject({
+      code: 'EMAIL_DOMAIN_RESTRICTED',
+      domains: ['@jointhetroops.com', '@partner.test'],
+    })
+
+    /* not an address at all is a malformed one, not one on the wrong domain */
+    const malformed = await person.post('/api/auth/change-email', { newEmail: 'mover', password: 'password12345' })
+    expect(malformed.status).toBe(400)
+    expect((await malformed.json()).code).not.toBe('EMAIL_DOMAIN_RESTRICTED')
+
+    const inside = await person.post('/api/auth/change-email', {
+      newEmail: 'mover@jointhetroops.com',
+      password: 'password12345',
+    })
+    expect(inside.status, await inside.text()).toBe(200)
+  })
 })

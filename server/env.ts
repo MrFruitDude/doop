@@ -182,8 +182,9 @@ const schema = {
      has run in production */
   DOOP_COMPACT_FRAME_STORAGE: bool({ default: true }),
   /* for tests: serve POST /test/settle-writes, so a test awaits the database writes the
-     server has waiting instead of sleeping past their debounce, and shut down on a `shutdown`
-     message over an IPC channel the way SIGTERM shuts it down (server/index.ts) */
+     server has waiting instead of sleeping past their debounce, shut down on a `shutdown`
+     message over an IPC channel the way SIGTERM shuts it down, and, outside production,
+     serve GET /test/mail, the mail sent to an address, links and all (server/index.ts) */
   DOOP_TEST_HOOKS: bool({ default: false }),
   /* what one operation (a request, a tool call, one frame of the propagation queue) may
      hand the component engine's HTML parser, and how long it may spend in it

@@ -42,6 +42,8 @@ import { FIRST_CANVAS_PATH, SIGNUP_PARAM, parseSignupMethod } from '../shared/fi
 import { localAgentRouter, handleLocalAgentMcp, wake as wakeUserWork } from './localAgent.ts'
 import { handleGeminiCloudMcp } from './geminiCloudMcp.ts'
 import { analyticsConfig } from './analytics.ts'
+import { mailSentTo } from './mailer.ts'
+import { emailChangeAvailable } from './emailChange.ts'
 import { geminiCloudWorkerFor } from './geminiCloudRuns.ts'
 import http from 'node:http'
 import { createHash } from 'node:crypto'
@@ -691,6 +693,12 @@ if (env.DOOP_TEST_HOOKS) {
     await persist.settleWrites((id) => store.getFrame(id))
     res.json({ ok: true })
   })
+  /* the mail sent to one address, oldest first, so a test can open the links in it. Never in
+     production: reset and verification links are in it, so it would hand out any account */
+  if (!env.isProduction)
+    app.get('/test/mail', (req, res) => {
+      res.json(mailSentTo(String(req.query.to ?? '')))
+    })
 }
 
 /* ------------------------------------------------------------------ */
@@ -1298,6 +1306,8 @@ app.get('/api/me', async (req, res) => {
     billing: billing.billingEnabled(),
     /* whether a note from the Feedback button has somewhere to go */
     feedback: productFeedbackEnabled(),
+    /* whether the sign-in email can be changed: its links need somewhere to go */
+    emailChange: emailChangeAvailable(),
     /* the SPA cannot infer this: impersonation swaps the session cookie
        outright, so everything else on this response describes the person
        being viewed, not the admin doing the viewing */

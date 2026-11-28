@@ -220,6 +220,28 @@ export async function buildTemplate(dir: string, compileCache?: string): Promise
   removeDataDir(server.dataDir)
 }
 
+export interface SentMail {
+  subject: string
+  text: string
+}
+
+/** The mail a server sent to `address`, oldest first: GET /test/mail, which
+ *  DOOP_TEST_HOOKS serves outside production. */
+export async function mailTo(server: Server, address: string): Promise<SentMail[]> {
+  const res = await fetch(`${server.base}/test/mail?to=${encodeURIComponent(address)}`)
+  if (!res.ok) throw new Error(`reading the mail failed: ${res.status}`)
+  return (await res.json()) as SentMail[]
+}
+
+/** The newest mail to `address`, and its link as a path on that server. */
+export async function newestMail(server: Server, address: string): Promise<SentMail & { link: string }> {
+  const mail = (await mailTo(server, address)).at(-1)
+  const url = mail?.text.match(/https?:\/\/\S+/)?.[0]
+  if (!mail || !url) throw new Error(`no link mailed to ${address}`)
+  const { pathname, search } = new URL(url)
+  return { ...mail, link: pathname + search }
+}
+
 /** Minimal cookie-jar client: better-auth drives everything through cookies. */
 export class Client {
   cookies = new Map<string, string>()
@@ -271,6 +293,16 @@ export class Client {
   async signUp(email: string, name: string) {
     const res = await this.post('/api/auth/sign-up/email', { email, password: 'password12345', name })
     if (res.status !== 200) throw new Error(`sign-up failed: ${res.status} ${await res.text()}`)
+    return this
+  }
+
+  /** Proves the address the way its owner would, with no SMTP: asks for the
+   *  verification mail, reads it back (mailTo) and opens its link. */
+  async verifyEmail(email: string) {
+    const sent = await this.post('/api/auth/send-verification-email', { email })
+    if (sent.status !== 200) throw new Error(`verification mail failed: ${sent.status} ${await sent.text()}`)
+    const opened = await this.get((await newestMail(this.server, email)).link)
+    if (opened.status !== 302) throw new Error(`verification link failed: ${opened.status} ${await opened.text()}`)
     return this
   }
 

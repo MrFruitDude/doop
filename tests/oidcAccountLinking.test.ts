@@ -206,6 +206,19 @@ describe('OIDC account linking against a real (faked-IdP) callback', () => {
     const me = await (await client.get('/api/me')).json()
     expect(me.email).toBe('dave@test.dev')
   })
+
+  it("keeps an SSO-only account's email the provider's: it has no password to change it with", async () => {
+    /* server/emailChange.ts: a change takes the account's password, and the
+       address of an account without one is whatever its provider asserts */
+    const client = new Client(server)
+    codeToClaims.set('code-gwen', { sub: 'oidc-sub-gwen', email: 'gwen@test.dev', email_verified: true, name: 'Gwen' })
+    expect((await driveSsoCallback(client, 'code-gwen')).status).toBe(302)
+
+    const res = await client.post('/api/auth/change-email', { newEmail: 'gwen@elsewhere.test', password: 'anything' })
+    expect(res.status).toBe(400)
+    expect((await res.json()).code).toBe('PASSWORD_REQUIRED')
+    expect((await (await client.get('/api/me')).json()).email).toBe('gwen@test.dev')
+  })
 })
 
 describe('SIGNUP_EMAIL_DOMAINS on the OAuth path', () => {
