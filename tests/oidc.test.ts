@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
@@ -83,6 +83,11 @@ describe('boot-time refusal on partial OIDC config', () => {
      this spawns directly and asserts the process exits on its own. */
   it('exits rather than boot when only some of the three required vars are set', async () => {
     const dataDir = mkdtempSync(path.join(tmpdir(), 'doop-test-'))
+    /* the migrated template, as startServer boots on: the server sets up its database before it
+       reads the OIDC settings, and replaying the whole journal on an empty one can outlast this
+       test's limit (it did on Windows). The limit is the harness's bound on a boot: loading the
+       server alone has taken 8 s on a busy Windows machine, where 15 s was not enough */
+    cpSync(inject('templateDir'), dataDir, { recursive: true })
     const start = serverCommand(inject('compileCache'))
     const proc = spawn(start.command, start.args, {
       cwd: dataDir,
@@ -103,5 +108,5 @@ describe('boot-time refusal on partial OIDC config', () => {
       proc.kill()
       rmSync(dataDir, { recursive: true, force: true })
     }
-  }, 15_000)
+  }, 60_000)
 })
