@@ -33,11 +33,6 @@ export const LEGACY_CHROME = [
   'src/components/TopBar.tsx',
   'src/components/WorkingNow.tsx',
   'src/components/ZoomControls.tsx',
-  /* the modals that open over the editor */
-  'src/components/ConnectModal.tsx',
-  'src/components/import/ImportModal.tsx',
-  'src/components/import/GithubSection.tsx',
-  'src/components/import/SyncKeysSection.tsx',
   /* the automation editor */
   'src/pages/AutomationEditor.tsx',
 ]

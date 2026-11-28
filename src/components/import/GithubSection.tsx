@@ -218,21 +218,16 @@ export function GithubSection({
           </div>
         )}
         {unconnectedRepos && (
-          <div className="flex flex-col gap-1.5 rounded-[11px] border border-line bg-paper p-2.5">
-            <b className="text-[12px] text-ink-soft">{t('canvas.pickRepo')}</b>
+          <div className="flex flex-col gap-1.5 rounded-card border border-line bg-paper p-2.5">
+            <b className="text-label text-ink-soft">{t('canvas.pickRepo')}</b>
             {unconnectedRepos.map((r) => (
-              <div key={r.fullName} className="flex items-center gap-2 text-[13px]">
+              <div key={r.fullName} className="flex items-center gap-2 text-body">
                 <GithubIcon width={13} height={13} className="shrink-0 text-ink-faint" />
-                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[12px]">
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-label">
                   {r.fullName}
-                  {r.private && <span className="ml-1.5 text-[10px] text-ink-faint">{t('canvas.private')}</span>}
+                  {r.private && <span className="ml-1.5 text-micro text-ink-faint">{t('canvas.private')}</span>}
                 </span>
-                <Button
-                  size="sm"
-                  className="px-2.5 text-xs"
-                  disabled={!!busy}
-                  onClick={() => connectInstalledRepo(r.fullName)}
-                >
+                <Button size="sm" className="px-2.5" disabled={!!busy} onClick={() => connectInstalledRepo(r.fullName)}>
                   {busy === 'connecting' ? t('canvas.connecting') : t('canvas.connect')}
                 </Button>
               </div>
@@ -273,7 +268,7 @@ export function GithubSection({
               <Input
                 id="github-repo-url"
                 variant="well"
-                className="font-mono text-[12px]"
+                className="font-mono text-label"
                 placeholder={t('canvas.repoPlaceholder')}
                 value={repo}
                 disabled={!!busy}
@@ -287,7 +282,7 @@ export function GithubSection({
               <Input
                 id="github-token"
                 variant="well"
-                className="font-mono text-[12px]"
+                className="font-mono text-label"
                 type="password"
                 placeholder={t('canvas.tokenPlaceholder')}
                 value={token}

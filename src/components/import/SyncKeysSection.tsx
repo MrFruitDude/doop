@@ -84,7 +84,7 @@ export function SyncKeysSection({ canvasId, onBack }: { canvasId: string; onBack
       />
       {(keys ?? []).map((k) => (
         <div key={k.id} className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 text-[13px]">
+          <div className="flex items-center gap-2 text-body">
             <b className="font-semibold">{k.name}</b>
             <Note className="mr-auto">
               {k.frames
@@ -106,7 +106,7 @@ export function SyncKeysSection({ canvasId, onBack }: { canvasId: string; onBack
           </div>
           <div className="relative">
             <Textarea
-              className="resize-none border-line-soft bg-ink/[0.04] py-2 pl-2.5 pr-[84px] font-mono text-[11px] leading-normal text-ink-faint focus:border-line focus:text-ink focus:ring-0 md:text-[11px] [word-break:break-all]"
+              className="resize-none border-line-soft bg-ink/[0.04] py-2 pl-2.5 pr-[84px] font-mono text-caption/normal text-ink-faint focus:border-line focus:text-ink focus:ring-0 md:text-caption/normal [word-break:break-all]"
               readOnly
               rows={4}
               value={snippetFor(k.secret)}
@@ -114,7 +114,7 @@ export function SyncKeysSection({ canvasId, onBack }: { canvasId: string; onBack
             />
             <Button
               size="sm"
-              className="absolute top-3 right-3.5 gap-1.5 bg-surface px-2.5 text-xs"
+              className="absolute top-3 right-3.5 gap-1.5 bg-surface px-2.5"
               onClick={() => copySnippet(k)}
             >
               {copiedId === k.id ? (
@@ -146,17 +146,17 @@ export function SyncKeysSection({ canvasId, onBack }: { canvasId: string; onBack
           </Button>
         </div>
       </Field>
-      <ol className="mt-3 flex flex-col divide-y divide-line-soft rounded-[10px] border border-line">
+      <ol className="mt-3 flex flex-col divide-y divide-line-soft rounded-pill border border-line">
         {[
           [t('canvas.syncStep1Title'), t('canvas.syncStep1Detail')],
           [t('canvas.syncStep2Title'), t('canvas.syncStep2Detail')],
           [t('canvas.syncStep3Title'), t('canvas.syncStep3Detail')],
         ].map(([title, detail], i) => (
           <li key={title} className="flex gap-3.5 px-3.5 py-3">
-            <span className="font-mono text-[11px] leading-[1.6] text-ink-faint">0{i + 1}</span>
+            <span className="font-mono text-caption leading-relaxed text-ink-faint">0{i + 1}</span>
             <span className="min-w-0">
-              <b className="block text-[13.5px] font-semibold tracking-[-0.012em]">{title}</b>
-              <span className="text-[12.5px] leading-[1.45] text-ink-soft">{detail}</span>
+              <b className="block text-copy font-semibold">{title}</b>
+              <span className="text-body text-ink-soft">{detail}</span>
             </span>
           </li>
         ))}

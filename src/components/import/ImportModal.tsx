@@ -341,7 +341,7 @@ export function ImportModal({
             />
             <div
               className={cn(
-                'max-h-[calc(100dvh-390px)] overflow-y-auto rounded-[11px] border border-line bg-paper transition-opacity sm:max-h-[min(350px,calc(100vh-390px))]',
+                'max-h-[calc(100dvh-390px)] overflow-y-auto rounded-card border border-line bg-paper transition-opacity sm:max-h-[min(350px,calc(100vh-390px))]',
                 busy && 'opacity-[0.58]',
               )}
               role="group"
@@ -349,7 +349,7 @@ export function ImportModal({
             >
               {visibleScreens.map((screen, index) => (
                 <label
-                  className="relative grid min-h-[58px] cursor-pointer grid-cols-[20px_24px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-line bg-surface px-3 py-[9px] first:rounded-t-[10px] last:rounded-t-none last:rounded-b-[10px] last:border-b-0 hover:bg-paper"
+                  className="relative grid min-h-[58px] cursor-pointer grid-cols-[20px_24px_minmax(0,1fr)_auto] items-center gap-2.5 border-b border-line bg-surface px-3 py-[9px] last:border-b-0 hover:bg-paper"
                   key={screenKey(screen)}
                 >
                   <Checkbox
@@ -357,12 +357,12 @@ export function ImportModal({
                     disabled={!!busy}
                     onChange={() => toggleScreen(screenKey(screen))}
                   />
-                  <span className="font-mono text-[9.5px] text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="font-mono text-micro text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
                   <span className="min-w-0">
-                    <b className="block overflow-hidden whitespace-nowrap text-ellipsis text-[12.5px] text-ink">
+                    <b className="block overflow-hidden whitespace-nowrap text-ellipsis text-body text-ink">
                       {screen.title}
                     </b>
-                    <span className="mt-[3px] block overflow-hidden whitespace-nowrap text-ellipsis font-mono text-[10px] text-ink-faint">
+                    <span className="mt-[3px] block overflow-hidden whitespace-nowrap text-ellipsis font-mono text-micro text-ink-faint">
                       {screen.route}
                     </span>
                   </span>
@@ -539,7 +539,7 @@ export function ImportModal({
             />
             <div
               className={cn(
-                'max-h-[calc(100dvh-390px)] overflow-y-auto rounded-[11px] border border-line bg-paper transition-opacity sm:max-h-[min(350px,calc(100vh-390px))]',
+                'max-h-[calc(100dvh-390px)] overflow-y-auto rounded-card border border-line bg-paper transition-opacity sm:max-h-[min(350px,calc(100vh-390px))]',
                 busy && 'opacity-[0.58]',
               )}
               role="group"
@@ -556,7 +556,7 @@ export function ImportModal({
                 const path = pathname + pageUrl.search
                 return (
                   <label
-                    className="relative grid min-h-[58px] cursor-pointer grid-cols-[20px_24px_minmax(0,1fr)] items-center gap-2.5 border-b border-line bg-surface px-3 py-[9px] first:rounded-t-[10px] last:rounded-t-none last:rounded-b-[10px] last:border-b-0 hover:bg-paper"
+                    className="relative grid min-h-[58px] cursor-pointer grid-cols-[20px_24px_minmax(0,1fr)] items-center gap-2.5 border-b border-line bg-surface px-3 py-[9px] last:border-b-0 hover:bg-paper"
                     key={page.url}
                   >
                     <Checkbox
@@ -564,12 +564,12 @@ export function ImportModal({
                       disabled={!!busy}
                       onChange={() => togglePage(page.url)}
                     />
-                    <span className="font-mono text-[9.5px] text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="font-mono text-micro text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
                     <span className="min-w-0">
-                      <b className="block overflow-hidden whitespace-nowrap text-ellipsis text-[12.5px] text-ink">
+                      <b className="block overflow-hidden whitespace-nowrap text-ellipsis text-body text-ink">
                         {page.title}
                       </b>
-                      <span className="mt-[3px] block overflow-hidden whitespace-nowrap text-ellipsis font-mono text-[10px] text-ink-faint">
+                      <span className="mt-[3px] block overflow-hidden whitespace-nowrap text-ellipsis font-mono text-micro text-ink-faint">
                         {path || '/'}
                       </span>
                     </span>
