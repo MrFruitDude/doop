@@ -114,10 +114,33 @@ function protoFlash(): void {
   }, 950)
 }
 
+/* checkVisibility's option names before Chrome 121 and Safari 18, read
+   alongside the current ones */
+const SHOWN = { opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true }
+
+/* Whether CSS shows the element: a closed menu (display:none, visibility:
+   hidden, or opacity:0 on it or an ancestor) has nothing to key or wait
+   for. Size is not asked: an empty <div> is the usual carrier of a key: or
+   delay: interaction. One engine call per element, so a scan on every
+   render stays cheap; an engine without checkVisibility walks the
+   ancestors' styles instead. */
+function protoShown(el: Element): boolean {
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility(SHOWN)
+  if (getComputedStyle(el).visibility !== 'visible') return false
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    const style = getComputedStyle(at)
+    if (style.display === 'none' || style.opacity === '0') return false
+  }
+  return true
+}
+
+/* triggers that need no box to hit */
+const unpointed = (interaction: Interaction) => interaction.trigger === 'key' || interaction.trigger === 'delay'
+
 function protoKey(key: unknown): boolean {
   for (const el of document.querySelectorAll(PROTO_SELECTOR)) {
     for (const interaction of protoList(el)) {
-      if (interaction.trigger === 'key' && interaction.key === key) {
+      if (interaction.trigger === 'key' && interaction.key === key && protoShown(el)) {
         protoFire(interaction)
         return true
       }
@@ -131,13 +154,15 @@ function protoStopDelays(): void {
   protoTimers = []
 }
 
+/* the element's visibility is read when the delay comes due, not when it is
+   set: a toast that fades in still fires, a menu closed meanwhile does not */
 function protoStartDelays(): void {
   for (const el of document.querySelectorAll(PROTO_SELECTOR)) {
     for (const interaction of protoList(el)) {
       if (interaction.trigger !== 'delay') continue
       protoTimers.push(
         setTimeout(() => {
-          if (protoActive() && el.isConnected) protoFire(interaction)
+          if (protoActive() && el.isConnected && protoShown(el)) protoFire(interaction)
         }, interaction.delay!),
       )
     }
@@ -178,11 +203,20 @@ function protoRelease(): void {
   parent.postMessage({ type: 'doop:proto-release' }, '*')
 }
 
+/* A hidden element is left out, as Figma draws nothing for a hidden layer:
+   its hotspot would sit over whatever lies where it would be (a closed
+   menu's item over the card beneath). Its interactions stay in the HTML,
+   where the Prototype tab reads them when it is picked. A box with no width
+   or height counts as hidden too, unless the element only carries keys and
+   delays, which need no box. */
 function protoScan(): ScannedHotspot[] {
   const out: ScannedHotspot[] = []
   for (const el of document.querySelectorAll(PROTO_SELECTOR)) {
     const list = protoList(el)
-    if (list.length) out.push({ selector: cssPath(el), rect: designRect(el), interactions: list })
+    if (!list.length || !protoShown(el)) continue
+    const rect = designRect(el)
+    if ((!rect.width || !rect.height) && !list.some(unpointed)) continue
+    out.push({ selector: cssPath(el), rect, interactions: list })
   }
   return out
 }

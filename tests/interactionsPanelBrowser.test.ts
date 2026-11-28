@@ -74,4 +74,26 @@ describe.skipIf(!findBrowserPath())('interactions panel', { timeout: 30_000 }, (
     await page.waitForFunction(() => !document.querySelector('select[aria-label="Trigger 1"]'))
     await vi.waitFor(() => expect(saved.html).not.toContain('data-doop-'))
   })
+  /* the canvas draws nothing for a hidden element's hotspot, so the panel is
+     where its interactions are seen and edited, as in Figma */
+  it('shows and edits the interactions of a hidden element', async () => {
+    saved = {
+      ...saved,
+      html:
+        '<!doctype html><html><head></head><body><button id="cta">Continue</button>' +
+        '<div style="opacity:0"><button id="pick" data-doop-on="click" data-doop-action="back">Select file</button></div>' +
+        '</body></html>',
+    }
+    await page.evaluate((frame) => (window as unknown as Harness).elementPanelHarness.seed(frame), saved)
+    const iframe = (await (await page.waitForSelector('iframe'))!.contentFrame())!
+    await iframe.waitForSelector('#pick')
+    await page.evaluate(() => (window as unknown as Harness).elementPanelHarness.select('#pick'))
+    const tab = await page.waitForSelector('[role="tab"]::-p-text(Prototype)')
+    await tab!.click()
+    await page.waitForFunction(
+      () => (document.querySelector('select[aria-label="Trigger 1"]') as HTMLSelectElement | null)?.value === 'click',
+    )
+    await page.select('select[aria-label="Trigger 1"]', 'key')
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-on="key:ArrowRight"'))
+  })
 })

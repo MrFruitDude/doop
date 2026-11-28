@@ -57,6 +57,11 @@ shrunk to fit but never enlarged past its design size, and stays live (each scre
   (`sanitizeInteraction`) before acting, since a frame script could post anything. `scroll-to`
   runs inside the frame (from a press too); `url` opens a new tab with `noopener`. A live edit
   restarts the screen's `delay:` timers from the new HTML.
+- **Hidden elements do not fire `key:` or `delay:`.** An element CSS hides (`display:none`,
+  `visibility:hidden`, or `opacity:0` on it or an ancestor, read with `checkVisibility`) is
+  skipped when a key comes in, and a delay reads it when it comes due, not when it was set, so a
+  menu closed meanwhile does not fire and a toast that faded in does. Size does not count here: an
+  empty `<div>` is the usual carrier of a key or delay.
 - Navigation keeps a history stack (each visit a fresh document, at most 50). A move mounts the
   target beside the current screen, waits for it to render, then animates the two wrappers with
   the Web Animations API (`transitionFrames`). `back` plays the arriving transition in reverse.
@@ -102,6 +107,12 @@ have room for Comment only in the strip; Prototype mode toggles from the Canvas 
   a frame on the page gets a connector into that frame, others a short label (Back, Close
   overlay, scroll target, link, a frame on another page, or a missing frame). The start frame
   wears a Start flag.
+- **Hidden hotspots**: as in Figma, the canvas draws nothing for a hidden element, whatever is in
+  focus: no box and no connector. The scan leaves out an element CSS hides (as above), and one
+  with no width or height whose interactions are all click, hover or press. Drawn, they would sit
+  over whatever lies where they are (a closed menu's item over the card beneath it). Their
+  interactions stay in the HTML, and the Prototype tab shows and edits them when the element is
+  picked (from the layers list, say).
 - **Drag to connect**: the picked element has a handle on its right edge; dropping it on another
   frame replaces the element's click-navigation with one to that frame (one undo step).
 
@@ -121,5 +132,6 @@ takes the same parameters, defined once (`server/agentToolShapes.ts`), unless th
 
 `tests/prototype.test.ts` (parser, canonical form, scanner, flows, editor writes, player
 helpers), `tests/prototypeMcp.test.ts` (tools), `tests/prototypeBrowser.test.ts` (player
-navigation, back, overlays, live edits, hotspot flash, Escape, connectors, inert edit mode) and
-`tests/interactionsPanelBrowser.test.ts` (Prototype tab editing with undo).
+navigation, back, overlays, live edits, hotspot flash, Escape, connectors, hidden hotspots, inert
+edit mode) and `tests/interactionsPanelBrowser.test.ts` (Prototype tab editing with undo, a hidden
+element's interactions).

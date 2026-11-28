@@ -484,6 +484,117 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
     ).toMatchObject({ action: 'navigate', target: 'detail' })
   })
 
+  it('fires no key or delay interaction on a hidden element and leaves it out of the scan', async () => {
+    await page.evaluate(() => (window as unknown as Fixture).addRawFrame())
+    const handle = await page.waitForSelector('iframe#raw')
+    const raw = (await handle!.contentFrame())!
+    await page.waitForFunction(() => (window as unknown as Fixture).messages.some((m) => m.type === 'doop:frame-ready'))
+    /* a menu closed the way the real design closed it, wired items inside */
+    const html = doc(
+      `<button id="shown" data-doop-on="key:k" data-doop-action="navigate:detail">Shown</button>
+       <div id="menu" style="opacity:0;pointer-events:none">
+         <button id="pick" data-doop-on="key:j" data-doop-action="overlay:menu">Select file</button>
+         <button id="later" data-doop-on="delay:150" data-doop-action="navigate:gone">Later</button>
+       </div>
+       <button id="gone" style="visibility:hidden" data-doop-on="key:g" data-doop-action="back">Gone</button>
+       <button id="none" style="display:none" data-doop-on="key:n" data-doop-action="back">None</button>
+       <div id="flat" style="height:0" data-doop-on="click" data-doop-action="back"></div>
+       <div id="empty" data-doop-on="key:e" data-doop-action="navigate:home"></div>
+       <button id="closing" data-doop-on="delay:300" data-doop-action="navigate:closed">Closing</button>`,
+    )
+    const post = (message: Record<string, unknown>) =>
+      page.evaluate(
+        (message) =>
+          (document.querySelector('iframe#raw') as HTMLIFrameElement).contentWindow!.postMessage(message, '*'),
+        message,
+      )
+    await post({ type: 'doop:html', html })
+    await raw.waitForSelector('#closing')
+    await page.evaluate(() => ((window as unknown as Fixture).messages = []))
+    await post({ type: 'doop:proto', on: true })
+    /* the scheduled delay's element hides before it comes due */
+    await raw.$eval('#closing', (el) => ((el as HTMLElement).style.display = 'none'))
+
+    type Reply = { type?: string; reqId?: string; handled?: boolean; items?: { selector: string }[] }
+    const reply = async (message: Record<string, unknown>, type: string) => {
+      await post(message)
+      await page.waitForFunction(
+        (type, reqId) =>
+          (window as unknown as Fixture).messages.some((m) => m.type === type && (m as Reply).reqId === reqId),
+        {},
+        type,
+        message.reqId,
+      )
+      return page.evaluate(
+        (type, reqId) =>
+          (window as unknown as Fixture).messages.find((m) => m.type === type && (m as Reply).reqId === reqId) as Reply,
+        type,
+        message.reqId,
+      )
+    }
+    const key = async (k: string) =>
+      (await reply({ type: 'doop:proto-key', reqId: `key-${k}`, key: k }, 'doop:proto-key-result')).handled
+    expect(await key('j')).toBe(false)
+    expect(await key('g')).toBe(false)
+    expect(await key('n')).toBe(false)
+    expect(await key('k')).toBe(true)
+    /* an empty div still carries a key: it has no size, but nothing hides it */
+    expect(await key('e')).toBe(true)
+
+    const scan = await reply({ type: 'doop:proto-scan', reqId: 'scan' }, 'doop:proto-scan-result')
+    /* only what can be seen is reported; the empty key carrier counts */
+    expect(scan.items!.map((item) => item.selector).sort()).toEqual(['#empty', '#shown'])
+
+    /* both delays come due and neither fires: only the keys' navigations went out */
+    await sleep(500)
+    const actions = await page.evaluate(() =>
+      (window as unknown as Fixture).messages
+        .filter((m) => m.type === 'doop:proto-action')
+        .map((m) => m.interaction!.target),
+    )
+    expect(actions).toEqual(['detail', 'home'])
+  })
+
+  it('draws nothing for a hidden hotspot, whatever is in focus', async () => {
+    const hiddenHome = frame(
+      'home',
+      `<button id="go" data-doop-on="click" data-doop-action="navigate:detail">Open</button>
+       <div style="opacity:0;pointer-events:none">
+         <button id="pick" data-doop-on="click" data-doop-action="overlay:menu">Select file</button>
+       </div>
+       <button id="none" style="display:none" data-doop-on="click" data-doop-action="back">None</button>`,
+    )
+    await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), {
+      ...CANVAS,
+      frames: [hiddenHome, ...CANVAS.frames.slice(1)],
+    })
+    await page.evaluate(() => (window as unknown as Fixture).mountStage(true))
+    /* every hotspot box is a rect of the overlay: wait for the count, then
+       hold it a moment, so a late scan of the hidden ones would show */
+    const counts = () =>
+      page.evaluate(() => [
+        document.querySelectorAll('[data-prototype-overlay] rect').length,
+        document.querySelectorAll('[data-proto-connector]').length,
+      ])
+    const drawn = async (rects: number, connectors: number) => {
+      await expect.poll(counts).toEqual([rects, connectors])
+      await sleep(300)
+      expect(await counts()).toEqual([rects, connectors])
+    }
+    /* nothing selected: Open → detail, detail's Back and menu's Close; no
+       box or connector for the closed menu's item or the display:none one */
+    await drawn(3, 1)
+    /* its own frame selected: still only Open */
+    await page.evaluate(() => (window as unknown as Fixture).selectFrame('home'))
+    await drawn(1, 1)
+    /* the frame it would open selected: only menu's Close */
+    await page.evaluate(() => (window as unknown as Fixture).selectFrame('menu'))
+    await drawn(1, 0)
+    /* the hidden element picked: no hotspot of its own either */
+    await page.evaluate(() => (window as unknown as Fixture).pickElement({ frameId: 'home', selector: '#pick' }))
+    await drawn(1, 1)
+  })
+
   describe('review fixes', () => {
     async function start(synced = false) {
       await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), FLOW)
