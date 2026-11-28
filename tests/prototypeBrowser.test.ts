@@ -708,6 +708,156 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
     await drawn(1, 1)
   })
 
+  describe('overlay settings', () => {
+    const sized = (id: string, body: string, width: number, height: number, x: number): Frame => ({
+      ...frame(id, body, x),
+      width,
+      height,
+    })
+    /* a dropdown under its button, one that stays open on an outside click,
+       a centred modal with no settings, and a menu item that swaps */
+    const DROPDOWN: Canvas = {
+      ...CANVAS,
+      frames: [
+        frame(
+          'home',
+          `<button id="drop" data-doop-on="click" data-doop-action="overlay:dropmenu" data-doop-overlay-position="anchor" data-doop-overlay-offset="0,64">Menu</button>
+           <button id="sticky" data-doop-on="click" data-doop-action="overlay:dropmenu" data-doop-overlay-position="anchor" data-doop-overlay-offset="170,0" data-doop-overlay-close-outside="false">Sticky</button>
+           <button id="modal" data-doop-on="click" data-doop-action="overlay:dropmenu">Modal</button>`,
+        ),
+        sized(
+          'dropmenu',
+          `<button id="swap" data-doop-on="click" data-doop-action="swap-overlay:other" data-doop-overlay-position="top-right">Swap</button>
+           <button id="close" data-doop-on="click" data-doop-action="close-overlay">Close</button>`,
+          160,
+          120,
+          500,
+        ),
+        sized(
+          'other',
+          `<button id="done" data-doop-on="click" data-doop-action="close-overlay">Done</button>`,
+          200,
+          100,
+          1000,
+        ),
+      ],
+    }
+
+    type Box = { left: number; top: number; width: number; height: number }
+    const box = (selector: string) =>
+      page.$eval(selector, (el) => {
+        const r = el.getBoundingClientRect()
+        return { left: r.left, top: r.top, width: r.width, height: r.height }
+      }) as Promise<Box>
+    const overlays = () =>
+      page.$$eval('[data-proto-overlay]', (els) => els.map((el) => el.getAttribute('data-proto-overlay')))
+
+    beforeEach(async () => {
+      await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), DROPDOWN)
+      await page.evaluate(() => (window as unknown as Fixture).play('home'))
+    })
+
+    it('opens an anchored overlay at the trigger plus its offset, bare, and closes it on an outside click', async () => {
+      const home = await screen('home')
+      await clickUntil(home, '#drop', async () => !!(await page.$('[data-proto-overlay="dropmenu"]')))
+      await screen('dropmenu')
+      const base = await box('iframe[data-doop-proto-frame="home"]')
+      const menu = await box('[data-proto-overlay="dropmenu"]')
+      /* #drop is the screen's first element, at its top-left: the menu opens 64px below that */
+      expect(menu.left).toBeCloseTo(base.left, 0)
+      expect(menu.top).toBeCloseTo(base.top + 64, 0)
+      expect(menu.width).toBeCloseTo(160, 0)
+      expect(await page.$('[data-proto-backdrop]')).toBeNull()
+      expect(await page.$eval('[data-proto-scrim]', (el) => getComputedStyle(el).backgroundColor)).toBe(
+        'rgba(0, 0, 0, 0)',
+      )
+
+      /* outside the menu, on the covered screen: it closes and the screen's own Modal never opens */
+      const modal = await home.$eval('#modal', (el) => {
+        const r = el.getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      })
+      await page.mouse.click(base.left + modal.x, base.top + modal.y)
+      await page.waitForFunction(() => !document.querySelector('[data-proto-overlay]'))
+      await sleep(300)
+      expect(await overlays()).toEqual([])
+    })
+
+    it('keeps an overlay that does not close outside open on an outside click', async () => {
+      const home = await screen('home')
+      await clickUntil(home, '#sticky', async () => !!(await page.$('[data-proto-overlay="dropmenu"]')))
+      await screen('dropmenu')
+      const base = await box('iframe[data-doop-proto-frame="home"]')
+      const menu = await box('[data-proto-overlay="dropmenu"]')
+      /* #sticky is the second button: 60px down, and the offset runs it past the screen's right half */
+      expect(menu.left).toBeCloseTo(base.left + 170, 0)
+      expect(menu.top).toBeCloseTo(base.top + 60, 0)
+      await page.mouse.click(20, BAR + 20)
+      await sleep(400)
+      expect(await overlays()).toEqual(['dropmenu'])
+      /* Escape still closes it */
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('[data-proto-overlay]'))
+    })
+
+    it('swaps the top overlay instead of stacking another', async () => {
+      const home = await screen('home')
+      await clickUntil(home, '#drop', async () => !!(await page.$('[data-proto-overlay="dropmenu"]')))
+      const menu = await screen('dropmenu')
+      await clickUntil(menu, '#swap', async () => !!(await page.$('[data-proto-overlay="other"]')))
+      await page.waitForFunction(() => !document.querySelector('[data-proto-overlay="dropmenu"]'))
+      expect(await overlays()).toEqual(['other'])
+      /* top-right: against the screen's top and right edges */
+      const base = await box('iframe[data-doop-proto-frame="home"]')
+      const other = await box('[data-proto-overlay="other"]')
+      expect(other.left + other.width).toBeCloseTo(base.left + base.width, 0)
+      expect(other.top).toBeCloseTo(base.top, 0)
+      /* one close leaves the base screen: nothing was stacked under it */
+      const swapped = await screen('other')
+      await clickUntil(swapped, '#done', async () => !(await page.$('[data-proto-overlay]')))
+    })
+
+    it('previews where an anchored overlay opens on the canvas, and a drag moves it', async () => {
+      await page.evaluate(() => (window as unknown as Fixture).mountStage(true))
+      await page.waitForSelector('iframe[data-doop-frame]')
+      await page.evaluate(() => (window as unknown as Fixture).pickElement({ frameId: 'home', selector: '#drop' }))
+      const preview = await page.waitForSelector('[data-proto-anchor-preview="dropmenu"]')
+      /* world px: home sits at 0,0 and #drop at its top-left, so the box is at the offset */
+      const style = () =>
+        preview!.evaluate((el) => {
+          const s = (el as HTMLElement).style
+          return [s.left, s.top, s.width, s.height]
+        })
+      expect(await style()).toEqual(['0px', '64px', '160px', '120px'])
+      expect(await preview!.evaluate((el) => el.textContent)).toContain('0, 64')
+
+      const at = await box('[data-proto-anchor-preview="dropmenu"]')
+      const zoom = at.width / 160
+      await page.mouse.move(at.left + 20, at.top + 20)
+      await page.mouse.down()
+      await page.mouse.move(at.left + 20 + 30 * zoom, at.top + 20 + 10 * zoom, { steps: 4 })
+      await page.mouse.up()
+      await page.waitForFunction(() =>
+        (document.querySelector('[data-proto-anchor-preview="dropmenu"]')?.textContent ?? '').includes('30, 74'),
+      )
+      /* the anchored overlay of another button shows nothing for this one */
+      expect(await page.$$('[data-proto-anchor-preview]')).toHaveLength(1)
+    })
+
+    it('opens an overlay with no settings centred over a scrim that closes it, as before', async () => {
+      const home = await screen('home')
+      await clickUntil(home, '#modal', async () => !!(await page.$('[data-proto-overlay="dropmenu"]')))
+      await screen('dropmenu')
+      expect(await page.$('[data-proto-backdrop]')).not.toBeNull()
+      const stage = await box('[data-proto-stage]')
+      const menu = await box('[data-proto-overlay="dropmenu"]')
+      expect(menu.left + menu.width / 2).toBeCloseTo(stage.left + stage.width / 2, 0)
+      expect(menu.top + menu.height / 2).toBeCloseTo(stage.top + stage.height / 2, 0)
+      await page.mouse.click(20, BAR + 20)
+      await page.waitForFunction(() => !document.querySelector('[data-proto-overlay]'))
+    })
+  })
+
   describe('review fixes', () => {
     async function start(synced = false) {
       await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), FLOW)

@@ -354,6 +354,7 @@ export const panels: Catalog['panels'] = {
   protoMissingFrame: 'frame ausente',
   protoStart: 'Início',
   protoCloseOverlay: 'Fechar sobreposição',
+  protoAnchorPreview: 'Onde “{name}” abre: arraste para mover',
   protoScriptElement: 'Um script cria este elemento — conecte-o no HTML',
   protoLinked: 'O clique agora leva a “{name}”',
   protoHandle: 'Arraste até um frame para vinculá-lo',

@@ -7,7 +7,7 @@ import type { Frame } from '../shared/types'
 /* the part of tests/fixtures/elementPanel.html's harness this suite drives */
 type Harness = {
   elementPanelHarness: {
-    seed: (frame: Frame) => void
+    seed: (frame: Frame | Frame[]) => void
     select: (selector: string) => void
     undo: () => Promise<void>
   }
@@ -95,5 +95,55 @@ describe.skipIf(!findBrowserPath())('interactions panel', { timeout: 30_000 }, (
     )
     await page.select('select[aria-label="Trigger 1"]', 'key')
     await vi.waitFor(() => expect(saved.html).toContain('data-doop-on="key:ArrowRight"'))
+  })
+
+  it('sets an overlay’s position, offset and close settings, one undo step each', async () => {
+    const menu: Frame = {
+      ...saved,
+      id: 'menu',
+      name: 'Menu',
+      x: 700,
+      width: 160,
+      height: 120,
+      html: '<!doctype html><html><head></head><body><p>Item</p></body></html>',
+    }
+    await page.evaluate((frames) => (window as unknown as Harness).elementPanelHarness.seed(frames), [saved, menu])
+    await page.evaluate(() => (window as unknown as Harness).elementPanelHarness.select('#cta'))
+    const tab = await page.waitForSelector('[role="tab"]::-p-text(Prototype)')
+    await tab!.click()
+    await page.locator('button[aria-label="Add interaction"]').click()
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-action="navigate:menu"'))
+
+    await page.select('select[aria-label="Action 1"]', 'overlay')
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-action="overlay:menu"'))
+    /* a centred overlay at its defaults writes no settings */
+    expect(saved.html).not.toContain('data-doop-overlay-')
+    expect(
+      await page.$eval('input[aria-label="Darken the background 1"]', (el) => (el as HTMLInputElement).checked),
+    ).toBe(true)
+
+    /* anchored: the backdrop follows the position's default, and the overlay opens below the button */
+    await page.select('select[aria-label="Overlay position 1"]', 'anchor')
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-overlay-position="anchor"'))
+    await vi.waitFor(() => expect(saved.html).toMatch(/data-doop-overlay-offset="0,[1-9]\d*"/))
+    expect(saved.html).not.toContain('data-doop-overlay-backdrop')
+    await page.waitForSelector('input[aria-label="Offset Y 1"]')
+
+    await page.$eval('input[aria-label="Close when clicking outside 1"]', (el) => (el as HTMLInputElement).click())
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-overlay-close-outside="false"'))
+    await page.$eval('input[aria-label="Darken the background 1"]', (el) => (el as HTMLInputElement).click())
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-overlay-backdrop="true"'))
+
+    await page.evaluate(() => (window as unknown as Harness).elementPanelHarness.undo())
+    await vi.waitFor(() => expect(saved.html).not.toContain('data-doop-overlay-backdrop'))
+    expect(saved.html).toContain('data-doop-overlay-close-outside="false"')
+    await page.evaluate(() => (window as unknown as Harness).elementPanelHarness.undo())
+    await vi.waitFor(() => expect(saved.html).not.toContain('data-doop-overlay-close-outside'))
+    expect(saved.html).toContain('data-doop-overlay-position="anchor"')
+
+    /* swap keeps the settings */
+    await page.select('select[aria-label="Action 1"]', 'swap-overlay')
+    await vi.waitFor(() => expect(saved.html).toContain('data-doop-action="swap-overlay:menu"'))
+    expect(saved.html).toContain('data-doop-overlay-position="anchor"')
   })
 })

@@ -350,6 +350,7 @@ export const panels = {
   protoMissingFrame: 'missing frame',
   protoStart: 'Start',
   protoCloseOverlay: 'Close overlay',
+  protoAnchorPreview: 'Where “{name}” opens: drag to move it',
   protoScriptElement: 'A script creates this element — wire it in the HTML',
   protoLinked: 'Click now goes to “{name}”',
   protoHandle: 'Drag onto a frame to link it',

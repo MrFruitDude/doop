@@ -12,12 +12,25 @@ import { canvasPages, pageFrames } from './pages.ts'
  *   data-doop-transition="dissolve" data-doop-duration="300"
  * Several on one element (what the editor writes for two or more):
  *   data-doop-interactions='[{"on":"click","action":"navigate:abc"},{"on":"key:Escape","action":"back"}]'
+ * An overlay (`overlay:` or `swap-overlay:`) may say where it opens and how
+ * it closes:
+ *   data-doop-overlay-position="anchor" data-doop-overlay-offset="0,48"
+ *   data-doop-overlay-close-outside="false" data-doop-overlay-backdrop="true"
+ * (`position`, `offset`, `closeOutside` and `backdrop` in the JSON form).
  */
 
 export const PROTO_TRIGGERS = ['click', 'hover', 'press', 'delay', 'key'] as const
 export type ProtoTrigger = (typeof PROTO_TRIGGERS)[number]
 
-export const PROTO_ACTIONS = ['navigate', 'back', 'overlay', 'close-overlay', 'scroll-to', 'url'] as const
+export const PROTO_ACTIONS = [
+  'navigate',
+  'back',
+  'overlay',
+  'swap-overlay',
+  'close-overlay',
+  'scroll-to',
+  'url',
+] as const
 export type ProtoAction = (typeof PROTO_ACTIONS)[number]
 
 export const PROTO_TRANSITIONS = [
@@ -32,6 +45,55 @@ export const PROTO_TRANSITIONS = [
 ] as const
 export type ProtoTransition = (typeof PROTO_TRANSITIONS)[number]
 
+/** Where an overlay opens: centred in the player (the default), against an
+ *  edge or corner of the screen under it, or `anchor`ed to the element that
+ *  opened it, its top-left at the trigger's top-left plus
+ *  the offset. */
+export const PROTO_OVERLAY_POSITIONS = [
+  'center',
+  'top-left',
+  'top-center',
+  'top-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
+  'anchor',
+] as const
+export type OverlayPosition = (typeof PROTO_OVERLAY_POSITIONS)[number]
+
+/** How an overlay opens. Defaults: centred; a click outside it closes it
+ *  (what a click on the scrim always did); the scrim shows behind a centred
+ *  overlay only, so a dropdown or a popover opens bare. */
+export interface OverlaySettings {
+  position: OverlayPosition
+  /** design px from the trigger's top-left to the overlay's; `anchor` only */
+  offset: { x: number; y: number }
+  closeOutside: boolean
+  backdrop: boolean
+}
+
+export const MAX_OVERLAY_OFFSET = 10_000
+
+/** The backdrop an overlay at this position has unless it says otherwise. */
+export function defaultBackdrop(position: OverlayPosition): boolean {
+  return position === 'center'
+}
+
+export function defaultOverlay(position: OverlayPosition = 'center'): OverlaySettings {
+  return { position, offset: { x: 0, y: 0 }, closeOutside: true, backdrop: defaultBackdrop(position) }
+}
+
+/** Whether the action opens a frame as an overlay. */
+export function opensOverlay(action: ProtoAction): action is 'overlay' | 'swap-overlay' {
+  return action === 'overlay' || action === 'swap-overlay'
+}
+
+/** An overlay interaction's settings, the defaults filling in for an
+ *  interaction built by hand without them. */
+export function overlaySettings(i: Pick<Interaction, 'overlay'>): OverlaySettings {
+  return i.overlay ?? defaultOverlay()
+}
+
 export const DEFAULT_PROTO_DURATION = 300
 export const MAX_PROTO_DURATION = 5000
 export const MAX_PROTO_DELAY = 600_000
@@ -41,6 +103,10 @@ export const PROTO_ATTRS = {
   action: 'data-doop-action',
   transition: 'data-doop-transition',
   duration: 'data-doop-duration',
+  position: 'data-doop-overlay-position',
+  offset: 'data-doop-overlay-offset',
+  closeOutside: 'data-doop-overlay-close-outside',
+  backdrop: 'data-doop-overlay-backdrop',
   interactions: 'data-doop-interactions',
 } as const
 
@@ -54,10 +120,12 @@ export interface Interaction {
   /** `key`: the KeyboardEvent.key that fires it ("ArrowRight", "Escape", " ") */
   key?: string
   action: ProtoAction
-  /** a frame id (navigate, overlay), a CSS selector (scroll-to) or an http(s) URL (url) */
+  /** a frame id (navigate, overlay, swap-overlay), a CSS selector (scroll-to) or an http(s) URL (url) */
   target?: string
   transition: ProtoTransition
   duration: number
+  /** overlay and swap-overlay only, always resolved there: how it opens */
+  overlay?: OverlaySettings
 }
 
 /** The raw attribute values of one element; null or undefined when absent. */
@@ -66,7 +134,27 @@ export interface InteractionAttrs {
   action?: string | null
   transition?: string | null
   duration?: string | null
+  position?: string | null
+  offset?: string | null
+  closeOutside?: string | null
+  backdrop?: string | null
   interactions?: string | null
+}
+
+/** An element's interaction attributes, read through `get` (getAttribute, or
+ *  a scanner's attribute map). */
+export function readInteractionAttrs(get: (name: string) => string | null | undefined): InteractionAttrs {
+  return {
+    on: get(PROTO_ATTRS.on),
+    action: get(PROTO_ATTRS.action),
+    transition: get(PROTO_ATTRS.transition),
+    duration: get(PROTO_ATTRS.duration),
+    position: get(PROTO_ATTRS.position),
+    offset: get(PROTO_ATTRS.offset),
+    closeOutside: get(PROTO_ATTRS.closeOutside),
+    backdrop: get(PROTO_ATTRS.backdrop),
+    interactions: get(PROTO_ATTRS.interactions),
+  }
 }
 
 /**
@@ -86,11 +174,63 @@ export function parseInteractions(attrs: InteractionAttrs): Interaction[] {
     'push-left',
     'push-right',
   ]
+  const positions = [
+    'center',
+    'top-left',
+    'top-center',
+    'top-right',
+    'bottom-left',
+    'bottom-center',
+    'bottom-right',
+    'anchor',
+  ]
   const maxEntries = 20
   function str(v: unknown): string | null {
     return typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : null
   }
-  function one(on: unknown, action: unknown, transition: unknown, duration: unknown): Interaction | null {
+  /* a bare attribute (`data-doop-overlay-backdrop`) reads as on */
+  function flag(v: unknown): boolean | null {
+    if (typeof v === 'boolean') return v
+    const s = str(v)
+    if (s === '' || s === 'true') return true
+    if (s === 'false') return false
+    return null
+  }
+  function coord(v: unknown): number | null {
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN
+    return Number.isFinite(n) ? Math.round(Math.max(-10000, Math.min(10000, n))) : null
+  }
+  /* "x,y" (the attribute's form), or [x, y] / {x, y} in the JSON form */
+  function offsetOf(v: unknown): { x: number; y: number } | null {
+    let pair: unknown[] | null = null
+    if (Array.isArray(v)) pair = v
+    else if (v && typeof v === 'object') pair = [(v as { x?: unknown }).x, (v as { y?: unknown }).y]
+    else if (typeof v === 'string') pair = v.split(',')
+    if (!pair || pair.length !== 2) return null
+    const x = coord(pair[0])
+    const y = coord(pair[1])
+    return x === null || y === null ? null : { x, y }
+  }
+  function overlayOf(raw: OverlayRaw): OverlaySettings {
+    const p = str(raw.position)
+    const position = (p && positions.indexOf(p) !== -1 ? p : 'center') as OverlayPosition
+    const offset = (position === 'anchor' && offsetOf(raw.offset)) || { x: 0, y: 0 }
+    const closeOutside = flag(raw.closeOutside)
+    const backdrop = flag(raw.backdrop)
+    return {
+      position,
+      offset,
+      closeOutside: closeOutside === null ? true : closeOutside,
+      backdrop: backdrop === null ? position === 'center' : backdrop,
+    }
+  }
+  function one(
+    on: unknown,
+    action: unknown,
+    transition: unknown,
+    duration: unknown,
+    overlay: OverlayRaw,
+  ): Interaction | null {
     const trigger = str(on)
     const act = str(action)
     if (!trigger || !act) return null
@@ -106,8 +246,8 @@ export function parseInteractions(attrs: InteractionAttrs): Interaction[] {
     } else return null
 
     if (act === 'back' || act === 'close-overlay') out.action = act
-    else if ((m = /^(navigate|overlay):([\w-]{1,64})$/.exec(act))) {
-      out.action = m[1] === 'overlay' ? 'overlay' : 'navigate'
+    else if ((m = /^(navigate|overlay|swap-overlay):([\w-]{1,64})$/.exec(act))) {
+      out.action = m[1] as 'navigate' | 'overlay' | 'swap-overlay'
       out.target = m[2]
     } else if ((m = /^scroll-to:(.{1,300})$/.exec(act))) {
       out.action = 'scroll-to'
@@ -129,12 +269,13 @@ export function parseInteractions(attrs: InteractionAttrs): Interaction[] {
     if (t && transitions.indexOf(t) !== -1) out.transition = t as ProtoTransition
     const d = str(duration)
     if (d && /^\d{1,7}$/.test(d)) out.duration = Math.min(Number(d), 5000)
+    if (out.action === 'overlay' || out.action === 'swap-overlay') out.overlay = overlayOf(overlay)
     return out
   }
 
   const list: Interaction[] = []
   if (attrs.on != null || attrs.action != null) {
-    const single = one(attrs.on, attrs.action, attrs.transition, attrs.duration)
+    const single = one(attrs.on, attrs.action, attrs.transition, attrs.duration, attrs)
     if (single) list.push(single)
   }
   if (attrs.interactions) {
@@ -149,11 +290,19 @@ export function parseInteractions(attrs: InteractionAttrs): Interaction[] {
       if (list.length >= maxEntries) break
       if (!entry || typeof entry !== 'object') continue
       const e = entry as Record<string, unknown>
-      const parsedEntry = one(e.on, e.action, e.transition, e.duration)
+      const parsedEntry = one(e.on, e.action, e.transition, e.duration, e)
       if (parsedEntry) list.push(parsedEntry)
     }
   }
   return list
+}
+
+/** The overlay settings as an element or a JSON entry may write them. */
+interface OverlayRaw {
+  position?: unknown
+  offset?: unknown
+  closeOutside?: unknown
+  backdrop?: unknown
 }
 
 /** The trigger as written in `data-doop-on`. */
@@ -168,10 +317,27 @@ export function actionString(i: Pick<Interaction, 'action' | 'target'>): string 
   return i.action === 'back' || i.action === 'close-overlay' ? i.action : `${i.action}:${i.target ?? ''}`
 }
 
+/** An overlay's settings that differ from the defaults, as strings in
+ *  attribute form (offset "x,y", flags "true" / "false"); empty for an
+ *  interaction that opens no overlay. */
+export function overlayValues(
+  i: Pick<Interaction, 'action' | 'overlay'>,
+): Partial<Record<'position' | 'offset' | 'closeOutside' | 'backdrop', string>> {
+  if (!opensOverlay(i.action)) return {}
+  const o = overlaySettings(i)
+  const out: Partial<Record<'position' | 'offset' | 'closeOutside' | 'backdrop', string>> = {}
+  if (o.position !== 'center') out.position = o.position
+  if (o.position === 'anchor' && (o.offset.x || o.offset.y)) out.offset = `${o.offset.x},${o.offset.y}`
+  if (!o.closeOutside) out.closeOutside = 'false'
+  if (o.backdrop !== defaultBackdrop(o.position)) out.backdrop = String(o.backdrop)
+  return out
+}
+
 /**
  * The canonical attributes for a list of interactions: one interaction is
- * written as the single-attribute form (transition and duration only when
- * they differ from the defaults), two or more as `data-doop-interactions`.
+ * written as the single-attribute form (transition, duration and overlay
+ * settings only when they differ from the defaults), two or more as
+ * `data-doop-interactions`.
  * Every attribute the other form would use is set to null (= remove), so an
  * element never carries both forms after an editor write.
  */
@@ -181,36 +347,52 @@ export function interactionAttributes(list: Interaction[]): Record<string, strin
     [PROTO_ATTRS.action]: null,
     [PROTO_ATTRS.transition]: null,
     [PROTO_ATTRS.duration]: null,
+    [PROTO_ATTRS.position]: null,
+    [PROTO_ATTRS.offset]: null,
+    [PROTO_ATTRS.closeOutside]: null,
+    [PROTO_ATTRS.backdrop]: null,
     [PROTO_ATTRS.interactions]: null,
   }
   const [only] = list
   if (!only) return none
   if (list.length === 1) {
+    const o = overlayValues(only)
     return {
       ...none,
       [PROTO_ATTRS.on]: triggerString(only),
       [PROTO_ATTRS.action]: actionString(only),
       [PROTO_ATTRS.transition]: only.transition === 'instant' ? null : only.transition,
       [PROTO_ATTRS.duration]: only.duration === DEFAULT_PROTO_DURATION ? null : String(only.duration),
+      [PROTO_ATTRS.position]: o.position ?? null,
+      [PROTO_ATTRS.offset]: o.offset ?? null,
+      [PROTO_ATTRS.closeOutside]: o.closeOutside ?? null,
+      [PROTO_ATTRS.backdrop]: o.backdrop ?? null,
     }
   }
-  const entries = list.map((i) => ({
-    on: triggerString(i),
-    action: actionString(i),
-    ...(i.transition === 'instant' ? {} : { transition: i.transition }),
-    ...(i.duration === DEFAULT_PROTO_DURATION ? {} : { duration: i.duration }),
-  }))
+  const entries = list.map((i) => {
+    const o = overlayValues(i)
+    return {
+      on: triggerString(i),
+      action: actionString(i),
+      ...(i.transition === 'instant' ? {} : { transition: i.transition }),
+      ...(i.duration === DEFAULT_PROTO_DURATION ? {} : { duration: i.duration }),
+      ...(o.position ? { position: o.position } : {}),
+      ...(o.offset ? { offset: o.offset } : {}),
+      ...(o.closeOutside ? { closeOutside: false } : {}),
+      ...(o.backdrop ? { backdrop: o.backdrop === 'true' } : {}),
+    }
+  })
   return { ...none, [PROTO_ATTRS.interactions]: JSON.stringify(entries) }
 }
 
 /** Interactions whose action leaves the frame for another one. */
 export function targetsFrame(i: Interaction): i is Interaction & { target: string } {
-  return (i.action === 'navigate' || i.action === 'overlay') && !!i.target
+  return (i.action === 'navigate' || opensOverlay(i.action)) && !!i.target
 }
 
 /**
- * Point the frame targets in copied HTML at the copies: every `navigate:` and
- * `overlay:` in a `data-doop-action` or `data-doop-interactions` value whose
+ * Point the frame targets in copied HTML at the copies: every `navigate:`,
+ * `overlay:` and `swap-overlay:` in a `data-doop-action` or `data-doop-interactions` value whose
  * frame is in `ids` takes the new id (entity-encoded JSON included); targets
  * outside the copy, and the rest of the document, stay as they are.
  */
@@ -219,10 +401,13 @@ export function remapFrameTargets(html: string, ids: ReadonlyMap<string, string>
     /(\s(?:data-doop-action|data-doop-interactions)\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi,
     (_whole, name: string, value: string) =>
       name +
-      value.replace(/\b(navigate|overlay):([\w-]{1,64})(?![\w-])/g, (action: string, kind: string, target: string) => {
-        const next = ids.get(target)
-        return next ? `${kind}:${next}` : action
-      }),
+      value.replace(
+        /\b(navigate|swap-overlay|overlay):([\w-]{1,64})(?![\w-])/g,
+        (action: string, kind: string, target: string) => {
+          const next = ids.get(target)
+          return next ? `${kind}:${next}` : action
+        },
+      ),
   )
 }
 
@@ -304,13 +489,7 @@ export function scanInteractions(html: string): ScannedInteractive[] {
 
   function collect(tag: string, attrs: Map<string, string>, text: string) {
     if (!attrs.has(PROTO_ATTRS.on) && !attrs.has(PROTO_ATTRS.interactions) && !attrs.has(PROTO_ATTRS.action)) return
-    const interactions = parseInteractions({
-      on: attrs.get(PROTO_ATTRS.on),
-      action: attrs.get(PROTO_ATTRS.action),
-      transition: attrs.get(PROTO_ATTRS.transition),
-      duration: attrs.get(PROTO_ATTRS.duration),
-      interactions: attrs.get(PROTO_ATTRS.interactions),
-    })
+    const interactions = parseInteractions(readInteractionAttrs((name) => attrs.get(name)))
     const id = attrs.get('id') || undefined
     const cls = attrs.get('class')?.trim().split(/\s+/)[0]
     const label = id ? `#${id}` : text ? `"${text}"` : cls ? `.${cls}` : tag

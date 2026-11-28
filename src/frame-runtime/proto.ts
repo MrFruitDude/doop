@@ -1,4 +1,10 @@
-import { parseInteractions, PROTO_SELECTOR, type Interaction, type ProtoTrigger } from '../../shared/prototype'
+import {
+  parseInteractions,
+  PROTO_SELECTOR,
+  readInteractionAttrs,
+  type Interaction,
+  type ProtoTrigger,
+} from '../../shared/prototype'
 import type { ScannedHotspot } from '../lib/frameBridge'
 import { cssPath, designRect } from './geometry'
 import { editing } from './edit'
@@ -37,13 +43,7 @@ export let protoSheet: CSSStyleSheet | null = null
 let protoPressing = false
 
 function protoList(el: Element): Interaction[] {
-  return parseInteractions({
-    on: el.getAttribute('data-doop-on'),
-    action: el.getAttribute('data-doop-action'),
-    transition: el.getAttribute('data-doop-transition'),
-    duration: el.getAttribute('data-doop-duration'),
-    interactions: el.getAttribute('data-doop-interactions'),
-  })
+  return parseInteractions(readInteractionAttrs((name) => el.getAttribute(name)))
 }
 
 /* the nearest element at or above start with an interaction for this trigger */
@@ -60,8 +60,10 @@ function protoFind(start: EventTarget | null, trigger: ProtoTrigger): ProtoHit |
 }
 
 /* press: the player reverts what this opened on release; a scroll has
-   nothing to revert and runs here either way */
-function protoFire(interaction: Interaction, press?: boolean): void {
+   nothing to revert and runs here either way. The trigger's rect (design px,
+   in this document's viewport) goes along: an overlay anchored to its
+   trigger opens beside it */
+function protoFire(interaction: Interaction, el: Element, press?: boolean): void {
   if (interaction.action === 'scroll-to') {
     let target: Element | null = null
     try {
@@ -74,7 +76,7 @@ function protoFire(interaction: Interaction, press?: boolean): void {
     return
   }
   if (press) protoPressing = true
-  parent.postMessage({ type: 'doop:proto-action', interaction, press: !!press }, '*')
+  parent.postMessage({ type: 'doop:proto-action', interaction, press: !!press, rect: designRect(el) }, '*')
 }
 
 function protoActive(): boolean {
@@ -141,7 +143,7 @@ function protoKey(key: unknown): boolean {
   for (const el of document.querySelectorAll(PROTO_SELECTOR)) {
     for (const interaction of protoList(el)) {
       if (interaction.trigger === 'key' && interaction.key === key && protoShown(el)) {
-        protoFire(interaction)
+        protoFire(interaction, el)
         return true
       }
     }
@@ -162,7 +164,7 @@ function protoStartDelays(): void {
       if (interaction.trigger !== 'delay') continue
       protoTimers.push(
         setTimeout(() => {
-          if (protoActive() && el.isConnected && protoShown(el)) protoFire(interaction)
+          if (protoActive() && el.isConnected && protoShown(el)) protoFire(interaction, el)
         }, interaction.delay!),
       )
     }
@@ -229,7 +231,7 @@ export function installProto(): void {
       const hit = protoFind(ev.target, 'click')
       if (hit) {
         ev.preventDefault()
-        protoFire(hit.interaction)
+        protoFire(hit.interaction, hit.el)
       } else if (protoHints && !protoNative(ev.target)) protoFlash()
     },
     true,
@@ -242,7 +244,7 @@ export function installProto(): void {
       const hit = protoFind(ev.target, 'press')
       if (!hit) return
       ev.preventDefault()
-      protoFire(hit.interaction, true)
+      protoFire(hit.interaction, hit.el, true)
     },
     true,
   )
@@ -261,7 +263,7 @@ export function installProto(): void {
       }
       if (hit.el === protoHoverEl) return
       protoHoverEl = hit.el
-      protoFire(hit.interaction)
+      protoFire(hit.interaction, hit.el)
     },
     true,
   )
