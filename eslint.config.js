@@ -43,6 +43,11 @@ const LEGACY_CHROME = [
   'src/components/FrameExportModal.tsx',
   'src/components/FrameHistoryModal.tsx',
   'src/components/ImportSources.tsx',
+  /* the import modal, moved out of CanvasPage.tsx with its exemption; its caption classes sit in
+     src/components/import/notes.ts, which this .tsx-only rule never reads: migrate them with these */
+  'src/components/import/ImportModal.tsx',
+  'src/components/import/GithubSection.tsx',
+  'src/components/import/SyncKeysSection.tsx',
   'src/components/LocalClaude.tsx',
   'src/components/Onboarding.tsx',
   /* the automation editor */
