@@ -3,6 +3,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 /**
@@ -72,12 +73,12 @@ beforeAll(async () => {
   const dir = path.join(scratch, 'repo')
   await mkdir(path.join(dir, 'scripts'), { recursive: true })
   /* the repo's own config, minus what needs the real project: type-aware rules want its
-     tsconfig, and the schema path its node_modules */
-  const {
-    $schema: _schema,
-    options: _options,
-    ...config
-  } = JSON.parse(await readFile(path.join(root, '.oxlintrc.json'), 'utf8')) as Record<string, unknown>
+     tsconfig, and the schema path its node_modules. The file carries comments, which oxlint
+     accepts and JSON.parse does not, so TypeScript's config reader parses it. */
+  const configPath = path.join(root, '.oxlintrc.json')
+  const parsed = ts.parseConfigFileTextToJson(configPath, await readFile(configPath, 'utf8'))
+  if (parsed.error) throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n'))
+  const { $schema: _schema, options: _options, ...config } = parsed.config as Record<string, unknown>
   await writeFile(path.join(dir, '.oxlintrc.json'), JSON.stringify(config))
   await copyFile(
     path.join(root, 'scripts/lint-import-boundaries.mjs'),
