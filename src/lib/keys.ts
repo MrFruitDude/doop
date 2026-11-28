@@ -7,9 +7,11 @@ export const MOD_KEY = /mac/i.test(navigator.platform) ? '⌘' : 'Ctrl+'
  *  before relaying them, since the page's own preventDefault arrives too
  *  late to reach that document. ⌘[ / ⌘] would otherwise take the frame's
  *  document back and forward in its history; `+` is listed shifted and bare,
- *  since a number pad types it without ⇧. ⌘C and ⌘X are not relayed at all:
- *  the clipboard is the frame's when text is selected in it. */
+ *  since a number pad types it without ⇧. ⌘N is the desktop app's New
+ *  canvas, which only that shell's webview hands a page. ⌘C and ⌘X are not
+ *  relayed at all: the clipboard is the frame's when text is selected in it. */
 export const CANVAS_MOD_CHORDS = [
+  'n',
   'z',
   'shift+z',
   'y',

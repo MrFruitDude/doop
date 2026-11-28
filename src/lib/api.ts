@@ -457,6 +457,20 @@ export function paywalledWorkspace(err: unknown): string | null {
   return typeof err.body.workspaceId === 'string' ? err.body.workspaceId : null
 }
 
+/** A new canvas made from an open one: in that canvas's workspace, or in the
+ *  account's own space when the workspace is not theirs to add to (a canvas
+ *  shared from a team they are not in), as a duplicate lands. A workspace
+ *  without a plan still answers with its paywall. */
+export async function createCanvasBeside(workspaceId: string | undefined): Promise<ClientCanvas> {
+  if (!workspaceId) return api.createCanvas('Untitled canvas')
+  try {
+    return await api.createCanvas('Untitled canvas', workspaceId)
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.status !== 404) throw err
+    return api.createCanvas('Untitled canvas')
+  }
+}
+
 export function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof ApiError) return String(err.body.error ?? err.body.message ?? fallback)
   return fallback

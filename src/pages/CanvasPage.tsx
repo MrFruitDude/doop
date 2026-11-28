@@ -11,6 +11,7 @@ import { connect, disconnect, sendWs } from '../lib/ws'
 import {
   api,
   ApiError,
+  createCanvasBeside,
   type DiscoveredSite,
   type GithubConnectionInfo,
   type InstallationRepo,
@@ -32,7 +33,7 @@ import {
   barPrimaryCompactBtn,
 } from '../components/TopBar'
 import { LivePresence } from '../components/LivePresence'
-import { ensureTab, openExternal } from '../lib/desktop'
+import { claimNewCanvas, ensureTab, openExternal } from '../lib/desktop'
 import { Stage } from '../components/Stage'
 import {
   COMPONENT_DRAG_TYPE,
@@ -638,6 +639,17 @@ export function CanvasPage({
     window.setTimeout(() => setToast(null), 2000)
   }
 
+  /* File → New canvas, and ⌘N in the desktop app */
+  async function newCanvas() {
+    try {
+      const made = await createCanvasBeside(useStore.getState().canvas?.workspaceId)
+      posthog.capture('canvas_created', { workspace: !!made.workspaceId })
+      navigate(`/c/${made.id}`)
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err))
+    }
+  }
+
   /* ⌘. and View > Show/Hide UI: the first hide in a browser says how to undo it */
   function toggleHideUi() {
     useStore.getState().toggleUiHidden()
@@ -695,12 +707,7 @@ export function CanvasPage({
       },
       openLink: () => setLinkOpen(true),
       placeImage: () => placeImageRef.current?.click(),
-      newCanvas: () => {
-        api
-          .createCanvas('Untitled canvas', useStore.getState().canvas?.workspaceId)
-          .then((made) => navigate(`/c/${made.id}`))
-          .catch((err: Error) => showToast(err.message))
-      },
+      newCanvas: () => void newCanvas(),
       duplicateCanvas: () => {
         api
           .duplicateCanvas(canvasId)
@@ -718,6 +725,14 @@ export function CanvasPage({
     setActionHost(host)
   })
   useEffect(() => () => setActionHost(null), [])
+
+  /* the desktop app's ⌘N is File → New canvas here, claimed again on every
+     render. Not for a guest, who has no account to file a canvas under, and
+     nothing while presenting, when the canvas keyboard runs no command */
+  useEffect(() => {
+    if (guest) return
+    return claimNewCanvas(() => (presenting ? undefined : newCanvas()))
+  })
 
   /* a pending Memory suggestion gets its own toast beside the side panel;
      clicking it jumps to the Memory tab, ✕ mutes it for this session */

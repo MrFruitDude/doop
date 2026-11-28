@@ -1,3 +1,4 @@
+import { IS_MAC } from '../lib/actions/chords'
 import { CANVAS_MOD_CHORDS } from '../lib/keys'
 import {
   apply,
@@ -44,18 +45,21 @@ function relayKey(ev: KeyboardEvent): void {
   /* indexed, not for…of: the array iterator is the design's to patch */
   for (let f = 0; f < KEY_FIELDS.length; f++) read[KEY_FIELDS[f]!] = apply(keyGetters[KEY_FIELDS[f]!], ev, [])
   const k = read as PressedKey
-  /* ⌘1…⌘9 switch the desktop shell's tabs and ⌘, opens Settings
-     (desktop.ts), so they travel from text being edited and a field too:
-     nothing in here types with them. The prototype player hands its
+  /* ⌘1…⌘9 switch the desktop shell's tabs, ⌘, opens Settings and ⌘N makes
+     a canvas (desktop.ts), so they travel from text being edited and a field
+     too: nothing in here types with them. The prototype player hands its
      screens no port, so a playing prototype keeps them (it is modal) */
-  const tabChord = (k.metaKey || k.ctrlKey) && !k.altKey && !k.shiftKey && /^(Digit[1-9]|Comma)$/.test(String(k.code))
+  const plainMod = (k.metaKey || k.ctrlKey) && !k.altKey && !k.shiftKey
+  /* ⌃N is "next line" in a Mac's text: there only ⌘ makes N the shell's */
+  const newCanvas = plainMod && String(k.key).toLowerCase() === 'n' && (!IS_MAC || (k.metaKey && !k.ctrlKey))
+  const shellChord = newCanvas || (plainMod && /^(Digit[1-9]|Comma)$/.test(String(k.code)))
   /* the shell is about to leave this canvas: text typed in the last
      400ms goes first, down the key's own port so it arrives ahead of it */
-  if (tabChord && editing && editTimer && apply(readType, ev, []) === 'keydown') {
+  if (shellChord && editing && editTimer && apply(readType, ev, []) === 'keydown') {
     dropPendingTextSave()
     sendToEditor({ event: 'edited', html: serialize() })
   }
-  if (!tabChord) {
+  if (!shellChord) {
     if (editing || protoOn) return
     const t = apply(readTarget, ev, []) as EventTarget | null
     if (t && apply(readNodeType, t, []) === 1) {

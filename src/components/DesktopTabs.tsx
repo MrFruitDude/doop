@@ -1,7 +1,5 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { api } from '../lib/api'
-import { posthog } from '../lib/posthog'
 import { navigate } from '../App'
 import { Logo } from './Logo'
 import { XIcon } from './ui/icons'
@@ -20,11 +18,12 @@ import {
   closeTab,
   ensureTab,
   moveTab,
-  openCanvasTab,
   openExternal,
+  openNewCanvas,
   useTabs,
 } from '../lib/desktop'
 import { chordHint } from '../lib/actions/chords'
+import { NEW_CANVAS_SHORTCUT } from '../lib/actions/registry'
 import { hasInsetTrafficLights, isDesktopShell } from '../lib/shell'
 import { useWindowFrame } from '../lib/windowFrame'
 import { WindowControls } from './WindowControls'
@@ -56,12 +55,6 @@ export function DesktopTabs({ path }: { path: string }) {
   useEffect(() => () => cancelDrag.current?.(), [])
 
   if (!isDesktopShell()) return null
-
-  async function newCanvas() {
-    const canvas = await api.createCanvas('Untitled canvas')
-    posthog.capture('canvas_created')
-    openCanvasTab(canvas.id, canvas.name)
-  }
 
   /* Reordering is a pointer gesture, not HTML5 drag-and-drop: the shell's
      webview drag-drop handler swallows those events on Linux and Windows.
@@ -271,8 +264,8 @@ export function DesktopTabs({ path }: { path: string }) {
       </div>
       <button
         className="mb-[4px] grid size-[30px] flex-none place-items-center rounded-lg border-0 bg-transparent text-[16px] leading-none text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink"
-        onClick={newCanvas}
-        title={t('canvas.newCanvas')}
+        onClick={openNewCanvas}
+        title={`${t('canvas.newCanvas')} (${chordHint(NEW_CANVAS_SHORTCUT)})`}
       >
         +
       </button>
