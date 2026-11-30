@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { indexOfAscii } from '../shared/asciiSearch.ts'
+import { opaqueRanges, tagEndAt } from '../shared/htmlTokens.ts'
 import {
   defaultTreeAdapter,
   html as parse5Html,
@@ -1200,13 +1201,6 @@ function serializeOuterWithoutSlot(el: Element): string {
 /* one out of a <table>, and the rest of the document stays byte-exact. */
 /* ------------------------------------------------------------------ */
 
-/* the name ends where the tag's does: `<style-chip>` is a custom element, not a stylesheet */
-const OPAQUE = /<(script|style|textarea|title)(?=[\s/>])[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi
-
-function opaqueRanges(html: string): [number, number][] {
-  return [...html.matchAll(OPAQUE)].map((match) => [match.index, match.index + match[0].length])
-}
-
 function tagEnd(html: string, from: number): number {
   let quote = ''
   for (let i = from; i < html.length; i++) {
@@ -1215,26 +1209,6 @@ function tagEnd(html: string, from: number): number {
       if (char === quote) quote = ''
     } else if (char === '"' || char === "'") quote = char
     else if (char === '>') return i
-  }
-  return -1
-}
-
-/** The end of a tag found in running HTML, as the tokenizer has it: a quote opens a quoted
- *  run only where an attribute's value starts (after `=`). An apostrophe in text a stray `<b`
- *  made into a "tag" (`a<b) it's`) opens none, so the tag ends at the next `>`. */
-function documentTagEnd(html: string, from: number): number {
-  let quote = ''
-  let value = false
-  for (let i = from; i < html.length; i++) {
-    const char = html[i]!
-    if (quote) {
-      if (char === quote) quote = ''
-      continue
-    }
-    if (char === '>') return i
-    if (value && (char === '"' || char === "'")) quote = char
-    if (char === '=') value = true
-    else if (!/\s/.test(char)) value = false
   }
   return -1
 }
@@ -1290,7 +1264,7 @@ function tagWalker(html: string, opaque: [number, number][]): (at: number) => bo
         from = open + 1
         continue
       }
-      const end = documentTagEnd(html, open)
+      const end = tagEndAt(html, open)
       /* a tag still being written (mid-stream): whatever follows is inside it */
       if (end === -1 || at < end) return true
       from = end + 1
@@ -1364,7 +1338,11 @@ function unclosedIssue(ref: string): ComponentIssue {
 /** The `<doop-use>` a whole write cannot read to its end (a quote never closed): the reader stops
  *  there, so it and everything after it stay as written. */
 function stuckUse(html: string, from: number, opaque: [number, number][]): string | undefined {
-  const at = nextTag(html, `<${USE_TAG}`, from, opaque)
+  /* one written in another tag's attribute is text of it, as nextUse has it. A walker of its own:
+     the reader's has walked past positions this one asks about again */
+  const insideTag = tagWalker(html, opaque)
+  let at = nextTag(html, `<${USE_TAG}`, from, opaque)
+  while (at !== -1 && insideTag(at)) at = nextTag(html, `<${USE_TAG}`, at + 1, opaque)
   if (at === -1) return undefined
   const end = html.indexOf('>', at)
   return componentRefIn(html.slice(at, end === -1 ? undefined : end + 1))

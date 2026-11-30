@@ -13,6 +13,7 @@
 
 import { decodeQuotes, usesFamily, type CustomFont } from './fonts.ts'
 import { DOOP_ATTR } from './doopAttrs.ts'
+import { placeInHead } from './htmlSlots.ts'
 
 export const WEB_FONTS_ORIGIN = 'https://fonts.googleapis.com'
 
@@ -150,15 +151,7 @@ export function withWebFontLinks(
   const href = webFontsUrl(wanted).replace(/&/g, '&amp;')
   const tag = `<link rel="stylesheet" ${DOOP_ATTR.webfonts} href="${href}">`
   if (existing) return `${html.slice(0, existing.index)}${tag}${html.slice(existing.index + existing[0].length)}`
-  const headOpen = /<head\b[^>]*>/i.exec(html)
-  if (headOpen) {
-    const at = headOpen.index + headOpen[0].length
-    return `${html.slice(0, at)}${tag}${html.slice(at)}`
-  }
-  /* no <head>: the parser hoists a leading <link> into the one it makes */
-  const htmlOpen = /<html\b[^>]*>/i.exec(html) ?? /<!doctype[^>]*>/i.exec(html)
-  const at = htmlOpen ? htmlOpen.index + htmlOpen[0].length : 0
-  return `${html.slice(0, at)}${tag}${html.slice(at)}`
+  return placeInHead(html, tag)
 }
 
 /** The roster as agents see it. */

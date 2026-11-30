@@ -93,6 +93,7 @@ import { store } from './store.ts'
 import { composedHtml, sourceHtml } from './frameCompose.ts'
 import { mayPublishLibrary } from './workspaces.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
+import { bodySlots, placeInHead } from '../shared/htmlSlots.ts'
 
 /**
  * What a person or an agent can do with components. Each operation ends in an
@@ -962,17 +963,14 @@ function withHeadTags(html: string, previous: string[], next: string[]): string 
   for (const tag of previous) if (!next.includes(tag)) out = out.replace(tag, '')
   const missing = next.filter((tag) => !out.includes(tag))
   if (!missing.length) return out
-  const head = /<\/head\s*>/i.exec(out)
-  const block = `${missing.join('\n')}\n`
-  return head ? `${out.slice(0, head.index)}${block}${out.slice(head.index)}` : `${block}${out}`
+  return placeInHead(out, `${missing.join('\n')}\n`, 'end')
 }
 
 function withSourceCss(html: string, id: string, css: string): string {
   const block = `<style ${DOOP_ATTR.componentSource}="${id}">\n${css}\n</style>`
   const existing = new RegExp(`<style[^>]*\\b${DOOP_ATTR.componentSource}="${id}"[^>]*>[\\s\\S]*?</style>`, 'i')
   if (existing.test(html)) return html.replace(existing, () => block)
-  const head = /<\/head\s*>/i.exec(html)
-  return head ? `${html.slice(0, head.index)}${block}\n${html.slice(head.index)}` : `${block}\n${html}`
+  return placeInHead(html, `${block}\n`, 'end')
 }
 
 export function restoreComponentVersion(canvasId: string, ref: string, rev: number, actor: Actor): UpdateResult {
@@ -1048,16 +1046,9 @@ function insertAt(html: string, markup: string, target: string | undefined, posi
     const at = location.endTag?.startOffset ?? location.endOffset
     return splice(html, [{ start: at, end: at, text: markup }])
   }
-  const bodyClose = /<\/body\s*>/i.exec(html)
-  if (position === 'prepend') {
-    const bodyOpen = /<body\b[^>]*>/i.exec(html)
-    if (bodyOpen) {
-      const at = bodyOpen.index + bodyOpen[0].length
-      return splice(html, [{ start: at, end: at, text: markup }])
-    }
-  }
-  if (bodyClose) return splice(html, [{ start: bodyClose.index, end: bodyClose.index, text: markup }])
-  return html + markup
+  const body = bodySlots(html)
+  const at = (position === 'prepend' ? body.openEnd : undefined) ?? body.close ?? html.length
+  return splice(html, [{ start: at, end: at, text: markup }])
 }
 
 export interface InstanceChange {

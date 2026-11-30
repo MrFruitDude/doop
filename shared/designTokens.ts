@@ -1,3 +1,5 @@
+import { placeInHead } from './htmlSlots.ts'
+
 /**
  * Design tokens: a canvas's named design values (colours, spacing, radii,
  * type), each a CSS custom property a frame uses by writing `var(--name)`.
@@ -301,15 +303,7 @@ export function placeTokenBlock(html: string, css: string): string {
     if (existing[0] === tag) return html
     return `${html.slice(0, existing.index)}${tag}${html.slice(existing.index + existing[0].length)}`
   }
-  const headOpen = /<head\b[^>]*>/i.exec(html)
-  if (headOpen) {
-    const at = headOpen.index + headOpen[0].length
-    return `${html.slice(0, at)}${tag}${html.slice(at)}`
-  }
-  /* no <head>: the parser hoists a leading <style> into the one it makes */
-  const htmlOpen = /<html\b[^>]*>/i.exec(html) ?? /<!doctype[^>]*>/i.exec(html)
-  const at = htmlOpen ? htmlOpen.index + htmlOpen[0].length : 0
-  return `${html.slice(0, at)}${tag}${html.slice(at)}`
+  return placeInHead(html, tag)
 }
 
 /** The stem a new token of each type is named from: `radius-1`, `color-2`. */

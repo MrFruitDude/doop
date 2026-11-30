@@ -22,6 +22,7 @@ import {
   MAX_IMPORT_CSS_FETCH_BYTES,
 } from './limits.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
+import { placeInHead } from '../shared/htmlSlots.ts'
 
 /**
  * Website importer: discover a bounded set of same-site pages, or acquire one
@@ -653,9 +654,7 @@ export async function importPage(rawUrl: string, options: { includePreview?: boo
       `<meta http-equiv="Content-Security-Policy" content="${IMPORT_CSP}">` +
       `<base href="${documentBase.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">` +
       (css.trim() ? `<style ${DOOP_ATTR.import}>\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>` : '')
-    const headMatch = html.match(/<head[^>]*>/i)
-    if (headMatch) html = html.replace(headMatch[0], (head) => head + inject)
-    else html = inject + html
+    html = placeInHead(html, inject)
     html = '<!doctype html>\n' + html
 
     if (Buffer.byteLength(html) > MAX_FRAME_HTML_BYTES) {

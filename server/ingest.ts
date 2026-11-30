@@ -10,6 +10,7 @@ import * as actions from './actions.ts'
 import { runImportWrite } from './canvasWrites.ts'
 import type { Frame } from '../shared/types.ts'
 import { MAX_FRAME_HTML_BYTES } from './limits.ts'
+import { placeInHead } from '../shared/htmlSlots.ts'
 
 /**
  * Design sync: a PostHog-style snippet (public/doop-sync.js) embedded in an
@@ -139,9 +140,7 @@ export function wrapSnapshotHtml(html: string, marker: string, baseUrl: string |
     `<meta name="${SYNC_PAGE_META}" content="${encodeURIComponent(marker)}">` +
     `<meta http-equiv="Content-Security-Policy" content="${SNAPSHOT_CSP}">` +
     (baseUrl ? `<base href="${escapeAttr(baseUrl)}">` : '')
-  const headMatch = out.match(/<head[^>]*>/i)
-  if (headMatch) out = out.replace(headMatch[0], (head) => head + inject)
-  else out = inject + out
+  out = placeInHead(out, inject)
   if (!/^\s*<!doctype/i.test(out)) out = '<!doctype html>\n' + out
   return out
 }

@@ -1,6 +1,7 @@
 import { isHollow, type ComponentDef } from './components.ts'
 import { referencedTokens, tokensCss, placeTokenBlock, tokensUsedBy, type DesignToken } from './designTokens.ts'
 import { DOOP_ATTR } from './doopAttrs.ts'
+import { headSlots } from './htmlSlots.ts'
 
 /**
  * A frame's stored HTML is its source: the design, the font faces it loads and
@@ -118,15 +119,12 @@ export function syncComponentHead(html: string, defs: readonly SharedComponent[]
 }
 
 export function insertIntoHead(html: string, block: string): string {
-  const close = /<\/head\s*>/i.exec(html)
-  if (close) return `${html.slice(0, close.index)}${block}\n${html.slice(close.index)}`
-  const open = /<head\b[^>]*>/i.exec(html)
-  if (open) return `${html.slice(0, open.index + open[0].length)}\n${block}${html.slice(open.index + open[0].length)}`
-  const body = /<body\b[^>]*>/i.exec(html)
-  if (body) return `${html.slice(0, body.index)}<head>\n${block}\n</head>${html.slice(body.index)}`
-  const doctype = /^\s*<!doctype[^>]*>/i.exec(html)
-  const at = doctype ? doctype[0].length : 0
-  return `${html.slice(0, at)}${block}\n${html.slice(at)}`
+  const { start, headOpenEnd, headClose, bodyStart } = headSlots(html)
+  const insert = (at: number, text: string) => `${html.slice(0, at)}${text}${html.slice(at)}`
+  if (headClose !== undefined) return insert(headClose, `${block}\n`)
+  if (headOpenEnd !== undefined) return insert(headOpenEnd, `\n${block}`)
+  if (bodyStart !== undefined) return insert(bodyStart, `<head>\n${block}\n</head>`)
+  return insert(start, `${block}\n`)
 }
 
 const TOKEN_BLOCKS = new RegExp(`<style\\b[^>]*\\b${DOOP_ATTR.tokens}\\b[^>]*>[\\s\\S]*?</style>`, 'gi')

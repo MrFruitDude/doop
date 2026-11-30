@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import type { Frame } from '../shared/types.ts'
+import { placeInHead } from '../shared/htmlSlots.ts'
 import { composedHtml, isWholeDocument } from './frameCompose.ts'
 import { guardPublicPageRequests } from './publicUrl.ts'
 import { withHostedIcons } from './iconProxy.ts'
@@ -203,13 +204,7 @@ async function loadFrameInto(page: Page, frame: Frame, fitting = false): Promise
   if (!/^\s*<!doctype/i.test(html)) html = `<!doctype html>${html}`
   if (!/<base\s/i.test(html)) {
     const baseTag = `<base href="${assetOrigin.replace(/"/g, '&quot;')}/">`
-    /* never ahead of the doctype, which would put the page in quirks mode */
-    /* <head>, never <header> */
-    html = /<head(?=[\s>])[^>]*>/i.test(html)
-      ? html.replace(/<head(?=[\s>])([^>]*)>/i, `<head$1>${baseTag}`)
-      : /<html[^>]*>/i.test(html)
-        ? html.replace(/<html([^>]*)>/i, `<html$1><head>${baseTag}</head>`)
-        : html.replace(/^\s*<!doctype[^>]*>/i, (doctype) => doctype + baseTag)
+    html = placeInHead(html, baseTag)
   }
   try {
     await page.setContent(html, {
