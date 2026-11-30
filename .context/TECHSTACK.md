@@ -10,7 +10,7 @@
   build step or loader: `node --watch server/index.ts` in dev, `NODE_ENV=production node
 server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsconfig keep the
   source strippable (no parameter properties or enums; `import type` for types).
-- Bun 1.3.10 - pinned via `packageManager` in `package.json`; used as the package manager and
+- Bun 1.4.5 - pinned via `packageManager` in `package.json`; used as the package manager and
   script runner, not as the server runtime.
 - Rust (stable) - `desktop/src-tauri`, the Tauri desktop shell, and `desktop/src-tauri-chromium`,
   the same sources built on Chromium (CEF) for the macOS app.
@@ -1717,7 +1717,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   private and leave the Community gallery, and new links and listings are refused
   (`link_sharing_off`).
 
-- Bun 1.3.10 - package manager; lockfile at `bun.lock`, installed with `bun install
+- Bun 1.4.5 - package manager; lockfile at `bun.lock`, installed with `bun install
 --frozen-lockfile` in CI.
 - Vite 8 (Rolldown-based) - frontend build tool (`vite build`), with `@vitejs/plugin-react` 6.
 
