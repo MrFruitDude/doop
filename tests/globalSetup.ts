@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { TestProject } from 'vitest/node'
 import { startBrowserRig, type BrowserRig } from './browser.ts'
 import { buildTemplate } from './harness.ts'
+import { sweepLeftovers } from './leftovers.ts'
 import { requireNodeVersion } from './nodeVersion.ts'
 
 /* Runs once per vitest invocation, before any worker: the migrated PGlite
@@ -13,9 +14,12 @@ import { requireNodeVersion } from './nodeVersion.ts'
 let dir: string | undefined
 let rig: BrowserRig | null = null
 let compileCache: string | undefined
+/* what killed runs left behind, swept alongside setup rather than before it (tests/leftovers.ts) */
+let sweep: Promise<void> | undefined
 
 export async function setup(project: TestProject): Promise<void> {
   requireNodeVersion()
+  sweep = sweepLeftovers()
   dir = mkdtempSync(path.join(tmpdir(), 'doop-test-template-'))
   /* one compile cache for the run: the first server parses the source, the rest load its code */
   compileCache = mkdtempSync(path.join(tmpdir(), 'doop-test-compile-cache-'))
@@ -33,4 +37,6 @@ export async function teardown(): Promise<void> {
   /* setup may have stopped before making them (the Node check) */
   for (const made of [dir, compileCache]) if (made) rmSync(made, { recursive: true, force: true })
   await rig?.close()
+  /* last, so a long backlog never keeps this run's own browser and folders alive */
+  await sweep
 }

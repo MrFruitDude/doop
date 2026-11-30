@@ -19,6 +19,7 @@
     "typecheck": "tsgo --noEmit && tsgo -p vscode-extension/tsconfig.json",
     "test": "vitest run",
     "test:linux": "sh scripts/test-linux.sh",
+    "test:clean": "node scripts/clean-test-leftovers.ts",
     "lint": "oxlint --type-aware --deny-warnings . && eslint . --max-warnings 0",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix . && eslint . --fix",
     "format": "prettier --write .",
