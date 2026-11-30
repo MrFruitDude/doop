@@ -1866,7 +1866,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 ## 11. Developer Experience Tooling
 
 - oxlint 1.x + oxlint-tsgolint (type-aware rules) - lint, config in `.oxlintrc.json`; ESLint 10 with
-  the typescript-eslint parser runs only the `process.env` ban in `eslint.config.js`.
+  the typescript-eslint parser runs the `process.env` ban and the screen-composition rules in `eslint.config.js`, and
+  `eslint-plugin-unicorn` 80 for `isolated-functions` only ([CODESTYLE.md](CODESTYLE.md#isolated-functions)).
 - Prettier 3.9.6 - formatting (no semicolons, single quotes, printWidth 120), config in
   `.prettierrc.json`.
 - Husky 9.1.7 + lint-staged 17.3.0 - pre-commit hook runs `lint-staged` (`.husky/pre-commit`).

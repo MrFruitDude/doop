@@ -18,14 +18,13 @@ describe.skipIf(!findBrowserPath())('capturing a Storybook story', () => {
 
   beforeEach(async () => {
     page = await pages.open()
-    await page.evaluateOnNewDocument('globalThis.__name = (target) => target')
   })
 
   const tab = (): StoryTab => ({
     async open(url) {
       await page.goto(url, { waitUntil: 'load' })
     },
-    run: (command: StoryCommand) => page.evaluate(storybookPage, command),
+    run: (command: StoryCommand) => page.evaluate(storybookPage, { command, rootAttr: CAPTURE_ROOT_ATTR }),
     async screenshot() {
       const root = await page.$(`[${CAPTURE_ROOT_ATTR}]`)
       return root ? Buffer.from(await root.screenshot({ type: 'png' })) : undefined

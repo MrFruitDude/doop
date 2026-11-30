@@ -1,3 +1,5 @@
+import globals from 'globals'
+import unicorn from 'eslint-plugin-unicorn'
 import tseslint from 'typescript-eslint'
 
 const COMPONENT_LAYER_MESSAGE =
@@ -139,6 +141,25 @@ export default tseslint.config(
         {
           selector: "MemberExpression[object.name='process'][property.name='env']",
           message: 'Read environment variables through `env` from server/env.ts, which validates them at boot.',
+        },
+      ],
+    },
+  },
+  {
+    /* isolated functions (.context/CODESTYLE.md#isolated-functions): what the server hands to a
+       browser page (`page.evaluate(fn)` and its kin) runs there from its source text alone, so it
+       may use its own arguments and the browser's globals, nothing else from its file. The rule
+       checks every function written at such a call and every function marked `@isolated`. */
+    files: ['server/**/*.ts', 'shared/**/*.ts', 'cli/**/*.ts'],
+    languageOptions: { parser: tseslint.parser, globals: globals.browser },
+    plugins: { unicorn },
+    rules: {
+      'unicorn/isolated-functions': [
+        'error',
+        {
+          selectors: [
+            'CallExpression[callee.property.name=/^(evaluate|evaluateHandle|evaluateOnNewDocument|waitForFunction|\\$eval|\\$\\$eval)$/] > :function',
+          ],
         },
       ],
     },

@@ -24,7 +24,7 @@
   `border-[#…]` (compose `src/components/ui`, the named scale and the colour tokens instead;
   `src/components/ui/**` is exempt, and nothing else is), and
   `no-undef` for the plain JavaScript in `scripts/`, `ios/scripts/` and `public/` that no type
-  check sees; it loads no type information.
+  check sees, and unicorn's `isolated-functions` ([below](#isolated-functions)); it loads no type information.
 - `react/set-state-in-effect` and `react/exhaustive-deps` are at `error` for `src/`. Reset state
   from a changed prop during render (the `seen`/`setSeen` pattern), not in an effect; a genuine
   external-system sync may carry a scoped `eslint-disable-next-line` with a reason (oxlint honours
@@ -42,6 +42,16 @@
   JS on purpose - it ships as-is to run wherever the host page runs. It gets a relaxed rule set
   (no-unused-expressions off, unused-vars allows caught errors) rather than the TS-project rules.
 - Run `bun run lint` / `bun run lint:fix` (`lint:fix` lets oxlint autofix; review its edits).
+
+## Isolated functions
+
+- A function handed to a browser page (`page.evaluate(fn)`, `evaluateOnNewDocument`, `waitForFunction`, `$eval`) is
+  sent as its source text and runs there alone: it may use its arguments and the browser's globals, nothing else
+  from its file (no imports, no module constants, no helpers beside it, no variables of the function that calls it).
+  What it needs from the server comes in as an argument; a helper is declared inside it.
+- Write it at the call, or, when it lives elsewhere, start its doc comment with `@isolated - ` and a reason.
+  unicorn's `isolated-functions` (`eslint.config.js`, over `server/`, `shared/` and `cli/`) checks both, so a
+  stray reference fails lint instead of throwing `… is not defined` in Chromium.
 
 ## Layer boundaries
 

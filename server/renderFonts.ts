@@ -27,8 +27,6 @@ export type FontSettlement = 'loaded' | 'timed out'
  *  declares one per unicode range), and never rejects: a page whose fonts
  *  cannot load still renders, with its fallbacks. */
 export async function settleFonts(target: PageFrame, timeoutMs: number = FONT_SETTLE_MS): Promise<FontSettlement> {
-  /* the callback carries no named functions: tsx's __name helper does not
-     exist in the page */
   const settled = target.evaluate(
     async (deadlineMs: number, rounds: number): Promise<FontSettlement> => {
       const deadline = new Promise<'timed out'>((resolve) => setTimeout(() => resolve('timed out'), deadlineMs))

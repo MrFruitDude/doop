@@ -9,7 +9,6 @@ import { withHostedIcons } from './iconProxy.ts'
 import { withHostedPhotos } from './photoProxy.ts'
 import { designPx, renderedHeight } from './renderLimits.ts'
 import { LayerNotFoundError } from './layerExport.ts'
-import { installNameShim } from './pageShim.ts'
 import { settleFonts } from './renderFonts.ts'
 import {
   createRenderer,
@@ -285,7 +284,6 @@ const MAX_PROBLEMS = 30
 async function inspectOn(page: Page, frame: Frame, options: InspectOptions): Promise<FrameInspection> {
   await loadFrameInto(page, frame)
   {
-    await installNameShim(page)
     const inspection = await page.evaluate(
       ({ asked, frameWidth, frameHeight, maxProblems }) => {
         const MAX_ELEMENTS = 64
@@ -709,7 +707,6 @@ const FOLLOW_PROBE_PX = 200
 export function measureContent<T>(frame: Frame, settle: (probe: ContentProbe) => Promise<T>): Promise<T> {
   return renderer.withPage('measuring the frame', RENDER_TIMEOUT_MS, async (page) => {
     await loadFrameInto(page, frame, true)
-    await installNameShim(page)
     let released: { width: number; rule: string } | undefined
     const layOut = async (width: number, height: number, release: boolean) => {
       await page.evaluate(holdRelease, release, released?.rule ?? '')
@@ -739,6 +736,7 @@ export function measureContent<T>(frame: Frame, settle: (probe: ContentProbe) =>
   })
 }
 
+/** @isolated - runs in the frame's page: how far the document still overflows its viewport. */
 function documentOverflow() {
   const root = document.scrollingElement
   if (!root) throw new Error('The frame has no document scrollport.')
@@ -758,7 +756,7 @@ export function freshFrameOverflow(frame: Frame) {
   })
 }
 
-/** Runs in the frame's page: switches the height release (`contentExtent` installs it) on or off
+/** @isolated - runs in the frame's page: switches the height release (`contentExtent` installs it) on or off
  *  and sets it to `rule`, ahead of a viewport change, so the frame's resize handlers run against
  *  the layout measured. */
 function holdRelease(on: boolean, rule: string): void {
@@ -773,7 +771,7 @@ function releaseRule(released: string[]): string {
   return released.length ? `${released.join(',')}{height:auto!important;max-height:none!important}` : ''
 }
 
-/** Runs in the frame's page: the root's and body's heights. */
+/** @isolated - runs in the frame's page: the root's and body's heights. */
 function rootHeights(): { html: number; body: number } {
   return {
     html: document.documentElement.getBoundingClientRect().height,
@@ -781,7 +779,7 @@ function rootHeights(): { html: number; body: number } {
   }
 }
 
-/** Runs in the frame's page before each measure. The frame's own resize, ResizeObserver and
+/** @isolated - runs in the frame's page before each measure. The frame's own resize, ResizeObserver and
  *  matchMedia handlers run in the frames after a viewport change, so a layout built from
  *  innerHeight is read once they have; fonts are awaited, and animations finished, since
  *  mid-animation boxes (an entrance sliding up) measure where they will not stay. */
@@ -797,7 +795,7 @@ async function settleDocument(): Promise<void> {
   }
 }
 
-/** Runs in the frame's page. Measuring the height, `rule` lets the root and body whose height
+/** @isolated - runs in the frame's page. Measuring the height, `rule` lets the root and body whose height
  *  follows the viewport go of it (a body at 100vh or 100% would hold the frame at its current
  *  height); a min-height stays, since a px one is the design's own
  *  floor and a vh one is found by settleHeight's 1px probe. With `hug`, the root shrinks to fit
