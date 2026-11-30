@@ -303,7 +303,7 @@ export function AuthPage({
     if (!autoRedirect || redirecting) return
     setRedirecting(true)
     void ssoSignIn()
-    // eslint-disable-next-line react/exhaustive-deps -- the start is a one-off per page load, not a reaction to ssoSignIn changing
+    // oxlint-disable-next-line react/exhaustive-deps -- the start is a one-off per page load, not a reaction to ssoSignIn changing
   }, [autoRedirect, redirecting])
 
   /* Both providers leave for the IdP and come back with a session (or an
@@ -457,7 +457,7 @@ export function AuthPage({
           <Button
             variant="link"
             size="sm"
-            className="p-1.5 text-[13px] font-normal text-ink-faint hover:text-ink"
+            className="p-1.5 text-body font-normal text-ink-faint hover:text-ink"
             onClick={() => {
               /* keep the rest of the query: an interrupted MCP connect or a
                  redirect_to must survive the switch to the card */
@@ -563,7 +563,7 @@ export function AuthPage({
                   {t(mode === 'signup' ? 'auth.signUpWith' : 'auth.signInWith', { provider: oidc.displayName ?? '' })}
                 </Button>
               )}
-              <div className="flex items-center gap-3 text-[11px] uppercase tracking-wide text-ink-faint">
+              <div className="flex items-center gap-3 text-caption uppercase tracking-wide text-ink-faint">
                 <span className="h-px flex-1 bg-line" />
                 {t('auth.or')}
                 <span className="h-px flex-1 bg-line" />
@@ -662,7 +662,7 @@ export function AuthPage({
           <Button
             variant="link"
             size="sm"
-            className="p-1.5 text-[13px] font-normal text-ink-faint hover:text-ink"
+            className="p-1.5 text-body font-normal text-ink-faint hover:text-ink"
             onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
           >
             {t(mode === 'signin' ? 'auth.noAccountSignUp' : 'auth.haveAccountSignIn')}

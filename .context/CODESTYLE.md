@@ -22,13 +22,16 @@
   `rounded` / `rounded-sm`…`rounded-3xl`, `leading-[…]` / `tracking-[…]`, `font-bold` /
   `font-extrabold` / `font-black` / `font-[…]`, and hex colours in `bg-[#…]` / `text-[#…]` /
   `border-[#…]` (compose `src/components/ui`, the named scale and the colour tokens instead;
-  `src/components/ui/**` and the `LEGACY_CHROME` list of unmigrated editor files are exempt), and
+  `src/components/ui/**` is exempt, and so is `LEGACY_CHROME`, the editor chrome and the modals around it, not yet
+  migrated: a list that only shrinks, which `tests/componentLayerLint.test.ts` caps in length and fails on while a
+  listed file is gone or already passes), and
   `no-undef` for the plain JavaScript in `scripts/`, `ios/scripts/` and `public/` that no type
   check sees; it loads no type information.
 - `react/set-state-in-effect` and `react/exhaustive-deps` are at `error` for `src/`. Reset state
   from a changed prop during render (the `seen`/`setSeen` pattern), not in an effect; a genuine
   external-system sync may carry a scoped `eslint-disable-next-line` with a reason (oxlint honours
-  `eslint-disable` comments).
+  `eslint-disable` comments). In a screen ESLint also lints (the component layer), write it as
+  `oxlint-disable-next-line`: ESLint does not know oxlint's rules and reports a directive naming one.
 - `typescript/no-floating-promises` is `error` everywhere, `.tsx` tests and `scripts/` included.
   Await, `.catch`, or `void` a promise on purpose; `void fn()` is for callees that already handle
   their own errors.

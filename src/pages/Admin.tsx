@@ -134,7 +134,7 @@ export function Admin() {
       <div className="h-full overflow-y-auto [background:radial-gradient(circle,var(--dot)_1px,transparent_1px)_0_0/26px_26px,var(--paper)]">
         <div className="mx-auto max-w-[1060px] px-10 pt-[72px] pb-[120px]">
           <DashTitle className="mt-16">{t('admin.notFound')}</DashTitle>
-          <p className="mt-3.5 max-w-[44em] text-lead leading-[1.6] text-ink-soft">{t('admin.notFoundBody')}</p>
+          <p className="mt-3.5 max-w-[44em] text-lead/6 text-ink-soft">{t('admin.notFoundBody')}</p>
           <Button variant="ghost" className="mt-5" onClick={() => navigate('/')}>
             {t('admin.back')}
           </Button>
@@ -270,7 +270,7 @@ export function Admin() {
           {tab === 'canvases' ? (
             <>
               {data && data.total > data.canvases.length && (
-                <div className="mt-[18px] flex flex-wrap items-center gap-2.5 text-xs text-ink-faint">
+                <div className="mt-[18px] flex flex-wrap items-center gap-2.5 text-label text-ink-faint">
                   <span>{t('admin.showingRecent', { shown: data.canvases.length, total: data.total })}</span>
                 </div>
               )}
@@ -416,7 +416,7 @@ function AddToWorkspaceModal({ user, onClose }: { user: AdminUser; onClose: () =
       .catch(() => setLoadFailed(true))
   }
 
-  // eslint-disable-next-line react/exhaustive-deps -- the list loads once when the dialog opens
+  // oxlint-disable-next-line react/exhaustive-deps -- the list loads once when the dialog opens
   useEffect(() => loadWorkspaces(), [])
 
   async function add() {
@@ -568,7 +568,7 @@ function FeedbackPages({
       .finally(() => setLoading(false))
   }
 
-  // eslint-disable-next-line react/exhaustive-deps -- the first page loads once; a new filter remounts this component
+  // oxlint-disable-next-line react/exhaustive-deps -- the first page loads once; a new filter remounts this component
   useEffect(() => load(), [])
 
   const counts = page?.counts

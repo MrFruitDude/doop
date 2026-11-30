@@ -1,19 +1,17 @@
 import tseslint from 'typescript-eslint'
 
-/* Screens compose primitives from src/components/ui; they do not draw their
-   own buttons, fields or sizes. The dashboard surfaces (Home, the rail, the
-   search palette, Automations, Settings, Community, Integrations) are on the
-   component layer and the rule below holds them there. The files listed here
-   are the canvas editor's chrome and the modals around it, which have not
-   been migrated yet (a separate pass): they are exempt until that pass takes
-   each one off this list. Add nothing new here. */
-const LEGACY_CHROME = [
+/* Screens compose primitives from src/components/ui; they do not draw their own buttons, fields or sizes (the
+   component-layer rule at the bottom of this file). The files below predate that rule and are exempt from it until
+   each one is moved onto the primitives and the named scale: the canvas editor's chrome, still drawn at exact pixel
+   sizes, and the modals and the automation editor that grew up beside it. The list only shrinks. Nothing new goes on
+   it: tests/componentLayerLint.test.ts caps its length, and fails while a listed file is missing or already
+   passes the rule, so a migrated file comes off, and the cap comes down, in the same change. */
+export const LEGACY_CHROME = [
   /* the canvas editor and its panels */
   'src/pages/CanvasPage.tsx',
   'src/components/ActivityPanel.tsx',
   'src/components/CanvasComments.tsx',
   'src/components/CanvasDrawing.tsx',
-  'src/components/CodePanel.tsx',
   'src/components/CommentPopovers.tsx',
   'src/components/CommentsPanel.tsx',
   'src/components/Cursors.tsx',
@@ -31,35 +29,17 @@ const LEGACY_CHROME = [
   'src/components/PathEditor.tsx',
   'src/components/PeerAvatars.tsx',
   'src/components/PromptBar.tsx',
-  'src/components/SideRail.tsx',
   'src/components/Stage.tsx',
   'src/components/TopBar.tsx',
   'src/components/WorkingNow.tsx',
   'src/components/ZoomControls.tsx',
-  /* the modals and flows that open over the editor */
+  /* the modals that open over the editor */
   'src/components/ConnectModal.tsx',
-  'src/components/CursorInstall.tsx',
-  'src/components/ExportModal.tsx',
-  'src/components/FrameExportModal.tsx',
-  'src/components/FrameHistoryModal.tsx',
-  'src/components/ImportSources.tsx',
-  /* the import modal, moved out of CanvasPage.tsx with its exemption; its caption classes sit in
-     src/components/import/notes.ts, which this .tsx-only rule never reads: migrate them with these */
   'src/components/import/ImportModal.tsx',
   'src/components/import/GithubSection.tsx',
   'src/components/import/SyncKeysSection.tsx',
-  'src/components/LocalClaude.tsx',
-  'src/components/Onboarding.tsx',
   /* the automation editor */
   'src/pages/AutomationEditor.tsx',
-  /* settings panes and the signed-out screens: small, next in line */
-  'src/components/ModelAccount.tsx',
-  'src/components/TeamAllowance.tsx',
-  'src/pages/Admin.tsx',
-  'src/pages/AuthPage.tsx',
-  'src/pages/DesktopHandoff.tsx',
-  'src/pages/DesktopSignIn.tsx',
-  'src/pages/Workspace.tsx',
 ]
 
 const COMPONENT_LAYER_MESSAGE =
@@ -98,7 +78,10 @@ const END = '($|[^\\w-])'
 /* the rule: raw elements, a plain element dressed up as a button or link,
    arbitrary and stock type sizes and radii, hand-set line height and
    tracking, heavy weights, and hex colours */
-const COMPONENT_LAYER_SELECTORS = [
+/* the screens the rule covers */
+export const COMPONENT_LAYER_FILES = ['src/pages/**/*.tsx', 'src/components/**/*.tsx', 'src/integrations/**/*.tsx']
+
+export const COMPONENT_LAYER_SELECTORS = [
   {
     selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]',
     message: COMPONENT_LAYER_MESSAGE,
@@ -212,10 +195,9 @@ export default tseslint.config(
        steps (no text-[Npx] / rounded-[Npx], no stock text-sm / rounded-lg, no
        leading-[…] / tracking-[…]), stops at font-semibold, and colours with
        tokens, not hex. The primitives themselves (src/components/ui) are where
-       raw elements and exact values belong; the editor chrome waits for its
-       own pass (LEGACY_CHROME above). Stories are the catalogue, not
-       screens. */
-    files: ['src/pages/**/*.tsx', 'src/components/**/*.tsx', 'src/integrations/**/*.tsx'],
+       raw elements and exact values belong; LEGACY_CHROME above waits for
+       its migration. Stories are the catalogue, not screens. */
+    files: COMPONENT_LAYER_FILES,
     ignores: ['src/components/ui/**', ...LEGACY_CHROME],
     languageOptions: { parser: tseslint.parser },
     rules: { 'no-restricted-syntax': ['error', ...COMPONENT_LAYER_SELECTORS] },

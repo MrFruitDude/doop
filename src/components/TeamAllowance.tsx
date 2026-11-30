@@ -5,6 +5,7 @@ import { posthog } from '../lib/posthog'
 import { useStore } from '../lib/store'
 import { navigate } from '../App'
 import { Button } from './ui/button'
+import { Pressable } from './ui/pressable'
 import { Modal, ModalActions, ModalLede, ModalTitle } from './ui/modal'
 import { cn } from '@/lib/utils'
 import { ACCOUNT_KIND_LABELS } from '../../shared/modelMenu'
@@ -141,15 +142,16 @@ export function LimitWall({
             one that picks up queued tasks — so it hands off instead of inlining
             the setup steps here where they read like a fix for the queued card */}
         <div className="mt-5 border-t border-line pt-4">
-          <p className="text-[12.5px] text-ink-faint">
+          <p className="text-body text-ink-faint">
             {t('home.wallMcp')}{' '}
-            <button
-              type="button"
-              className="font-semibold text-ink underline underline-offset-2"
+            <Pressable
+              layout="inline"
+              focus="ring"
+              className="font-medium text-ink underline underline-offset-2"
               onClick={onOpenConnect}
             >
               {t('home.wallMcpLink')}
-            </button>
+            </Pressable>
           </p>
         </div>
 
