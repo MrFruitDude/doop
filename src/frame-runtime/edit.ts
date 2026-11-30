@@ -1,5 +1,5 @@
 import { bleed, viewX } from './bleed'
-import { sendToEditor, runtimePort } from './channel'
+import { postToEditor, sendToEditor, runtimePort } from './channel'
 import { isLocked, LOCKED } from './dom'
 import { hitInfo, type HitInfo } from './hit'
 import { serialize } from './serialize'
@@ -106,7 +106,7 @@ function activeInfo(): HitInfo | null {
 }
 
 function postActive(): void {
-  parent.postMessage({ type: 'doop:active', hit: activeInfo() }, '*')
+  postToEditor({ type: 'doop:active', hit: activeInfo() })
   postTextState()
 }
 
@@ -197,7 +197,7 @@ export function setEdit(on: boolean): void {
 /** edit mode ended from inside the frame: the editor hears it as Escape */
 export function endEditFromFrame(): void {
   setEdit(false)
-  parent.postMessage({ type: 'doop:edit-esc' }, '*')
+  postToEditor({ type: 'doop:edit-esc' })
 }
 
 /* where the press of the coming click landed: a drag that selects text and
@@ -263,7 +263,7 @@ export function installEdit(): void {
       ev.preventDefault()
       ev.stopPropagation()
       endEditFromFrame()
-      parent.postMessage({ type: 'doop:context-menu', x: ev.clientX - bleed, y: ev.clientY - bleed }, '*')
+      postToEditor({ type: 'doop:context-menu', x: ev.clientX - bleed, y: ev.clientY - bleed })
     },
     true,
   )

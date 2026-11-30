@@ -15,7 +15,7 @@ import { canEditOpenCanvas, pickedSelectors, useStore } from '../lib/store'
 import { isCanvasElement } from '../lib/drawing'
 import { isLayerLocked, standaloneSelector } from '../lib/layerEdits'
 import { documentRect } from '../lib/frameBleed'
-import { drawingDropFrame, moveDrawing, type DrawingHit } from '../lib/drawingMove'
+import { drawingDropFrame, moveDrawing } from '../lib/drawingMove'
 import { useElementMove } from './ElementMove'
 import { FrameLabelLayer } from './FrameLabelLayer'
 import { MOBILE_QUERY } from '../hooks/use-mobile'
@@ -23,12 +23,16 @@ import { PathEditor } from './PathEditor'
 import { loadPathEdit, type PathEditSource } from '../lib/pathEditing'
 import { currentPageCanvas } from '../lib/pages'
 import {
+  askFrameWindow,
   finishFrameSettle,
   noteFrameDocument,
+  onFrameMessage,
+  postToFrame,
   registerFrameWindow,
   requestFrame,
   unregisterFrameWindow,
 } from '../lib/frameBridge'
+import type { FrameRequests, RuntimePortMessage } from '../frame-runtime/protocol'
 import { api } from '../lib/api'
 import { resolveFrameLink } from '../lib/elementLink'
 import { sendWs } from '../lib/ws'
@@ -313,29 +317,18 @@ interface ProbeHit {
 /* what a surface click's probe is for; see `probeIntent` */
 type ProbeIntent = 'pick' | 'comment' | 'toggle'
 
-/* a wheel the frame runtime relays from its document while it is being
-   edited (the canvas's zoom or pan), at a point in design px */
-interface WheelRelay {
-  event: 'wheel'
-  x: number
-  y: number
-  deltaX: number
-  deltaY: number
-  ctrlKey: boolean
-  metaKey: boolean
-  shiftKey: boolean
-}
-
-/* a key the frame runtime relays from its own document, over its port */
-interface KeyRelay {
-  event: 'keydown' | 'keyup'
-  key: string
-  code: string
-  ctrlKey: boolean
-  metaKey: boolean
-  shiftKey: boolean
-  altKey: boolean
-  repeat: boolean
+/** Ask the frame's runtime where the element behind `selector` is now:
+ *  comment pins, outlines of a pick. `then` hears only an answer. */
+function locate(
+  iframe: HTMLIFrameElement | null,
+  selector: string,
+  then: (found: FrameRequests['doop:locate']['reply']) => void,
+) {
+  const win = iframe?.contentWindow
+  if (!win) return
+  void askFrameWindow(win, 'doop:locate', { selector }).then((reply) => {
+    if (reply) then(reply)
+  })
 }
 
 /* a comment on the frame as a whole, anchored at the point clicked */
@@ -346,9 +339,6 @@ function frameCommentHit(x: number, y: number): ProbeHit {
 /* where a comment made from the frame's name is pinned: just inside its
    top-left corner, under the name it was made from */
 const FRAME_NAME_COMMENT_AT = 12
-
-/* `doop:locate` request ids for the outlines of a multi-element pick */
-const PICK_REQ = '__pick__:'
 
 type DragRect = { id: string; x: number; y: number; width: number; height: number; rotation?: number }
 
@@ -407,7 +397,7 @@ export const FrameView = memo(function FrameView({
     const cursor = getComputedStyle(surface).cursor || 'default'
     if (cursor === sentCursor.current) return
     sentCursor.current = cursor
-    win.postMessage({ type: 'doop:cursor', cursor }, '*')
+    postToFrame(win, { type: 'doop:cursor', cursor })
   }
   const elementMove = useElementMove(frame, layoutZoom)
   const labelLayer = useContext(FrameLabelLayer)
@@ -831,7 +821,7 @@ export const FrameView = memo(function FrameView({
             standalone: true,
           })
             .then((reply) => {
-              const hit = (reply as { hit?: DrawingHit | null } | null)?.hit ?? undefined
+              const hit = reply?.hit ?? undefined
               return moveDrawing(pressed, undefined, rect, into.id, hit)
             })
             .catch((err: unknown) => {
@@ -1134,12 +1124,8 @@ export const FrameView = memo(function FrameView({
     function onRuntimeMessage(ev: MessageEvent) {
       const iframe = iframeRef.current
       if (!iframe?.contentWindow) return
-      const relay = ev.data as
-        | Partial<KeyRelay>
-        | { event: 'edited'; html?: unknown; discrete?: boolean; edit?: unknown }
-        | { event: 'settled'; reqId?: unknown }
-        | Partial<WheelRelay>
-        | undefined
+      /* only the runtime holds the other end of the port */
+      const relay = ev.data as RuntimePortMessage | undefined
       /* Inspector edits arrive while the panel holds focus. Only keys need
          the iframe to be focused. */
       if (relay?.event === 'edited') {
@@ -1196,9 +1182,10 @@ export const FrameView = memo(function FrameView({
         }),
       )
     }
-    function onMsg(ev: MessageEvent) {
-      const win = iframeRef.current?.contentWindow
-      if (ev.data?.type === 'doop:frame-ready' && win && ev.source === win) {
+    const frameWindow = () => iframeRef.current?.contentWindow
+    const unsubscribe = onFrameMessage(frameWindow, (message) => {
+      const win = frameWindow()
+      if (message.type === 'doop:frame-ready' && win) {
         /* a fresh document wears no canvas cursor yet: forget what the last
            one was sent, and send it once the first render has settled (the
            effect below sends it too on the first boot; the second is a no-op) */
@@ -1213,25 +1200,25 @@ export const FrameView = memo(function FrameView({
           const channel = new MessageChannel()
           channel.port1.onmessage = onRuntimeMessage
           runtimePort.current = channel.port1
-          win.postMessage({ type: 'doop:runtime-port' }, '*', [channel.port2])
+          postToFrame(win, { type: 'doop:runtime-port' }, [channel.port2])
         }
         setRuntimeReady(true)
       }
-      if (ev.data?.type === 'doop:bleed-want' && win && ev.source === win) {
-        const px = Number((ev.data as { px?: unknown }).px)
+      if (message.type === 'doop:bleed-want') {
+        /* the document's own number, kept to what an iframe can grow by */
+        const px = Number(message.px)
         setBleed(Number.isFinite(px) ? Math.min(1024, Math.max(0, px)) : 0)
       }
-    }
-    window.addEventListener('message', onMsg)
+    })
     return () => {
-      window.removeEventListener('message', onMsg)
+      unsubscribe()
       runtimePort.current?.close()
       runtimePort.current = null
     }
   }, [])
   /* the runtime insets its body by the margin once the iframe has grown by it */
   useLayoutEffect(() => {
-    if (runtimeReady) iframeRef.current?.contentWindow?.postMessage({ type: 'doop:bleed', px: bleed }, '*')
+    if (runtimeReady) postToFrame(iframeRef.current?.contentWindow, { type: 'doop:bleed', px: bleed })
   }, [runtimeReady, bleed])
   /* once the runtime answers, the element panel may talk to this document */
   useEffect(() => {
@@ -1302,7 +1289,7 @@ export const FrameView = memo(function FrameView({
       const store = useStore.getState()
       const live = store.canvas?.frames.find((f) => f.id === frame.id)
       if (cancelled || menuProbe.request !== menuRequest.current || store.ctxMenu?.frameId !== frame.id) return
-      const hit = live?.html === menuProbe.html ? (reply?.hit as ProbeHit | null) : null
+      const hit = live?.html === menuProbe.html ? (reply?.hit ?? null) : null
       setMenuTarget({
         selector: hit?.selector ?? null,
         html: menuProbe.html,
@@ -1385,12 +1372,22 @@ export const FrameView = memo(function FrameView({
     const now = Date.now()
     if (!force && now - hoverLast.current < 40) return
     hoverLast.current = now
-    hoverReq.current += 1
+    const request = ++hoverReq.current
     hoverAsked.current = { x, y }
-    iframeRef.current?.contentWindow?.postMessage(
-      { type: 'doop:hover', reqId: hoverReq.current, x, y, selected: pickedHere() },
-      '*',
-    )
+    const win = iframeRef.current?.contentWindow
+    if (!win) return
+    void askFrameWindow(win, 'doop:hover', { x, y, selected: pickedHere() }).then((reply) => {
+      /* a newer hover, or a clear, has asked since */
+      if (!reply || request !== hoverReq.current) return
+      const hit = reply.hit
+      hoverAnswered.current = hoverAsked.current
+      /* only re-render when the outlined element actually changes */
+      const key = hit ? JSON.stringify([hit.selector, hit.rect, hit.href, hit.linkRect]) : null
+      if (key !== hoverKey.current) {
+        hoverKey.current = key
+        setHover(hit)
+      }
+    })
   }
 
   function clearHover() {
@@ -1433,7 +1430,7 @@ export const FrameView = memo(function FrameView({
 
   /* a Layers row under the pointer outlines its element here, the same as a
      hover over the frame: ask the runtime where the element is, and draw the
-     answer (the `doop:located` reply below) as the hover outline. A string
+     answer (the `doop:locate` reply below) as the hover outline. A string
      selector keeps the selection identity-stable, so memo holds. */
   const layerHover = useStore((s) => (s.hoveredLayer?.frameId === frame.id ? s.hoveredLayer.selector : null))
   const [seenLayerHover, setSeenLayerHover] = useState(layerHover)
@@ -1497,15 +1494,43 @@ export const FrameView = memo(function FrameView({
     probeTimer.current = window.setTimeout(
       () => {
         probeTimer.current = null
-        probeReq.current += 1
         /* a click picks a group as a whole; the Comment tool pins to what is under it */
-        iframeRef.current?.contentWindow?.postMessage(
-          { type: 'doop:probe', reqId: probeReq.current, x, y, grouped: intent !== 'comment', selected: pickedHere() },
-          '*',
-        )
+        askProbe({ x, y, grouped: intent !== 'comment', selected: pickedHere() })
       },
       intent === 'pick' ? 250 : 0,
     )
+  }
+
+  /** Hit-test the document for the probe; only the latest probe's answer
+   *  lands (cancelProbe drops the one in flight). */
+  function askProbe(at: FrameRequests['doop:probe']['send']) {
+    const request = ++probeReq.current
+    const win = iframeRef.current?.contentWindow
+    if (!win) return
+    void askFrameWindow(win, 'doop:probe', at).then((reply) => {
+      if (!reply || request !== probeReq.current) return
+      const probed = reply.hit
+      /* the Comment tool on the frame's own background comments on the frame */
+      const point = probePoint.current
+      const hit = probed
+        ? { ...probed, point }
+        : probeIntent.current === 'comment'
+          ? frameCommentHit(point.x, point.y)
+          : null
+      if (probeIntent.current === 'toggle') {
+        /* the store moves the primary; the frame resolves it like a Layers pick */
+        if (hit) useStore.getState().toggleElement({ frameId: frame.id, selector: hit.selector })
+        return
+      }
+      /* a plain click on one of several picked elements leaves it alone picked */
+      if (hit && probeIntent.current === 'pick')
+        useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector }, true)
+      setProbe(hit)
+      /* the Comment tool opens the composer on the hit */
+      if (hit && probeIntent.current === 'comment') {
+        setComposing(true)
+      }
+    })
   }
 
   /* keep comment pins glued to their elements: re-locate whenever the frame's
@@ -1515,9 +1540,8 @@ export const FrameView = memo(function FrameView({
     if (!runtimeReady) return
     for (const c of comments) {
       if (!isElementComment(c)) continue
-      iframeRef.current?.contentWindow?.postMessage(
-        { type: 'doop:locate', reqId: c.id, selector: elementIdSelector(c.elementId) },
-        '*',
+      locate(iframeRef.current, elementIdSelector(c.elementId), ({ rect }) =>
+        setPinPos((m) => ({ ...m, [c.id]: rect ? { x: rect.x, y: rect.y } : null })),
       )
     }
   }, [runtimeReady, runtimeDocument, html, frame.width, frame.height, commentKey]) // oxlint-disable-line react-hooks/exhaustive-deps
@@ -1527,15 +1551,35 @@ export const FrameView = memo(function FrameView({
   const probeSel = probe?.selector ?? null
   useEffect(() => {
     if (!runtimeReady || !probeSel || probeSel === FRAME_COMMENT_SELECTOR) return
-    iframeRef.current?.contentWindow?.postMessage({ type: 'doop:locate', reqId: '__probe__', selector: probeSel }, '*')
+    /* Refresh both the outline and handle eligibility after style edits. */
+    locate(iframeRef.current, probeSel, (found) =>
+      setProbeState((p) => {
+        if (!p || p.selector !== found.selector) return p
+        if (!found.rect) return null
+        return {
+          ...p,
+          rect: found.rect,
+          sizable: found.sizable === true,
+          rotation: typeof found.rotation === 'number' ? found.rotation : 0,
+          ...(found.box ? { box: found.box } : {}),
+        }
+      }),
+    )
   }, [runtimeReady, html, probeSel])
   useEffect(() => {
     if (!runtimeReady || !layerHover) return
-    iframeRef.current?.contentWindow?.postMessage(
-      { type: 'doop:locate', reqId: '__layer-hover__', selector: layerHover },
-      '*',
-    )
-  }, [runtimeReady, html, layerHover])
+    locate(iframeRef.current, layerHover, ({ rect }) => {
+      /* the pointer may have left the row while the runtime looked: a late
+         reply must not paint an outline nobody is hovering */
+      const hovered = useStore.getState().hoveredLayer
+      if (!hovered || hovered.frameId !== frame.id) return
+      const selector = hovered.selector
+      /* the tag of the selector's last step: "section:nth-of-type(2)" → "section" */
+      const tag = (selector.split('>').at(-1) ?? '').trim().split(/[:.#[]/)[0] ?? ''
+      hoverKey.current = null
+      setHover(rect ? { tag, selector, rect } : null)
+    })
+  }, [runtimeReady, html, layerHover, frame.id])
 
   /* Resets of the probe are queued from layout effects, not made during
      render as other derived state is: the runtime's replies refresh the
@@ -1666,14 +1710,21 @@ export const FrameView = memo(function FrameView({
   useEffect(() => {
     if (!runtimeReady) return
     for (const selector of JSON.parse(pickedKey) as string[]) {
-      iframeRef.current?.contentWindow?.postMessage(
-        { type: 'doop:locate', reqId: `${PICK_REQ}${selector}`, selector },
-        '*',
-      )
+      locate(iframeRef.current, selector, ({ rect }) => setPickRects((m) => ({ ...m, [selector]: rect })))
     }
   }, [runtimeReady, html, pickedKey])
   const selectReq = useRef(0)
   const selectSel = useRef<string | null>(null)
+  /* a frame that is gone (a page switch) takes no answer still on its way:
+     a probe or a select landing now would pick on a page no longer shown */
+  useEffect(() => {
+    const probes = probeReq
+    const selects = selectReq
+    return () => {
+      probes.current += 1
+      selects.current += 1
+    }
+  }, [])
   useEffect(() => {
     // A new drawing can be selected before throttled HTML reaches the iframe.
     // Wait for that document before asking it to locate the new layer.
@@ -1686,7 +1737,7 @@ export const FrameView = memo(function FrameView({
        resolved into a probe. A request already in flight for the old
        selector is dropped for the same reason. */
     const live = useStore.getState().selectedElement
-    selectReq.current += 1
+    const request = ++selectReq.current
     if (live?.frameId !== frame.id || live.selector !== wantedSel) return
     /* a pick made elsewhere (a Layers row, ⌘G's new group, a drag) is newer
        than a click still waiting on its hit test: that reply must not land
@@ -1694,73 +1745,40 @@ export const FrameView = memo(function FrameView({
        than when this select answers */
     cancelProbe()
     selectSel.current = wantedSel
-    iframeRef.current?.contentWindow?.postMessage(
-      { type: 'doop:select', reqId: selectReq.current, selector: wantedSel },
-      '*',
-    )
+    const win = iframeRef.current?.contentWindow
+    if (!win) return
+    void askFrameWindow(win, 'doop:select', { selector: wantedSel }).then((reply) => {
+      if (!reply || request !== selectReq.current) return
+      /* the answer is only acted on while the asked-for element is still
+         the live selection — a surface click in the meantime has moved on */
+      const now = useStore.getState().selectedElement
+      if (now?.frameId !== frame.id || now.selector !== selectSel.current) return
+      const hit = reply.hit
+      closePopovers()
+      if (hit) {
+        setProbe(hit)
+        /* an element link names the element by id; from here on the
+           selection speaks the positional path the Layers panel knows */
+        if (hit.selector !== now.selector)
+          useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector })
+      } else {
+        /* The live document is authoritative for linked elements and
+           Layers picks, including nodes created or removed by scripts. */
+        const s = useStore.getState()
+        s.pickElement(null)
+        s.setInspectorOpen(true)
+        s.pushNotice(translate('stage.elementGone'))
+      }
+    })
   }, [runtimeReady, wantedSel, probeSel, frame.id, html, frame.html])
 
   useEffect(() => {
-    function onMsg(ev: MessageEvent) {
-      if (ev.source !== iframeRef.current?.contentWindow) return
-      if (ev.data?.type === 'doop:probe-result' && ev.data.reqId === probeReq.current) {
-        const probed = (ev.data.hit ?? null) as ProbeHit | null
-        /* the Comment tool on the frame's own background comments on the frame */
-        const at = probePoint.current
-        const hit = probed
-          ? { ...probed, point: at }
-          : probeIntent.current === 'comment'
-            ? frameCommentHit(at.x, at.y)
-            : null
-        if (probeIntent.current === 'toggle') {
-          /* the store moves the primary; the frame resolves it like a Layers pick */
-          if (hit) useStore.getState().toggleElement({ frameId: frame.id, selector: hit.selector })
-          return
-        }
-        /* a plain click on one of several picked elements leaves it alone picked */
-        if (hit && probeIntent.current === 'pick')
-          useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector }, true)
-        setProbe(hit)
-        /* the Comment tool opens the composer on the hit */
-        if (hit && probeIntent.current === 'comment') {
-          setComposing(true)
-        }
-      }
-      if (ev.data?.type === 'doop:select-result' && ev.data.reqId === selectReq.current) {
-        /* the answer is only acted on while the asked-for element is still
-           the live selection — a surface click in the meantime has moved on */
-        const live = useStore.getState().selectedElement
-        if (live?.frameId !== frame.id || live.selector !== selectSel.current) return
-        const hit = (ev.data.hit ?? null) as ProbeHit | null
-        closePopovers()
-        if (hit) {
-          setProbe(hit)
-          /* an element link names the element by id; from here on the
-             selection speaks the positional path the Layers panel knows */
-          if (hit.selector !== live.selector)
-            useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector })
-        } else {
-          /* The live document is authoritative for linked elements and
-             Layers picks, including nodes created or removed by scripts. */
-          const s = useStore.getState()
-          s.pickElement(null)
-          s.setInspectorOpen(true)
-          s.pushNotice(translate('stage.elementGone'))
-        }
-      }
-      if (ev.data?.type === 'doop:hover-result' && ev.data.reqId === hoverReq.current) {
-        const hit = (ev.data.hit ?? null) as HoverHit | null
-        hoverAnswered.current = hoverAsked.current
-        /* only re-render when the outlined element actually changes */
-        const key = hit ? JSON.stringify([hit.selector, hit.rect, hit.href, hit.linkRect]) : null
-        if (key !== hoverKey.current) {
-          hoverKey.current = key
-          setHover(hit)
-        }
-      }
-      if (ev.data?.type === 'doop:text-state') setTextFormat(ev.data.state ?? {})
-      if (ev.data?.type === 'doop:active') {
-        const hit = (ev.data.hit ?? null) as ProbeHit | null
+    return onFrameMessage(
+      () => iframeRef.current?.contentWindow,
+      (message) => {
+        if (message.type === 'doop:text-state') setTextFormat(message.state ?? {})
+        if (message.type !== 'doop:active') return
+        const hit = message.hit ?? null
         /* rect refreshes for the same element keep the composer open;
            switching elements (or deselecting) closes it */
         const moved = (hit?.selector ?? null) !== activeSelRef.current
@@ -1777,51 +1795,9 @@ export const FrameView = memo(function FrameView({
            so it can't take back a pick made in Layers meanwhile. */
         if (hit && moved) setProbe(hit)
         else if (hit) setProbeState((p) => (p?.selector === hit.selector ? hit : p))
-      }
-      if (ev.data?.type === 'doop:located' && typeof ev.data.reqId === 'string') {
-        if (ev.data.reqId === '__layer-hover__') {
-          /* the pointer may have left the row while the runtime looked: a late
-             reply must not paint an outline nobody is hovering */
-          const hovered = useStore.getState().hoveredLayer
-          if (!hovered || hovered.frameId !== frame.id) return
-          const rect = ev.data.rect as HoverHit['rect'] | null
-          const selector = hovered.selector
-          /* the tag of the selector's last step: "section:nth-of-type(2)" → "section" */
-          const tag = (selector.split('>').at(-1) ?? '').trim().split(/[:.#[]/)[0] ?? ''
-          hoverKey.current = null
-          setHover(rect ? { tag, selector, rect } : null)
-          return
-        }
-        if (ev.data.reqId.startsWith(PICK_REQ)) {
-          const selector = ev.data.reqId.slice(PICK_REQ.length)
-          const rect = ev.data.rect as ProbeHit['rect'] | null
-          setPickRects((m) => ({ ...m, [selector]: rect }))
-          return
-        }
-        if (ev.data.reqId === '__probe__') {
-          /* Refresh both the outline and handle eligibility after style edits. */
-          const rect = ev.data.rect as ProbeHit['rect'] | null
-          setProbeState((p) => {
-            if (!p || p.selector !== ev.data.selector) return p
-            if (!rect) return null
-            const box = ev.data.box as ProbeHit['box'] | null
-            return {
-              ...p,
-              rect,
-              sizable: ev.data.sizable === true,
-              rotation: typeof ev.data.rotation === 'number' ? ev.data.rotation : 0,
-              ...(box ? { box } : {}),
-            }
-          })
-          return
-        }
-        const rect = ev.data.rect as { x: number; y: number; width: number } | null
-        setPinPos((m) => ({ ...m, [ev.data.reqId]: rect ? { x: rect.x, y: rect.y } : null }))
-      }
-    }
-    window.addEventListener('message', onMsg)
-    return () => window.removeEventListener('message', onMsg)
-  }, [frame.id])
+      },
+    )
+  }, [])
 
   /* Esc dismisses popovers (edit mode has its own Esc path inside the iframe) */
   useEffect(() => {
@@ -1849,7 +1825,7 @@ export const FrameView = memo(function FrameView({
     const selected = pickedHere()
     if (!selected.length) return false
     const reply = await requestFrame(frame.id, 'doop:enter-group', { ...at, selected })
-    const hit = reply?.hit as ProbeHit | null | undefined
+    const hit = reply?.hit
     if (!hit || typeof hit.selector !== 'string') return false
     /* the pending single-click probe would put the group back */
     if (probeTimer.current !== null) window.clearTimeout(probeTimer.current)
@@ -1906,11 +1882,7 @@ export const FrameView = memo(function FrameView({
        Resolve its element now so the properties panel opens in that case too. */
     if (at) {
       probeIntent.current = 'pick'
-      probeReq.current += 1
-      iframeRef.current?.contentWindow?.postMessage(
-        { type: 'doop:probe', reqId: probeReq.current, x: at.x, y: at.y, grouped: true, selected: pickedHere() },
-        '*',
-      )
+      askProbe({ x: at.x, y: at.y, grouped: true, selected: pickedHere() })
     }
     setEditing(true)
     /* the keyboard goes to the frame's document, so the next keys type into
@@ -1922,7 +1894,7 @@ export const FrameView = memo(function FrameView({
     iframeRef.current?.focus({ preventScroll: true })
     /* the point goes along so the runtime edits the text under it straight
        away, all of it selected, as a double-click does in Figma */
-    iframeRef.current?.contentWindow?.postMessage({ type: 'doop:edit', on: true, x: at?.x, y: at?.y }, '*')
+    postToFrame(iframeRef.current?.contentWindow, { type: 'doop:edit', on: true, x: at?.x, y: at?.y })
   }
   /* focus held by the frame's document (a text edit) comes back to the page,
      so the canvas's keyboard shortcuts hear the next key */
@@ -1931,7 +1903,7 @@ export const FrameView = memo(function FrameView({
     if (iframe && document.activeElement === iframe) iframe.blur()
   }
   function exitEdit() {
-    iframeRef.current?.contentWindow?.postMessage({ type: 'doop:edit', on: false }, '*')
+    postToFrame(iframeRef.current?.contentWindow, { type: 'doop:edit', on: false })
     reclaimFocus()
     setEditing(false)
     setActiveHit(null)
@@ -1977,40 +1949,40 @@ export const FrameView = memo(function FrameView({
       if (before !== undefined) recordUpdate(frame.id, { html: before }, { html }, discrete)
     }
     saveEditedRef.current = saveEdited
-    function onMsg(ev: MessageEvent) {
-      if (ev.source !== iframeRef.current?.contentWindow) return
-      if (ev.data?.type === 'doop:edit-esc') {
-        setEditing(false)
-        /* the keyboard was in the frame's document while the text was being
+    return onFrameMessage(
+      () => iframeRef.current?.contentWindow,
+      (message) => {
+        if (message.type === 'doop:edit-esc') {
+          setEditing(false)
+          /* the keyboard was in the frame's document while the text was being
            edited; it stays there after Escape unless the frame lets go, and
            the canvas's own shortcuts (⌫ on the still-selected element, a
            tool letter) listen on this window */
-        reclaimFocus()
-        setSuspendPost(true)
-        window.setTimeout(() => setSuspendPost(false), 500)
-      }
-      if (ev.data?.type === 'doop:context-menu') {
-        const { x, y } = ev.data as { x: number; y: number }
-        // Let the final text save and edit-mode exit render before opening.
-        window.requestAnimationFrame(() => {
-          const surface = surfaceRef.current
-          if (!surface) return
-          const rect = documentRect(iframeRef.current) ?? surface.getBoundingClientRect()
-          const zoom = useStore.getState().viewport.zoom
-          surface.dispatchEvent(
-            new MouseEvent('contextmenu', {
-              bubbles: true,
-              cancelable: true,
-              button: 2,
-              clientX: rect.left + x * zoom,
-              clientY: rect.top + y * zoom,
-            }),
-          )
-        })
-      }
-    }
-    window.addEventListener('message', onMsg)
-    return () => window.removeEventListener('message', onMsg)
+          reclaimFocus()
+          setSuspendPost(true)
+          window.setTimeout(() => setSuspendPost(false), 500)
+        }
+        if (message.type === 'doop:context-menu') {
+          const { x, y } = message
+          // Let the final text save and edit-mode exit render before opening.
+          window.requestAnimationFrame(() => {
+            const surface = surfaceRef.current
+            if (!surface) return
+            const rect = documentRect(iframeRef.current) ?? surface.getBoundingClientRect()
+            const zoom = useStore.getState().viewport.zoom
+            surface.dispatchEvent(
+              new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+                clientX: rect.left + x * zoom,
+                clientY: rect.top + y * zoom,
+              }),
+            )
+          })
+        }
+      },
+    )
   }, [frame.id])
 
   /* deselecting the frame ends the edit session. Selection lives in the
@@ -2048,7 +2020,7 @@ export const FrameView = memo(function FrameView({
     const canvas = useStore.getState().canvas
     const target = canvas ? resolveFrameLink(canvas, href) : null
     if (target?.kind === 'anchor') {
-      iframeRef.current?.contentWindow?.postMessage({ type: 'doop:anchor', id: target.id }, '*')
+      postToFrame(iframeRef.current?.contentWindow, { type: 'doop:anchor', id: target.id })
       return
     }
     onFollowLink?.(frame, href)
@@ -2742,10 +2714,7 @@ export const FrameView = memo(function FrameView({
                               state={textFormat}
                               onFormat={(command) => {
                                 posthog.capture('text_formatted', { command })
-                                iframeRef.current?.contentWindow?.postMessage(
-                                  { type: 'doop:text-format', command },
-                                  '*',
-                                )
+                                postToFrame(iframeRef.current?.contentWindow, { type: 'doop:text-format', command })
                               }}
                             />
                           </div>

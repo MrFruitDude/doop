@@ -15,6 +15,8 @@ import { frameHtmlReady } from '../lib/pages'
 import { showFrames } from '../lib/ws'
 import { posthog } from '../lib/posthog'
 import { FRAME_BOOTSTRAP } from '../lib/frameRuntime'
+import { askFrameWindow, onFrameMessage, postToFrame } from '../lib/frameBridge'
+import type { FrameMessage } from '../frame-runtime/protocol'
 import {
   fitScale,
   historyStep,
@@ -456,7 +458,7 @@ export function PrototypePlayer({
       if (e.repeat || e.metaKey || e.ctrlKey) return
       const win = handlers.current.topWindow()
       if (e.key.toLowerCase() === 'c' && !e.altKey && !e.shiftKey && handlers.current.commentKey(win)) return
-      win?.postMessage({ type: 'doop:proto-key', key: e.key, reqId: `key-${e.timeStamp}` }, '*')
+      postToFrame(win, { type: 'doop:proto-key', key: e.key })
     }
     const onUp = () => handlers.current.release()
     window.addEventListener('keydown', onKey, true)
@@ -509,7 +511,7 @@ export function PrototypePlayer({
   }
 
   function flashHotspots() {
-    for (const win of windows.current.values()) win.postMessage({ type: 'doop:proto-hotspots' }, '*')
+    for (const win of windows.current.values()) postToFrame(win, { type: 'doop:proto-hotspots' })
   }
 
   const current = stack.at(-1)!
@@ -552,7 +554,7 @@ export function PrototypePlayer({
       if (win) windows.current.set(key, win)
       else windows.current.delete(key)
     },
-    onMessage: (data: ProtoMessage) => {
+    onMessage: (data: FrameMessage) => {
       /* a covered screen is switched off, but an action it sent before the
          switch reached it must not act over the screen on top */
       if (data.type === 'doop:proto-action') {
@@ -976,37 +978,14 @@ function screenHasFocus(): boolean {
   return focused instanceof HTMLIFrameElement && !!focused.closest('[data-prototype-player]')
 }
 
-/** What a screen's runtime posts to the player. */
-interface ProtoMessage {
-  type?: string
-  interaction?: unknown
-  press?: boolean
-  /** the trigger's rect in the screen's design px */
-  rect?: unknown
-}
-
 const KEY_REPLY_MS = 400
-let keyRequests = 0
 
-/** Offer a key to the screen's own key interactions; true when one took it. */
 let switchRequests = 0
 
-function askKey(win: Window, key: string): Promise<boolean> {
-  const reqId = `proto-key-${++keyRequests}`
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(() => done(false), KEY_REPLY_MS)
-    function onMsg(ev: MessageEvent) {
-      const data = ev.data as { type?: string; reqId?: string; handled?: boolean } | null
-      if (ev.source === win && data?.type === 'doop:proto-key-result' && data.reqId === reqId) done(!!data.handled)
-    }
-    function done(handled: boolean) {
-      window.clearTimeout(timer)
-      window.removeEventListener('message', onMsg)
-      resolve(handled)
-    }
-    window.addEventListener('message', onMsg)
-    win.postMessage({ type: 'doop:proto-key', key, reqId }, '*')
-  })
+/** Offer a key to the screen's own key interactions; true when one took it. */
+async function askKey(win: Window, key: string): Promise<boolean> {
+  const reply = await askFrameWindow(win, 'doop:proto-key', { key }, KEY_REPLY_MS)
+  return reply?.handled === true
 }
 
 /** One frame's document inside the player: boots the runtime, renders the
@@ -1031,7 +1010,7 @@ function ProtoScreen({
   takeFocus: () => boolean
   register: (key: number, win: Window | null) => void
   onReady: (key: number) => void
-  onMessage: (data: ProtoMessage) => void
+  onMessage: (data: FrameMessage) => void
   /** the top screen while the viewer comments: clicks pin comments */
   commenting: boolean
 }) {
@@ -1052,11 +1031,10 @@ function ProtoScreen({
   useEffect(() => {
     const key = entry.key
     let first = true
-    function onMsg(ev: MessageEvent) {
-      const win = iframeRef.current?.contentWindow
-      if (!win || ev.source !== win) return
-      const data = ev.data as { type?: string; reqId?: string } | null
-      if (!data?.type) return
+    const screenWindow = () => iframeRef.current?.contentWindow
+    const unsubscribe = onFrameMessage(screenWindow, (data) => {
+      const win = screenWindow()
+      if (!win) return
       if (data.type === 'doop:frame-ready') {
         latest.current.register(key, win)
         setBooted(true)
@@ -1072,10 +1050,9 @@ function ProtoScreen({
           iframeRef.current?.focus()
         }
       } else latest.current.onMessage(data)
-    }
-    window.addEventListener('message', onMsg)
+    })
     return () => {
-      window.removeEventListener('message', onMsg)
+      unsubscribe()
       latest.current.register(key, null)
     }
   }, [entry.key])
@@ -1089,7 +1066,8 @@ function ProtoScreen({
   /* the store holds the frame's source: the canvas's styles are composed in here */
   const { html } = useComposedFrame(frame?.html ?? '')
   useEffect(() => {
-    if (booted && ready) iframeRef.current?.contentWindow?.postMessage({ type: 'doop:html', html, reqId: 'proto' }, '*')
+    /* every answer counts (see `rendered`), so this one is heard as a message, not awaited */
+    if (booted && ready) postToFrame(iframeRef.current?.contentWindow, { type: 'doop:html', html, reqId: 'proto' })
   }, [booted, ready, html])
 
   useEffect(() => {
@@ -1105,7 +1083,7 @@ function ProtoScreen({
     const focused = document.activeElement
     const takesFocus = interactive && ((screenHasFocus() && focused !== iframe) || latest.current.takeFocus())
     focusOnSwitch.current = takesFocus ? reqId : null
-    iframe.contentWindow?.postMessage({ type: 'doop:proto', on: interactive, reqId }, '*')
+    postToFrame(iframe.contentWindow, { type: 'doop:proto', on: interactive, reqId })
   }, [shown, interactive])
 
   if (!frame || !layout) return <div className="text-body text-code-ink/70">{t('panels.protoDeleted')}</div>

@@ -4,6 +4,7 @@ import {
   TEXT_STYLE_PROPERTIES,
   type TextFormatCommand,
 } from '../lib/richText'
+import { postToEditor } from './channel'
 import { isLocked, LOCKED, styleTarget } from './dom'
 import { cssPath } from './geometry'
 import { activeEl, dropPendingTextSave, editing, hasOwnText, postEdited } from './edit'
@@ -85,7 +86,7 @@ export function postTextState(): void {
   TEXT_FORMAT_COMMANDS.forEach((command) => {
     state[command] = document.queryCommandState(command)
   })
-  parent.postMessage({ type: 'doop:text-state', state }, '*')
+  postToEditor({ type: 'doop:text-state', state })
   // The Design panel shows the selected run's styles: tell it when the run changes.
   const key = range.collapsed
     ? ''
@@ -98,7 +99,7 @@ export function postTextState(): void {
       range.endOffset
   if (key !== lastTextSelection) {
     lastTextSelection = key
-    parent.postMessage({ type: 'doop:text-selection' }, '*')
+    postToEditor({ type: 'doop:text-selection' })
   }
 }
 
@@ -492,7 +493,7 @@ function styleLists(el: Element, command: string, selection: Selection): void {
    Figma does): each is made editable for the one command over all its text,
    so a mixed layer becomes uniform and a uniform one toggles off. Answers
    the layers' selectors, since a paragraph turned list changes tag. */
-export function formatLayers(selectors: unknown[], command: unknown): unknown[] | null {
+export function formatLayers(selectors: string[], command: unknown): string[] | null {
   if (editing || !isTextCommand(command)) return null
   let changed = false
   let retagged = false

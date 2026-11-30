@@ -13,6 +13,7 @@ import {
 } from './svgPath'
 import { recordUpdates } from './history'
 import { requestFrame } from './frameBridge'
+import type { FrameRequests } from '../frame-runtime/protocol'
 import { useStore } from './store'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 
@@ -38,10 +39,14 @@ export function shapePath(svg: Element): SVGPathElement | null {
   return paths.length === 1 ? (paths[0] as SVGPathElement) : null
 }
 
-export async function loadPathEdit(frame: Frame, where: Record<string, unknown>): Promise<PathEditSource | null> {
+export async function loadPathEdit(
+  frame: Frame,
+  where: FrameRequests['doop:path']['send'],
+): Promise<PathEditSource | null> {
   const reply = await requestFrame(frame.id, 'doop:path', where)
-  const hit = reply?.hit as (Omit<PathEditSource, 'subpaths' | 'markup'> & { data: string }) | undefined
-  if (!hit) return null
+  const hit = reply?.hit
+  /* a path without a `d` draws nothing to edit */
+  if (!hit?.data) return null
   const parsed = parseEditablePath(hit.data)
   const doc = new DOMParser().parseFromString(frame.html, 'text/html')
   const svg = doc.querySelector(hit.selector)

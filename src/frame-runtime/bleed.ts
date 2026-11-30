@@ -1,3 +1,4 @@
+import { postToEditor } from './channel'
 import { designRect } from './geometry'
 import { requestAnimationFrame } from './timers'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
@@ -85,7 +86,7 @@ function checkBleed(): void {
     const want = neededBleed()
     if (want === bleedWanted) return
     bleedWanted = want
-    parent.postMessage({ type: 'doop:bleed-want', px: want }, '*')
+    postToEditor({ type: 'doop:bleed-want', px: want })
   })
 }
 

@@ -6,8 +6,10 @@ import {
   type ProtoTrigger,
 } from '../../shared/prototype'
 import type { ScannedHotspot } from '../lib/frameBridge'
+import { postToEditor } from './channel'
 import { cssPath, designRect } from './geometry'
 import { editing } from './edit'
+import type { EditorMessage, EditorMessageOf } from './protocol'
 import { clearTimeout, setTimeout } from './timers'
 
 /* Prototype triggers. Inert until the parent turns prototype mode on with
@@ -17,14 +19,10 @@ import { clearTimeout, setTimeout } from './timers'
    The parser is shared/prototype.ts's own: one definition of what an
    interaction attribute means, on both sides of the sandbox. */
 
-/** what the editor sends to the prototype runtime */
-interface ProtoCommand {
-  type: string
-  reqId?: unknown
-  on?: unknown
-  hints?: unknown
-  key?: unknown
-}
+/** what the editor sends the prototype runtime (commands.ts hears the rest) */
+export type ProtoMessageType = EditorMessageOf<
+  'doop:proto' | 'doop:proto-hotspots' | 'doop:proto-key' | 'doop:proto-scan'
+>['type']
 
 interface ProtoHit {
   el: Element
@@ -76,7 +74,7 @@ function protoFire(interaction: Interaction, el: Element, press?: boolean): void
     return
   }
   if (press) protoPressing = true
-  parent.postMessage({ type: 'doop:proto-action', interaction, press: !!press, rect: designRect(el) }, '*')
+  postToEditor({ type: 'doop:proto-action', interaction, press: !!press, rect: designRect(el) })
 }
 
 function protoActive(): boolean {
@@ -202,7 +200,7 @@ function protoNative(target: EventTarget | null): boolean {
 function protoRelease(): void {
   if (!protoActive() && !protoPressing) return
   protoPressing = false
-  parent.postMessage({ type: 'doop:proto-release' }, '*')
+  postToEditor({ type: 'doop:proto-release' })
 }
 
 /* A hidden element is left out, as Figma draws nothing for a hidden layer:
@@ -284,21 +282,22 @@ export function installProto(): void {
 
   window.addEventListener('message', (ev) => {
     if (ev.source !== parent) return
-    const d = ev.data as ProtoCommand | null
+    /* only the editor posts from the parent, and it posts EditorMessages */
+    const d = ev.data as EditorMessage | null
     if (!d) return
     if (d.type === 'doop:proto') {
       setProto(!!d.on, d.hints !== false)
       /* answered once the switch has taken: a key the player lets through
          after this reply meets a runtime that is listening */
-      if (d.reqId) parent.postMessage({ type: 'doop:proto-result', reqId: d.reqId, on: protoOn }, '*')
+      if (d.reqId) postToEditor({ type: 'doop:proto-result', reqId: d.reqId, on: protoOn })
     }
     if (d.type === 'doop:proto-hotspots') protoFlash()
     if (d.type === 'doop:proto-key') {
       const handled = protoActive() && protoKey(d.key)
-      parent.postMessage({ type: 'doop:proto-key-result', reqId: d.reqId, handled }, '*')
+      postToEditor({ type: 'doop:proto-key-result', reqId: d.reqId, handled })
     }
     if (d.type === 'doop:proto-scan') {
-      parent.postMessage({ type: 'doop:proto-scan-result', reqId: d.reqId, items: protoScan() }, '*')
+      postToEditor({ type: 'doop:proto-scan-result', reqId: d.reqId, items: protoScan() })
     }
   })
 }

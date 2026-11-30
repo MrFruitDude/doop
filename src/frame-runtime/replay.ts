@@ -1,3 +1,4 @@
+import type { EditorMessageOf } from './protocol'
 import { clearTimeout, setTimeout } from './timers'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 
@@ -17,14 +18,7 @@ interface ReplayWindow {
   __PosthogExtensions__?: { rrweb?: Recorder }
 }
 
-/** what the editor sends with `doop:replay` */
-interface ReplayCommand {
-  type: 'doop:replay'
-  generation: unknown
-  options: ReplayOptions | null
-  url: string
-  snapshot: boolean
-}
+type ReplayCommand = EditorMessageOf<'doop:replay'>
 
 let replayStop: (() => void) | null = null
 let replayOptions: ReplayOptions | null = null

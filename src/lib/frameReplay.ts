@@ -2,6 +2,7 @@ import recorderUrl from 'posthog-js/dist/recorder.js?url'
 import type record from 'posthog-js/dist/recorder'
 import type { serializedNodeWithId } from 'posthog-js/dist/rrweb-types'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
+import { postToFrame } from './frameBridge'
 
 type Recorder = typeof record
 type Options = NonNullable<Parameters<Recorder>[0]>
@@ -37,14 +38,19 @@ export function installFrameReplay(
   let generation = 0
   const frames = () => document.querySelectorAll<HTMLIFrameElement>(FRAME_SELECTOR)
   function send(frame: HTMLIFrameElement, snapshot = false) {
-    frame.contentWindow?.postMessage(
-      { type: 'doop:replay', options, generation, snapshot, url: new URL(recorderUrl, location.href).href },
-      '*', // sandboxed srcdoc has an opaque origin
-    )
+    postToFrame(frame.contentWindow, {
+      type: 'doop:replay',
+      options,
+      generation,
+      snapshot,
+      url: new URL(recorderUrl, location.href).href,
+    })
   }
   function broadcast(snapshot = false) {
     frames().forEach((frame) => send(frame, snapshot))
   }
+  /* every frame's ready signal, canvas and player alike: its own listener,
+     where frameBridge's subscriptions each hear one window */
   window.addEventListener('message', (event) => {
     if (event.data?.type !== 'doop:frame-ready') return
     const frame = Array.from(frames()).find((frame) => frame.contentWindow === event.source)

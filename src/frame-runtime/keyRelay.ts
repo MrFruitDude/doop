@@ -9,6 +9,7 @@ import {
   readEditable,
   readNodeType,
   readTarget,
+  postToEditor,
   readType,
   runtimePort,
   sendToEditor,
@@ -36,6 +37,7 @@ type PressedKey = Record<KeyField, unknown> & {
   metaKey: boolean
   shiftKey: boolean
   altKey: boolean
+  repeat: boolean
 }
 
 function relayKey(ev: KeyboardEvent): void {
@@ -67,7 +69,8 @@ function relayKey(ev: KeyboardEvent): void {
       if (t instanceof HTMLElement && apply(readEditable, t, [])) return
     }
   }
-  const type = apply(readType, ev, []) as string
+  /* relayKey listens for these two alone */
+  const type = apply(readType, ev, []) as 'keydown' | 'keyup'
   const mod = (k.metaKey || k.ctrlKey) && !k.altKey
   const letter = String(k.key).toLowerCase()
   /* ⌘C / ⌘X stay this document's: the page cannot see text selected in
@@ -103,14 +106,14 @@ export function installKeyRelay(): void {
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape') return
     if (editing) return endEditFromFrame()
-    if (!protoOn) return parent.postMessage({ type: 'doop:esc' }, '*')
+    if (!protoOn) return postToEditor({ type: 'doop:esc' })
     /* a playing prototype gives the design's own scripts the key first, as
        an in-frame dropdown closing on Escape: they register after this
        listener, on document and window too, so the relay waits until the
        whole dispatch is over. One that called preventDefault() keeps it;
        the player then neither closes an overlay nor exits */
     setTimeout(() => {
-      if (!ev.defaultPrevented) parent.postMessage({ type: 'doop:esc' }, '*')
+      if (!ev.defaultPrevented) postToEditor({ type: 'doop:esc' })
     }, 0)
   })
 }

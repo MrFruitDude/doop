@@ -886,14 +886,14 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     void drawingHit.then(async (reply) => {
       if (closed) return
       if (reply === undefined) return cancel()
-      hit = (reply?.hit ?? null) as DrawingHit | null
+      hit = reply?.hit ?? null
       if (!hit) {
         const response = await requestFrame(frame.id, 'doop:move-hit', {
           ...frameDesignPoint(origin, frame),
           selected: pickedHere.length > 1 ? pickedHere : selected,
         })
         if (closed) return
-        layer = (response?.hit ?? null) as ElementMoveHit | null
+        layer = response?.hit ?? null
         /* the standalone's own root moves with its shell, by the frame drag */
         if (layer && layer.selector === shell) layer = null
         if (layer) {
