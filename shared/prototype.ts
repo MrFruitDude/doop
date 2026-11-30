@@ -1,5 +1,6 @@
 import type { Canvas, CanvasPageInfo, Frame } from './types.ts'
 import { canvasPages, pageFrames } from './pages.ts'
+import { DOOP_ATTR } from './doopAttrs.ts'
 
 /**
  * Clickable prototypes. Interactions live in the frame HTML as data
@@ -97,21 +98,8 @@ export function overlaySettings(i: Pick<Interaction, 'overlay'>): OverlaySetting
 export const DEFAULT_PROTO_DURATION = 300
 export const MAX_PROTO_DURATION = 5000
 export const MAX_PROTO_DELAY = 600_000
-
-export const PROTO_ATTRS = {
-  on: 'data-doop-on',
-  action: 'data-doop-action',
-  transition: 'data-doop-transition',
-  duration: 'data-doop-duration',
-  position: 'data-doop-overlay-position',
-  offset: 'data-doop-overlay-offset',
-  closeOutside: 'data-doop-overlay-close-outside',
-  backdrop: 'data-doop-overlay-backdrop',
-  interactions: 'data-doop-interactions',
-} as const
-
 /** Matches every element that may carry an interaction. */
-export const PROTO_SELECTOR = `[${PROTO_ATTRS.on}],[${PROTO_ATTRS.interactions}]`
+export const PROTO_SELECTOR = `[${DOOP_ATTR.on}],[${DOOP_ATTR.interactions}]`
 
 export interface Interaction {
   trigger: ProtoTrigger
@@ -145,15 +133,15 @@ export interface InteractionAttrs {
  *  a scanner's attribute map). */
 export function readInteractionAttrs(get: (name: string) => string | null | undefined): InteractionAttrs {
   return {
-    on: get(PROTO_ATTRS.on),
-    action: get(PROTO_ATTRS.action),
-    transition: get(PROTO_ATTRS.transition),
-    duration: get(PROTO_ATTRS.duration),
-    position: get(PROTO_ATTRS.position),
-    offset: get(PROTO_ATTRS.offset),
-    closeOutside: get(PROTO_ATTRS.closeOutside),
-    backdrop: get(PROTO_ATTRS.backdrop),
-    interactions: get(PROTO_ATTRS.interactions),
+    on: get(DOOP_ATTR.on),
+    action: get(DOOP_ATTR.action),
+    transition: get(DOOP_ATTR.transition),
+    duration: get(DOOP_ATTR.duration),
+    position: get(DOOP_ATTR.overlayPosition),
+    offset: get(DOOP_ATTR.overlayOffset),
+    closeOutside: get(DOOP_ATTR.overlayCloseOutside),
+    backdrop: get(DOOP_ATTR.overlayBackdrop),
+    interactions: get(DOOP_ATTR.interactions),
   }
 }
 
@@ -343,15 +331,15 @@ export function overlayValues(
  */
 export function interactionAttributes(list: Interaction[]): Record<string, string | null> {
   const none: Record<string, string | null> = {
-    [PROTO_ATTRS.on]: null,
-    [PROTO_ATTRS.action]: null,
-    [PROTO_ATTRS.transition]: null,
-    [PROTO_ATTRS.duration]: null,
-    [PROTO_ATTRS.position]: null,
-    [PROTO_ATTRS.offset]: null,
-    [PROTO_ATTRS.closeOutside]: null,
-    [PROTO_ATTRS.backdrop]: null,
-    [PROTO_ATTRS.interactions]: null,
+    [DOOP_ATTR.on]: null,
+    [DOOP_ATTR.action]: null,
+    [DOOP_ATTR.transition]: null,
+    [DOOP_ATTR.duration]: null,
+    [DOOP_ATTR.overlayPosition]: null,
+    [DOOP_ATTR.overlayOffset]: null,
+    [DOOP_ATTR.overlayCloseOutside]: null,
+    [DOOP_ATTR.overlayBackdrop]: null,
+    [DOOP_ATTR.interactions]: null,
   }
   const [only] = list
   if (!only) return none
@@ -359,14 +347,14 @@ export function interactionAttributes(list: Interaction[]): Record<string, strin
     const o = overlayValues(only)
     return {
       ...none,
-      [PROTO_ATTRS.on]: triggerString(only),
-      [PROTO_ATTRS.action]: actionString(only),
-      [PROTO_ATTRS.transition]: only.transition === 'instant' ? null : only.transition,
-      [PROTO_ATTRS.duration]: only.duration === DEFAULT_PROTO_DURATION ? null : String(only.duration),
-      [PROTO_ATTRS.position]: o.position ?? null,
-      [PROTO_ATTRS.offset]: o.offset ?? null,
-      [PROTO_ATTRS.closeOutside]: o.closeOutside ?? null,
-      [PROTO_ATTRS.backdrop]: o.backdrop ?? null,
+      [DOOP_ATTR.on]: triggerString(only),
+      [DOOP_ATTR.action]: actionString(only),
+      [DOOP_ATTR.transition]: only.transition === 'instant' ? null : only.transition,
+      [DOOP_ATTR.duration]: only.duration === DEFAULT_PROTO_DURATION ? null : String(only.duration),
+      [DOOP_ATTR.overlayPosition]: o.position ?? null,
+      [DOOP_ATTR.overlayOffset]: o.offset ?? null,
+      [DOOP_ATTR.overlayCloseOutside]: o.closeOutside ?? null,
+      [DOOP_ATTR.overlayBackdrop]: o.backdrop ?? null,
     }
   }
   const entries = list.map((i) => {
@@ -382,13 +370,19 @@ export function interactionAttributes(list: Interaction[]): Record<string, strin
       ...(o.backdrop ? { backdrop: o.backdrop === 'true' } : {}),
     }
   })
-  return { ...none, [PROTO_ATTRS.interactions]: JSON.stringify(entries) }
+  return { ...none, [DOOP_ATTR.interactions]: JSON.stringify(entries) }
 }
 
 /** Interactions whose action leaves the frame for another one. */
 export function targetsFrame(i: Interaction): i is Interaction & { target: string } {
   return (i.action === 'navigate' || opensOverlay(i.action)) && !!i.target
 }
+
+/* an action or interactions attribute and its value, quoted or not */
+const TARGET_ATTRS = new RegExp(
+  `(\\s(?:${DOOP_ATTR.action}|${DOOP_ATTR.interactions})\\s*=\\s*)("[^"]*"|'[^']*'|[^\\s"'=<>\`]+)`,
+  'gi',
+)
 
 /**
  * Point the frame targets in copied HTML at the copies: every `navigate:`,
@@ -398,7 +392,7 @@ export function targetsFrame(i: Interaction): i is Interaction & { target: strin
  */
 export function remapFrameTargets(html: string, ids: ReadonlyMap<string, string>): string {
   return html.replace(
-    /(\s(?:data-doop-action|data-doop-interactions)\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi,
+    TARGET_ATTRS,
     (_whole, name: string, value: string) =>
       name +
       value.replace(
@@ -488,7 +482,7 @@ export function scanInteractions(html: string): ScannedInteractive[] {
   return out
 
   function collect(tag: string, attrs: Map<string, string>, text: string) {
-    if (!attrs.has(PROTO_ATTRS.on) && !attrs.has(PROTO_ATTRS.interactions) && !attrs.has(PROTO_ATTRS.action)) return
+    if (!attrs.has(DOOP_ATTR.on) && !attrs.has(DOOP_ATTR.interactions) && !attrs.has(DOOP_ATTR.action)) return
     const interactions = parseInteractions(readInteractionAttrs((name) => attrs.get(name)))
     const id = attrs.get('id') || undefined
     const cls = attrs.get('class')?.trim().split(/\s+/)[0]

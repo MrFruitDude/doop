@@ -12,8 +12,7 @@
  */
 
 import { decodeQuotes, usesFamily, type CustomFont } from './fonts.ts'
-
-export const WEB_FONT_LINK_ATTR = 'data-doop-webfonts'
+import { DOOP_ATTR } from './doopAttrs.ts'
 
 export const WEB_FONTS_ORIGIN = 'https://fonts.googleapis.com'
 
@@ -85,7 +84,7 @@ export function webFontsUrl(fonts: readonly WebFont[]): string {
   return `${WEB_FONTS_ORIGIN}/css2?${params}&display=swap`
 }
 
-const LINK_RE = new RegExp(`<link\\b[^>]*\\b${WEB_FONT_LINK_ATTR}\\b[^>]*>`, 'i')
+const LINK_RE = new RegExp(`<link\\b[^>]*\\b${DOOP_ATTR.webfonts}\\b[^>]*>`, 'i')
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -149,7 +148,7 @@ export function withWebFontLinks(
   if (!wanted.length) return existing ? html.replace(LINK_RE, '') : html
   if (!damaged && wanted.length === linked.length && wanted.every((font) => linked.includes(font))) return html
   const href = webFontsUrl(wanted).replace(/&/g, '&amp;')
-  const tag = `<link rel="stylesheet" ${WEB_FONT_LINK_ATTR} href="${href}">`
+  const tag = `<link rel="stylesheet" ${DOOP_ATTR.webfonts} href="${href}">`
   if (existing) return `${html.slice(0, existing.index)}${tag}${html.slice(existing.index + existing[0].length)}`
   const headOpen = /<head\b[^>]*>/i.exec(html)
   if (headOpen) {

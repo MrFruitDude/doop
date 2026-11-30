@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import type { Frame } from '../../shared/types.ts'
 import { loadFramePage } from '../screenshot.ts'
-import { COMPONENT_ATTR } from '../../shared/components.ts'
+import { DOOP_ATTR } from '../../shared/doopAttrs.ts'
 
 /**
  * How closely a component's main draws like the story it was lifted from: both rendered, sized
@@ -64,7 +64,7 @@ export async function fidelityOf(main: Frame, storyPng: Buffer): Promise<number 
       /* the story was captured light; a renderer on a machine set to dark would paint the
          transparent page dark and count every pixel of it against the component */
       await loaded.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }])
-      const root = await loaded.page.$(`[${COMPONENT_ATTR}]`)
+      const root = await loaded.page.$(`[${DOOP_ATTR.component}]`)
       const box = await root?.boundingBox()
       if (
         !root ||

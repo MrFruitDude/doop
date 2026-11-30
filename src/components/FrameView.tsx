@@ -78,6 +78,7 @@ import { frontOf } from '../../shared/frameStack'
 import { sizeLabel, type ResizeHandle } from '../lib/elementResize'
 import { withFontFaces } from '../../shared/fonts'
 import { withWebFontLinks } from '../../shared/webFonts'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 import { composeFrame, frameSource, useComposedFrame } from '@/lib/frameCompose'
 import { canvasFonts } from '../lib/customFonts'
 import { t as translate, useT } from '../lib/i18n'
@@ -2433,7 +2434,7 @@ export const FrameView = memo(function FrameView({
                 className="relative block border-none bg-transparent"
                 data-bleed={bleed || undefined}
                 title={frame.name}
-                data-doop-frame=""
+                {...{ [DOOP_ATTR.frame]: '' }}
                 sandbox="allow-scripts"
                 srcDoc={FRAME_BOOTSTRAP}
                 /* The world is laid out at CSS zoom k (Stage), which an iframe

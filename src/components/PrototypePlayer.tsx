@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useComposedFrame } from '../lib/frameCompose'
 import type { Frame } from '../../shared/types'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 import {
   defaultOverlay,
   opensOverlay,
@@ -1117,7 +1118,7 @@ function ProtoScreen({
         ref={iframeRef}
         className="block border-none bg-white"
         title={frame.name}
-        data-doop-proto-frame={frame.id}
+        {...{ [DOOP_ATTR.protoFrame]: frame.id }}
         sandbox="allow-scripts"
         srcDoc={FRAME_BOOTSTRAP}
         style={{ width, height, transform: `scale(${scale})`, transformOrigin: '0 0' }}

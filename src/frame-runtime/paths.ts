@@ -2,6 +2,7 @@ import { bleed, viewX } from './bleed'
 import { isLocked } from './dom'
 import { cssPath } from './geometry'
 import type { Rect } from './types'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 /* Vector paths for the path editor: the one path a pen or imported shape
    draws, with the matrices that map its points to design px. */
@@ -68,7 +69,7 @@ function shapePath(svg: Element): SVGPathElement | null {
 
 export function pathInfo(d: PathQuery): PathInfo | null {
   const hit = d.selector ? document.querySelector(d.selector as string) : vectorAt(d.x, d.y)
-  const svg = hit && hit.closest('svg[data-doop-drawing="path"]')
+  const svg = hit && hit.closest(`svg[${DOOP_ATTR.drawing}="path"]`)
   const path = svg && shapePath(svg)
   // Native pen paths and imported shapes have one direct path child. Other SVG artwork keeps its normal editor.
   if (!svg || !path || (svg.parentElement && svg.parentElement.closest('svg')) || isLocked(svg)) return null

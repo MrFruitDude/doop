@@ -6,6 +6,7 @@ import { serialize } from './serialize'
 import { applyCursor } from './sheets'
 import { forgetTextRange, normalizeTextParagraph, paragraphStyleDiff, postTextState, prepareText } from './text'
 import { clearTimeout, setTimeout } from './timers'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 /* Inline text editing. The parent flips edit mode on. Instead of designMode
    (which makes the whole document a caret trap), we hit-test: hovering a
@@ -52,7 +53,7 @@ export function candidate(start: EventTarget | Node | null): HTMLElement | null 
   let el = (node && node.nodeType === 3 ? node.parentElement : node) as HTMLElement | null
   if (isLocked(el)) return null
   if (activeEl && activeEl.contains(el)) return activeEl
-  const root = el && el.closest<HTMLElement>('[data-doop-text],[data-doop-drawing="text"]')
+  const root = el && el.closest<HTMLElement>(`[${DOOP_ATTR.text}],[${DOOP_ATTR.drawing}="text"]`)
   if (root && !root.querySelector(LOCKED)) return root
   while (el && el !== document.body && el !== document.documentElement) {
     if (hasOwnText(el)) {
@@ -249,7 +250,7 @@ export function installEdit(): void {
 
   document.addEventListener('input', () => {
     if (!editing || !activeEl) return
-    activeEl.setAttribute('data-doop-text', '')
+    activeEl.setAttribute(DOOP_ATTR.text, '')
     postTextState()
     if (editTimer) clearTimeout(editTimer)
     editTimer = setTimeout(postEdited, 400)

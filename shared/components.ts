@@ -9,31 +9,9 @@
  * Spec: .context/specs/components.md.
  */
 
-export const COMPONENT_ATTR = 'data-doop-component'
-export const INSTANCE_ATTR = 'data-doop-instance'
-export const REV_ATTR = 'data-doop-rev'
-export const PROPS_ATTR = 'data-doop-props'
-export const OVERRIDES_ATTR = 'data-doop-overrides'
-/** A template element's stable key: what an override is pinned to. */
-export const PART_ATTR = 'data-doop-part'
-export const SLOT_ATTR = 'data-doop-slot'
-export const SLOT_SUGGEST_ATTR = 'data-doop-slot-suggest'
-/** `label` binds the text; `href:link,--accent:accent,style.color:ink` bind attributes and styles. */
-export const BIND_ATTR = 'data-doop-prop'
-/** `showIcon`, `!showIcon`, `tone=ghost` or `tone!=ghost`: the element exists only when this holds. */
-export const IF_ATTR = 'data-doop-if'
-/** The component's scoped CSS in the head of a frame that uses it. */
-export const CSS_ATTR = 'data-doop-component-css'
-/** A stylesheet link or framework script a component brought into a frame's head: never the frame's own. */
-export const HEAD_ATTR = 'data-doop-component-head'
-/** The stylesheet update_component writes in the frame holding the main. */
-export const SOURCE_CSS_ATTR = 'data-doop-component-source'
-export const USE_TAG = 'doop-use'
-/** A detached instance's root: `<component id>.<rev>`, what its own frozen stylesheet is scoped to. */
-export const DETACHED_ATTR = 'data-doop-detached-from'
-/** That stylesheet, in the head of the frame holding the detached element. Nothing regenerates it. */
-export const DETACHED_CSS_ATTR = 'data-doop-detached-css'
+import { DOOP_ATTR_PREFIX } from './doopAttrs.ts'
 
+export const USE_TAG = 'doop-use'
 export const MAX_COMPONENTS = 500
 export const MAX_COMPONENT_HISTORY = 20
 export const MAX_COMPONENT_NAME = 80
@@ -288,7 +266,7 @@ export function isPropName(value: unknown): value is string {
     typeof value === 'string' &&
     PROP_NAME.test(value) &&
     !RESERVED_PROP_NAMES.has(value) &&
-    !value.startsWith('data-doop-')
+    !value.startsWith(DOOP_ATTR_PREFIX)
   )
 }
 

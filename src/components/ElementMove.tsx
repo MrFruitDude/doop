@@ -46,6 +46,7 @@ import {
 } from '../lib/layerEdits'
 import { currentPageCanvas } from '../lib/pages'
 import { pickedSelectors, useStore } from '../lib/store'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 interface Preview {
   rect: DrawingRect
@@ -874,7 +875,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     const drawingHit = finishing.current.then(async () => {
       if (!(await frameShows(frame.id, frame.html))) return undefined
       /* a copy is made of a layer, a drawing included, by the layer move */
-      return frame.html.includes('data-doop-drawing') && !duplicating
+      return frame.html.includes(DOOP_ATTR.drawing) && !duplicating
         ? requestFrame(frame.id, 'doop:drawing-hit', {
             ...frameDesignPoint(origin, frame),
             standalone,

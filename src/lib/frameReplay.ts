@@ -1,12 +1,13 @@
 import recorderUrl from 'posthog-js/dist/recorder.js?url'
 import type record from 'posthog-js/dist/recorder'
 import type { serializedNodeWithId } from 'posthog-js/dist/rrweb-types'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 type Recorder = typeof record
 type Options = NonNullable<Parameters<Recorder>[0]>
 
 /** Every sandboxed design document: canvas frames and prototype player screens. */
-const FRAME_ATTRIBUTES = ['data-doop-frame', 'data-doop-proto-frame'] as const
+const FRAME_ATTRIBUTES = [DOOP_ATTR.frame, DOOP_ATTR.protoFrame] as const
 const FRAME_SELECTOR = FRAME_ATTRIBUTES.map((name) => `iframe[${name}]`).join(', ')
 const isFrameElement = (element: unknown): element is HTMLIFrameElement =>
   element instanceof HTMLIFrameElement && element.matches(FRAME_SELECTOR)

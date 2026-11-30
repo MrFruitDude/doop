@@ -1,4 +1,5 @@
 import { clearTimeout, setTimeout } from './timers'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 /* Session replay inside the opaque-origin frame. Only the parent can enable
    capture; the bundled rrweb recorder forwards into the parent's replay via
@@ -64,7 +65,7 @@ function loadReplay(): void {
   replayAttempts++
   const script = document.createElement('script')
   replayScript = script
-  script.setAttribute('data-doop-replay', '')
+  script.setAttribute(DOOP_ATTR.replay, '')
   script.src = replayUrl
   script.onload = () => {
     script.remove()

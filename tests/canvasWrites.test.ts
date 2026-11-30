@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { FrameRunner } from '../server/propagation.ts'
 import type { Actor, Frame, ServerMessage } from '../shared/types'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /* persistence is not under test: what the entry does with an operation is */
 vi.mock('../server/db/persist.ts', () => ({
@@ -38,7 +39,6 @@ const {
 const { newInlineData } = await import('../server/inlineData.ts')
 const { blankComponent } = await import('../server/components.ts')
 const { ComponentError, createComponentFromHtml, updateComponent } = await import('../server/componentActions.ts')
-const { COMPONENT_ATTR } = await import('../shared/components.ts')
 const { openTransaction, transaction } = await import('../server/journal.ts')
 const { runOperation, usage, WorkBudgetError } = await import('../server/workBudget.ts')
 const { withArgsCanvases } = await import('../server/toolLoads.ts')
@@ -524,7 +524,7 @@ describe('streams through the canvas write entry', () => {
     const def = blankComponent({ name: 'Pill', by: 'Tester', props: [] })
     store.saveComponent(canvasId, def)
     const main = actions.createFrame(canvasId, { name: 'Pill main', html: '' }, user)!
-    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${COMPONENT_ATTR}="${def.id}">Old</div>`) }, user)
+    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${DOOP_ATTR.component}="${def.id}">Old</div>`) }, user)
     const refusedFrame = actions.createFrame(canvasId, { name: 'Too heavy' }, agent)!
     actions.appendFrameHtml(refusedFrame.id, doc(`<doop-use component="${def.id}"></doop-use>`), agent, {
       start: true,
@@ -553,7 +553,7 @@ describe('settling idle streams', () => {
     const def = blankComponent({ name, by: 'Tester', props: [] })
     store.saveComponent(canvasId, def)
     const main = actions.createFrame(canvasId, { name: `${name} main`, html: '' }, user)!
-    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${COMPONENT_ATTR}="${def.id}">Old</div>`) }, user)
+    actions.updateFrame(main.id, { html: doc(`<div class="pill" ${DOOP_ATTR.component}="${def.id}">Old</div>`) }, user)
     const frame = actions.createFrame(canvasId, { name: `${name} page` }, agent)!
     actions.appendFrameHtml(frame.id, doc(`<doop-use component="${def.id}"></doop-use>`), agent, { start: true })
     updateComponent(canvasId, def.id, { html: `<div class="pill">Fresh</div>` }, user)

@@ -14,7 +14,7 @@
  * value changes without a frame being written.
  */
 
-export const TOKEN_BLOCK_ATTR = 'data-doop-tokens'
+import { DOOP_ATTR } from './doopAttrs.ts'
 
 export const TOKEN_TYPES = [
   'color',
@@ -91,10 +91,6 @@ export type DesignTokenInput = Pick<DesignToken, 'name' | 'type' | 'value'> & {
   description?: string
   themes?: Record<string, string>
 }
-
-/** The attribute that switches a frame (or a subtree) to a token theme:
- *  `<html data-doop-theme="dark">`. */
-export const THEME_ATTR = 'data-doop-theme'
 export const MAX_TOKEN_THEMES = 8
 /** The theme a token's `value` belongs to: always there, never renamed or removed. */
 export const DEFAULT_THEME = 'default'
@@ -219,7 +215,7 @@ export function tokensNamed<T extends { name: string }>(tokens: readonly T[], pa
   return tokens.filter((token) => re.test(token.name))
 }
 
-const BLOCK_RE = new RegExp(`<style\\b[^>]*\\b${TOKEN_BLOCK_ATTR}\\b[^>]*>[\\s\\S]*?</style>`, 'i')
+const BLOCK_RE = new RegExp(`<style\\b[^>]*\\b${DOOP_ATTR.tokens}\\b[^>]*>[\\s\\S]*?</style>`, 'i')
 
 /** Whether the design names a token, through `var(--name)` or `var(--name,`. */
 export function usesToken(html: string, name: string): boolean {
@@ -273,7 +269,7 @@ export function tokensCss(tokens: readonly DesignToken[], themeOrder: readonly s
        theme set, and an alias (substituted where it is declared) resolves
        there; a theme with no overrides still gets its block for the same reason */
     const pairs = sorted.map((t) => [t.name, effectiveValue(t, theme)] as const)
-    blocks.push(`:root[${THEME_ATTR}="${theme}"],[${THEME_ATTR}="${theme}"]{${declarations(pairs)}}`)
+    blocks.push(`:root[${DOOP_ATTR.theme}="${theme}"],[${DOOP_ATTR.theme}="${theme}"]{${declarations(pairs)}}`)
   }
   return blocks.join('\n')
 }
@@ -300,7 +296,7 @@ export function withTokenBlock(
 export function placeTokenBlock(html: string, css: string): string {
   const existing = BLOCK_RE.exec(html)
   if (!css) return existing ? html.replace(BLOCK_RE, '') : html
-  const tag = `<style ${TOKEN_BLOCK_ATTR}>${css}</style>`
+  const tag = `<style ${DOOP_ATTR.tokens}>${css}</style>`
   if (existing) {
     if (existing[0] === tag) return html
     return `${html.slice(0, existing.index)}${tag}${html.slice(existing.index + existing[0].length)}`
@@ -345,13 +341,13 @@ export function nextTokenName(tokens: readonly Pick<DesignToken, 'name'>[], type
 export function renameThemeAttrs(html: string, from: string, to: string): string {
   const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return html
-    .replace(new RegExp(`(${THEME_ATTR}\\s*=\\s*)(["'])${escaped}\\2`, 'g'), `$1$2${to}$2`)
-    .replace(new RegExp(`(${THEME_ATTR}\\s*=\\s*)${escaped}(?=[\\s/>\\]])`, 'g'), `$1"${to}"`)
+    .replace(new RegExp(`(${DOOP_ATTR.theme}\\s*=\\s*)(["'])${escaped}\\2`, 'g'), `$1$2${to}$2`)
+    .replace(new RegExp(`(${DOOP_ATTR.theme}\\s*=\\s*)${escaped}(?=[\\s/>\\]])`, 'g'), `$1"${to}"`)
 }
 
 const ROOT_TAG_RE = /<(html|body)\b([^>]*)>/i
 /* a quoted value, or an unquoted one up to the next space or tag end */
-const THEME_ATTR_RE = new RegExp(`\\s*${THEME_ATTR}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, 'i')
+const THEME_ATTR_RE = new RegExp(`\\s*${DOOP_ATTR.theme}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`, 'i')
 
 /** The theme a frame's root switches to, or null for the default. */
 export function frameTheme(html: string): string | null {
@@ -367,7 +363,7 @@ export function withFrameTheme(html: string, theme: string | null): string {
   const root = ROOT_TAG_RE.exec(html)
   if (!root) return html
   const attrs = root[2]!.replace(THEME_ATTR_RE, '')
-  const tag = `<${root[1]}${attrs}${theme ? ` ${THEME_ATTR}="${theme}"` : ''}>`
+  const tag = `<${root[1]}${attrs}${theme ? ` ${DOOP_ATTR.theme}="${theme}"` : ''}>`
   return `${html.slice(0, root.index)}${tag}${html.slice(root.index + root[0].length)}`
 }
 
@@ -410,7 +406,7 @@ export function tokensTailwind(tokens: readonly DesignToken[], themeOrder: reado
   const blocks = [`@theme {\n${lines.join('\n')}\n}`]
   for (const theme of allThemes(sorted, themeOrder)) {
     const lines = sorted.map((t) => `  ${renamed.get(t.name)}: ${rewrite(effectiveValue(t, theme))};`)
-    blocks.push(`[${THEME_ATTR}="${theme}"] {\n${lines.join('\n')}\n}`)
+    blocks.push(`[${DOOP_ATTR.theme}="${theme}"] {\n${lines.join('\n')}\n}`)
   }
   return blocks.join('\n\n')
 }
@@ -480,9 +476,9 @@ export function tokensBrief(tokens: readonly DesignToken[], themeOrder: readonly
   return (
     `Design tokens (${names}): use one by writing var(--name) in CSS — background: var(--color-primary) — ` +
     `never the literal value, so a token change restyles every frame at once. Doop supplies the values to ` +
-    `every frame by itself (a <style ${TOKEN_BLOCK_ATTR}> block in what is rendered); do not define them yourself. ` +
+    `every frame by itself (a <style ${DOOP_ATTR.tokens}> block in what is rendered); do not define them yourself. ` +
     (themes.length
-      ? `Themes (${themes.join(', ')}) give some tokens a different value: put ${THEME_ATTR}="${themes[0]}" on a frame's <html> (or on one subtree) to switch it there. `
+      ? `Themes (${themes.join(', ')}) give some tokens a different value: put ${DOOP_ATTR.theme}="${themes[0]}" on a frame's <html> (or on one subtree) to switch it there. `
       : '') +
     `Breakpoint tokens describe responsive variants, which on a canvas are separate frames. ` +
     `Add a value the design needs and no token holds with create_tokens, rather than writing it into a frame.`

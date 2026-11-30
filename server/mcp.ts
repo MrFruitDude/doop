@@ -109,7 +109,7 @@ import {
 } from './componentTools.ts'
 import { componentSystemPlan } from './reuseNotes.ts'
 import { previewCombinations, previewDescription, previewFrame, previewProps } from './componentPreview.ts'
-import { activeComponents, componentSignature, INSTANCE_ATTR } from '../shared/components.ts'
+import { activeComponents, componentSignature } from '../shared/components.ts'
 import { usageByComponent } from './componentUsage.ts'
 
 /* What every agent gets in the handshake. Claude Code cuts server instructions at 4,096
@@ -158,6 +158,7 @@ const REVIEW_NUDGE =
 
 import type { Actor, Frame } from '../shared/types.ts'
 import { loadToolTargets } from './toolLoads.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /** Reaches agents whose session predates set_status (or who skipped the guide). */
 type ToolContent = { content: { type: 'text' | 'image'; [k: string]: unknown }[] }
@@ -1496,7 +1497,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       if (!f) return noFrame(frame_id)
       arrive(f.canvasId, agent_name)
       const images = (await imagesForFrames([f.id])).get(f.id)
-      const instances = f.html.includes(INSTANCE_ATTR) ? instancesIn(f) : []
+      const instances = f.html.includes(DOOP_ATTR.instance) ? instancesIn(f) : []
       return withFeedbackNotice(
         text({
           ...frameSummary(f, images),

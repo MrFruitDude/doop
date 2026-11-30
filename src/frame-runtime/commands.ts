@@ -46,6 +46,7 @@ import {
 } from './styles'
 import { firstTextRun, formatLayers, formatText, runDecoration } from './text'
 import type { Rect, StylePatch } from './types'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 /* The editor drives this document with `doop:*` messages; a request
    `doop:<name>` is answered with `doop:<name>-result` and the same reqId.
@@ -166,13 +167,13 @@ function scrollToAnchor(id: string): void {
 function rename(selector: unknown, name: unknown, elementId: unknown): boolean {
   const namedEl = styleTarget(selector)
   if (namedEl) {
-    if (typeof name === 'string') namedEl.setAttribute('data-doop-name', name)
-    else if (name === null) namedEl.removeAttribute('data-doop-name')
+    if (typeof name === 'string') namedEl.setAttribute(DOOP_ATTR.name, name)
+    else if (name === null) namedEl.removeAttribute(DOOP_ATTR.name)
     /* the saved document stamps the element's id with its name; the live
        one follows, and a rolled-back stamp (null) comes off again */
-    if (typeof elementId === 'string' && !namedEl.hasAttribute('data-doop-id'))
-      namedEl.setAttribute('data-doop-id', elementId)
-    else if (elementId === null) namedEl.removeAttribute('data-doop-id')
+    if (typeof elementId === 'string' && !namedEl.hasAttribute(DOOP_ATTR.id))
+      namedEl.setAttribute(DOOP_ATTR.id, elementId)
+    else if (elementId === null) namedEl.removeAttribute(DOOP_ATTR.id)
   }
   return !!namedEl
 }
@@ -180,20 +181,20 @@ function rename(selector: unknown, name: unknown, elementId: unknown): boolean {
 // Mirror the Layers eye in the live document, including during text edits.
 function setVisibility(selector: unknown, hidden: unknown): boolean {
   const hideEl = styleTarget(selector)
-  if (hideEl && hideEl.hasAttribute('data-doop-hidden') !== !!hidden) {
+  if (hideEl && hideEl.hasAttribute(DOOP_ATTR.hidden) !== !!hidden) {
     const hideStyle = hideEl.style
     if (hidden) {
       if (hideStyle.display) {
         const priority = hideStyle.getPropertyPriority('display')
-        hideEl.setAttribute('data-doop-display', hideStyle.display + (priority ? ' !' + priority : ''))
+        hideEl.setAttribute(DOOP_ATTR.display, hideStyle.display + (priority ? ' !' + priority : ''))
       }
-      hideEl.setAttribute('data-doop-hidden', 'true')
+      hideEl.setAttribute(DOOP_ATTR.hidden, 'true')
       hideStyle.setProperty('display', 'none', 'important')
       if (activeEl && hideEl.contains(activeEl)) deactivate()
     } else {
-      const prior = hideEl.getAttribute('data-doop-display')
-      hideEl.removeAttribute('data-doop-hidden')
-      hideEl.removeAttribute('data-doop-display')
+      const prior = hideEl.getAttribute(DOOP_ATTR.display)
+      hideEl.removeAttribute(DOOP_ATTR.hidden)
+      hideEl.removeAttribute(DOOP_ATTR.display)
       if (prior) {
         const parts = prior.split(' !')
         hideStyle.setProperty('display', parts[0]!, parts[1] || '')
@@ -212,9 +213,9 @@ function setLock(selector: unknown, locked: unknown): boolean {
   const lockEl = styleTarget(selector)
   if (lockEl) {
     if (locked) {
-      lockEl.setAttribute('data-doop-locked', 'true')
+      lockEl.setAttribute(DOOP_ATTR.locked, 'true')
       if (activeEl && lockEl.contains(activeEl)) deactivate()
-    } else lockEl.removeAttribute('data-doop-locked')
+    } else lockEl.removeAttribute(DOOP_ATTR.locked)
   }
   return !!lockEl
 }

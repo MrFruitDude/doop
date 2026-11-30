@@ -24,14 +24,7 @@ import {
   rederiveFromMains,
   refuseUnclosedUses,
 } from './components.ts'
-import {
-  COMPONENT_ATTR,
-  isDeleted,
-  isHollow,
-  wireComponent,
-  type ComponentDef,
-  type ComponentIssue,
-} from '../shared/components.ts'
+import { isDeleted, isHollow, wireComponent, type ComponentDef, type ComponentIssue } from '../shared/components.ts'
 import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
 import { MAX_PAGES, PageLimitError, store } from './store.ts'
 import * as persist from './db/persist.ts'
@@ -112,6 +105,7 @@ import type {
   ServerMessage,
   TaskFeedback,
 } from '../shared/types.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /**
  * Mutations shared by the REST API and the MCP tools. Every mutation
@@ -2414,7 +2408,7 @@ function settleIdleStream(frameId: string, s: StreamState) {
 function releaseMains(canvasId: string, frameId: string, actor: Actor) {
   for (const def of store.getComponents(canvasId)) {
     if (def.mainFrameId !== frameId) continue
-    const marker = `${COMPONENT_ATTR}="${def.id}"`
+    const marker = `${DOOP_ATTR.component}="${def.id}"`
     const elsewhere = store.getCanvas(canvasId)?.frames.find((frame) => frame.html.includes(marker))
     const released = { ...def, mainFrameId: elsewhere?.id ?? null, updatedAt: Date.now(), updatedBy: actor.name }
     store.saveComponent(canvasId, released)
@@ -2786,7 +2780,7 @@ function healCanvas(canvas: Canvas, counts: { healed: number; noMain: number; fa
   const byFrame = new Map<Frame, Set<string>>()
   for (const def of canvas.components ?? []) {
     if (!isHollow(def) || isDeleted(def) || def.source?.library) continue
-    const main = canvas.frames.find((frame) => frame.html.includes(`${COMPONENT_ATTR}="${def.id}"`))
+    const main = canvas.frames.find((frame) => frame.html.includes(`${DOOP_ATTR.component}="${def.id}"`))
     if (!main) {
       counts.noMain++
       continue

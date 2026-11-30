@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Frame as BrowserFrame, Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { CSS_ATTR, HEAD_ATTR, type WireComponentDef } from '../shared/components'
-import { TOKEN_BLOCK_ATTR, type DesignToken } from '../shared/designTokens'
+import { type WireComponentDef } from '../shared/components'
+import { type DesignToken } from '../shared/designTokens'
 import type { Canvas } from '../shared/types'
 import { pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage } from './canvasPageFixture'
+import { DOOP_ATTR } from '../shared/doopAttrs'
 
 /* The store holds each frame's source; the canvas page composes the canvas's
    component stylesheets and token values into what it posts to the frame's
@@ -50,7 +51,7 @@ describe.skipIf(!findBrowserPath())('shared styles in a mounted frame', () => {
     '<button class="btn" data-doop-instance="cbutton" data-doop-rev="1" data-doop-id="i1"><span data-doop-part="a">Go</span></button>' +
     '</body></html>'
   const FRAME = { ...canvasFrame({ id: 'card', name: 'Card', x: 0, y: 0, width: 400, height: 300 }), html: SOURCE }
-  const SHARED = [TOKEN_BLOCK_ATTR, CSS_ATTR, HEAD_ATTR]
+  const SHARED = [DOOP_ATTR.tokens, DOOP_ATTR.componentCss, DOOP_ATTR.componentHead]
 
   beforeEach(async () => {
     patches = []
@@ -85,9 +86,9 @@ describe.skipIf(!findBrowserPath())('shared styles in a mounted frame', () => {
     await waitForColor(doc, 'h1', 'color', 'rgb(255, 0, 0)')
     await waitForColor(doc, '.btn', 'backgroundColor', 'rgb(0, 0, 255)')
     /* in the frame's document, not in the store's copy of the frame */
-    expect(await doc.$(`style[${TOKEN_BLOCK_ATTR}]`)).not.toBeNull()
-    expect(await doc.$(`style[${CSS_ATTR}="cbutton"]`)).not.toBeNull()
-    expect(await doc.$eval(`style[${TOKEN_BLOCK_ATTR}]`, (el) => el.textContent)).not.toContain('--unused')
+    expect(await doc.$(`style[${DOOP_ATTR.tokens}]`)).not.toBeNull()
+    expect(await doc.$(`style[${DOOP_ATTR.componentCss}="cbutton"]`)).not.toBeNull()
+    expect(await doc.$eval(`style[${DOOP_ATTR.tokens}]`, (el) => el.textContent)).not.toContain('--unused')
     expect(await page.evaluate(() => window.canvasPageHarness.frameHtml('card'))).toBe(SOURCE)
   })
 

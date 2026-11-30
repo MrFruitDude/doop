@@ -1,6 +1,5 @@
 import type { TextFormatCommand } from './richText'
 import type { Frame } from '../../shared/types'
-import { ELEMENT_ID_ATTR } from '../../shared/elementId'
 import type { ReorderMove } from './keys'
 import { restackMany, roomAt, stackOf, type StackWrite } from '../../shared/frameStack'
 import { canEditOpenCanvas, pickedSelectors, useStore } from './store'
@@ -10,15 +9,7 @@ import { formatElementText, inspectElement, nudgeElements, requestFrame } from '
 import { isCanvasElement } from './drawing'
 import { copyFrames, duplicateFrames } from './frameClipboard'
 import { writeCanvasClipboard } from './canvasClipboard'
-import {
-  carriedCss,
-  joinCarriedSheets,
-  newScope,
-  renameInCss,
-  scopeMarkup,
-  SCOPE_ATTR,
-  withCarriedCss,
-} from './styleCarry'
+import { carriedCss, joinCarriedSheets, newScope, renameInCss, scopeMarkup, withCarriedCss } from './styleCarry'
 import {
   deleteFramesTracked,
   dropEntry,
@@ -63,6 +54,7 @@ import {
   type FlowPlacement,
   type MovedElement,
 } from './layers'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 /* ---- element edits shared by the Layers rail and the element panel ---- */
 
@@ -603,7 +595,7 @@ export function styledCopy(html: string, selector: string): { html: string; sele
  *  dark section keeps its colours to itself), as a paste of several does. */
 export function styledCopies(html: string, selectors: string[]): { html: string; selectors: string[] } | null {
   const scopes = selectors.map(() => newScope())
-  const duplicated = duplicateElements(html, selectors, { name: SCOPE_ATTR, value: scopes })
+  const duplicated = duplicateElements(html, selectors, { name: DOOP_ATTR.carriedScope, value: scopes })
   if (!duplicated || duplicated.selectors.length !== selectors.length) return null
   const css = Object.keys(duplicated.renamed).length
     ? renameInCss(
@@ -751,7 +743,7 @@ function placedCopy(
 function withoutElementIds(markup: string): string {
   const tpl = document.createElement('template')
   tpl.innerHTML = markup
-  for (const el of tpl.content.querySelectorAll(`[${ELEMENT_ID_ATTR}]`)) el.removeAttribute(ELEMENT_ID_ATTR)
+  for (const el of tpl.content.querySelectorAll(`[${DOOP_ATTR.id}]`)) el.removeAttribute(DOOP_ATTR.id)
   return tpl.innerHTML
 }
 
@@ -1126,7 +1118,7 @@ export function standaloneDocument(markup: string, { measured = true }: { measur
   const doc = new DOMParser().parseFromString('<!doctype html><html><head></head><body></body></html>', 'text/html')
   doc.documentElement.style.cssText = 'width:100%;height:100%;margin:0;'
   doc.body.style.cssText = 'width:100%;height:100%;margin:0;'
-  doc.body.setAttribute('data-doop-canvas-element', 'true')
+  doc.body.setAttribute(DOOP_ATTR.canvasElement, 'true')
   doc.body.innerHTML = markup
   const el = doc.body.firstElementChild as HTMLElement | SVGElement | null
   if (!el || doc.body.children.length !== 1) return ''

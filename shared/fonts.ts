@@ -9,7 +9,7 @@
  * browser runs it on its saves, the server on every frame write.
  */
 
-export const FONT_BLOCK_ATTR = 'data-doop-fonts'
+import { DOOP_ATTR } from './doopAttrs.ts'
 
 export const FONT_FORMATS = ['woff2', 'woff', 'truetype', 'opentype'] as const
 export type FontFormat = (typeof FONT_FORMATS)[number]
@@ -54,7 +54,7 @@ export function fontStack(family: string): string {
   return `${cssString(family)}, sans-serif`
 }
 
-const BLOCK_RE = new RegExp(`<style\\b[^>]*\\b${FONT_BLOCK_ATTR}\\b[^>]*>([\\s\\S]*?)</style>`, 'i')
+const BLOCK_RE = new RegExp(`<style\\b[^>]*\\b${DOOP_ATTR.fonts}\\b[^>]*>([\\s\\S]*?)</style>`, 'i')
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -104,7 +104,7 @@ export function withFontFaces(html: string, library: readonly CustomFont[]): str
     const end = block.index + block[0].length - '</style>'.length
     return `${html.slice(0, end)}${block[1]?.endsWith('\n') ? '' : '\n'}${rules}\n${html.slice(end)}`
   }
-  const tag = `<style ${FONT_BLOCK_ATTR}>\n${rules}\n</style>`
+  const tag = `<style ${DOOP_ATTR.fonts}>\n${rules}\n</style>`
   const headOpen = /<head\b[^>]*>/i.exec(html)
   if (headOpen) {
     const at = headOpen.index + headOpen[0].length
