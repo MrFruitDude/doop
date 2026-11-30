@@ -147,6 +147,53 @@ describe('admin surface', () => {
     }
   }, 70_000)
 
+  describe('adding an account to a workspace', () => {
+    let workspaceId: string
+    let malloryId: string
+
+    beforeAll(async () => {
+      workspaceId = (await (await alice.post('/api/workspaces', { name: 'Alice Studio' })).json()).id
+      malloryId = (await (await mallory.get('/api/me')).json()).id
+    })
+
+    it('hides the routes from non-admins as 404', async () => {
+      expect((await mallory.get('/api/admin/workspaces')).status).toBe(404)
+      const res = await mallory.post(`/api/admin/workspaces/${workspaceId}/members`, { userId: malloryId })
+      expect(res.status).toBe(404)
+      expect((await (await mallory.get('/api/workspaces')).json()).workspaces).toEqual([])
+    })
+
+    it('lists every workspace, though the admin is in none of them', async () => {
+      const list = await (await boss.get('/api/admin/workspaces')).json()
+      expect(list).toContainEqual({ id: workspaceId, name: 'Alice Studio', memberCount: 1 })
+    })
+
+    it('adds the account at once, with no restart, as the role asked for', async () => {
+      const res = await boss.post(`/api/admin/workspaces/${workspaceId}/members`, { userId: malloryId, role: 'admin' })
+      expect(res.status).toBe(200)
+      const mine = (await (await mallory.get('/api/workspaces')).json()).workspaces
+      expect(mine.map((w: { id: string }) => w.id)).toEqual([workspaceId])
+      const members = (await (await alice.get(`/api/workspaces/${workspaceId}`)).json()).members
+      expect(members).toContainEqual(expect.objectContaining({ userId: malloryId, role: 'admin' }))
+    })
+
+    it('answers 409 for someone already in it, and 404 for an unknown workspace or account', async () => {
+      expect((await boss.post(`/api/admin/workspaces/${workspaceId}/members`, { userId: malloryId })).status).toBe(409)
+      expect((await boss.post('/api/admin/workspaces/nope/members', { userId: malloryId })).status).toBe(404)
+      expect((await boss.post(`/api/admin/workspaces/${workspaceId}/members`, { userId: 'nobody' })).status).toBe(404)
+    })
+
+    it('refuses a banned account, which could not sign in to use the seat', async () => {
+      const banned = new Client(server)
+      await banned.signUp('banned@test.dev', 'Banned')
+      const bannedId = (await (await banned.get('/api/me')).json()).id
+      expect((await boss.post('/api/auth/admin/ban-user', { userId: bannedId })).status).toBe(200)
+      const res = await boss.post(`/api/admin/workspaces/${workspaceId}/members`, { userId: bannedId })
+      expect(res.status).toBe(409)
+      expect((await res.json()).error).toBe('account is banned')
+    })
+  })
+
   it('lets unverified accounts in when verification is optional, but still will not promote them', async () => {
     /* REQUIRE_EMAIL_VERIFICATION=false trades proof-of-address for signup
        conversion. The admin role must not be part of that trade: signing in

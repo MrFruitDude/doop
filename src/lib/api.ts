@@ -1109,9 +1109,16 @@ export interface AdminInstanceSettings {
     github: boolean
     apple: boolean
   }
-  workspaces: { id: string; name: string; memberCount: number }[]
+  workspaces: AdminWorkspace[]
   /** has an admin signed in through SSO yet? (the auto-redirect guard) */
   ssoAdminSignedIn: boolean
+}
+
+/** A workspace as the admin pickers list it. */
+export interface AdminWorkspace {
+  id: string
+  name: string
+  memberCount: number
 }
 
 /** Instance-admin surface. Every route 404s for non-admins, so a failure here
@@ -1123,6 +1130,13 @@ export const adminApi = {
     req<AdminInstanceSettings>('/api/admin/instance-settings', { method: 'PATCH', body: JSON.stringify(patch) }),
   stats: () => req<AdminStats>('/api/admin/stats'),
   users: () => req<AdminUser[]>('/api/admin/users'),
+  workspaces: () => req<AdminWorkspace[]>('/api/admin/workspaces'),
+  /** runs the workspace's own addMember: access, canvas list and seats follow at once */
+  addWorkspaceMember: (workspaceId: string, userId: string, role: 'admin' | 'member') =>
+    req<{ ok: true }>(`/api/admin/workspaces/${encodeURIComponent(workspaceId)}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ userId, role }),
+    }),
   agentFeedback: (query: { kind?: AgentFeedbackKind; q?: string; before?: AdminAgentFeedback }) => {
     const params = new URLSearchParams()
     if (query.kind) params.set('kind', query.kind)
