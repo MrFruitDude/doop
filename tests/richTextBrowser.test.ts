@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Frame, Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, frameBarrier, pagePerTest } from './browser'
 import type { TextFormatCommand } from '../src/lib/richText'
 import type { ElementInfo, StylePatch } from '../src/lib/frameBridge'
 
@@ -149,7 +149,8 @@ describe.skipIf(!findBrowserPath())('rich text editing', { timeout: 30_000 }, ()
     await page.mouse.move(box.x + 30, box.y + 110, { steps: 5 })
     await page.mouse.up()
     // the click lands on the body, the drag's common ancestor: still editing
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // (an edit-esc would be posted before the frame answers what is asked after the click)
+    await frameBarrier(page)
     expect(await frame.$('style[data-v-edit]')).not.toBeNull()
     expect(
       await page.evaluate(() => (window as unknown as Fixture).messages.some((m) => m.type === 'doop:edit-esc')),
@@ -246,8 +247,12 @@ describe.skipIf(!findBrowserPath())('rich text editing', { timeout: 30_000 }, ()
   ] as const)('turns "%s" typed at the start of a line into a list', async (marker, tag) => {
     await render('<p id="text" style="margin:0;font:24px Arial">One</p>')
     await page.keyboard.press('End')
+    await page.evaluate(() => {
+      ;(window as unknown as Fixture).messages = []
+    })
     await page.keyboard.press('Enter')
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    // the new line's typing save goes out before the marker is typed
+    await page.waitForFunction(() => (window as unknown as Fixture).messages.some((m) => m.type === 'doop:edited'))
     await page.evaluate(() => {
       ;(window as unknown as Fixture).messages = []
     })

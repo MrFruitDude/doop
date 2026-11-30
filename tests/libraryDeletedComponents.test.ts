@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, startServer, type Server } from './harness'
+import { until } from './support/until.ts'
 
 /* Soft-deleted components and workspace libraries, on the real server and database
    (billing off, so every workspace may have a library):
@@ -58,14 +59,14 @@ describe('deleted components and the workspace library', () => {
   const htmlOf = async (canvasId: string, frameId: string) =>
     (await canvasOf(canvasId)).frames.find((entry) => entry.id === frameId)!.html
   /** Instances follow in the background: wait for the frame to show it. */
-  async function until(canvasId: string, frameId: string, text: string) {
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const html = await htmlOf(canvasId, frameId)
-      if (html.includes(text)) return html
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    throw new Error(`the frame never showed ${text}`)
-  }
+  const frameShows = (canvasId: string, frameId: string, text: string) =>
+    until(
+      async () => {
+        const html = await htmlOf(canvasId, frameId)
+        return html.includes(text) && html
+      },
+      { what: `the frame showing ${text}` },
+    )
 
   beforeAll(async () => {
     server = await startServer()
@@ -195,7 +196,7 @@ describe('deleted components and the workspace library', () => {
     }, 60_000)
 
     async function expectFrozen(consumer: (typeof consumers)[number]) {
-      const html = await until(consumer.id, consumer.frameId, 'panel v2')
+      const html = await frameShows(consumer.id, consumer.frameId, 'panel v2')
       /* the Panel is the new one; the Chip inside it is the one this canvas froze */
       expect(html).not.toContain('chip v2')
       expect(html).toContain('class="chip"')

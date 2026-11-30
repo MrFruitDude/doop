@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { pagePerTest } from './browser'
+import { editingFrame, pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage, showCanvasPage } from './canvasPageFixture'
 
 /* While a frame's text is being edited the canvas lifts its shield, so a
@@ -28,25 +28,13 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
       return { left: r.left, top: r.top, width: r.width }
     })
 
-  /** the frame's live document, once it is in text editing */
-  async function editingFrame() {
-    for (let i = 0; i < 100; i++) {
-      for (const f of page.frames()) {
-        if (f === page.mainFrame() || f.detached) continue
-        if (await f.$('style[data-v-edit]').catch(() => null)) return f
-      }
-      await new Promise((r) => setTimeout(r, 100))
-    }
-    throw new Error('the frame never entered text editing')
-  }
-
   /** select the frame by its title, then double-click its text into editing;
    *  returns the screen point clicked, inside the text near its start */
   async function editText(rotation = 0) {
     await page.click('[data-frame-title]')
     const at = await textPoint(rotation)
     await page.mouse.click(at.x, at.y, { count: 2 })
-    await editingFrame()
+    await editingFrame(page)
     return at
   }
 
@@ -89,7 +77,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     expect(Math.abs(after.left + fx * after.width - at.x)).toBeLessThan(2)
     /* the page itself never zoomed, and the text is still being edited */
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1)
-    expect(await editingFrame()).toBeTruthy()
+    expect(await editingFrame(page)).toBeTruthy()
   })
 
   it('zooms as strongly over the edited frame as over the shield above 100%', async () => {
@@ -176,7 +164,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
       '<p id="copy" style="font:32px/1.4 Arial;margin:40px;width:2000px;text-align:left" dir="ltr">Edit me</p></div></body>'
     await showCanvasPage(page, [{ ...TEXT, html }])
     const at = await editText()
-    const frame = await editingFrame()
+    const frame = await editingFrame(page)
     const before = await surface()
     const wheelX = async (deltaX: number) => {
       await page.mouse.move(at.x, at.y)
@@ -209,7 +197,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     const zoom = box.width / 600
     const at = { x: box.left + text.x * zoom, y: box.top + text.y * zoom }
     await page.mouse.click(at.x, at.y, { count: 2 })
-    const editing = await editingFrame()
+    const editing = await editingFrame(page)
     const before = await surface()
     await plainWheel(at, -100)
     await editing.waitForFunction(() => document.getElementById('box')!.scrollTop < 0)

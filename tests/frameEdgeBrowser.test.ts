@@ -71,12 +71,15 @@ describe.skipIf(!findBrowserPath())('frame edge', { timeout: 60_000 }, () => {
   }
 
   async function settle(zoom: number, offset = 0) {
+    /* The layout zoom follows 250ms after the camera stops, but below 100% it stays at 1
+       (layoutZoomFor clamps it), so at these zooms there is nothing to wait for but the
+       moved world being painted. A zoom of 100% or more would need that wait back. */
+    expect(zoom).toBeLessThan(1)
     await page.evaluate(
       (viewport) => (window as unknown as { rulersHarness: Harness }).rulersHarness.viewport(viewport),
       { x: 300 - 1560 * zoom + offset, y: 80, zoom },
     )
-    /* the layout zoom follows 250ms after the camera stops */
-    await new Promise((r) => setTimeout(r, 450))
+    await page.evaluate(() => new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted))))
   }
 
   beforeEach(async () => {

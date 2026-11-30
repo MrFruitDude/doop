@@ -326,7 +326,8 @@ describe.skipIf(!findBrowserPath())('grouping drawn layers', { timeout: 30_000 }
     await turned.waitForSelector('#g[style*="rotate"]')
     await page.evaluate(() => window.drawingHarness.pick({ frameId: 'layers', selector: '#g' }))
     await press('KeyG', true)
-    await new Promise((r) => setTimeout(r, 300))
+    /* refused, and said so: nothing was written */
+    await page.waitForFunction(() => window.drawingHarness.state().notice?.startsWith('Nothing to ungroup'))
     expect(html()).toContain('id="g"')
   })
 

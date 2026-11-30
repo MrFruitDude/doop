@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { pagePerTest } from './browser'
+import { nextFrames, pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage } from './canvasPageFixture'
 
 /* With a context menu open the menu has the keyboard, as in Figma: a letter
@@ -59,7 +59,8 @@ describe.skipIf(!findBrowserPath())('typing into an open context menu', () => {
     await page.keyboard.down('Meta')
     await page.keyboard.press('Equal')
     await page.keyboard.up('Meta')
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    /* a chord zooms on its keydown: the label would show it once React has drawn */
+    await nextFrames(page)
     expect(await zoom()).toBe(before)
     await closeMenu()
 

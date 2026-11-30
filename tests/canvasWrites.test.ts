@@ -565,15 +565,19 @@ describe('settling idle streams', () => {
     const second = actions.createFrame(canvasId, { name: 'Second' }, agent)!
     for (const frame of [first, second])
       actions.appendFrameHtml(frame.id, '<!doctype html><html><head></head><body><p>half', agent, { start: true })
-    /* the chunk below must not share a millisecond with the streams' last activity */
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    const pass = settleIdleStreams(Date.now() + 60_000)
-    /* the first is settled by now (the local host writes when called); the pass awaits it */
-    expect(actions.isFrameMidStream(first.id)).toBe(false)
-    actions.appendFrameHtml(second.id, '<p>more</p>', agent)
-    await pass
-    expect(actions.isFrameMidStream(second.id)).toBe(true)
-    expect(store.getFrame(second.id)?.html).toContain('<p>more</p>')
+    /* the chunk below must not share a millisecond with the streams' last activity: move the clock on */
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5 })
+    try {
+      const pass = settleIdleStreams(Date.now() + 60_000)
+      /* the first is settled by now (the local host writes when called); the pass awaits it */
+      expect(actions.isFrameMidStream(first.id)).toBe(false)
+      actions.appendFrameHtml(second.id, '<p>more</p>', agent)
+      await pass
+      expect(actions.isFrameMidStream(second.id)).toBe(true)
+      expect(store.getFrame(second.id)?.html).toContain('<p>more</p>')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('retries a failing settle after 1 s and 5 s, then closes the stream, saying so', async () => {

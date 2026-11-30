@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, frameBarrier, pagePerTest } from './browser'
 import { openCanvasPage, showCanvasPage } from './canvasPageFixture'
 import type { Canvas, Frame } from '../shared/types'
 
@@ -312,8 +312,11 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
       () => !!document.querySelector('[data-hover-outline]') && !document.querySelector('[data-link-outline]'),
     )
     await page.mouse.click(missing.x, missing.y)
-    await settle()
+    // the click asks the frame what link is under it; its answer is in before this one
+    await frameBarrier(page, 'iframe[title="directory"]')
     expect(await opened()).toHaveLength(1)
+    /* the canvas asks about a hover at most every 40 ms and drops a move inside that */
+    await settle()
     await page.mouse.move(app.x, app.y)
     await waitState('with the chord held the app link reads as a link', () => {
       const surface = document.querySelector('[data-frame-surface]')

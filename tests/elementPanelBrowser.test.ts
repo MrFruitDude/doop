@@ -1665,7 +1665,7 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
       window.elementPanelHarness.select('#shape')
       return window.elementPanelHarness.nudge(-10, 1)
     }, saved)
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    /* refused on the spot, before anything is sent to the frame */
     expect(handled).toBe(false)
     expect(framePatches).toEqual([])
   })

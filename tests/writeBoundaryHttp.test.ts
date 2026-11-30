@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
 import { Client, startServer, type Server } from './harness.ts'
+import { until } from './support/until.ts'
 
 /* The write boundary against the REAL server, its database included (see ./harness.ts): a
    request or tool call refused for its work budget part of the way leaves nothing in
@@ -26,21 +27,30 @@ const doc = (body: string) => `<!doctype html><html><head></head><body>${body}</
    times over, runs out of a 1 MB budget after the definition and its frame exist */
 const HEAVY = `<section class="big"><h2>Big</h2><p>${'lorem ipsum '.repeat(22_000)}</p></section>`
 
+interface Joined {
+  seen: Seen
+  messages: { type: string; clientId?: string }[]
+  clientId: string
+  send(message: object): void
+  close(): void
+}
+
 /** Everything the server holds for the canvas: what a person joining now is sent. */
-function joined(): Promise<{ seen: Seen; messages: { type: string }[]; close(): void }> {
+function joined(): Promise<Joined> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://localhost:${server.port}/ws`, { headers: { Cookie: owner.header() } })
-    const messages: { type: string }[] = []
-    const timer = setTimeout(() => reject(new Error('ws join timed out')), 8000)
-    ws.on('open', () =>
-      ws.send(
-        JSON.stringify({ type: 'join', canvasId, clientId: `t-${Math.random()}`, name: 'watcher', kind: 'user' }),
-      ),
-    )
+    const clientId = `t-${Math.random()}`
+    const messages: Joined['messages'] = []
+    const timer = setTimeout(() => {
+      ws.close()
+      reject(new Error('ws join timed out'))
+    }, 8000)
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'join', canvasId, clientId, name: 'watcher', kind: 'user' })))
     ws.on('error', reject)
     ws.on('message', (data) => {
       const message = JSON.parse(String(data)) as {
         type: string
+        clientId?: string
         canvas?: { pages?: { name: string }[]; components?: { name: string; rev: number }[] }
         activity?: { message: string }[]
       }
@@ -59,6 +69,8 @@ function joined(): Promise<{ seen: Seen; messages: { type: string }[]; close(): 
               activity: (message.activity ?? []).map((item) => item.message).sort(),
             },
             messages,
+            clientId,
+            send: (sent) => ws.send(JSON.stringify(sent)),
             close: () => ws.close(),
           }),
         )
@@ -78,7 +90,27 @@ const writes = (messages: { type: string }[]) =>
     .map((message) => message.type)
     .filter((type) => /^(frame:|component|canvas:pages|activity|task|library)/.test(type))
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 300))
+/** Resolves once `watching` has heard everything the room had to say before this call. A
+   second socket sends a cursor, and the room relays it to `watching` after anything it sent
+   there earlier: the room sends to one socket in order, and a request's broadcasts go out
+   before its response. */
+async function caughtUp(watching: Joined) {
+  const other = await joined()
+  try {
+    other.send({ type: 'cursor', x: 1, y: 1 })
+    await until(() => watching.messages.some((m) => m.type === 'cursor' && m.clientId === other.clientId), {
+      what: 'the cursor relayed after the request',
+    })
+  } finally {
+    other.close()
+  }
+}
+
+/** Waits until the room has been told every one of `types`. */
+const heardAll = (watching: Joined, types: string[]) =>
+  until(() => types.every((type) => writes(watching.messages).includes(type)), {
+    what: `the room told ${types.join(', ')}`,
+  })
 
 async function reboot() {
   /* the debounced frame writes of what did land */
@@ -121,7 +153,7 @@ describe('a request refused part of the way', () => {
     const refused = await owner.post(`/api/canvases/${canvasId}/components`, { name: 'Big', html: HEAVY })
     expect(refused.status).toBe(422)
     expect(((await refused.json()) as { code: string }).code).toBe('work_budget_exceeded')
-    await settle()
+    await caughtUp(watching)
     expect(writes(watching.messages)).toEqual([])
     watching.close()
     expect(await seenNow()).toEqual(before)
@@ -135,7 +167,7 @@ describe('a request refused part of the way', () => {
     const refused = await mcpCall('create_component', { canvas_id: canvasId, name: 'Big', html: HEAVY })
     expect(refused.isError).toBe(true)
     expect(refused.text).toContain('Nothing was changed')
-    await settle()
+    await caughtUp(watching)
     expect(writes(watching.messages)).toEqual([])
     watching.close()
     expect(await seenNow()).toEqual(before)
@@ -154,7 +186,7 @@ describe('a request that lands', () => {
     })
     expect(made.status).toBe(200)
     /* committed as the response started: a client that has its answer has had the broadcasts */
-    await settle()
+    await heardAll(watching, ['component', 'frame:created', 'canvas:pages', 'activity'])
     const heard = writes(watching.messages)
     expect(heard).toContain('component')
     expect(heard).toContain('frame:created')
@@ -180,8 +212,7 @@ describe('a request that lands', () => {
       agent_name: 'Tester',
     })
     expect(made.isError).toBe(false)
-    await settle()
-    expect(writes(watching.messages)).toContain('frame:created')
+    await heardAll(watching, ['frame:created'])
     watching.close()
     const after = await seenNow()
     expect(after.frames.map((frame) => frame.name)).toContain('From an agent')
@@ -200,7 +231,7 @@ describe('a request that lands', () => {
       .replace('</body>', `<p>${'lorem ipsum '.repeat(40_000)}</p></body>`)
     const refused = await owner.patch(`/api/frames/${main.id}`, { html: heavy })
     expect(refused.status).toBe(422)
-    await settle()
+    await caughtUp(watching)
     expect(writes(watching.messages)).toEqual([])
     watching.close()
     expect(await historyOf()).toEqual(history)
@@ -241,7 +272,7 @@ describe('a canvas write that rejects', () => {
     const refused = await owner.post(`/api/frames/${frameId}/versions/${heavy!.id}/restore`, {})
     expect(refused.status).toBe(422)
     expect(((await refused.json()) as { code: string }).code).toBe('work_budget_exceeded')
-    await settle()
+    await caughtUp(watching)
     expect(writes(watching.messages)).toEqual([])
     watching.close()
     expect(await historyOf()).toEqual(history)
@@ -261,7 +292,7 @@ describe('a canvas write that rejects', () => {
       agent_name: 'Tester',
     })
     expect(refused.isError).toBe(true)
-    await settle()
+    await caughtUp(watching)
     expect(writes(watching.messages)).toEqual([])
     watching.close()
     expect(await seenNow()).toEqual(before)

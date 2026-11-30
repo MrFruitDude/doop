@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findBrowserPath } from '../server/screenshot'
+import { nextProbeAnswer, screenshotPath } from './browser'
 import {
   drag,
   drawingPage,
@@ -14,7 +15,6 @@ import {
   visibleDrawing,
 } from './drawingPage'
 import type { Frame } from '../shared/types'
-import { screenshotPath } from './browser'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
   drawingPage()
@@ -417,9 +417,10 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       /* picked while the button is still down: the click's 250ms probe only
          starts on the release, so this pick can only be the press's */
       await page.waitForFunction(() => window.drawingHarness.state().selectedElement?.selector === '#b')
+      const probed = await nextProbeAnswer(page, 'iframe[title="g"]')
       await page.mouse.up()
       /* and the release's probe, once it answers, keeps it */
-      await new Promise((r) => setTimeout(r, 500))
+      await probed()
       expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['#a', '#b'])
     })
 

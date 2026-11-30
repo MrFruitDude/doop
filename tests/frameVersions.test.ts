@@ -32,21 +32,11 @@ beforeAll(async () => {
 
 afterAll(() => server?.stop())
 
-/* versions are filed behind the response, not before it */
-async function eventually<T>(read: () => Promise<T>, ok: (value: T) => boolean): Promise<T> {
-  const deadline = Date.now() + 3000
-  for (;;) {
-    const value = await read()
-    if (ok(value) || Date.now() > deadline) return value
-    await new Promise((r) => setTimeout(r, 50))
-  }
-}
-
-async function versionsOf(client: Client, frameId: string, count: number): Promise<VersionRow[]> {
-  return eventually(
-    async () => (await (await client.get(`/api/frames/${frameId}/versions`)).json()) as VersionRow[],
-    (list) => list.length === count,
-  )
+/* versions are filed behind the response, so wait for the server's queued writes first; a
+   second version that should not exist would be on file by then too */
+async function versionsOf(client: Client, frameId: string): Promise<VersionRow[]> {
+  await server.settleWrites()
+  return (await (await client.get(`/api/frames/${frameId}/versions`)).json()) as VersionRow[]
 }
 
 describe('frame version history', () => {
@@ -68,7 +58,7 @@ describe('frame version history', () => {
     const frame = await newFrame('replace', DOC_A)
     expect((await client.patch(`/api/frames/${frame.id}`, { html: DOC_B })).status).toBe(200)
 
-    const versions = await versionsOf(client, frame.id, 1)
+    const versions = await versionsOf(client, frame.id)
     expect(versions).toHaveLength(1)
     expect(versions[0]).toMatchObject({ savedBy: 'Vera', savedByKind: 'user', width: 640, height: 480 })
     expect(versions[0]!.htmlBytes).toBe(DOC_A.length)
@@ -85,11 +75,10 @@ describe('frame version history', () => {
     await client.patch(`/api/frames/${frame.id}`, { html: DOC_B.replace('Beta', 'Beta!') })
     await client.patch(`/api/frames/${frame.id}`, { html: tweaked })
     /* the tweaks continued the burst that replaced A: still only A on file */
-    await new Promise((r) => setTimeout(r, 300))
-    expect(await versionsOf(client, frame.id, 1)).toHaveLength(1)
+    expect(await versionsOf(client, frame.id)).toHaveLength(1)
 
     await client.patch(`/api/frames/${frame.id}`, { html: DOC_C })
-    const versions = await versionsOf(client, frame.id, 2)
+    const versions = await versionsOf(client, frame.id)
     expect(versions.map((v) => v.htmlBytes)).toEqual([tweaked.length, DOC_A.length])
     const latest = await (await client.get(`/api/frames/${frame.id}/versions/${versions[0]!.id}`)).json()
     expect(latest.html).toBe(tweaked)
@@ -100,8 +89,7 @@ describe('frame version history', () => {
     await client.post(`/api/frames/${frame.id}/append`, { html_chunk: DOC_C.slice(0, 40), start: true })
     await client.post(`/api/frames/${frame.id}/append`, { html_chunk: DOC_C.slice(40, 80) })
     await client.post(`/api/frames/${frame.id}/append`, { html_chunk: DOC_C.slice(80), done: true })
-    await new Promise((r) => setTimeout(r, 300))
-    const versions = await versionsOf(client, frame.id, 1)
+    const versions = await versionsOf(client, frame.id)
     expect(versions).toHaveLength(1)
     expect(versions[0]!.htmlBytes).toBe(DOC_A.length)
   })
@@ -109,7 +97,7 @@ describe('frame version history', () => {
   it('restores HTML and size, and files the design it replaced so the restore can be undone', async () => {
     const frame = await newFrame('restore', DOC_A, { width: 390, height: 844 })
     await client.patch(`/api/frames/${frame.id}`, { html: DOC_B, width: 1280, height: 800 })
-    const [original] = await versionsOf(client, frame.id, 1)
+    const [original] = await versionsOf(client, frame.id)
     expect(original).toMatchObject({ width: 390, height: 844 })
 
     const restored = await client.post(`/api/frames/${frame.id}/versions/${original!.id}/restore`)
@@ -122,7 +110,7 @@ describe('frame version history', () => {
     const canvas = await (await client.get(`/api/canvases/${canvasId}`)).json()
     expect(canvas.frames.find((f: { id: string }) => f.id === frame.id)).toMatchObject({ html: DOC_A, width: 390 })
 
-    const versions = await versionsOf(client, frame.id, 2)
+    const versions = await versionsOf(client, frame.id)
     expect(versions[0]).toMatchObject({ width: 1280, height: 800, htmlBytes: DOC_B.length })
     expect(versions[1]!.id).toBe(original!.id)
   })
@@ -138,7 +126,7 @@ describe('frame version history', () => {
     await mate.patch(`/api/frames/${frame.id}`, { html: DOC_A })
     await mate.patch(`/api/frames/${frame.id}`, { width: 800 })
     await mate.patch(`/api/frames/${frame.id}`, { html: DOC_C })
-    const versions = await versionsOf(mate, frame.id, 2)
+    const versions = await versionsOf(mate, frame.id)
     expect(versions.map((v) => [v.htmlBytes, v.width])).toEqual([
       [DOC_A.length, 800],
       [DOC_A.length, 640],
@@ -148,7 +136,7 @@ describe('frame version history', () => {
   it('keeps the history as private as the canvas', async () => {
     const frame = await newFrame('private', DOC_A)
     await client.patch(`/api/frames/${frame.id}`, { html: DOC_B })
-    const [version] = await versionsOf(client, frame.id, 1)
+    const [version] = await versionsOf(client, frame.id)
     const other = await newFrame('other', DOC_C)
 
     const stranger = await new Client(server).signUp('stranger@test.dev', 'Sam')
@@ -162,7 +150,7 @@ describe('frame version history', () => {
   it('survives a restart', async () => {
     const frame = await newFrame('durable', DOC_A)
     await client.patch(`/api/frames/${frame.id}`, { html: DOC_B })
-    const [version] = await versionsOf(client, frame.id, 1)
+    const [version] = await versionsOf(client, frame.id)
 
     const dataDir = server.dataDir
     await server.stop({ keepData: true })
@@ -176,6 +164,6 @@ describe('frame version history', () => {
     expect(versions.map((v) => v.id)).toEqual([version!.id])
     /* the first write after boot still files the state it replaces */
     await back.patch(`/api/frames/${frame.id}`, { html: DOC_C })
-    expect((await versionsOf(back, frame.id, 2)).map((v) => v.htmlBytes)).toEqual([DOC_B.length, DOC_A.length])
+    expect((await versionsOf(back, frame.id)).map((v) => v.htmlBytes)).toEqual([DOC_B.length, DOC_A.length])
   }, 80_000)
 })

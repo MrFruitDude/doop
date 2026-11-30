@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Frame as PuppeteerFrame, Page } from 'puppeteer-core'
+import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { pagePerTest } from './browser'
+import { editingFrame, pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage } from './canvasPageFixture'
 
 /* A double-click on text opens it for editing with all of it selected, and
@@ -31,20 +31,6 @@ describe.skipIf(!findBrowserPath())('typing into text opened by a double-click',
     await openCanvasPage(page, [FRAME, SHAPE])
   })
 
-  /** the document of the frame named `name` once it is in text editing */
-  async function editingDocument(name: string): Promise<PuppeteerFrame> {
-    for (let i = 0; i < 100; i++) {
-      for (const f of page.frames()) {
-        if (f === page.mainFrame() || f.detached) continue
-        const element = await f.frameElement()
-        const owner = await element?.evaluate((el) => el.getAttribute('title'))
-        if (owner === name && (await f.$('style[data-v-edit]').catch(() => null))) return f
-      }
-      await new Promise((r) => setTimeout(r, 100))
-    }
-    throw new Error(`frame ${name} never entered text editing`)
-  }
-
   /** the screen point of design point (dx, dy) in the frame named `name` */
   async function textPoint(name: string, dx: number, dy: number) {
     return page.$eval(
@@ -71,7 +57,7 @@ describe.skipIf(!findBrowserPath())('typing into text opened by a double-click',
     await shown(name, before)
     /* one double-click and nothing else: its first press picks the shape */
     await page.mouse.click(at.x, at.y, { count: 2 })
-    const doc = await editingDocument(name)
+    const doc = await editingFrame(page, name)
     /* the runtime selects the whole text on the double-click */
     await doc.waitForFunction(() => getSelection()?.toString().length)
     await page.keyboard.type(text)

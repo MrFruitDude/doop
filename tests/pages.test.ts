@@ -1,6 +1,7 @@
 import WebSocket from 'ws'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Client, startServer, type Server } from './harness.ts'
+import { until } from './support/until.ts'
 
 let server: Server
 let owner: Client
@@ -164,9 +165,7 @@ it('duplicates a page with its frames right after the source, numbering the name
     const res = await owner.post(url)
     expect(res.status).toBe(200)
     copy = await res.json()
-    const deadline = Date.now() + 5_000
-    while (seen.filter((m) => m.type === 'frame:created').length < 2 && Date.now() < deadline)
-      await new Promise((r) => setTimeout(r, 20))
+    await until(() => seen.filter((m) => m.type === 'frame:created').length >= 2, { timeout: 5_000 })
   } finally {
     socket.close()
   }

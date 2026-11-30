@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Page } from 'puppeteer-core'
+import type { HTTPRequest, Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
 import { openBrowser, serveBuilt, type BuiltServer, type TestBrowser } from './browser'
+import { until as poll } from './support/until'
 import { freePort, startServer, type Server } from './harness'
 
 /* The whole loop in the real editor, over the real server: make a component
@@ -73,14 +74,8 @@ describe.skipIf(!findBrowserPath())('components in the editor', { timeout: 60_00
     await page.keyboard.up('Meta')
   }
 
-  async function until(check: () => Promise<boolean>, label: string) {
-    const deadline = Date.now() + 10_000
-    while (Date.now() < deadline) {
-      if (await check()) return
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
-    throw new Error(`timed out waiting for ${label}`)
-  }
+  /** a state the server holds, asked for again until it is there */
+  const until = (check: () => Promise<boolean>, what: string) => poll(check, { timeout: 10_000, interval: 25, what })
 
   beforeAll(async () => {
     const port = await freePort()
@@ -167,13 +162,33 @@ describe.skipIf(!findBrowserPath())('components in the editor', { timeout: 60_00
     await switchTab('Components')
     await page.waitForSelector('[data-component-card="Pill"] iframe')
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/panel.png` })
-    /* a click on the card places nothing; its menu does */
-    await page.click('[data-component-card="Pill"] iframe')
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(await frameHtml()).not.toContain(' data-doop-instance=')
-    await page.click('[data-component-card="Pill"] [data-component-menu]')
-    await clickByText('Insert instance')
-    await until(async () => (await frameHtml()).includes(' data-doop-instance='), 'the instance')
+    /* a click on the card places nothing; its menu does, once: every insert the page asks
+       the server for from the click on is counted */
+    const inserts: string[] = []
+    const countInsert = (request: HTTPRequest) => {
+      if (request.method() === 'POST' && request.url().endsWith(`/api/frames/${frameId}/instances`)) {
+        inserts.push(request.url())
+      }
+    }
+    page.on('request', countInsert)
+    try {
+      await page.click('[data-component-card="Pill"] iframe')
+      expect(await frameHtml()).not.toContain(' data-doop-instance=')
+      await Promise.all([
+        page.waitForResponse(
+          (response) => response.request().method() === 'POST' && response.url().endsWith('/instances'),
+        ),
+        (async () => {
+          await page.click('[data-component-card="Pill"] [data-component-menu]')
+          await clickByText('Insert instance')
+        })(),
+      ])
+      await until(async () => (await frameHtml()).includes(' data-doop-instance='), 'the instance')
+    } finally {
+      page.off('request', countInsert)
+    }
+    expect(inserts).toHaveLength(1)
+    expect((await frameHtml()).split(' data-doop-instance=')).toHaveLength(2)
     expect(await frameHtml()).toContain('Buy now')
   })
 

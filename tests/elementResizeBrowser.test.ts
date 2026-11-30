@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest, screenshotPath } from './browser'
+import { fixtureUrl, frameBarrier, pagePerTest, screenshotPath } from './browser'
 import type { Frame } from '../shared/types'
 import type { ElementInfo, GeometryEdit } from '../src/lib/frameBridge'
 
@@ -587,7 +587,8 @@ describe.skipIf(!findBrowserPath())('element resize handles', () => {
     await page.evaluate((s) => window.elementPanelHarness.select(s), '#run')
     await page.waitForFunction(() => !document.querySelector('[data-resize-handles]'))
     await page.evaluate((s) => window.elementPanelHarness.select(s), '#locked')
-    await new Promise((r) => setTimeout(r, 300))
+    /* the frame has told the page what the pick is */
+    await frameBarrier(page)
     expect(await page.$('[data-resize-handles]')).toBeNull()
   }, 20_000)
 
@@ -633,7 +634,7 @@ describe.skipIf(!findBrowserPath())('element resize handles', () => {
     )
     await page.waitForSelector('[data-frame-resize-handle="nw"]')
     await page.evaluate((s) => window.elementPanelHarness.select(s), 'body:nth-of-type(1) > p:nth-of-type(1)')
-    await new Promise((r) => setTimeout(r, 400))
+    await frameBarrier(page)
     expect(await page.$('[data-resize-handles]')).toBeNull()
     expect(await page.$('[data-element-outline]')).toBeNull()
     expect(await page.$('[data-frame-resize-handle="nw"]')).not.toBeNull()
@@ -648,7 +649,7 @@ describe.skipIf(!findBrowserPath())('element resize handles', () => {
     )
     await page.waitForFunction(() => !document.querySelector('[data-frame-resize-handle]'))
     await page.evaluate((s) => window.elementPanelHarness.select(s), 'body:nth-of-type(1) > div:nth-of-type(1)')
-    await new Promise((r) => setTimeout(r, 400))
+    await frameBarrier(page)
     expect(await page.$('[data-frame-resize-handle]')).toBeNull()
     expect(await page.$('[data-resize-handles]')).toBeNull()
   }, 20_000)
@@ -711,12 +712,15 @@ describe.skipIf(!findBrowserPath())('element resize handles', () => {
        is already there, and the hover's wash would tint it */
     await page.mouse.move(surface.left + 300, surface.top + 70)
     await page.mouse.move(surface.left + 310, surface.top + 70, { steps: 3 })
-    await new Promise((r) => setTimeout(r, 200))
+    /* the frame has answered every hover the moves asked about */
+    await frameBarrier(page)
     expect(await page.$('[data-hover-outline]')).toBeNull()
 
     /* a hover over the element (clear of the absolutely placed fixture
        elements at its left end) draws its outline unclipped too */
     await page.evaluate(() => window.elementPanelHarness.deselect())
+    /* the canvas asks about a hover at most every 40 ms and drops a move inside that */
+    await new Promise((r) => setTimeout(r, 50))
     await page.mouse.move(surface.left + 320, surface.top + 70, { steps: 3 })
     /* the runtime answers the move: an outline left by an earlier hover is
        not the one looked at */

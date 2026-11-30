@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Frame as PuppeteerFrame, Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, frameBarrier, nextFrames, pagePerTest } from './browser'
 import type { Canvas, ElementComment, Frame } from '../shared/types'
 
 type Message = { type?: string; interaction?: { action?: string; target?: string } }
@@ -324,7 +324,9 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
     await page.focus('[aria-label="Scaling"]')
     await page.keyboard.press('ArrowDown')
     await page.waitForSelector('[data-proto-menu]')
-    await sleep(200)
+    /* had the player offered the key to the screen, the screen's answer, and
+       the navigation it asks for, would have reached the page by now */
+    await frameBarrier(page, 'iframe[data-doop-proto-frame="home"]')
     expect(await current()).toBe('HOME')
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('[data-proto-menu]'))
@@ -399,7 +401,8 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
     await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), { ...CANVAS, pages })
     await page.evaluate(() => (window as unknown as Fixture).mountStage(false))
     await page.waitForSelector('iframe[data-doop-frame]')
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    /* the overlay draws with the stage or not at all */
+    await nextFrames(page)
     expect(await page.$('[data-prototype-overlay]')).toBeNull()
 
     await page.evaluate(() => (window as unknown as Fixture).mountStage(true))
@@ -568,7 +571,8 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
 
     /* canvas mode: the runtime never turned prototype mode on */
     await raw.click('#go')
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    /* the click posts its action at once: it would be in before the answer */
+    await frameBarrier(page, 'iframe#raw')
     expect(await actions()).toBe(0)
 
     /* text-edit mode wins over prototype mode */
@@ -580,8 +584,10 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
       )
     await post({ type: 'doop:proto', on: true })
     await post({ type: 'doop:edit', on: true })
+    /* both switches are in before the click */
+    await frameBarrier(page, 'iframe#raw')
     await raw.click('#go')
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    await frameBarrier(page, 'iframe#raw')
     expect(await actions()).toBe(0)
 
     /* the player's mode: the same click navigates */
@@ -939,7 +945,8 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
       await menu.$eval('#close', (el) => (el as HTMLElement).focus())
       await page.keyboard.press('Escape')
       await page.waitForFunction(() => !document.querySelector('[data-proto-overlay]'))
-      await sleep(300)
+      /* a key offered to the screen left uncovered would have been answered by now */
+      await frameBarrier(page, 'iframe[data-doop-proto-frame="home"]')
       expect(await current()).toBe('HOME')
     })
 
@@ -1054,7 +1061,8 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
       /* the key goes to the menu on top, not to home, which held the focus */
       await page.keyboard.press('k')
       await page.waitForFunction(() => !document.querySelector('[data-proto-overlay]'))
-      await sleep(200)
+      /* had home taken the key too, its navigation would have reached the page by now */
+      await frameBarrier(page, 'iframe[data-doop-proto-frame="home"]')
       expect(await current()).toBe('HOME')
     })
 

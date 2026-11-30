@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Frame, Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, pagePerTest } from './browser'
+import { fixtureUrl, frameBarrier, pagePerTest } from './browser'
 import type { ElementInfo, StylePatch } from '../src/lib/frameBridge'
 
 type Fixture = {
@@ -157,7 +157,9 @@ describe.skipIf(!findBrowserPath())('vector paint in the Design panel', { timeou
 
     it('asks for no margin while the stroke fits the box, and for one that holds it past', async () => {
       await style({ 'stroke-width': '1px' })
-      await new Promise((r) => setTimeout(r, 100))
+      /* the frame measures its reach in an animation frame and posts what it wants then */
+      await frame.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await frameBarrier(page)
       expect(await wanted()).toBeFalsy()
       /* the curve's ends sit 10px from the edge: a 40px stroke reaches 10px past */
       await style({ 'stroke-width': '40px', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findBrowserPath } from '../server/screenshot'
+import { editingFrame, frameBarrier, screenshotPath } from './browser'
 import {
   drag,
   drawingPage,
@@ -11,9 +12,7 @@ import {
   visibleDrawing,
   waitForFrames,
 } from './drawingPage'
-import type { Frame as PuppeteerFrame } from 'puppeteer-core'
 import type { Frame } from '../shared/types'
-import { screenshotPath } from './browser'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
   drawingPage()
@@ -130,14 +129,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       return { x: r.left + 12, y: r.top + 14 }
     })
     await page.mouse.click(at.x, at.y, { count: 2 })
-    /* waitForFrame only asks again when a frame attaches or navigates: the edit starts later */
-    let frame: PuppeteerFrame | undefined
-    for (let i = 0; i < 100 && !frame; i++) {
-      for (const f of page.frames())
-        if (f !== page.mainFrame() && !f.detached && (await f.$('style[data-v-edit]').catch(() => null))) frame = f
-      if (!frame) await new Promise((r) => setTimeout(r, 100))
-    }
-    if (!frame) throw new Error('the text never entered editing')
+    const frame = await editingFrame(page)
     await frame.waitForFunction(() => getSelection()?.toString() === 'test')
     /* T is the Text tool and R the rectangle on the canvas: here they are letters */
     await page.keyboard.type('tart')
@@ -494,9 +486,10 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     const beta = { frameId: 'copy', selector: '#b' }
     await page.evaluate((el) => window.drawingHarness.pick(el), beta)
     /* let the frame resolve the pick into its outline before the save lands */
-    await new Promise((r) => setTimeout(r, 300))
+    await frameBarrier(page, 'iframe[title="Copy"]')
     await reportActive()
-    await new Promise((r) => setTimeout(r, 200))
+    /* the report is in once the frame has answered what the page asks after it */
+    await frameBarrier(page, 'iframe[title="Copy"]')
     expect(await page.evaluate(() => window.drawingHarness.state().selectedElement)).toEqual(beta)
   })
 
@@ -658,8 +651,14 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await seedFrames([source])
     await page.evaluate(() => window.drawingHarness.pick({ frameId: 'layers', selector: '#text' }))
     await page.waitForFunction(() => window.drawingHarness.state().selectedElement?.selector === '#text')
+    /* the frame's runtime is up and the page can reach it, so a format command would get there */
+    await frameBarrier(page, 'iframe[title="Layers"]')
+    /* taken, so the shortcut goes no further, but nothing is sent to the frame: a format
+       command would have reached its document before the frame answers this */
     expect(await page.evaluate(() => window.drawingHarness.formatText('bold'))).toBe(true)
-    await new Promise((r) => setTimeout(r, 400))
+    await frameBarrier(page, 'iframe[title="Layers"]')
+    const doc = (await (await page.$('iframe[title="Layers"]'))!.contentFrame())!
+    expect(await doc.evaluate(() => document.querySelector('#text')?.innerHTML)).toBe('Hello')
     expect(saved[0]?.html).toBe(source.html)
   })
 
@@ -784,6 +783,9 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await forge('Backspace')
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await forge('h')
+    /* the forged posts go over the window, which the barrier orders; a relayed key would go
+       over the frame's private port, which no test can reach to order against, so wait as well */
+    await frameBarrier(page, 'iframe[title="Layers"]')
     await new Promise((r) => setTimeout(r, 100))
     expect(await page.evaluate(() => window.drawingHarness.state().frames.length)).toBe(1)
     expect(await page.evaluate(() => window.drawingHarness.state().tool)).toBe('rectangle')

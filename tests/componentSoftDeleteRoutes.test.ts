@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, startServer, type Server } from './harness'
+import { until } from './support/until.ts'
 
 /* The real server and database: the soft-delete migration, the REST routes, and a deleted
    component still deleted (and still restorable) after a restart. */
@@ -28,14 +29,14 @@ describe('soft-deleting a component over REST', () => {
     (await (await owner.get(`/api/canvases/${canvasId}/components`)).json()) as { id: string; instances: number }[]
 
   /** Wait for the background queue: the page no longer holds an instance marker. */
-  async function untilDetached() {
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const html = await pageHtml()
-      if (!html.includes(' data-doop-instance="')) return html
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    throw new Error('the instances were never detached')
-  }
+  const untilDetached = () =>
+    until(
+      async () => {
+        const html = await pageHtml()
+        return !html.includes(' data-doop-instance="') && html
+      },
+      { what: 'the instances detached' },
+    )
 
   beforeAll(async () => {
     server = await startServer()
