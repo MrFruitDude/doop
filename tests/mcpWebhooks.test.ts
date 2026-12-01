@@ -77,6 +77,19 @@ describe('webhook tools over MCP', () => {
     expect(JSON.parse(result.content[0]!.text!)).toMatchObject({ secret: 'whsec_test' })
   })
 
+  it('refuses a blank agent name, which would hide who added the hook', async () => {
+    for (const name of ['', '   ']) {
+      const result = await call(OWNER, 'create_webhook', {
+        canvas_id: CANVAS.id,
+        url: 'https://hooks.example.com/doop',
+        events: ['comment.created'],
+        agent_name: name,
+      })
+      expect(result.isError).toBe(true)
+    }
+    expect(hooks.createWebhook).not.toHaveBeenCalled()
+  })
+
   it('refuses an editor through a share link, whose hook would never fire', async () => {
     const result = await create('link-visitor')
     expect(result.isError).toBe(true)

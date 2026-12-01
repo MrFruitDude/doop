@@ -59,7 +59,7 @@ function health(hook: WebhookInfo, t: Translate): { text: string; tone?: 'error'
  *  agent: the owner may not have known it was added. */
 function scope(hook: WebhookInfo, t: Translate): string {
   const canvas = hook.canvasName ?? t('webhooks.canvasGone')
-  return hook.createdByAgent
+  return hook.createdByAgent !== null
     ? t('webhooks.madeByAgent', { agent: hook.createdByAgent, canvas })
     : t('webhooks.scopedToCanvas', { canvas })
 }

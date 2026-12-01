@@ -38,7 +38,13 @@ const NOT_DURABLE =
  *  a hook off and rotating its secret stay in Settings → Webhooks. */
 export function registerWebhookTools(server: McpServer, ctx: WebhookToolContext): void {
   const { ownerId, canvasFor, noCanvas, arrive, text, err } = ctx
-  const agentName = z.string().describe('Your display name; the hook is labelled with it in Settings → Webhooks')
+  /* never blank: the name is what tells the owner an agent, not they, added the hook */
+  const agentName = z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .describe('Your display name; the hook is labelled with it in Settings → Webhooks')
 
   /** The canvas a hook may be scoped to: one the account edits and keeps. */
   const hookCanvas = (canvasId: string): { canvas: Canvas; userId: string } | ToolResult => {
