@@ -96,7 +96,9 @@ export function serverCommand(compileCache?: string): { command: string; args: s
   }
 }
 
-async function boot(
+/** Boot a server on `reuseDir`, or on a fresh temp directory (a copy of `templateDir` when given).
+ *  Tests go through startServer; the bench (scripts/bench) calls this directly, outside vitest. */
+export async function boot(
   env: Record<string, string>,
   reuseDir: string | undefined,
   templateDir?: string,

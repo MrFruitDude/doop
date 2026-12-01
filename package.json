@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:linux": "sh scripts/test-linux.sh",
     "test:clean": "node scripts/clean-test-leftovers.ts",
+    "bench": "node scripts/bench/index.ts",
     "lint": "oxlint --type-aware --deny-warnings . && eslint . --max-warnings 0",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix . && eslint . --fix",
     "format": "prettier --write .",
