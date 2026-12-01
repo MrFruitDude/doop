@@ -839,7 +839,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   page held past 120s. A browser that cannot open a page within 15s is killed with its process
   group and the open retried once on a fresh launch; a render that fails like a browser failure
   runs a health probe outside the gate and is retried once if the probe kills the browser; a
-  browser is recycled after 500 pages or an hour. DevTools commands time out at 60s, not 180s.
+  browser is recycled after 500 pages or an hour, and a local one is closed after
+  `RENDER_IDLE_CLOSE_MS` (2 min) with no page open, freeing its memory (0 keeps it; the next
+  render launches it again). DevTools commands time out at 60s, not 180s.
   Screenshots are capped at 50M device px (`server/renderLimits.ts`; MCP says when it cropped).
   Every render waits for its fonts before capturing (`settleFonts` in `server/renderFonts.ts`,
   for `/i/`, MCP screenshots, inspection and PDF export): `load` does not cover a face from a

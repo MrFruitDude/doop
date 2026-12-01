@@ -126,6 +126,13 @@ export function connectRemoteBrowser(url: string, token: string | undefined): Pr
 
 const remoteBrowserUrl = env.REMOTE_BROWSER_URL
 
+/* A local Chromium holds some 350 MB across its processes once it has rendered
+   anything (#424); closed when idle, the next render launches it again */
+function idleTuning(): { idleCloseMs?: number; closeTimeoutMs?: number } {
+  if (remoteBrowserUrl) return { idleCloseMs: REMOTE_IDLE_CLOSE_MS, closeTimeoutMs: REMOTE_CLOSE_TIMEOUT_MS }
+  return env.RENDER_IDLE_CLOSE_MS > 0 ? { idleCloseMs: env.RENDER_IDLE_CLOSE_MS } : {}
+}
+
 const renderer = createRenderer({
   launch: () =>
     remoteBrowserUrl
@@ -133,7 +140,7 @@ const renderer = createRenderer({
       : launchBrowser(undefined, PROTOCOL_TIMEOUT_MS),
   tuning: {
     maxConcurrent: Math.max(1, env.RENDER_CONCURRENCY),
-    ...(remoteBrowserUrl ? { idleCloseMs: REMOTE_IDLE_CLOSE_MS, closeTimeoutMs: REMOTE_CLOSE_TIMEOUT_MS } : {}),
+    ...idleTuning(),
   },
 })
 

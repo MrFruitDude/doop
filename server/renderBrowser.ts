@@ -53,7 +53,8 @@ export interface RendererTuning {
   /** how long one browser lives before it is recycled */
   maxBrowserAgeMs: number
   /** close a browser that has had no page open this long; unset keeps it.
-   *  A remote browser is billed while its session is open, so it gets one */
+   *  A local one frees its memory (RENDER_IDLE_CLOSE_MS); a remote one is
+   *  billed while its session is open */
   idleCloseMs?: number
 }
 

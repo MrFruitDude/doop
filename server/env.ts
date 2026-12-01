@@ -305,6 +305,9 @@ const schema = {
   CHROME_NO_SANDBOX: bool({ default: false }),
   /* pages the shared Chromium renders at once (renderBrowser.ts) */
   RENDER_CONCURRENCY: nonNegativeInt({ default: 4 }),
+  /* close the local Chromium once it has had no page open this long, so an
+     idle server does not hold its memory; 0 keeps it running */
+  RENDER_IDLE_CLOSE_MS: nonNegativeInt({ default: 2 * 60_000 }),
   /* a remote Chrome over the DevTools protocol instead of the local one
      (Cloudflare Browser Run, browserless, a renderer service) */
   REMOTE_BROWSER_URL: str({ default: undefined }),
