@@ -12,6 +12,7 @@ import { readConnections } from './agentDefaults.ts'
 import {
   accountModelFor,
   chatgptConnectEnabled,
+  isSignedOut,
   runsAgent,
   statusOf,
   takesReasoningEffort,
@@ -80,6 +81,7 @@ export async function listRunners(userId: string): Promise<AgentRunners> {
       provider: account.kind,
       name: nameOf(account),
       ...(account.email ? { email: account.email } : {}),
+      ...(isSignedOut(account) ? { signedOut: true as const } : {}),
       model: accountModelFor(account),
       ...(effort ? { effort } : {}),
       models: menuFor(account).map(({ id, name, blurb }) => ({ id, name, blurb })),

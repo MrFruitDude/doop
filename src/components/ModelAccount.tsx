@@ -246,7 +246,8 @@ export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
       api
         .modelAccounts()
         .then((next) => {
-          if (cancelled || !next.accounts.some((a) => a.kind === 'chatgpt')) return
+          /* a reconnect waits for the sign-in to come back, not just the row */
+          if (cancelled || !next.accounts.some((a) => a.kind === 'chatgpt' && !a.signedOut)) return
           cancelled = true
           settle(next)
         })
@@ -731,7 +732,13 @@ export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
                 mark={<AppIcon brand="openai" />}
                 name={t('models.chatgptName')}
                 sub={
-                  chatgpt.plan ? `${t('models.chatgptShort')} · ${planName(chatgpt.plan)}` : t('models.chatgptShort')
+                  chatgpt.signedOut ? (
+                    <span className="text-accent-ink">{t('models.chatgptSignedOut')}</span>
+                  ) : chatgpt.plan ? (
+                    `${t('models.chatgptShort')} · ${planName(chatgpt.plan)}`
+                  ) : (
+                    t('models.chatgptShort')
+                  )
                 }
                 state={chatgpt.enabled ? 'on' : 'off'}
                 isDefault={view.default === 'chatgpt'}
@@ -740,6 +747,23 @@ export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
                 onToggle={(on) => void toggle('chatgpt', on)}
                 onMakeDefault={() => void makeDefault('chatgpt')}
                 onDisconnect={() => void remove('chatgpt')}
+                panel={
+                  /* signing in again writes new tokens onto the same row */
+                  chatgpt.signedOut ? (
+                    signingIn ? (
+                      <>
+                        {chatgptFlow}
+                        <Button size="sm" variant="ghost" className="mt-3" onClick={cancelSignIn}>
+                          {t('common.cancel')}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button size="sm" className={rowBtn} onClick={() => void start()} disabled={busy}>
+                        {t('models.reconnect')}
+                      </Button>
+                    )
+                  ) : undefined
+                }
                 error={errorFor('chatgpt')}
               />
             ),

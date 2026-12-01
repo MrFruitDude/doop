@@ -194,6 +194,8 @@ export const panels: Catalog['panels'] = {
   promptSendTooltip: 'Enviar (Enter)',
   promptSend: 'Enviar',
   promptSent: 'O Doop Agent já está nisso — acompanhe o canvas',
+  promptSignedOut: 'Seu login no {name} expirou. Reconecte para o agente continuar trabalhando.',
+  promptReconnect: 'Reconectar',
 
   modelAria: 'Modelo: {label}',
   modelNoAccount: 'Nada conectado ainda — o Doop Agent usa o modelo do servidor quando houver um configurado.',

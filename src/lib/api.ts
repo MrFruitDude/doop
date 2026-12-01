@@ -337,6 +337,8 @@ export interface ModelAccountStatus {
   /** the reasoning effort in effect; only the OpenAI kinds have one */
   effort?: string
   connectedAt: number
+  /** ChatGPT: OpenAI refused to refresh the sign-in; it runs nothing until reconnected */
+  signedOut?: true
   /** a custom provider's description: never its key or header values */
   custom?: CustomProviderStatus
 }

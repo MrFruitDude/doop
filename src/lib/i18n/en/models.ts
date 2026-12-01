@@ -16,6 +16,8 @@ export const models = {
   addConnection: 'Add an agent',
   noConnections: 'Nothing connected yet. Connect one below and the Doop Agent runs on it.',
   chatgptShort: 'Your ChatGPT subscription',
+  chatgptSignedOut: 'Signed out — OpenAI ended this sign-in. Reconnect to use it again.',
+  reconnect: 'Reconnect',
   openaiKeyShort: 'Pay per token',
   openrouterKeyShort: 'Kimi, Qwen, GLM, DeepSeek and more',
   geminiKeyShort: 'Gemini, plus Nano Banana images',

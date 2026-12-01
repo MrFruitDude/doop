@@ -80,6 +80,9 @@ export interface AgentRunner {
   email?: string
   /** the Claude Plan: whether the desktop that runs it is polling right now */
   online?: boolean
+  /** ChatGPT: OpenAI refused to refresh the sign-in, so work sent here fails
+   *  until the person connects it again in Settings */
+  signedOut?: true
   /** what the connection runs on when a pick names no model */
   model: string
   effort?: string

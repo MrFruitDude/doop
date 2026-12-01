@@ -1,5 +1,5 @@
 import { env } from './env.ts'
-import { ModelAuthError, ModelUnavailableError, type AgentModel } from './agentModel.ts'
+import { ModelAuthError, ModelConfigurationError, ModelUnavailableError, type AgentModel } from './agentModel.ts'
 import type { TurnBlock } from './openaiAgent.ts'
 import { createAsset } from './assets.ts'
 import * as actions from './actions.ts'
@@ -428,6 +428,8 @@ function isRepoCard(card: AgentTask): card is RepoCard {
 
 /** Why a card failed, in words a human can act on from the board. */
 function failureReason(err: unknown): string {
+  /* its message is the fix, in words for the person */
+  if (err instanceof ModelConfigurationError) return err.message
   if (err instanceof ModelAuthError)
     return 'The connected model account turned down the request. Reconnect it in Settings, then retry.'
   if (err instanceof ModelUnavailableError)

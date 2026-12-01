@@ -13,6 +13,7 @@ import { Tooltip } from './ui/tooltip'
 import { DoopMark } from './Logo'
 import { ArrowUpIcon, AttachmentIcon, BookOpenIcon, FrameIcon, XIcon } from './ui/icons'
 import { ModelPicker } from './ModelPicker'
+import { navigate } from '../App'
 import { useSkillMenu } from './SkillMenu'
 import { currentRunnerPick, useRunnerPick } from '../lib/runnerPick'
 import { resolveRunnerPick } from '../../shared/agentRunner'
@@ -540,6 +541,22 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
           </Tooltip>
         </div>
       </form>
+      {/* the picked connection's sign-in lapsed: whatever is sent fails until it is reconnected */}
+      {picked?.runner.signedOut && (
+        <div className="flex items-center gap-2">
+          <Note tone="error" size="sm" className="min-w-0 text-caption">
+            {t('panels.promptSignedOut', { name: picked.runner.name })}
+          </Note>
+          <Button
+            size="inline"
+            variant="link"
+            className="ml-auto flex-none"
+            onClick={() => navigate('/settings?pane=agent')}
+          >
+            {t('panels.promptReconnect')}
+          </Button>
+        </div>
+      )}
       {(error || sent) && (
         <div className="text-caption">
           {error ? (
