@@ -123,6 +123,17 @@ describe('an MCP agent and the Doop Agent get the same answer from a shared tool
     expect(refused.run).toEqual(refused.mcp)
   })
 
+  it('get_canvas', async () => {
+    const { mcp, run } = await both('get_canvas', {})
+    expect(mcp.body).toMatchObject({ id: canvasId, name: 'Shared', frames: [{ id: frameId, name: 'Home' }] })
+    expect(run).toEqual(mcp)
+    const onePage = await both('get_canvas', { page_id: pages()[0]!.id, approval_status: 'draft' })
+    expect(onePage.run).toEqual(onePage.mcp)
+    const refused = await both('get_canvas', { page_id: 'nope' })
+    expect(refused.mcp.error).toBe(true)
+    expect(refused.run).toEqual(refused.mcp)
+  })
+
   it('set_status', async () => {
     const { mcp, run } = await both('set_status', { status: 'Designing the hero' })
     expect(mcp).toEqual({ error: false, body: { ok: true, status: 'Designing the hero' } })

@@ -119,6 +119,7 @@ import { retryModelTurn } from './modelTurnRetry.ts'
 import { recordAgentFeedback } from './agentFeedback.ts'
 import { AGENT_IDEA_CATEGORIES, AGENT_ISSUE_CATEGORIES, type AgentFeedbackCategory } from '../shared/agentFeedback.ts'
 import { crashReason, failureDetail } from './runFailure.ts'
+import { WriteRefusedError } from './writeRefusal.ts'
 
 /**
  * The resident design team: a server-side Claude tool loop, run once per
@@ -1373,10 +1374,20 @@ function jsonSchemaOf(parameters: z.AnyZodObject): Anthropic.Tool['input_schema'
   return zodToJsonSchema(parameters, { strictUnions: true, pipeStrategy: 'input' }) as Anthropic.Tool['input_schema']
 }
 
+/** canvas_id on the reads that may look past the run's canvas (READS_ELSEWHERE): MCP names a canvas on every call,
+ *  a run names one only to read another. */
+const OTHER_CANVAS = z
+  .string()
+  .optional()
+  .describe(
+    'Another canvas to read instead of this one, by id: one the person you work for can view, such as a canvas they point you at as the style to follow. Leave it out for this canvas.',
+  )
+
 /** Each shared tool's parameters, with the Doop Agent's own wording where its run reads one differently. A shared
  *  tool left out, or a name that is not one, fails the type check. */
 const SHARED_PARAMETERS = {
   set_status: residentParameters(TOOL_SHAPES.set_status),
+  get_canvas: residentParameters(TOOL_SHAPES.get_canvas, { extend: { canvas_id: OTHER_CANVAS } }),
   create_frame: residentParameters(TOOL_SHAPES.create_frame, {
     required: ['width', 'height'],
     describe: {
@@ -1416,7 +1427,11 @@ const SHARED_PARAMETERS = {
     },
   }),
   get_reference: residentParameters(TOOL_SHAPES.get_reference, {
-    describe: { reference_id: 'Reference id from the pinned-references list in your request' },
+    describe: {
+      reference_id:
+        'Reference id from the pinned-references list in your request, or from get_canvas for another canvas',
+    },
+    extend: { canvas_id: OTHER_CANVAS },
   }),
   search_inspiration: residentParameters(TOOL_SHAPES.search_inspiration),
   save_decision: residentParameters(TOOL_SHAPES.save_decision, {
@@ -1445,7 +1460,7 @@ const SHARED_PARAMETERS = {
   report_issue: residentParameters(TOOL_SHAPES.report_issue),
   share_feedback: residentParameters(TOOL_SHAPES.share_feedback),
   set_guidelines: residentParameters(TOOL_SHAPES.set_guidelines),
-  get_tokens: residentParameters(TOOL_SHAPES.get_tokens),
+  get_tokens: residentParameters(TOOL_SHAPES.get_tokens, { extend: { canvas_id: OTHER_CANVAS } }),
   create_tokens: residentParameters(TOOL_SHAPES.create_tokens),
   set_tokens: residentParameters(TOOL_SHAPES.set_tokens),
   set_token_themes: residentParameters(TOOL_SHAPES.set_token_themes),
@@ -1473,6 +1488,12 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.set_status),
   },
   {
+    name: 'get_canvas',
+    description:
+      "Get a canvas: its name, its pages and its frames with page, position, size and approval (not the HTML), and what it designs with: tokens, components, fonts, style guide summaries and pinned references. Your request already lists this canvas's pages and frames; call it to see them again, or pass canvas_id to read another canvas the person you work for can view, such as one they point you at as the style to follow. Another canvas is read-only: look at its frames with screenshot_frame and inspect_frame, and read its tokens and references with get_tokens and get_reference given its canvas_id. Its tokens and components belong to it, so match its look with this canvas's own rather than naming them in a frame here.",
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_canvas),
+  },
+  {
     name: 'create_frame',
     description:
       'Add a new frame to the canvas — use this when a queued card asks for a new design rather than a change to an existing frame. Streams in live for viewers. ' +
@@ -1482,13 +1503,13 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'inspect_frame',
     description:
-      "Inspect the rendered page without relying on class names. Returns a compact semantic element outline, visible text, geometry, computed colors, typography, radii, shadows, and CSS variables, plus `problems`: content past the frame's edge, text cut off by its box, and text or controls overlapping (candidates to check against the screenshot; a deliberate overlap is fine). Pass selectors to report on those elements instead of the automatic outline. Use this before working with large frames, for cross-frame visual references and to pin down layout faults.",
+      "Inspect the rendered page without relying on class names. Returns a compact semantic element outline, visible text, geometry, computed colors, typography, radii, shadows, and CSS variables, plus `problems`: content past the frame's edge, text cut off by its box, and text or controls overlapping (candidates to check against the screenshot; a deliberate overlap is fine). Pass selectors to report on those elements instead of the automatic outline. Use this before working with large frames, for cross-frame visual references and to pin down layout faults. It also inspects a frame on another canvas the person you work for can view (get_canvas with its canvas_id lists them).",
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.inspect_frame),
   },
   {
     name: 'get_frame_html',
     description:
-      "Read a bounded portion of a frame's source HTML before a targeted edit. Use query to retrieve small snippets around matching text, or offset/limit to page through source. For full visual redesigns, prefer inspect_frame plus screenshots and replace the target with compact standalone HTML.",
+      "Read a bounded portion of a frame's source HTML before a targeted edit. Use query to retrieve small snippets around matching text, or offset/limit to page through source. For full visual redesigns, prefer inspect_frame plus screenshots and replace the target with compact standalone HTML. It also reads a frame on another canvas the person you work for can view.",
     input_schema: {
       type: 'object',
       properties: {
@@ -1600,7 +1621,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'get_reference',
     description:
-      'Read a pinned style reference — a design a human marked "more like this" — as a rendered screenshot plus its HTML. References are listed in your request when the canvas has them. Match the reference\'s palette, typography and spacing in what you design.',
+      'Read a pinned style reference — a design a human marked "more like this" — as a rendered screenshot plus its HTML. References are listed in your request when the canvas has them; pass canvas_id for one pinned on another canvas (get_canvas lists them). Match the reference\'s palette, typography and spacing in what you design.',
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_reference),
   },
   {
@@ -1653,7 +1674,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'get_tokens',
     description:
-      "This canvas's design tokens (CSS custom properties frames use as var(--name)), as JSON, a :root CSS block, a Tailwind v4 @theme block or markdown tables for a styleguide. Filter by type or a name glob.",
+      "This canvas's design tokens (CSS custom properties frames use as var(--name)), as JSON, a :root CSS block, a Tailwind v4 @theme block or markdown tables for a styleguide. Filter by type or a name glob. Pass canvas_id to read another canvas's tokens, to match its values here.",
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_tokens),
   },
   {
@@ -1713,7 +1734,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'screenshot_frame',
     description:
-      'Render a frame and SEE it as an image. Call this after every visual change to verify the feedback is actually addressed.',
+      'Render a frame and SEE it as an image. Call this after every visual change to verify the feedback is actually addressed. It also shows a frame on another canvas the person you work for can view (get_canvas with its canvas_id lists them).',
     input_schema: {
       type: 'object',
       properties: { frame_id: { type: 'string' } },
@@ -1791,6 +1812,62 @@ function canReadCanvas(userId: string, canvasId: string): boolean {
 function canEditCanvas(userId: string, canvasId: string): boolean {
   const other = store.getCanvas(canvasId)
   return !!other && roleAllows(canvasRole(userId, other), 'edit')
+}
+
+/** Whose access a run reads other canvases with: the person who asked, else the account the run is billed to (an
+ *  automation nobody asked for). */
+function readerOf(runState: RunState): string | undefined {
+  return runState.requesterId ?? runState.payerId
+}
+
+/** The tools that may read a canvas other than the run's: one its reader can view, named by canvas_id or by a frame
+ *  on it. They only read; every other tool works on the run's canvas alone. */
+const READS_ELSEWHERE = new Set([
+  'get_canvas',
+  'get_tokens',
+  'get_reference',
+  'screenshot_frame',
+  'inspect_frame',
+  'get_frame_html',
+])
+
+/** What a read answers for a frame it may not look at, the same whether the frame is missing or out of reach. A frame
+ *  of another canvas is known once that canvas is read: an actor canvas's newest frames are listed only by its actor
+ *  (server/store.ts `loadPages`), which get_canvas opens. */
+const FRAME_NOT_READABLE =
+  'frame not found on this canvas or on one the person you work for can view. For a frame on another canvas, call get_canvas with that canvas_id first, then use a frame id it lists.'
+
+/** The other canvas a call reads, if it reads one: the canvas it names, or the canvas of the frame it names. */
+function canvasReadElsewhere(tool: string, input: unknown, canvasId: string): string | undefined {
+  if (!READS_ELSEWHERE.has(tool) || typeof input !== 'object' || input === null) return undefined
+  const { canvas_id: named, frame_id: frameId } = input as Record<string, unknown>
+  const other =
+    typeof named === 'string' ? named : typeof frameId === 'string' ? store.getFrame(frameId)?.canvasId : undefined
+  return other && other !== canvasId ? other : undefined
+}
+
+/** A call that reads another canvas, run with that canvas in memory and held, as MCP holds the canvases a call names
+ *  (server/toolLoads.ts). The run's own canvas is held for its whole sweep. */
+async function withCanvasHeld(
+  otherId: string | undefined,
+  tool: string,
+  run: () => Promise<Anthropic.ToolResultBlockParam>,
+  fail: (msg: string) => Anthropic.ToolResultBlockParam,
+): Promise<Anthropic.ToolResultBlockParam> {
+  if (!otherId) return run()
+  try {
+    await store.load(otherId)
+  } catch {
+    /* an actor canvas whose actor does not answer: the read fails, never an empty canvas */
+    return fail(`canvas ${otherId} could not be read just now; try again shortly`)
+  }
+  const release = store.hold(otherId)
+  try {
+    await settleForRead(tool, [otherId])
+    return await run()
+  } finally {
+    release()
+  }
 }
 
 /** The resident agents' tool names; tests hold them to the MCP server's (agentToolParity.test.ts). */
@@ -1880,12 +1957,31 @@ export async function execTool(
   })
 
   const toCheckBefore = uncheckedKey(uncheckedChanges(runState, canvasId))
+  /* a read of another canvas goes only where the person the run works for can look */
+  const elsewhere = checked.ok ? canvasReadElsewhere(block.name, block.input, canvasId) : undefined
+  const reader = readerOf(runState)
+  const outOfReach = !!elsewhere && !(reader && canReadCanvas(reader, elsewhere))
   /* one tool call is one operation, as over MCP: a work budget of its own (server/workBudget.ts) */
   const answered = !checked.ok
     ? fail(checked.error)
-    : await runOperation(`resident ${block.name}`, canvasId, () =>
-        runResidentTool(canvasId, block, actor, runState, input, ok, fail),
-      )
+    : outOfReach
+      ? fail(
+          typeof input.canvas_id === 'string'
+            ? `no canvas with id ${input.canvas_id} that the person you work for can view`
+            : FRAME_NOT_READABLE,
+        )
+      : await withCanvasHeld(
+          elsewhere,
+          block.name,
+          () =>
+            runOperation(`resident ${block.name}`, canvasId, () =>
+              runResidentTool(canvasId, block, actor, runState, input, elsewhere, ok, fail),
+            ).catch((error: unknown) => {
+              if (error instanceof WriteRefusedError) return fail(error.message)
+              throw error
+            }),
+          fail,
+        )
   /* a call that changed what is left to look at says what is left: the desktop harness
      has no turn of its own to be reminded in */
   return !answered.is_error && uncheckedKey(uncheckedChanges(runState, canvasId)) !== toCheckBefore
@@ -1915,9 +2011,16 @@ async function runResidentTool(
   actor: ReturnType<typeof actions.resolveActor>,
   runState: RunState,
   input: { frame_id: string } & Record<string, string>,
+  /** the other canvas this call may read, its reader's access checked (execTool) */
+  elsewhere: string | undefined,
   ok: (content: Anthropic.ToolResultBlockParam['content']) => Anthropic.ToolResultBlockParam,
   fail: (msg: string) => Anthropic.ToolResultBlockParam,
 ): Promise<Anthropic.ToolResultBlockParam> {
+  /** A frame a read may look at: on the run's canvas, or on the other canvas the call may read. */
+  const readableFrame = (frameId: string) => {
+    const f = store.getFrame(frameId)
+    return f && (f.canvasId === canvasId || f.canvasId === elsewhere) ? f : undefined
+  }
   /* a tool that throws answers with its error instead of failing the operation, so what it
      had changed by then is undone here (server/journal.ts) */
   const before = savepoint()
@@ -1972,8 +2075,8 @@ async function runResidentTool(
         )
       }
       case 'inspect_frame': {
-        const f = store.getFrame(input.frame_id)
-        if (!f || f.canvasId !== canvasId) return fail('frame not found on this canvas')
+        const f = readableFrame(input.frame_id)
+        if (!f) return fail(FRAME_NOT_READABLE)
         const asked = (input as Record<string, unknown>).selectors
         const selectors = Array.isArray(asked) ? asked.filter((x): x is string => typeof x === 'string') : undefined
         const inspection = await inspectFrame(f, { selectors })
@@ -1986,8 +2089,8 @@ async function runResidentTool(
         )
       }
       case 'get_frame_html': {
-        const f = store.getFrame(input.frame_id)
-        if (!f || f.canvasId !== canvasId) return fail('frame not found on this canvas')
+        const f = readableFrame(input.frame_id)
+        if (!f) return fail(FRAME_NOT_READABLE)
         if (typeof f.html !== 'string') return fail('frame HTML is unavailable; retry after the frame reloads')
         const raw = block.input as { query?: string; offset?: number; limit?: number }
         const approval = `Approval: ${JSON.stringify(f.approval ?? { status: 'draft' })}`
@@ -2381,7 +2484,8 @@ async function runResidentTool(
         )
       }
       case 'get_reference': {
-        const refs = store.getReferences(canvasId)
+        const refsOn = elsewhere ?? canvasId
+        const refs = store.getReferences(refsOn)
         const ref = refs.find((r) => r.id === input.reference_id)
         if (!ref) {
           const ids = refs.map((r) => `${r.id} ("${r.title}")`)
@@ -2394,7 +2498,7 @@ async function runResidentTool(
         /* whole as pinned: it keeps the tokens and component styles it had then */
         const snapshot: Frame = wholeDocument({
           id: `reference-${ref.id}`,
-          canvasId,
+          canvasId: refsOn,
           name: ref.title,
           x: 0,
           y: 0,
@@ -2574,8 +2678,8 @@ async function runResidentTool(
         return ok(JSON.stringify(urls))
       }
       case 'screenshot_frame': {
-        const f = store.getFrame(input.frame_id)
-        if (!f || f.canvasId !== canvasId) return fail('frame not found on this canvas')
+        const f = readableFrame(input.frame_id)
+        if (!f) return fail(FRAME_NOT_READABLE)
         /* a text-only model cannot see the render — skip the (paid, slow)
            screenshot entirely and point it at the textual surfaces, while
            keeping the verified-frames bookkeeping coherent */
@@ -2604,13 +2708,15 @@ async function runResidentTool(
       default: {
         const shared = sharedToolHandler(block.name)
         if (shared) {
-          const canvas = store.getCanvas(canvasId)
+          /* a shared read may be of another canvas (READS_ELSEWHERE); a write never is */
+          const canvas = store.getCanvas(elsewhere ?? canvasId)
           if (!canvas) return fail('canvas not found')
           const outcome = await shared.run(block.input as Record<string, unknown>, {
             canvas,
             actor,
             userId: runState.requesterId,
             surface: 'resident',
+            reference: !!elsewhere,
           })
           if (!outcome.ok) return fail(outcome.error)
           if (outcome.arranged) runState.arrangeWrites += 1
@@ -2620,7 +2726,7 @@ async function runResidentTool(
         if (!COMPONENT_TOOL_NAMES.includes(block.name)) return fail(`unknown tool ${block.name}`)
         const canvas = store.getCanvas(canvasId)
         if (!canvas) return fail('canvas not found')
-        const reader = runState.requesterId ?? runState.payerId
+        const reader = readerOf(runState)
         const outcome = await runComponentTool(block.name, block.input as Record<string, unknown>, {
           canvas,
           actor,

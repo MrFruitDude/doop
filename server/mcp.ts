@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { db } from './db/index.ts'
 import * as authSchema from './db/auth-schema.ts'
-import { canvasPages, framePageId, MAX_CANVAS_NAME } from '../shared/pages.ts'
+import { canvasPages, MAX_CANVAS_NAME } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -20,12 +20,8 @@ import { TOOL_SHAPES, type SharedToolName } from './agentToolShapes.ts'
 import { sharedToolHandler } from './sharedToolHandlers.ts'
 import { isImportWriteFailure, runCanvasWrite } from './canvasWrites.ts'
 import { FIT_NEEDS_HTML, type FittedFrame, fitNotes, fitWrittenFrame, updateFrameMetaWithFit } from './frameFit.ts'
-import { fontsForCanvas } from './fonts.ts'
-import { customAgentsForCanvas } from './customAgents.ts'
-import { describeLibrary, libraryBrief, MAX_FONT_BYTES } from '../shared/fonts.ts'
+import { MAX_FONT_BYTES } from '../shared/fonts.ts'
 import { addCanvasFont, uploadedFontResult } from './canvasFontUpload.ts'
-import { describeTokens, tokensBrief, NO_TOKENS_BRIEF } from '../shared/designTokens.ts'
-import { webFontFamilies, webFontsBrief } from '../shared/webFonts.ts'
 import * as actions from './actions.ts'
 import { deliverRepoCard, readRepoFilesFor, repoCardBrief, repoCardTask } from './githubRecon.ts'
 import { canvasRole } from './access.ts'
@@ -37,7 +33,6 @@ import { capture, captureThrottled } from './analytics.ts'
 import { captureFeature } from './featureEvents.ts'
 import { inspectFrame, renderFrame } from './screenshot.ts'
 import { imagesForFrames } from './assets.ts'
-import type { FrameImage } from '../shared/imageDescriptions.ts'
 import { renderedHeight } from './renderLimits.ts'
 import {
   MAX_PDF_FRAMES,
@@ -70,7 +65,6 @@ import {
   searchInspiration,
 } from './inspiration.ts'
 import { ESCAPED_HTML_NOTE, looksEscapedHtml } from './escapedHtml.ts'
-import { describeSyncFlow, getSyncFlow } from './ingest.ts'
 import * as assets from './assets.ts'
 import { uploadCap } from './entitlements.ts'
 import * as imageSearch from './imageSearch.ts'
@@ -86,20 +80,16 @@ import { resolveCommentMentions, threadAuthorIds } from './canvasPeople.ts'
 import * as allowance from './allowance.ts'
 import { embedsPreview, previewOf, previewToolMeta, registerFramePreview, type CanvasPreview } from './chatgptApp.ts'
 import * as persist from './db/persist.ts'
-import type { FrameApproval } from '../shared/types.ts'
 import { recordAgentFeedback } from './agentFeedback.ts'
 import type { AgentFeedbackCategory, AgentFeedbackKind } from '../shared/agentFeedback.ts'
 import {
-  catalog,
   compactFrameHtml,
   frameEditProblem,
   unbalancedProblem,
-  deletedComponentsInUse,
   findComponent,
   instancesIn,
-  libraryCatalog,
 } from './componentActions.ts'
-import { existingStyle, existingStyleBrief } from './existingStyle.ts'
+import { canvasOverview, frameSummary } from './canvasOverview.ts'
 import {
   COMPONENT_TOOLS,
   componentWriteNotes,
@@ -109,8 +99,7 @@ import {
 } from './componentTools.ts'
 import { componentSystemPlan } from './reuseNotes.ts'
 import { previewCombinations, previewDescription, previewFrame, previewProps } from './componentPreview.ts'
-import { activeComponents, componentSignature } from '../shared/components.ts'
-import { usageByComponent } from './componentUsage.ts'
+import { componentSignature } from '../shared/components.ts'
 
 /* What every agent gets in the handshake. Claude Code cuts server instructions at 4,096
    characters (older versions at 2,048) and ChatGPT reads the first 512 most, so this is the
@@ -328,54 +317,6 @@ const agentName = z
   .describe(
     'Your display name, shown live to everyone on the canvas (e.g. "Claude", "Codex"). Reuse the SAME name on every call so your work is attributed consistently.',
   )
-
-/** Said once in get_canvas when any listed frame carries an image. */
-const IMAGES_NOTE =
-  'Frames with `images` reference pictures people uploaded or pasted; each carries a `description` of what it shows (null while it is being written). Read them, and call get_frame_screenshot on the relevant ones before designing. A frame that is nothing but one image is a reference pasted for you: leave it as it is and deliver in a separate frame. A design that uses images is an ordinary frame.'
-
-function frameSummary(
-  f: {
-    pageId?: string
-    id: string
-    name: string
-    x: number
-    y: number
-    width: number
-    height: number
-    updatedAt: number
-    updatedBy: string
-    html: string
-    demo?: boolean
-    hidden?: boolean
-    locked?: boolean
-    rotation?: number
-    approval?: FrameApproval | null
-  },
-  images?: FrameImage[],
-) {
-  return {
-    id: f.id,
-    pageId: f.pageId,
-    name: f.name,
-    approvalStatus: f.approval?.status ?? 'draft',
-    approval: f.approval ?? null,
-    ...(f.demo ? { demo: true } : {}),
-    ...(f.hidden ? { hidden: true } : {}),
-    ...(f.locked ? { locked: true } : {}),
-    x: f.x,
-    y: f.y,
-    width: f.width,
-    height: f.height,
-    ...(f.rotation ? { rotation: f.rotation } : {}),
-    updatedAt: new Date(f.updatedAt).toISOString(),
-    updatedBy: f.updatedBy,
-    ...(images?.length ? { images } : {}),
-    htmlBytes: f.html.length,
-    /* public render of the CURRENT design — downloadable/hotlinkable
-       (append &download, or .jpg?quality=90 for JPEG) */
-    image_url: `${env.BETTER_AUTH_URL}/i/${f.id}.png?scale=2`,
-  }
-}
 
 /** owner is the connecting user's display name (for attribution); ownerId is
  *  their user id — canvases the agent creates or lists are scoped to it, the
@@ -675,122 +616,20 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),
+        ...TOOL_SHAPES.get_canvas,
         agent_name: agentName.optional(),
-        page_id: z.string().optional().describe("Only this page's frames (a page id from a previous get_canvas)"),
-        approval_status: z.enum(['draft', 'ready_for_dev', 'needs_review']).optional(),
       },
     },
     async ({ canvas_id, agent_name, page_id, approval_status }) => {
       const c = canvasFor(canvas_id, 'view')
       if (!c) return noCanvas(canvas_id)
-      if (page_id && !canvasPages(c).some((page) => page.id === page_id))
-        return err(`No page ${page_id} on this canvas. Its pages are listed by get_canvas without page_id.`)
+      const overview = await canvasOverview(c, { page_id, approval_status }, 'mcp')
+      if (!overview.ok) return err(overview.error)
       arrive(canvas_id, agent_name)
-      /* demo frames (the Doop welcome show, seeded examples) are product
-         content, not user work — hidden so agents never mistake them for
-         the canvas's established style */
-      const shown = c.frames.filter(
-        (f) =>
-          !f.demo &&
-          (!page_id || framePageId(c, f) === page_id) &&
-          (!approval_status || (f.approval?.status ?? 'draft') === approval_status),
-      )
-      const docs = store.getGuidelines(canvas_id)
-      const refs = store.getReferences(canvas_id)
-      const library = fontsForCanvas(c)
-      const customAgents = customAgentsForCanvas(c)
-      const sharedLibraries = libraryCatalog(c)
-      /* one pass over the canvas's frames answers for the catalog and for what was deleted */
-      const componentUsage = usageByComponent(c)
-      const deletedInUse = deletedComponentsInUse(c, componentUsage)
-      const tokens = store.getTokens(canvas_id)
-      const tokenThemes = store.getTokenThemes(canvas_id)
-      /* a canvas that already has a look: what its frames share, so new work reuses it */
-      const established = existingStyle(c)
-      /* design-synced canvases carry a flow map: real user navigation between
-         the synced screens — context a redesign must respect */
-      const flow = describeSyncFlow(await getSyncFlow(c), c.frames)
-      const images = await imagesForFrames(shown.map((f) => f.id))
-      const notes = [
-        ...(images.size ? [IMAGES_NOTE] : []),
-        ...(flow.length
-          ? [
-              'This canvas is synced from a live app and `flow` shows how its screens connect — including how often real users take each path. Do not bury or weaken elements that carry heavy navigation.',
-            ]
-          : []),
-        ...(docs.length
-          ? [
-              'This canvas has style guides. Call get_guidelines for each relevant one BEFORE designing — every frame must follow them.',
-            ]
-          : []),
-        ...(library.length ? [libraryBrief(library)] : []),
-        webFontsBrief(),
-        ...(tokens.length ? [tokensBrief(tokens, tokenThemes)] : established ? [] : [NO_TOKENS_BRIEF]),
-        ...(established ? [existingStyleBrief(established, { tokens: tokens.length > 0 })] : []),
-        ...(refs.length
-          ? [
-              'This canvas has pinned style references — exemplar designs humans marked as "more like this". Call get_reference on the relevant one and match its look (palette, type, spacing) in what you design.',
-            ]
-          : []),
-        ...(activeComponents(c.components).length
-          ? [
-              'This canvas has components. Anything they cover goes in through <doop-use> as shown in each entry’s usage, never redrawn by hand.',
-            ]
-          : []),
-        ...(deletedInUse.length
-          ? [
-              'deletedComponents lists components that were deleted while instances of them remain: those instances keep their look, follow nothing and read back as full markup. Leave them as they are unless asked; restore_component brings one back.',
-            ]
-          : []),
-      ]
       return withPreview(
-        withFeedbackNotice(
-          text({
-            id: c.id,
-            name: c.name,
-            pages: canvasPages(c),
-            frames: shown.map((f) => frameSummary(f, images.get(f.id))),
-            guidelines: docs.map((d) => ({
-              name: d.name,
-              title: actions.guidelineTitle(d),
-              summary: actions.guidelineSummary(d),
-              bytes: d.markdown.length,
-            })),
-            references: refs.map((r) => ({
-              id: r.id,
-              title: r.title,
-              size: `${Math.round(r.width)}x${Math.round(r.height)}`,
-              htmlBytes: r.html.length,
-              pinnedBy: r.pinnedBy,
-            })),
-            ...(activeComponents(c.components).length
-              ? { components: catalog(c, activeComponents(c.components), componentUsage) }
-              : {}),
-            ...(deletedInUse.length ? { deletedComponents: deletedInUse } : {}),
-            ...(sharedLibraries.length ? { workspaceLibraries: sharedLibraries } : {}),
-            ...(library.length ? { fonts: describeLibrary(library) } : {}),
-            ...(customAgents.length
-              ? {
-                  customAgents: customAgents.map((a) => ({
-                    name: a.name,
-                    mention: `@${a.id}`,
-                    blurb: a.blurb,
-                    ...(a.reviewer ? { reviewer: true } : {}),
-                  })),
-                }
-              : {}),
-            webFonts: webFontFamilies(),
-            ...(tokens.length ? { tokens: describeTokens(tokens) } : {}),
-            ...(tokenThemes.length ? { tokenThemes } : {}),
-            ...(established ? { existingStyle: established } : {}),
-            ...(flow.length ? { flow } : {}),
-            ...(notes.length ? { note: notes.join(' ') } : {}),
-          }),
-          canvas_id,
-          agent_name ? actorFrom(agent_name) : undefined,
-        ),
+        withFeedbackNotice(text(overview.data), canvas_id, agent_name ? actorFrom(agent_name) : undefined),
         canvas_id,
-        shown,
+        overview.shown,
       )
     },
   )

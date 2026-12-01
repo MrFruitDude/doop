@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import * as actions from './actions.ts'
 import type { SharedToolName, TOOL_SHAPES } from './agentToolShapes.ts'
+import { canvasOverview } from './canvasOverview.ts'
 import { runCanvasWrite } from './canvasWrites.ts'
 import { captureFeature, captureTokenResults } from './featureEvents.ts'
 import type { Surface } from './inlineData.ts'
@@ -34,6 +35,8 @@ export interface SharedToolContext {
   /** the account the agent works for, whose feature events these are */
   userId: string | undefined
   surface: Surface
+  /** the canvas is read for reference while the agent designs on another (a Doop Agent run reading past its own) */
+  reference?: boolean
 }
 
 export type SharedToolOutcome =
@@ -131,6 +134,13 @@ const HANDLERS: { [Name in SharedToolName]?: SharedToolHandler<Name> } = {
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : 'invalid guideline doc' }
       }
+    },
+  },
+  get_canvas: {
+    access: 'view',
+    async run(input, { canvas, surface, reference }) {
+      const overview = await canvasOverview(canvas, input, surface, { reference })
+      return overview.ok ? { ok: true, data: overview.data } : overview
     },
   },
   get_tokens: {
