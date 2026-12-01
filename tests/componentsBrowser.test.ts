@@ -1,3 +1,5 @@
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { HTTPRequest, Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
@@ -538,5 +540,127 @@ describe.skipIf(!findBrowserPath())('components in the editor', { timeout: 60_00
     await until(async () => (await state()).frame === 'Shape', 'the frame to be renamed apart again')
     await renameRow('Pin b')
     await until(async () => (await state()).frame === 'Pin b', 'the frame to follow the unchanged name')
+  })
+
+  /** a component made over the API, its markup and rules as given */
+  const makeComponent = (component: { name: string; html: string; css: string }) =>
+    page.evaluate(
+      async (id, body) => {
+        const res = await fetch(`/api/canvases/${id}/components`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        if (!res.ok) throw new Error(await res.text())
+      },
+      canvasId,
+      component,
+    )
+
+  /** a card's preview once its sheet has reported its size: an iframe below the fold
+      may wait to lay out until it is scrolled to, as the panel's own would */
+  async function readyPreview(name: string) {
+    const card = `[data-component-card="${name}"]`
+    await page.waitForSelector(card)
+    await page.$eval(card, (el) => el.scrollIntoView({ block: 'center' }))
+    const frame = await page.waitForSelector(`${card} [data-component-thumb="ready"] iframe`)
+    return frame!
+  }
+
+  it('fits a component bigger than a preview cell whole into its card, with nothing to scroll', async () => {
+    /* a slide-sized card whose root takes the height of what it is in, as agents write them */
+    await makeComponent({
+      name: 'Stat Card',
+      html: '<div class="stat"><div class="stat-value">3,312</div></div>',
+      css: '.stat{box-sizing:border-box;height:100%;padding:56px;overflow:hidden;background:#111}.stat-value{width:480px;height:400px}',
+    })
+    await makeComponent({
+      name: 'Banner',
+      html: '<div class="banner">Launch week</div>',
+      css: '.banner{width:4000px;height:1000px;background:#111}',
+    })
+    await switchTab('Components')
+    const fit = async (name: string) => {
+      const frame = await readyPreview(name)
+      /* the sheet is in an iframe of its own origin, read from inside it */
+      const sheet = await (await frame.contentFrame())!.evaluate(() => {
+        const root = document.documentElement
+        return { size: [root.scrollWidth, root.scrollHeight], scrolls: getComputedStyle(root).overflow !== 'hidden' }
+      })
+      const shown = await frame.evaluate((el) => {
+        const well = el.parentElement!.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        return {
+          sandbox: el.getAttribute('sandbox'),
+          frame: [(el as HTMLIFrameElement).offsetWidth, (el as HTMLIFrameElement).offsetHeight],
+          inside:
+            box.top >= well.top - 0.5 &&
+            box.bottom <= well.bottom + 0.5 &&
+            box.left >= well.left - 0.5 &&
+            box.right <= well.right + 0.5,
+        }
+      })
+      return { ...sheet, ...shown }
+    }
+    /* each with the cell's 20px around it: all of the sheet in the frame, and the frame in the
+       well; isolated as frames on the canvas are, so its markup never asks the app as the viewer */
+    const whole = { scrolls: false, inside: true, sandbox: 'allow-scripts' }
+    expect(await fit('Stat Card')).toEqual({ ...whole, size: [720, 552], frame: [720, 552] })
+    expect(await fit('Banner')).toEqual({ ...whole, size: [4040, 1040], frame: [4040, 1040] })
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/big-previews.png` })
+  })
+
+  it('shows a preview before every image in it has loaded', async () => {
+    /* an image host that never answers, so the sheet's load event never comes */
+    const hang = http.createServer(() => {})
+    await new Promise<void>((resolve) => hang.listen(0, '127.0.0.1', resolve))
+    const { port } = hang.address() as AddressInfo
+    try {
+      await makeComponent({
+        name: 'Photo Card',
+        html: `<div class="photo"><img src="http://127.0.0.1:${port}/photo.jpg" width="400" height="300" alt=""></div>`,
+        css: '.photo{width:400px;height:900px;background:#111}',
+      })
+      await switchTab('Components')
+      const frame = await readyPreview('Photo Card')
+      expect(await frame.evaluate((el) => [(el as HTMLIFrameElement).offsetWidth, el.offsetHeight])).toEqual([720, 940])
+      /* fitted while the image is still on its way */
+      expect(await (await frame.contentFrame())!.evaluate(() => document.readyState)).not.toBe('complete')
+    } finally {
+      hang.closeAllConnections()
+      hang.close()
+    }
+  })
+
+  it('opens the card’s menu on a right-click, with the entries of its “…” button', async () => {
+    const card = '[data-component-card="Tag"]'
+    const entries = (slot: string) =>
+      page.$$eval(`[data-slot="${slot}"]`, (items) => items.map((item) => item.textContent?.trim() ?? ''))
+    await switchTab('Components')
+    await readyPreview('Tag')
+
+    await page.click(`${card} [data-component-thumb]`, { button: 'right' })
+    await page.waitForSelector('[data-slot="context-menu-content"]')
+    const rightClick = await entries('context-menu-item')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-slot="context-menu-content"]', { hidden: true })
+
+    await page.click(`${card} [data-component-menu]`)
+    await page.waitForSelector('[data-slot="dropdown-menu-content"]')
+    const button = await entries('dropdown-menu-item')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-slot="dropdown-menu-content"]', { hidden: true })
+
+    expect(rightClick).toEqual(['Insert instance', 'Rename', 'Go to main', 'Delete component'])
+    expect(rightClick).toEqual(button)
+
+    /* Rename from the right-click menu opens the field, focused, as the button's does */
+    const field = `${card} input[aria-label="Component name"]`
+    await page.click(`${card} [data-component-thumb]`, { button: 'right' })
+    await clickByText('Rename', '[data-slot="context-menu-content"]')
+    await page.waitForSelector(field)
+    expect(await page.$eval(field, (el) => document.activeElement === el)).toBe(true)
+    await page.keyboard.press('Escape')
+    await page.waitForSelector(field, { hidden: true })
   })
 })

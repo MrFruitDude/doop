@@ -946,6 +946,39 @@ export function renderFrame(
   )
 }
 
+export interface GrownRender<T> {
+  image: Buffer
+  /** the frame at the size it was rendered at */
+  frame: Frame
+  /** the size its document laid out at, before `maxSide` */
+  laidOut: { width: number; height: number }
+  /** what `choose` picked for that size */
+  choice: T
+}
+
+/** Renders a frame whose size is only a floor (a component's preview sheet) at the
+ *  size its document lays out at, up to `maxSide` a side, with the scale and options
+ *  `choose` picks for that size: measured at the frame's own size once its fonts
+ *  have settled, and captured on the same page. */
+export function renderGrown<T extends { scale: number; opts?: RenderOptions }>(
+  frame: Frame,
+  maxSide: number,
+  choose: (grown: Frame) => T,
+): Promise<GrownRender<T>> {
+  return renderer.withPage('rendering the frame', RENDER_TIMEOUT_MS, async (page) => {
+    await loadFrameInto(page, frame)
+    const laidOut = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight,
+    }))
+    const grow = (floor: number, size: number) => Math.max(floor, Math.min(size, maxSide))
+    const grown = { ...frame, width: grow(frame.width, laidOut.width), height: grow(frame.height, laidOut.height) }
+    const choice = choose(grown)
+    const image = await screenshotOn(page, grown, choice.scale, choice.opts ?? {})
+    return { image, frame: grown, laidOut, choice }
+  })
+}
+
 interface Clip {
   x: number
   y: number

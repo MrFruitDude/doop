@@ -62,7 +62,7 @@ import {
   unbalancedProblem,
   usageOf,
 } from './componentActions.ts'
-import { activeComponents } from '../shared/components.ts'
+import { activeComponents, type ComponentDef } from '../shared/components.ts'
 import { isAutomationCard } from '../shared/automations.ts'
 import { getUserName } from './auth.ts'
 import { settleForRead } from './propagation.ts'
@@ -95,8 +95,8 @@ import {
   PreviewQueryError,
   previewCombinations,
   previewDescription,
-  previewFrame,
   previewProps,
+  renderPreview,
 } from './componentPreview.ts'
 import {
   describeInspiration,
@@ -1905,33 +1905,41 @@ export function describeFrameList(frames: Frame[], images: Map<string, FrameImag
 
 const MAX_SHOT_HEIGHT = 4000
 
-async function frameImageBlocks(
-  f: Frame,
-): Promise<NonNullable<Exclude<Anthropic.ToolResultBlockParam['content'], string>>> {
-  const cropped = f.height > MAX_SHOT_HEIGHT
-  const scale = Math.min(1, 7000 / f.width)
-  const big = Math.max(f.width, Math.min(f.height, MAX_SHOT_HEIGHT)) * scale > 2000
-  const buf = await renderFrame(f, scale, {
-    maxHeight: MAX_SHOT_HEIGHT,
-    ...(big ? { type: 'jpeg' as const, quality: 80 } : {}),
-  })
-  const blocks: NonNullable<Exclude<Anthropic.ToolResultBlockParam['content'], string>> = [
+type ImageBlocks = NonNullable<Exclude<Anthropic.ToolResultBlockParam['content'], string>>
+
+/** How the resident takes a picture of this size: at most 7000px wide, the top
+ *  MAX_SHOT_HEIGHT, and a JPEG once it is big. */
+function shotOf(size: { width: number; height: number }) {
+  const scale = Math.min(1, 7000 / size.width)
+  const big = Math.max(size.width, Math.min(size.height, MAX_SHOT_HEIGHT)) * scale > 2000
+  return { scale, big, opts: { maxHeight: MAX_SHOT_HEIGHT, ...(big ? { type: 'jpeg' as const, quality: 80 } : {}) } }
+}
+
+function imageBlocks(image: Buffer, big: boolean, note: string): ImageBlocks {
+  return [
     {
       type: 'image',
-      source: {
-        type: 'base64',
-        media_type: big ? 'image/jpeg' : 'image/png',
-        data: buf.toString('base64'),
-      },
+      source: { type: 'base64', media_type: big ? 'image/jpeg' : 'image/png', data: image.toString('base64') },
     },
+    ...(note ? [{ type: 'text' as const, text: note }] : []),
   ]
-  if (cropped) {
-    blocks.push({
-      type: 'text',
-      text: `Note: this frame is ${Math.round(f.height)}px tall — the screenshot shows only the top ${MAX_SHOT_HEIGHT}px.`,
-    })
-  }
-  return blocks
+}
+
+async function frameImageBlocks(f: Frame): Promise<ImageBlocks> {
+  const shot = shotOf(f)
+  const image = await renderFrame(f, shot.scale, shot.opts)
+  const note =
+    f.height > MAX_SHOT_HEIGHT
+      ? `Note: this frame is ${Math.round(f.height)}px tall — the screenshot shows only the top ${MAX_SHOT_HEIGHT}px.`
+      : ''
+  return imageBlocks(image, shot.big, note)
+}
+
+/** A component's preview sheet, its picture taken as `shotOf` would take one of the
+ *  size it lays out at. */
+async function previewImageBlocks(canvasId: string, def: ComponentDef, combos: Record<string, string>[]) {
+  const { image, choice, note } = await renderPreview(canvasId, def, combos, shotOf)
+  return imageBlocks(image, choice.big, note && `Note: ${note}`)
 }
 
 /** Runs one tool call of the resident's loop. Exported for tests. */
@@ -2697,7 +2705,7 @@ async function runResidentTool(
         try {
           const combos = previewCombinations(def, props.data)
           if (!runState.vision) return ok('Preview skipped: the selected model cannot view images.')
-          const blocks = await frameImageBlocks(previewFrame(canvasId, def, combos))
+          const blocks = await previewImageBlocks(canvasId, def, combos)
           noteComponentScreenshot(runState, def.id)
           return ok(blocks)
         } catch (e) {

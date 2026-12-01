@@ -98,7 +98,7 @@ import {
   streamChunkNotes,
 } from './componentTools.ts'
 import { componentSystemPlan } from './reuseNotes.ts'
-import { previewCombinations, previewDescription, previewFrame, previewProps } from './componentPreview.ts'
+import { previewCombinations, previewDescription, previewProps, renderPreview } from './componentPreview.ts'
 import { componentSignature } from '../shared/components.ts'
 
 /* What every agent gets in the handshake. Claude Code cuts server instructions at 4,096
@@ -2084,12 +2084,16 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       const def = findComponent(canvas_id, component)
       if (!def) return err(`no component “${component}” on this canvas`)
       try {
-        const sheet = previewFrame(canvas_id, def, previewCombinations(def, props))
-        const png = await renderFrame(sheet, 1)
+        const { image, note } = await renderPreview(canvas_id, def, previewCombinations(def, props), () => ({
+          scale: 1,
+        }))
         return {
           content: [
-            { type: 'image' as const, data: png.toString('base64'), mimeType: 'image/png' },
-            { type: 'text' as const, text: `${componentSignature(def)} at revision ${def.rev}` },
+            { type: 'image' as const, data: image.toString('base64'), mimeType: 'image/png' },
+            {
+              type: 'text' as const,
+              text: `${componentSignature(def)} at revision ${def.rev}${note ? `\n${note}` : ''}`,
+            },
           ],
         }
       } catch (e) {

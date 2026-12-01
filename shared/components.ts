@@ -20,6 +20,10 @@ export const MAX_COMPONENT_DESCRIPTION = 1000
 export const MAX_NESTING_DEPTH = 8
 /** instances inside instances however they got there, slot content included: the render stops here */
 export const MAX_INSTANCE_DEPTH = 32
+/** the most a component's preview sheet grows to a side: an image model takes 8000px at most */
+export const MAX_PREVIEW_SIDE = 7000
+/** what a preview sheet posts to the page showing it, with the size it laid out at */
+export const PREVIEW_SIZE_MESSAGE = 'doop:preview-size'
 
 export const PROP_TYPES = ['text', 'image', 'link', 'enum', 'boolean'] as const
 export type ComponentPropType = (typeof PROP_TYPES)[number]

@@ -62,6 +62,16 @@ function newCanvas(name = 'Canvas') {
   return store.createCanvas(name, OWNER)
 }
 
+/** The preview renders as if its sheet laid out at `size` (its own floor by default),
+ *  each side capped as the real render caps it, and with what the tool chose for that size. */
+function laidOutAt(size?: { width: number; height: number }) {
+  return vi.spyOn(screenshot, 'renderGrown').mockImplementation(async (frame, maxSide, choose) => {
+    const laidOut = size ?? { width: frame.width, height: frame.height }
+    const grown = { ...frame, width: Math.min(laidOut.width, maxSide), height: Math.min(laidOut.height, maxSide) }
+    return { image: Buffer.from('image'), frame: grown, laidOut, choice: choose(grown) }
+  })
+}
+
 async function button(canvasId: string) {
   const { data } = await call('create_component', {
     canvas_id: canvasId,
@@ -143,7 +153,7 @@ describe('an agent working with components', () => {
     expect(comparison.html.match(/data-size="sm"/g)).toHaveLength(2)
 
     expect(() => render({ tone: ['solid', 'neon'] })).toThrow('its values: solid, ghost')
-    const capture = vi.spyOn(screenshot, 'renderFrame').mockResolvedValue(Buffer.from('image'))
+    const capture = laidOutAt()
     const preview = await call('get_component_preview', {
       canvas_id: canvas.id,
       component: 'Button',
@@ -176,7 +186,7 @@ describe('an agent working with components', () => {
         runState,
       )
 
-    const capture = vi.spyOn(screenshot, 'renderFrame').mockResolvedValue(Buffer.from('image'))
+    const capture = laidOutAt()
     const comparison = await shoot({ props: { tone: ['ghost', 'solid'] } })
     expect(comparison.is_error).toBeUndefined()
     expect(String(comparison.content)).toContain('cannot view images')
@@ -194,6 +204,80 @@ describe('an agent working with components', () => {
     expect(image.content).toMatchObject([{ type: 'image' }])
     expect(capture.mock.calls[0]?.[0].html).toContain('tone=ghost</figcaption>')
   })
+
+  it('takes the resident’s picture of a preview by the size it lays out at', async () => {
+    const canvas = newCanvas()
+    await button(canvas.id)
+    const runState = newRunState()
+    runState.vision = true
+    /* a hero laid out at 2400×9000: big enough for a JPEG, and taller than the resident looks */
+    laidOutAt({ width: 2400, height: 9000 })
+    const shot = await execTool(
+      { type: 'tool_use', id: 't1', name: 'screenshot_component', input: { component: 'Button' } },
+      canvas.id,
+      resolveActor({ name: roleName(DEFAULT_ROLE_ID), kind: 'agent' }),
+      runState,
+    )
+    expect(shot.content).toMatchObject([
+      { type: 'image', source: { media_type: 'image/jpeg' } },
+      { type: 'text', text: 'Note: This preview is 2400×9000px; the image shows only its top-left 2400×4000px.' },
+    ])
+  })
+
+  it.skipIf(!screenshot.findBrowserPath())(
+    'shows a component bigger than a preview cell whole, and lays a fluid one out at the sheet’s width',
+    async () => {
+      const canvas = newCanvas()
+      /* the rendered sheet's size, from the PNG's IHDR, and what the tool says beside it */
+      const shotOf = async (name: string, html: string, css: string) => {
+        await call('create_component', { canvas_id: canvas.id, name, html, css })
+        const response = (await client.callTool({
+          name: 'get_component_preview',
+          arguments: { ...AGENT, canvas_id: canvas.id, component: name },
+        })) as { content: { type: string; data?: string; text?: string }[] }
+        const png = Buffer.from(response.content.find((block) => block.type === 'image')?.data ?? '', 'base64')
+        const text = response.content.find((block) => block.type === 'text')?.text ?? ''
+        return { size: { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }, text }
+      }
+      const sheetOf = async (name: string, html: string, css: string) => (await shotOf(name, html, css)).size
+      /* a slide-sized card whose root takes the height of what it is in, as agents write
+         them: its 512px and the cell's 20px around it, where a 170px cell cut it off below its top */
+      expect(
+        await sheetOf(
+          'Stat Card',
+          '<div class="stat"><div class="stat-value">3,312</div></div>',
+          '.stat{box-sizing:border-box;height:100%;padding:56px;overflow:hidden;background:#111}.stat-value{width:480px;height:400px}',
+        ),
+      ).toEqual({ width: 720, height: 552 })
+      /* a banner of a fixed 4000px widens the sheet, where 720px showed only its middle */
+      expect(
+        await sheetOf(
+          'Banner',
+          '<div class="banner">Launch week</div>',
+          '.banner{width:4000px;height:1000px;background:#111}',
+        ),
+      ).toEqual({ width: 4040, height: 1040 })
+      /* past the most an image model takes, the image stops there and says so */
+      const ribbon = await shotOf(
+        'Ribbon',
+        '<div class="ribbon"></div>',
+        '.ribbon{width:9000px;height:200px;background:#111}',
+      )
+      expect(ribbon.size).toEqual({ width: 7000, height: 240 })
+      expect(ribbon.text).toContain('This preview is 9040×240px; the image shows only its top-left 7000×240px.')
+      /* long copy still wraps at the sheet's width rather than running out on one line */
+      expect(
+        (
+          await sheetOf(
+            'Note',
+            `<p class="note">${'Doop is on it. '.repeat(80)}</p>`,
+            '.note{margin:0;font:16px/1.5 sans-serif}',
+          )
+        ).width,
+      ).toBe(720)
+    },
+    30_000,
+  )
 
   it('reads a screen back in short form, at a fraction of the size, and can edit it', async () => {
     const canvas = newCanvas()
