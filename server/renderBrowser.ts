@@ -57,7 +57,7 @@ export interface RendererTuning {
   idleCloseMs?: number
 }
 
-export const DEFAULT_RENDERER_TUNING: RendererTuning = {
+const DEFAULT_RENDERER_TUNING: RendererTuning = {
   maxConcurrent: 4,
   maxBackground: 2,
   maxQueued: 48,

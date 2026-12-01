@@ -382,7 +382,7 @@ describe('agent hooks', () => {
     mocks.fetch.mockClear()
     comment('c1')
     await vi.advanceTimersByTimeAsync(0)
-    expect(mocks.fetch.mock.calls.map(([u]) => u).sort()).toEqual([
+    expect(mocks.fetch.mock.calls.map(([u]) => u).sort((a, b) => a.localeCompare(b))).toEqual([
       'https://agent.example.com/',
       'https://everywhere.example.com/',
     ])

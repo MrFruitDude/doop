@@ -46,6 +46,7 @@ import {
 } from '../lib/layerEdits'
 import { currentPageCanvas } from '../lib/pages'
 import { pickedSelectors, useStore } from '../lib/store'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 interface Preview {
   rect: DrawingRect
@@ -820,9 +821,9 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     async function shown(into: string | undefined) {
       const frames = useStore.getState().canvas?.frames ?? []
       await Promise.all(
-        [frame.id, into].map((id) => {
+        [frame.id, into].map(async (id) => {
           const live = id ? frames.find((f) => f.id === id) : undefined
-          return live ? frameShows(live.id, live.html) : undefined
+          if (live) await frameShows(live.id, live.html)
         }),
       )
     }
@@ -874,7 +875,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     const drawingHit = finishing.current.then(async () => {
       if (!(await frameShows(frame.id, frame.html))) return undefined
       /* a copy is made of a layer, a drawing included, by the layer move */
-      return frame.html.includes('data-doop-drawing') && !duplicating
+      return frame.html.includes(DOOP_ATTR.drawing) && !duplicating
         ? requestFrame(frame.id, 'doop:drawing-hit', {
             ...frameDesignPoint(origin, frame),
             standalone,
@@ -885,14 +886,14 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     void drawingHit.then(async (reply) => {
       if (closed) return
       if (reply === undefined) return cancel()
-      hit = (reply?.hit ?? null) as DrawingHit | null
+      hit = reply?.hit ?? null
       if (!hit) {
         const response = await requestFrame(frame.id, 'doop:move-hit', {
           ...frameDesignPoint(origin, frame),
           selected: pickedHere.length > 1 ? pickedHere : selected,
         })
         if (closed) return
-        layer = (response?.hit ?? null) as ElementMoveHit | null
+        layer = response?.hit ?? null
         /* the standalone's own root moves with its shell, by the frame drag */
         if (layer && layer.selector === shell) layer = null
         if (layer) {

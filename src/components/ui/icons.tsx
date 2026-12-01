@@ -135,6 +135,7 @@ import {
   Flag,
   MousePointerClick,
   SquareMousePointer,
+  SquareX,
   X,
   Braces,
   Blend,
@@ -397,6 +398,8 @@ export const PrototypeIcon = icon(MousePointerClick)
 export const EditModeIcon = icon(PencilRuler)
 export const PrototypeModeIcon = icon(Route)
 export const FlowStartIcon = icon(Flag)
+/** Close overlay: the boxed X of a prototype's close action. */
+export const CloseOverlayIcon = icon(SquareX)
 export const HotspotIcon = icon(SquareMousePointer)
 /** review comments: the square bubble */
 export const MessageSquareIcon = icon(MessageSquare)
