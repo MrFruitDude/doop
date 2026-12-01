@@ -1823,6 +1823,11 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
     and `test` (four vitest shards) as parallel jobs on push to `main` and on PRs, cancelling
     superseded PR runs; a separate job lints the PR title with commitlint (PRs land on
     `main` as a squash, so the PR title becomes the commit subject).
+  - `.github/dependabot.yml` - weekly version updates for bun (root, `desktop/`), cargo (both
+    desktop shells, iOS BlitzKit), swift (`ios/`; posthog-ios in the Xcode project is bumped by
+    hand), gradle (`android/`) and GitHub Actions (workflows and the
+    composite actions), minor and patch grouped per ecosystem, titled `chore(deps):` / `ci(deps):`.
+    Docker base images stay pinned by hand alongside `packageManager` and `.node-version`.
   - `.github/workflows/cla.yml` - CLA check (this is an AGPL-3.0 project with CLA-based
     contribution).
   - `.github/workflows/publish-cli.yml` - publishes the doop CLI to npm as `@doop-design/cli` on a `cli-v*` tag
