@@ -95,6 +95,16 @@ import * as allowance from './allowance.ts'
 import { embedsPreview, previewOf, previewToolMeta, registerFramePreview, type CanvasPreview } from './chatgptApp.ts'
 import * as persist from './db/persist.ts'
 import type { FrameApproval } from '../shared/types.ts'
+import {
+  approvalCategory,
+  DEFAULT_FRAME_STATUSES,
+  frameStatusOf,
+  isApproved,
+  isFrameStatusCategory,
+  isReopened,
+  statusesForAgents,
+  type FrameStatus,
+} from '../shared/frameStatuses.ts'
 import { recordAgentFeedback } from './agentFeedback.ts'
 import type { AgentFeedbackCategory, AgentFeedbackKind } from '../shared/agentFeedback.ts'
 import {
@@ -138,7 +148,7 @@ You MUST call get_guide({ topic: "doop-instructions" }) before using other Doop 
 - Keep every data-doop-* attribute when you rewrite markup: comments, links and prototype wiring hang on them.
 - A request naming a site or URL: call import_webpage FIRST and design from what is there; view_website is only for read-only inspection.
 - Images come from search_images, search_icons, search_logos, upload_asset or generate_image. Never a base64 data: URI, a placeholder logo or an invented brand.
-- Only ready_for_dev is human sign-off; never approve a frame unasked.
+- Only approved/done statuses are human sign-off; never set a status unasked.
 - When Doop gets in your way, call report_issue, then carry on.`
 
 /** What this server's integrations add to the main guide. */
@@ -336,12 +346,37 @@ const agentName = z
     'Your display name, shown live to everyone on the canvas (e.g. "Claude", "Codex"). Reuse the SAME name on every call so your work is attributed consistently.',
   )
 
+/** A frame's status as agents read it: the workspace's name and its category,
+ *  plus the pre-statuses `approvalStatus` (ready_for_dev for approved and done). */
+function statusFields(f: { canvasId?: string; approval?: FrameApproval | null }) {
+  const statuses = f.canvasId ? actions.frameStatusesFor(f.canvasId) : DEFAULT_FRAME_STATUSES
+  const status = frameStatusOf(f.approval, statuses)
+  return {
+    status: status.name,
+    statusCategory: status.category,
+    approvalStatus: isApproved(f.approval) ? 'ready_for_dev' : isReopened(f.approval) ? 'needs_review' : 'draft',
+  }
+}
+
 /** Said once in get_canvas when any listed frame carries an image. */
 const IMAGES_NOTE =
   'Frames with `images` reference pictures people uploaded or pasted; each carries a `description` of what it shows (null while it is being written). Read them, and call get_frame_screenshot on the relevant ones before designing. A frame that is nothing but one image is a reference pasted for you: leave it as it is and deliver in a separate frame. A design that uses images is an ordinary frame.'
 
+/** get_canvas's `status` filter: a category matches every status in it, a
+ *  name or id that one status; null when it names nothing on the canvas. */
+function statusFilter(
+  statuses: FrameStatus[],
+  query: string,
+): ((approval: FrameApproval | null | undefined) => boolean) | null {
+  const q = query.trim().toLowerCase()
+  if (isFrameStatusCategory(q)) return (approval) => approvalCategory(approval) === q
+  const one = statuses.find((s) => s.id === query.trim() || s.name.toLowerCase() === q)
+  return one ? (approval) => frameStatusOf(approval, statuses).id === one.id : null
+}
+
 function frameSummary(
   f: {
+    canvasId?: string
     pageId?: string
     id: string
     name: string
@@ -364,7 +399,7 @@ function frameSummary(
     id: f.id,
     pageId: f.pageId,
     name: f.name,
-    approvalStatus: f.approval?.status ?? 'draft',
+    ...statusFields(f),
     approval: f.approval ?? null,
     ...(f.demo ? { demo: true } : {}),
     ...(f.hidden ? { hidden: true } : {}),
@@ -678,20 +713,35 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       title: 'Get a canvas and its frames',
       _meta: previewMeta('Reading the canvas…', 'Canvas loaded'),
       description:
-        "Get a canvas: its name, its pages (id, name, prototype start frame) and its frames with pageId, position, size, approvalStatus and human approval attribution (not the HTML — use get_frame for that). Pass page_id to see one page's frames only; filter approval_status to ready_for_dev to find screens approved for implementation. Use this to see the current layout before adding or editing frames. Pass your agent_name so the result can tell you when human feedback is waiting (claim it with get_feedback).",
+        "Get a canvas: its name, its pages (id, name, prototype start frame), the frame statuses its workspace uses (frameStatuses: id, name, category) and its frames with pageId, position, size, status (the status's name), statusCategory and who set it (not the HTML — use get_frame for that). Categories: draft, review, approved (signed off, OK to build) and done (implemented); only approved and done are sign-off. Pass page_id to see one page's frames only; filter status to a status name or a category (approved finds screens approved for implementation). Use this to see the current layout before adding or editing frames. Pass your agent_name so the result can tell you when human feedback is waiting (claim it with get_feedback).",
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),
         agent_name: agentName.optional(),
         page_id: z.string().optional().describe("Only this page's frames (a page id from a previous get_canvas)"),
-        approval_status: z.enum(['draft', 'ready_for_dev', 'needs_review']).optional(),
+        status: z
+          .string()
+          .optional()
+          .describe(
+            'Only frames in this status: a name from frameStatuses, or a category (draft, review, approved, done)',
+          ),
+        approval_status: z
+          .enum(['draft', 'ready_for_dev', 'needs_review'])
+          .optional()
+          .describe('Older filter: ready_for_dev is the approved and done categories. Prefer status'),
       },
     },
-    async ({ canvas_id, agent_name, page_id, approval_status }) => {
+    async ({ canvas_id, agent_name, page_id, status, approval_status }) => {
       const c = canvasFor(canvas_id, 'view')
       if (!c) return noCanvas(canvas_id)
       if (page_id && !canvasPages(c).some((page) => page.id === page_id))
         return err(`No page ${page_id} on this canvas. Its pages are listed by get_canvas without page_id.`)
+      const frameStatuses = actions.frameStatusesFor(c.id)
+      const wanted = status === undefined ? undefined : statusFilter(frameStatuses, status)
+      if (wanted === null)
+        return err(
+          `No frame status “${status}” on this canvas. Its statuses are ${frameStatuses.map((s) => `“${s.name}” (${s.category})`).join(', ')}.`,
+        )
       arrive(canvas_id, agent_name)
       /* demo frames (the Doop welcome show, seeded examples) are product
          content, not user work — hidden so agents never mistake them for
@@ -700,7 +750,8 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         (f) =>
           !f.demo &&
           (!page_id || framePageId(c, f) === page_id) &&
-          (!approval_status || (f.approval?.status ?? 'draft') === approval_status),
+          (!wanted || wanted(f.approval)) &&
+          (!approval_status || statusFields(f).approvalStatus === approval_status),
       )
       const docs = store.getGuidelines(canvas_id)
       const refs = store.getReferences(canvas_id)
@@ -756,6 +807,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
             id: c.id,
             name: c.name,
             pages: canvasPages(c),
+            frameStatuses: statusesForAgents(frameStatuses),
             frames: shown.map((f) => frameSummary(f, images.get(f.id))),
             guidelines: docs.map((d) => ({
               name: d.name,
@@ -2398,7 +2450,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       try {
         const inspection = await inspectFrame({ ...f }, { selectors })
         return withFeedbackNotice(
-          text({ ...inspection, approvalStatus: f.approval?.status ?? 'draft' }),
+          text({ ...inspection, ...statusFields(f) }),
           f.canvasId,
           agent_name ? actorFrom(agent_name) : undefined,
         )
@@ -2594,9 +2646,9 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   server.registerTool(
     'set_frame_approval',
     {
-      title: 'Mark a frame ready for dev, or move it back to draft',
+      title: 'Set a frame’s status',
       description:
-        'Set a frame\'s sign-off for the person you work for: status "ready_for_dev" marks the current design approved for implementation, "draft" withdraws an approval. Only when a human asks you to: never approve your own designs on your own initiative, and never to get past a review. The approval is recorded as theirs, made through you (approval.approvedBy is the person, approval.approvedVia your agent_name), and it starts any approval automations on the canvas just as a human sign-off does. Editing the HTML or size afterwards moves it to needs_review, as for every approval.',
+        'Set a frame\'s status for the person you work for: one of the canvas\'s frameStatuses (get_canvas), named by its name (e.g. "Ready for review", "Approved", "Implemented") or category (draft, review, approved, done; "ready_for_dev" reads as approved). Entering an approved or done status signs off the current design for implementation. Only when a human asks you to: never sign off or move your own designs on your own initiative, and never to get past a review. The status is recorded as theirs, set through you (approval.approvedBy is the person, approval.approvedVia your agent_name), and it starts any status automations on the canvas just as a human change does. Editing the HTML or size of a signed-off frame afterwards moves it to the first review status.',
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         ...TOOL_SHAPES.set_frame_approval,
@@ -2617,7 +2669,11 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         actor,
       })
       if (!result.ok) return err(result.error)
-      return withFeedback(text({ ok: true, frame: frameSummary(result.frame) }), result.frame.canvasId, actor)
+      return withFeedback(
+        text({ ok: true, status: result.status.name, frame: frameSummary(result.frame) }),
+        result.frame.canvasId,
+        actor,
+      )
     },
   )
 

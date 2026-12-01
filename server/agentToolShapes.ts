@@ -278,7 +278,13 @@ export const TOOL_SHAPES = {
   },
   set_frame_approval: {
     frame_id: z.string(),
-    status: z.enum(['ready_for_dev', 'draft']),
+    status: z
+      .string()
+      .min(1)
+      .max(60)
+      .describe(
+        'A status of the canvas, by name ("Ready for review", "Approved", "Implemented") or category (draft, review, approved, done)',
+      ),
   },
 } satisfies Record<string, z.ZodRawShape>
 

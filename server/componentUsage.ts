@@ -1,3 +1,4 @@
+import { isApproved } from '../shared/frameStatuses.ts'
 import { INSTANCE_ATTR } from '../shared/components.ts'
 import type { Canvas, Frame } from '../shared/types.ts'
 
@@ -93,7 +94,7 @@ export function usageByComponent(canvas: Canvas): Map<string, ComponentUsage> {
         id: frame.id,
         name: frame.name,
         instances,
-        approved: frame.approval?.status === 'ready_for_dev',
+        approved: isApproved(frame.approval),
       })
     }
   }
