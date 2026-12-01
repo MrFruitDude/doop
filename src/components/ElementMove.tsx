@@ -198,6 +198,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     let html = ''
     let target: Frame | null = null
     let layer: ElementMoveHit | null = null
+    /* a drawn shape at the frame's top level moves as a layer, in place and in
+       its stacking, while it is over its frame, and floats over the canvas
+       only once it leaves, to land in another frame or on the canvas, as
+       Figma lifts a layer out of its parent only then. Its drawing hit holds
+       the geometry that landing needs */
+    let leaving: DrawingHit | null = null
     /* the rest of a multi-pick that holds the layer pressed: they travel with
        it, as one gesture and one undo step */
     let followers: string[] = []
@@ -258,6 +264,16 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       return canvasBox
     }
     let outsidePreview: string | null = null
+    /* a drawn shape off its frame shows as the drawing path drew it: laid out
+       from its untransformed geometry, so a turned shape keeps its size */
+    const leavingPreview = (drawn: DrawingHit) => {
+      const el = movableDrawing(frame, drawn.selector)
+      if (!el) return null
+      placeDrawing(el, drawn.rect, undefined, drawn.geometry)
+      return drawingPreview(frame.html, elementPath(el), el)
+    }
+    /* the layer the floating copy hides, once it has been shown */
+    let outsideHidden: string | null = null
     /* the frame and, once the hit test names the element, its parent and
        siblings, in world px */
     let snapTargets: DrawingRect[] = [frame]
@@ -395,6 +411,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     /* back over its own frame, the copy shows in the document again */
     function leaveOutside() {
       dropOut = null
+      outsideHidden = null
       setPreview((current) => (current?.owner === owner ? null : current))
       if (hiddenBy.current !== owner) return
       hiddenBy.current = null
@@ -581,7 +598,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       /* only a single layer's copy leaves its frame: several move together
          inside it, as a multi-pick move does */
       const outside =
-        altHeld &&
+        (altHeld || !!leaving) &&
         !!layer &&
         !planCopy()?.followers.length &&
         (local.x < 0 || local.y < 0 || local.x > frame.width || local.y > frame.height)
@@ -602,8 +619,11 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       } else useStore.getState().setSnapGuides([])
       if (layer && outside) {
         const planned = planCopy()
-        outsidePreview ??= layerCopyDocument(frame.html, layer.selector)
-        if (!planned || !outsidePreview) return
+        outsidePreview ??= leaving ? leavingPreview(leaving) : layerCopyDocument(frame.html, layer.selector)
+        if (!outsidePreview || (altHeld && !planned)) return
+        /* the floating copy stands in for the copy ⌥ makes, which leaves the
+           original showing at its origin, or for the shape itself, hidden */
+        const hide = altHeld ? planned!.selector : layer.selector
         /* the original back at its origin, where it shows as the copy left
            behind; the drag's own position comes back when it re-enters */
         if (!restoredOutside) {
@@ -641,8 +661,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
           target: dropOut.into,
           world: world!,
           owner,
-          selector: planned.selector,
+          selector: hide,
         })
+        /* the copy hides its stand-in once it paints; ⌥ pressed or let go
+           out here swaps which one that is */
+        if (outsideHidden !== null && outsideHidden !== hide) hideDrawing(owner, hide)
+        outsideHidden = hide
         return
       }
       if (dropOut) {
@@ -771,6 +795,22 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       if (!hit && !layer) return
       const complete = moved && !gesture.pinching && !closed
       if (layer && dropOut && complete) {
+        if (!altHeld && leaving && bounds) {
+          /* a drawn shape let go off its frame moves there: into the frame
+             under the pointer, else onto the canvas. The drag's travel is
+             carried through the frame's turn as the canvas box was; the
+             floating copy holds until the move shows */
+          const out = dropOut
+          const start = outsideBox(layer)
+          const moved = { ...bounds, x: bounds.x + out.rect.x - start.x, y: bounds.y + out.rect.y - start.y }
+          const into = out.into ?? undefined
+          const drawn = leaving
+          cancel(
+            false,
+            moveDrawing(frame, layer.selector, turnedDropRect(bounds, moved, frame, into), into?.id, drawn).then(shown),
+          )
+          return
+        }
         if (!altHeld) {
           /* ⌥ went before the release: no copy leaves the frame after all */
           cancel()
@@ -798,23 +838,27 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
         fallback(press, null, true)
         return
       }
-      if (layer) {
+      if (layer && !leaving) {
         // Keep clicks and double-click text editing on the existing probe path.
         if (!complete) fallback(press, null, true)
         return
       }
-      if (!hit) return
+      /* a drawn shape's click is its own, picked by the press (pickHit) with
+         no probe after it, which would pick a group back after a double-click
+         went into it */
+      const clicked = hit?.selector ?? layer?.selector
+      if (!clicked) return
       const previous = lastClick.current
-      lastClick.current = complete ? null : { selector: hit.selector, at: ev.timeStamp, x: ev.clientX, y: ev.clientY }
+      lastClick.current = complete ? null : { selector: clicked, at: ev.timeStamp, x: ev.clientX, y: ev.clientY }
       if (
         !complete &&
         !gesture.pinching &&
-        previous?.selector === hit.selector &&
+        previous?.selector === clicked &&
         ev.timeStamp - previous.at < 400 &&
         Math.hypot(ev.clientX - previous.x, ev.clientY - previous.y) < 4
       ) {
         lastClick.current = null
-        onDoubleClick?.(hit.selector)
+        onDoubleClick?.(clicked)
       }
     }
     /** until the source, and the frame it went into, show what was saved */
@@ -887,11 +931,24 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       if (closed) return
       if (reply === undefined) return cancel()
       hit = reply?.hit ?? null
-      if (!hit) {
-        const response = await requestFrame(frame.id, 'doop:move-hit', {
+      const askMoveHit = () =>
+        requestFrame(frame.id, 'doop:move-hit', {
           ...frameDesignPoint(origin, frame),
           selected: pickedHere.length > 1 ? pickedHere : selected,
         })
+      /* a drawn shape the layer move takes as it is moves as a layer while
+         over its frame (`leaving`); one it would not take floats from the start */
+      let moveHit: ElementMoveHit | null = null
+      if (hit && !standalone) {
+        moveHit = (await askMoveHit())?.hit ?? null
+        if (closed) return
+        if (moveHit?.selector === hit.selector) {
+          leaving = hit
+          hit = null
+        }
+      }
+      if (!hit) {
+        const response = moveHit && leaving ? { hit: moveHit } : await askMoveHit()
         if (closed) return
         layer = response?.hit ?? null
         /* the standalone's own root moves with its shell, by the frame drag */

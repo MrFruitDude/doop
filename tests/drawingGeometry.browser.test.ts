@@ -56,14 +56,19 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
         await page.mouse.down()
         if (standalone) await page.keyboard.down('Control')
         await page.mouse.move(...to, { steps: 5 })
-        /* a layer inside a frame travels as a preview; a standalone element
-           is moved itself, so it is measured live */
-        const preview = await visibleDrawing(standalone ? 'Rectangle' : 'Moving drawing')
+        /* a standalone element, and a layer over its own frame, is moved
+           itself, so it is measured live; a layer leaving its frame travels
+           as a preview */
+        const inPlace = !standalone && title === at
+        const preview = await visibleDrawing(standalone ? 'Rectangle' : inPlace ? at : 'Moving drawing')
         await page.mouse.up()
         if (standalone) await page.keyboard.up('Control')
         at = title
-        expect(preview.width).toBeCloseTo(initial.width, 1)
-        expect(preview.height).toBeCloseTo(initial.height, 1)
+        /* a turned shape moved in place mid-gesture is bounded a fraction of a
+           px off its resting box, as the runtime's preview rounds it */
+        const digits = inPlace ? 0 : 1
+        expect(preview.width).toBeCloseTo(initial.width, digits)
+        expect(preview.height).toBeCloseTo(initial.height, digits)
         await page
           .waitForFunction(
             (before) =>
@@ -164,7 +169,8 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     const drawing = await visibleDrawing('Source')
     await page.mouse.move(drawing.x + drawing.width / 2, drawing.y + drawing.height / 2)
     await page.mouse.down()
-    await page.mouse.move(drawing.x + drawing.width / 2 + 60, drawing.y + drawing.height / 2 + 30, { steps: 5 })
+    // off its frame (screen 40-540 at 2x), where it floats as a copy
+    await page.mouse.move(drawing.x + drawing.width / 2 + 400, drawing.y + drawing.height / 2 + 30, { steps: 5 })
     const handle = await page.waitForSelector('iframe[title="Moving drawing"]')
     const preview = (await handle!.contentFrame())!
     await preview.waitForSelector('[data-doop-drawing]')
@@ -216,21 +222,96 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     /* the centre lands 2px short of the frame's (125) and the top 3px short
        of the sibling's (180): both pull on */
     await page.mouse.move(from.x + 53, from.y + 137, { steps: 6 })
-    const moving = (await (await page.waitForSelector('iframe[title="Moving drawing"]'))!.contentFrame())!
-    // the copy keeps the look its frame's stylesheet gives it
+    /* over its own frame the shape moves itself, keeping its place among its
+       siblings: no copy floats over the canvas */
     await expect
-      .poll(() => moving.$eval('[data-doop-drawing]', (el) => getComputedStyle(el).backgroundColor))
-      .toBe('rgb(0, 128, 0)')
+      .poll(async () => (await visibleDrawing('Source', '[data-name="Rectangle"]')).y - drawing.y)
+      .toBeCloseTo(140, 0)
+    expect((await visibleDrawing('Source', '[data-name="Rectangle"]')).x - drawing.x).toBeCloseTo(55, 0)
+    expect(await page.$('iframe[title="Moving drawing"]')).toBeNull()
+    expect((await page.evaluate(() => window.drawingHarness.state())).snapGuides).not.toHaveLength(0)
     expect(await page.$('[data-element-outline]')).toBeNull()
     expect(await page.$('[data-resize-handles]')).toBeNull()
     expect(await page.$('[data-element-size]')).toBeNull()
     // a move inside its own frame marks no drop target
     expect(await page.$('[data-drawing-drop-target]')).toBeNull()
+    /* below its frame it floats as a copy, its centre 2px off the frame's
+       (world 145), which it snaps onto */
+    await page.mouse.move(from.x + 57, from.y + 250, { steps: 6 })
+    const moving = (await (await page.waitForSelector('iframe[title="Moving drawing"]'))!.contentFrame())!
+    // the copy keeps the look its frame's stylesheet gives it
+    await expect
+      .poll(() => moving.$eval('[data-doop-drawing]', (el) => getComputedStyle(el).backgroundColor))
+      .toBe('rgb(0, 128, 0)')
+    /* the frame's centre line runs through the copy and paints over it (#669):
+       both take no pointer, so they are hit-tested for a moment to read which
+       one is on top where they cross */
+    const onTop = await page.evaluate(() => {
+      const copy = document.querySelector<HTMLElement>('iframe[title="Moving drawing"]')!
+      const box = copy.getBoundingClientRect()
+      const guide = [...document.querySelectorAll<HTMLElement>('[data-snap-guide]')].find((g) => {
+        const r = g.getBoundingClientRect()
+        return r.height > r.width && r.left > box.left && r.left < box.right
+      })
+      if (!guide) return 'no guide through the copy'
+      const lifted = [guide, copy, copy.parentElement!, copy.parentElement!.parentElement!]
+      for (const el of lifted) el.style.pointerEvents = 'auto'
+      const r = guide.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, box.top + box.height / 2)
+      for (const el of lifted) el.style.pointerEvents = ''
+      return hit === guide ? 'guide' : (hit?.outerHTML.slice(0, 60) ?? 'nothing')
+    })
+    expect(onTop).toBe('guide')
+    // back over its frame, the copy goes and the shape lands where it is let go
+    await page.mouse.move(from.x + 53, from.y + 137, { steps: 6 })
+    await expect.poll(() => page.$('iframe[title="Moving drawing"]')).toBeNull()
     await page.mouse.up()
     await expect.poll(() => saved.find((f) => f.id === 'source')?.html ?? '').toContain('left: 95px; top: 180px;')
     // the picked shape is the selection: its frame wears no ring of its own
     await page.waitForSelector('[data-element-outline]')
     expect(await page.$('[data-frame-selection]')).toBeNull()
+  })
+
+  it('keeps a dragged drawing behind the layers over it while it moves in its frame', async () => {
+    const source: Frame = {
+      id: 'source',
+      updatedBy: 'User',
+      canvasId: 'c',
+      pageId: 'first',
+      name: 'Source',
+      x: 20,
+      y: 20,
+      width: 300,
+      height: 200,
+      createdAt: 0,
+      updatedAt: 0,
+      html:
+        '<div id="under" data-doop-drawing="rectangle" data-name="Under" style="position:absolute;left:40px;top:40px;width:80px;height:80px;background:red"></div>' +
+        '<div id="over" data-doop-drawing="rectangle" data-name="Over" style="position:absolute;left:150px;top:40px;width:80px;height:80px;background:blue"></div>',
+    }
+    await seedFrames([source])
+    await page.evaluate(async () => {
+      window.drawingHarness.viewport({ x: 0, y: 0, zoom: 1 })
+      const world = document.querySelector<HTMLElement>('.world')!
+      while (world.style.zoom !== '1') await new Promise((r) => requestAnimationFrame(r))
+    })
+    const under = await visibleDrawing('Source', '#under')
+    await page.mouse.move(under.x + 40, under.y + 40)
+    await page.mouse.down()
+    // 60px right, to 100-180: the two overlap from 150 to 180
+    await page.mouse.move(under.x + 100, under.y + 40, { steps: 6 })
+    await expect.poll(async () => (await visibleDrawing('Source', '#under')).x - under.x).toBeCloseTo(60, 0)
+    // the shape itself moves, still showing, and still under the layer after it
+    const frame = (await (await page.waitForSelector('iframe[title="Source"]'))!.contentFrame())!
+    expect(await frame.evaluate(() => document.elementFromPoint(120, 80)?.id)).toBe('under')
+    expect(await frame.evaluate(() => document.elementFromPoint(165, 80)?.id)).toBe('over')
+    expect(await page.$('iframe[title="Moving drawing"]')).toBeNull()
+    await page.mouse.up()
+    await expect.poll(() => saved.find((f) => f.id === 'source')?.html ?? '').toMatch(/id="under"[^>]*left: 100px/)
+    // the stacking is the document's order, which the move leaves alone
+    expect(saved.find((f) => f.id === 'source')!.html.indexOf('id="under"')).toBeLessThan(
+      saved.find((f) => f.id === 'source')!.html.indexOf('id="over"'),
+    )
   })
 
   it('keeps a peer cursor on its spot while the world switches layout zoom', async () => {

@@ -1267,12 +1267,16 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   Completed saves survive navigation; unfinished drafts are cancelled. Drawing shortcuts leave
   native fields and rich-text editors alone, except for the drawing textarea's keys: ⌘/Ctrl+Enter,
   Esc and a blur all commit the typed text (an empty draft is dropped).
-- `ElementMove.tsx` moves a drawing as an unclipped copy under the pointer and highlights the
-  destination frame; the original is hidden in its frame (`doop:drawing-moving`) once the copy
-  paints, and the copy stays until the frames show the save, so the shape itself follows the drag.
-  While anything moves (a drawing, a layer, a standalone shape) its outline, grips and size badge
-  stay hidden. Drawings and layers snap to their frame's edges and centre, their parent box and
-  their siblings (`snapRects` on the runtime's hit replies) as well as the ruler guides.
+- `ElementMove.tsx` moves a drawing over its own frame in place, as a layer, so it keeps its
+  place in the stacking (Figma's behaviour; `leaving` in the gesture); only once the pointer
+  leaves the frame does it travel as an unclipped copy under the pointer, highlighting the
+  destination frame, and a release there lands it through `moveDrawing`. The original is hidden
+  in its frame (`doop:drawing-moving`) once the copy paints, and the copy stays until the frames
+  show the save, so the shape itself follows the drag. Snap guides (`SnapGuides.tsx`) paint above
+  that copy (#669). While anything moves (a drawing, a layer, a standalone shape) its outline,
+  grips and size badge stay hidden. Drawings and layers snap to their frame's edges and centre,
+  their parent box and their siblings (`snapRects` on the runtime's hit replies) as well as the
+  ruler guides. Tests: the stacking and snap cases in `drawingGeometry.browser.test.ts`.
   Ordinary HTML/SVG layers move in place through the runtime's geometry/style gesture bridge,
   preserving layout and transforms and committing one undo step per drag. A drag on one of
   several picked layers (or inside one) moves them all: the rest ride the gesture as `followers`
