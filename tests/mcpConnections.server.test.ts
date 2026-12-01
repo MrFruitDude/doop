@@ -8,8 +8,11 @@ import { Client, startServer, type Server } from './harness.ts'
 
 let server: Server
 
+/* short enough to wait out, long enough for the refresh made inside it */
+const GRACE_MS = 2_000
+
 beforeAll(async () => {
-  server = await startServer()
+  server = await startServer({ MCP_REFRESH_GRACE_MS: String(GRACE_MS) })
 }, 70_000)
 
 afterAll(() => server?.stop())
@@ -180,6 +183,10 @@ describe('refresh token rotation', () => {
     /* the new token's lifetime is untouched */
     expect((await refresh(clientId, next.refresh_token)).status).toBe(200)
 
-    /* the row's expiry moving to the end of the grace is in mcpTokens.test.ts */
+    /* once the grace has passed, a copy of the old token is refused */
+    await new Promise((resolve) => setTimeout(resolve, GRACE_MS + 500))
+    const late = await refresh(clientId, first.refresh_token)
+    expect(late.status).toBe(401)
+    expect(((await late.json()) as { error: string }).error).toBe('invalid_grant')
   })
 })

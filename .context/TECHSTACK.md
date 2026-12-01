@@ -1760,7 +1760,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   (`MCP_REFRESH_TOKEN_TTL_S` in `server/mcpTokens.ts`; a refresh issues a new refresh token in a
   new row, and `mcpRefreshRotation`, an after hook on `/mcp/token`, moves the old one's expiry to
   a minute later (`MCP_REFRESH_GRACE_MS`, so two processes refreshing on one token file are not
-  signed out), after which a copy of it is refused). Settings → Agent keys lists the clients a
+  signed out), after which a copy of it is refused; the daily prune keeps a retired row until its access token has expired too). Settings → Agent keys lists the clients a
   person approved that still hold a live token (`server/mcpConnections.ts`, `GET
 /api/mcp-connections`: name from the OAuth application, first connected, last used, the token
   row's `updated_at` touched at most once a minute by `/mcp`) and Disconnect

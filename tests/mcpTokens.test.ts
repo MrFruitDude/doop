@@ -11,7 +11,7 @@ vi.mock('../server/db/index.ts', () => ({
     return rig.db
   },
 }))
-import { MCP_REFRESH_GRACE_MS, pruneExpiredMcpTokens, retireRefreshToken } from '../server/mcpTokens.ts'
+import { pruneExpiredMcpTokens, refreshGraceMs, retireRefreshToken } from '../server/mcpTokens.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date('2026-11-01T12:00:00Z')
@@ -82,10 +82,28 @@ it('retires a traded refresh token at the end of its grace, and never extends on
   await token('traded', 'alice', 'claude', 1, 30)
   await token('other', 'alice', 'claude', 0, 30)
   await retireRefreshToken('rt-traded', NOW)
-  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + MCP_REFRESH_GRACE_MS)
+  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + refreshGraceMs())
   expect(await refreshExpiry('other')).toBe(NOW.getTime() + 30 * DAY)
 
   /* a second trade within the grace does not push it back */
   await retireRefreshToken('rt-traded', new Date(NOW.getTime() + 30_000))
-  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + MCP_REFRESH_GRACE_MS)
+  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + refreshGraceMs())
+})
+
+it('keeps a retired row while its access token still works', async () => {
+  await token('retired', 'alice', 'claude', 0, 30)
+  await token('newest', 'alice', 'claude', 0, 30)
+  await rig.db
+    .update(authSchema.oauthAccessToken)
+    .set({ createdAt: new Date(NOW.getTime() - 60_000) })
+    .where(eq(authSchema.oauthAccessToken.id, 'retired'))
+  await retireRefreshToken('rt-retired', new Date(NOW.getTime() - 2 * 60_000))
+  await rig.db
+    .update(authSchema.oauthAccessToken)
+    .set({ accessTokenExpiresAt: new Date(NOW.getTime() + 30 * 60_000) })
+    .where(eq(authSchema.oauthAccessToken.id, 'retired'))
+
+  expect(await pruneExpiredMcpTokens(NOW)).toBe(0)
+  expect(await pruneExpiredMcpTokens(new Date(NOW.getTime() + 31 * 60_000))).toBe(1)
+  expect(await remaining()).toEqual(['newest'])
 })
