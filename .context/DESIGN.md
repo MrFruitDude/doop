@@ -163,8 +163,9 @@ Each has a story.
 density="rail"` (the group caption with its chevron) and `DashNavItem density="rail"` (the 31px
   row; `as="div"` for a static row such as an agent, `count` for a mono number, `trailing` for
   anything else). `DashHeader variant="bare"` drops the fill and the rule on the rail pages.
-  Home, Automations, Integrations, Community, Workspace and Admin all mount `AppRail`, passing
-  their own group as children; Settings draws its own rail from the same parts.
+  Home, Automations, Integrations, Community and Workspace all mount `AppRail`; Settings and Admin
+  draw their own rails from the same parts and end them on its `RailFooter` (feedback, Pro, the named
+  account row).
   `src/components/FramePreview.tsx` is the one frame-image-with-fallbacks (empty / failed, failure
   keyed per frame id) every thumbnail, card cover and gallery figure renders through. Its
   `FrameThumb` is the boxed well a row or menu item leads with (`rounded-row`, `shadow-ring`,

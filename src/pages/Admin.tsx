@@ -11,8 +11,7 @@ import {
 } from '../lib/api'
 import { navigate } from '../App'
 import { timeAgo } from '../lib/time'
-import { railLayout } from '../components/AppRail'
-import { AccountMenu } from '../components/DashShell'
+import { RailFooter, railLayout } from '../components/AppRail'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -203,9 +202,7 @@ export function Admin() {
             {t('admin.signInNav')}
           </DashNavItem>
         </nav>
-        <div className="mt-auto flex items-center gap-2.5 px-1 pt-4">
-          <AccountMenu face side="top" align="start" />
-        </div>
+        <RailFooter />
       </DashSidebar>
 
       <DashMain className="[background:var(--paper)]">
