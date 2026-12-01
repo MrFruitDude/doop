@@ -97,6 +97,7 @@ const int = (minimum: number) =>
 /** A per-minute cap: 0 would refuse every call, so the floor is 1. */
 const perMinute = int(1)
 const nonNegativeInt = int(0)
+const positiveInt = int(1)
 
 /* ------------------------------------------------------------------ */
 /* schema                                                              */
@@ -203,6 +204,9 @@ const schema = {
   STALL_LOG_MS: nonNegativeInt({ default: 5000 }),
   STALL_EXIT_MS: nonNegativeInt({ default: 60_000, devDefault: 0 }),
   SLOW_OP_LOG_MS: nonNegativeInt({ default: 2000 }),
+  /* how long a shutdown (SIGTERM) may spend writing what the server has waiting before it
+     exits anyway (server/index.ts); the platform's stop grace must be above this. */
+  SHUTDOWN_LIMIT_MS: positiveInt({ default: 15_000 }),
   DOOP_AGENT_MODEL: str({ default: 'claude-opus-5-5' }),
   DOOP_DISTILL_MODEL: str({ default: 'claude-haiku-5-5' }),
   DOOP_AGENT_OPENAI_MODEL: str({ default: 'gpt-6.2-sol' }),

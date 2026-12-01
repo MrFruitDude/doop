@@ -265,16 +265,51 @@ process.on('unhandledRejection', (reason) => {
   console.error('[unhandled-rejection]', reason)
 })
 
-/* flush debounced frame writes before the process dies — with a hard-exit
-   timeout so a wedged DB can never keep the process (and the port) alive */
+/* Shutdown (a deploy's SIGTERM): stop taking connections and requests, let the requests already
+   running finish, write everything the server has waiting, then exit. SHUTDOWN_LIMIT_MS bounds
+   the wait, so a wedged database or request can never keep the process (and the port) alive; one
+   [shutdown] line says what was waiting and what is still not stored, or that the limit ran out. */
 let shuttingDown = false
+/* closes the doors once the HTTP and WebSocket servers exist (set where they are made) */
+let stopIntake = () => {}
+/* the requests being answered (the first middleware adds them), for a shutdown to wait for */
+const requestsInFlight = new Set<http.ServerResponse>()
+/* A GET event stream lasts as long as its reader stays, so it is not waited for. A request that
+   answers with one (an MCP tool call) is, as is any request still awaiting its own durable write
+   (a canvas copy), which the write queues do not know about. */
+const openRequests = () =>
+  [...requestsInFlight].filter(
+    (res) => !(res.req.method === 'GET' && String(res.getHeader('content-type') ?? '').includes('text/event-stream')),
+  ).length
+const requestsFinished = () =>
+  new Promise<void>((resolve) => {
+    const check = () => (openRequests() ? setTimeout(check, 50) : resolve())
+    check()
+  })
+const describeWrites = (w: ReturnType<typeof persist.pendingWrites>) =>
+  `${w.frames} frames, ${w.versions} versions, ${w.components} components, ${w.background} background writes, ${w.awaited} awaited writes`
 function shutDown(): void {
   if (shuttingDown) return
   shuttingDown = true
-  setTimeout(() => process.exit(0), 1500).unref()
-  persist
-    .flush((id) => store.getFrame(id))
-    .catch((err) => console.error('flush on shutdown failed', err))
+  const started = Date.now()
+  setTimeout(() => {
+    console.log(
+      `[shutdown] the ${env.SHUTDOWN_LIMIT_MS} ms limit ran out; ${openRequests()} requests open, not stored: ${describeWrites(persist.pendingWrites())}`,
+    )
+    process.exit(0)
+  }, env.SHUTDOWN_LIMIT_MS)
+  stopIntake()
+  const getFrame = (id: string) => store.getFrame(id)
+  /* what the requests that finish meanwhile changed is written by a second flush after them */
+  Promise.all([persist.flush(getFrame), requestsFinished()])
+    .then(async ([waiting]) => {
+      await persist.flush(getFrame)
+      /* a write that failed its last try is still not stored: a dirty frame, above all */
+      console.log(
+        `[shutdown] done in ${Date.now() - started} ms; had waiting: ${describeWrites(waiting)}; not stored: ${describeWrites(persist.pendingWrites())}`,
+      )
+    })
+    .catch((err) => console.error('[shutdown] flush failed', err))
     .finally(() => process.exit(0))
 }
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, shutDown)
@@ -644,6 +679,31 @@ const app = express()
 app.set('trust proxy', 1)
 /* Express 5 defaults to the simple query parser; keep Express 4's (qs: `a[b]=1` is an object) */
 app.set('query parser', 'extended')
+
+/* a server shutting down takes no new request, not even a health check: a request on a
+   connection kept alive is refused and the connection closed, so the client's retry reaches
+   the server taking over */
+app.use((_req, res, next) => {
+  if (shuttingDown) {
+    res.set('Connection', 'close').set('Retry-After', '1').status(503).json({ error: 'the server is restarting' })
+    return
+  }
+  /* A request is done once its handler answers. A client that goes away mid-handler closes the
+     response first while the handler is still at work, perhaps awaiting a write of its own: it
+     stays counted until the handler answers (`res.end` still runs then), or a minute at most */
+  requestsInFlight.add(res)
+  const done = () => requestsInFlight.delete(res)
+  const end = res.end.bind(res)
+  res.end = ((...args: Parameters<typeof end>) => {
+    done()
+    return end(...args)
+  }) as typeof res.end
+  res.once('close', () => {
+    if (res.writableEnded) done()
+    else setTimeout(done, 60_000).unref()
+  })
+  next()
+})
 
 app.get('/healthz', (_req, res) => res.json({ ok: true }))
 
@@ -3833,6 +3893,15 @@ const wss = new WebSocketServer({
     clientNoContextTakeover: true,
   },
 })
+
+/* On shutdown: no new connection, and every open socket closed as a restart (1012), so its
+   browser stops sending edits here and reconnects to the server taking over */
+stopIntake = () => {
+  server.close()
+  server.closeIdleConnections()
+  wss.close()
+  for (const ws of wss.clients) ws.close(1012, 'server restarting')
+}
 
 /* A signed-out visitor on a link-shared canvas watches it as a guest
    (guestCanvasRole): view only, silent like a view-as session (no presence,
