@@ -97,6 +97,7 @@ import { extensions } from './extensions.ts'
 import * as workspaces from './workspaces.ts'
 import { uploadCap } from './entitlements.ts'
 import { startStallWatchdog } from './stallWatchdog.ts'
+import { startMemoryLog } from './memoryLog.ts'
 import { beginOperation, endOperation, withinOperation, WorkBudgetError } from './workBudget.ts'
 import { afterCommit, openTransaction, outsideOperation, transaction, type OpenTransaction } from './journal.ts'
 import * as billing from './billing.ts'
@@ -4277,6 +4278,8 @@ server.listen({ port: PORT, host: HOST }, () => {
   )
   /* from here on a blocked event loop is noticed from outside it (server/stallWatchdog.ts) */
   startStallWatchdog()
+  /* and what it holds against what it has loaded, every few minutes (production) */
+  startMemoryLog(env.MEMORY_LOG_MS)
   /* automations fire from here: one tick a minute over the due rows */
   startScheduler()
   startMcpTokenPrune()

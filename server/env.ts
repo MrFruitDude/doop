@@ -337,6 +337,9 @@ const schema = {
   DESCRIBE_RETRY_MS: nonNegativeInt({ default: 30_000 }),
   /* how long a canvas nobody uses keeps its frame HTML in memory (store.ts) */
   CANVAS_IDLE_MS: nonNegativeInt({ default: 10 * 60_000 }),
+  /* how often the server logs its memory and what it has loaded (server/memoryLog.ts); 0 never,
+     the default outside production */
+  MEMORY_LOG_MS: nonNegativeInt({ default: 5 * 60_000, devDefault: 0 }),
   SYNC_PAGE_INTERVAL_MS: nonNegativeInt({ default: 30_000 }),
   SYNC_FREEZE_MS: nonNegativeInt({ default: 15 * 60_000 }),
 
