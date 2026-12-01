@@ -292,7 +292,7 @@ interface RowQueue {
 const componentWrites = new Map<string, RowQueue>()
 
 /** How long to wait before each retry of a failed component write. */
-export const COMPONENT_WRITE_RETRIES_MS = [500, 5_000, 30_000]
+const COMPONENT_WRITE_RETRIES_MS = [500, 5_000, 30_000]
 
 /* a retry waiting out its delay: shutdown cuts the wait short, so the write gets its last try */
 const retryWaits = new Set<() => void>()

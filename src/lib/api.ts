@@ -258,7 +258,7 @@ export interface GithubImportResult {
   handedOver?: number
 }
 
-export interface DiscoveredPage {
+interface DiscoveredPage {
   url: string
   title: string
 }
@@ -288,7 +288,7 @@ export interface Allowance {
 /** A built-in provider, or a custom one a person added (`custom:<id>`). */
 export type ModelAccountKind = BuiltinModelAccountKind | CustomProviderKind
 
-export type BuiltinModelAccountKind =
+type BuiltinModelAccountKind =
   | 'chatgpt'
   | 'openai-key'
   | 'anthropic-key'
@@ -343,7 +343,7 @@ export interface ModelAccountStatus {
   custom?: CustomProviderStatus
 }
 
-export interface CustomProviderStatus extends CustomProviderConfig {
+interface CustomProviderStatus extends CustomProviderConfig {
   headerNames: string[]
   hasKey: boolean
 }

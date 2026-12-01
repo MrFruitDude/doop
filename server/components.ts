@@ -50,7 +50,7 @@ import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 const componentSuffix = customAlphabet('abcdefghijklmnopqrstuvwxyz0123456789', 9)
 
-export function newComponentId(): string {
+function newComponentId(): string {
   return `c${componentSuffix()}`
 }
 

@@ -324,7 +324,7 @@ const APPLE_ISSUER = 'https://appleid.apple.com'
  * the same, against a hardcoded key URL) so the suite can stand up its own
  * keys and drive the real endpoint; see tests/appleSignIn.server.test.ts.
  */
-export function appleIdentityTokenVerifier(
+function appleIdentityTokenVerifier(
   audience: string,
   jwksUrl = env.APPLE_JWKS_URL,
 ): (token: string, nonce: string | undefined) => Promise<boolean> {

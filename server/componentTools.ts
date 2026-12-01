@@ -104,7 +104,7 @@ interface ComponentTool {
 }
 
 /** One create_components call: a canvas's starting kit, not its whole library. */
-export const MAX_BATCH_COMPONENTS = 12
+const MAX_BATCH_COMPONENTS = 12
 
 const COMPONENT_REF = z.string().describe('Component name or id')
 const FRAME_ID = z.string().describe('Frame id from get_canvas')

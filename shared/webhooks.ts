@@ -11,15 +11,6 @@ export const WEBHOOK_EVENTS = [
 
 export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number]
 
-export const WEBHOOK_EVENT_LABELS: Record<WebhookEventType, string> = {
-  'comment.created': 'A comment is left on an element',
-  'comment.replied': 'A reply lands in a comment thread',
-  'comment.resolved': 'A comment thread is resolved',
-  'frame.created': 'A frame is created',
-  'task.completed': 'An agent finishes a board card',
-  'task.failed': 'An agent fails a board card',
-}
-
 /** A webhook as the settings page sees it: never the secret. */
 export interface WebhookInfo {
   id: string

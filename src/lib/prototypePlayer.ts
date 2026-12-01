@@ -139,10 +139,10 @@ export function fitScale(frame: { width: number; height: number }, viewport: { w
  *  resized to the viewport (the document reflows), scaled to the width
  *  (scrolling down), shrunk to fit whole (letterboxed, never enlarged, as
  *  Figma's "Fit width and height") or scaled to cover (cropped). */
-export const PROTO_SCALINGS = ['actual', 'responsive', 'fit-width', 'fit', 'fill'] as const
+const PROTO_SCALINGS = ['actual', 'responsive', 'fit-width', 'fit', 'fill'] as const
 export type ProtoScaling = (typeof PROTO_SCALINGS)[number]
 
-export const DEFAULT_PROTO_SCALING: ProtoScaling = 'fit'
+const DEFAULT_PROTO_SCALING: ProtoScaling = 'fit'
 
 export function isProtoScaling(value: unknown): value is ProtoScaling {
   return (PROTO_SCALINGS as readonly unknown[]).includes(value)

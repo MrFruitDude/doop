@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils'
  * The code exchange always happens on the server; no token touches this file.
  */
 
-export function useModelAccounts(): {
+function useModelAccounts(): {
   view: ModelAccounts | null
   refresh: () => void
   set: (next: ModelAccounts) => void
@@ -84,7 +84,7 @@ export function useAgentModels(kind: ModelAccountKind | undefined, wanted: boole
  * key keeps the account's kind and would otherwise keep showing the old key's
  * models. A kind missing from the result shows its curated menu.
  */
-export function useAgentCatalogs(
+function useAgentCatalogs(
   kinds: readonly ModelAccountKind[],
   generation: number,
 ): Partial<Record<ModelAccountKind, AgentModelCatalog>> {

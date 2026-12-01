@@ -2433,7 +2433,7 @@ const MCP_SCOPES = ['openid', 'profile', 'email', 'offline_access']
 const ANONYMOUS_METHODS = new Set(['ping', 'resources/list', 'resources/read'])
 
 /** True for a single JSON-RPC message that only reads static server metadata. */
-export function isAnonymousDiscovery(body: unknown): boolean {
+function isAnonymousDiscovery(body: unknown): boolean {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return false
   const method = (body as { method?: unknown }).method
   return typeof method === 'string' && ANONYMOUS_METHODS.has(method)

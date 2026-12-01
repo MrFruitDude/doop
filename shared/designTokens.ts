@@ -45,7 +45,7 @@ export const TOKEN_GROUPS: readonly (readonly TokenType[])[] = [
 ]
 
 /** The Tailwind v4 `@theme` namespace each type lives under. */
-export const TOKEN_NAMESPACE: Record<TokenType, string> = {
+const TOKEN_NAMESPACE: Record<TokenType, string> = {
   color: '--color-',
   opacity: '--opacity-',
   radius: '--radius-',
@@ -57,21 +57,6 @@ export const TOKEN_NAMESPACE: Record<TokenType, string> = {
   fontSize: '--text-',
   lineHeight: '--leading-',
   letterSpacing: '--tracking-',
-}
-
-/** The CSS properties the Design panel edits that may take each type. */
-export const TOKEN_PROPERTIES: Record<TokenType, readonly string[]> = {
-  color: ['color', 'background-color', 'border-color'],
-  opacity: ['opacity'],
-  radius: ['border-radius'],
-  spacing: ['gap', 'padding', 'row-gap', 'column-gap', 'width', 'height'],
-  container: ['width', 'max-width'],
-  breakpoint: [],
-  fontFamily: ['font-family'],
-  fontWeight: ['font-weight'],
-  fontSize: ['font-size'],
-  lineHeight: ['line-height'],
-  letterSpacing: ['letter-spacing'],
 }
 
 export interface DesignToken {
@@ -109,7 +94,7 @@ export interface ThemeRename {
 }
 
 /** The themes a token list defines values for, in the canvas's order first. */
-export function themesOf(tokens: readonly DesignToken[], order: readonly string[] = []): string[] {
+function themesOf(tokens: readonly DesignToken[], order: readonly string[] = []): string[] {
   const seen = new Set<string>()
   for (const token of tokens) for (const theme of Object.keys(token.themes ?? {})) seen.add(theme)
   return [...order.filter((theme) => seen.has(theme)), ...[...seen].filter((theme) => !order.includes(theme)).sort()]
@@ -133,7 +118,7 @@ export type TokenResult =
   { name: string; result: 'created' | 'updated' | 'deleted' } | { name: string; result: 'error'; message: string }
 
 export const MAX_TOKENS = 500
-export const MAX_TOKEN_VALUE = 512
+const MAX_TOKEN_VALUE = 512
 export const MAX_TOKEN_DESCRIPTION = 1024
 
 const NAME_RE = /^--[a-zA-Z0-9_-]+$/
@@ -307,7 +292,7 @@ export function placeTokenBlock(html: string, css: string): string {
 }
 
 /** The stem a new token of each type is named from: `radius-1`, `color-2`. */
-export const TOKEN_NAME_STEM: Record<TokenType, string> = {
+const TOKEN_NAME_STEM: Record<TokenType, string> = {
   color: 'color',
   opacity: 'opacity',
   radius: 'radius',
@@ -372,7 +357,7 @@ export function tailwindName(token: Pick<DesignToken, 'name' | 'type'>): string 
 /** Each token's exported name: its type's Tailwind namespace, unless that
  *  collides with another token (`--primary` beside `--color-primary`), in
  *  which case the token keeps its own name so no property is written twice. */
-export function tailwindNames(tokens: readonly DesignToken[]): Map<string, string> {
+function tailwindNames(tokens: readonly DesignToken[]): Map<string, string> {
   const raw = new Set(tokens.map((t) => t.name))
   const counts = new Map<string, number>()
   for (const t of tokens) counts.set(tailwindName(t), (counts.get(tailwindName(t)) ?? 0) + 1)
@@ -417,10 +402,6 @@ const TYPE_LABEL: Record<TokenType, string> = {
   fontSize: 'Font size',
   lineHeight: 'Line height',
   letterSpacing: 'Letter spacing',
-}
-
-export function tokenTypeLabel(type: TokenType): string {
-  return TYPE_LABEL[type]
 }
 
 /** A markdown table per type: the styleguide's token section. */

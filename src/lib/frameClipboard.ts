@@ -261,7 +261,7 @@ function fileStem(name: string): string {
 /* ---- files from the clipboard or a drop: bitmaps become pictures, SVGs editable shapes ---- */
 
 /** An SVG on the clipboard or in a drop, by type or by name. */
-export function isSvgFile(file: File): boolean {
+function isSvgFile(file: File): boolean {
   return file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)
 }
 

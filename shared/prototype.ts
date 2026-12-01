@@ -1,4 +1,4 @@
-import type { Canvas, CanvasPageInfo, Frame } from './types.ts'
+import type { Canvas, Frame } from './types.ts'
 import { canvasPages, pageFrames } from './pages.ts'
 import { DOOP_ATTR } from './doopAttrs.ts'
 
@@ -20,21 +20,13 @@ import { DOOP_ATTR } from './doopAttrs.ts'
  * (`position`, `offset`, `closeOutside` and `backdrop` in the JSON form).
  */
 
-export const PROTO_TRIGGERS = ['click', 'hover', 'press', 'delay', 'key'] as const
+const PROTO_TRIGGERS = ['click', 'hover', 'press', 'delay', 'key'] as const
 export type ProtoTrigger = (typeof PROTO_TRIGGERS)[number]
 
-export const PROTO_ACTIONS = [
-  'navigate',
-  'back',
-  'overlay',
-  'swap-overlay',
-  'close-overlay',
-  'scroll-to',
-  'url',
-] as const
+const PROTO_ACTIONS = ['navigate', 'back', 'overlay', 'swap-overlay', 'close-overlay', 'scroll-to', 'url'] as const
 export type ProtoAction = (typeof PROTO_ACTIONS)[number]
 
-export const PROTO_TRANSITIONS = [
+const PROTO_TRANSITIONS = [
   'instant',
   'dissolve',
   'slide-left',
@@ -50,7 +42,7 @@ export type ProtoTransition = (typeof PROTO_TRANSITIONS)[number]
  *  edge or corner of the screen under it, or `anchor`ed to the element that
  *  opened it, its top-left at the trigger's top-left plus
  *  the offset. */
-export const PROTO_OVERLAY_POSITIONS = [
+const PROTO_OVERLAY_POSITIONS = [
   'center',
   'top-left',
   'top-center',
@@ -501,11 +493,6 @@ export function flowStartFrame(canvas: Pick<Canvas, 'id' | 'pages' | 'frames'>, 
   const start = page?.startFrameId ? frames.find((f) => f.id === page.startFrameId) : undefined
   if (start) return start
   return [...frames].sort((a, b) => a.y - b.y || a.x - b.x)[0] ?? null
-}
-
-/** The page whose flow starts on this frame, if any. */
-export function pageStartingAt(pages: CanvasPageInfo[], frameId: string): CanvasPageInfo | undefined {
-  return pages.find((p) => p.startFrameId === frameId)
 }
 
 export interface PrototypeLink {

@@ -139,24 +139,6 @@ const MAX_PAGES = 5 // 500 repos/installations — beyond that, narrow the insta
 /** A pass names at most this many installations — the picker's fan-out stays bounded. */
 const MAX_PASS_INSTALLATIONS = 10
 
-/** Repos the installation grants — what the picker shows after install.
- *  Paginated: a 400-repo installation must not hide repos past page one
- *  (createConnection rejects anything absent from this list). */
-export async function listInstallationRepos(installationId: string): Promise<InstallationRepo[]> {
-  const token = await installationToken(installationId)
-  const repos: InstallationRepo[] = []
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await fetch(`${env.GITHUB_API_URL}/installation/repositories?per_page=100&page=${page}`, {
-      headers: ghHeaders(token),
-    })
-    if (!res.ok) throw new Error(`GitHub App repo listing error ${res.status}`)
-    const body = (await res.json()) as { repositories: { full_name: string; private: boolean }[] }
-    repos.push(...body.repositories.map((r) => ({ fullName: r.full_name, private: r.private })))
-    if (body.repositories.length < 100) break
-  }
-  return repos
-}
-
 /** One installation and the repos GitHub's user may reach through it. */
 export interface InstallationGrant {
   installationId: string

@@ -19,7 +19,7 @@ export interface StoryArgType {
   description?: string
 }
 
-export interface StoryMeta {
+interface StoryMeta {
   storyId: string
   argTypes: StoryArgType[]
   description?: string

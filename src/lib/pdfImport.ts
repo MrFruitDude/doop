@@ -48,7 +48,7 @@ export interface PdfImportOptions {
   maxPages?: number
 }
 
-export const MAX_PDF_PAGES = 50
+const MAX_PDF_PAGES = 50
 /** A page's artwork budget: a chart or a map is many small paths. */
 const MAX_PAGE_LAYERS = 6000
 const MAX_PAGE_ELEMENTS = 20000

@@ -42,7 +42,7 @@ export interface ComposeOptions {
  *  would go can still be a half-written tag (`<!doctype html><ht`). */
 const SETTLED_TOP = /<(?:head|body)\b[^>]*>/i
 
-export function topSettled(html: string): boolean {
+function topSettled(html: string): boolean {
   return SETTLED_TOP.test(html)
 }
 
@@ -131,7 +131,7 @@ const TOKEN_BLOCKS = new RegExp(`<style\\b[^>]*\\b${DOOP_ATTR.tokens}\\b[^>]*>[\
 
 /** The hollow components this document has instances of: their stylesheets are the
  *  only copy left, so they stay in the frame (shared/components.ts `isHollow`). */
-export function hollowIdsIn(html: string, defs: readonly SharedComponent[]): Set<string> {
+function hollowIdsIn(html: string, defs: readonly SharedComponent[]): Set<string> {
   return new Set(
     componentsUsedBy(html, defs)
       .filter(isHollow)

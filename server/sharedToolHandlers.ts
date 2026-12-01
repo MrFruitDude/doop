@@ -29,7 +29,7 @@ import type { Actor, Canvas } from '../shared/types.ts'
  * (agentToolShapes.ts) on both. Tools that stream, render or keep run state of their own keep a handler per surface.
  */
 
-export interface SharedToolContext {
+interface SharedToolContext {
   canvas: Canvas
   actor: Actor
   /** the account the agent works for, whose feature events these are */
@@ -39,7 +39,7 @@ export interface SharedToolContext {
   reference?: boolean
 }
 
-export type SharedToolOutcome =
+type SharedToolOutcome =
   | {
       ok: true
       /** JSON, or text a tool answers in a format of its own (get_tokens as CSS) */

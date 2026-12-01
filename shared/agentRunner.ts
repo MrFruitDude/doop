@@ -15,7 +15,7 @@ import { isCustomProviderKind, type CustomProviderKind } from './customProvider.
 export type RunnerProvider = 'claude-local' | AccountKindName | CustomProviderKind
 
 /** The connections Doop knows by name; custom providers are named by their person. */
-export const RUNNER_PROVIDERS: readonly ('claude-local' | AccountKindName)[] = [
+const RUNNER_PROVIDERS: readonly ('claude-local' | AccountKindName)[] = [
   'claude-local',
   ...(Object.keys(ACCOUNT_KIND_LABELS) as AccountKindName[]),
 ]

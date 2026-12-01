@@ -107,7 +107,7 @@ const notice = (text: string) => useStore.getState().pushNotice(text)
 type FramePatch = Partial<Pick<Frame, 'x' | 'y' | 'width' | 'height' | 'rotation'>>
 
 /** Patch several frames as one undo step and one save each. */
-export function patchFrames(changes: { frame: Frame; patch: FramePatch }[]) {
+function patchFrames(changes: { frame: Frame; patch: FramePatch }[]) {
   const real = changes.filter(({ frame, patch }) =>
     (Object.keys(patch) as (keyof FramePatch)[]).some((k) => frame[k] !== patch[k]),
   )
@@ -697,7 +697,7 @@ export function removeAutoLayout(): boolean {
 /* ---- styles on the picked layers ---- */
 
 /** The same inline styles on every picked layer, saved as one edit. */
-export function styleEach(styles: StylePatch | ((info: ElementInfo) => StylePatch | null)): boolean {
+function styleEach(styles: StylePatch | ((info: ElementInfo) => StylePatch | null)): boolean {
   const p = pickedLayers()
   if (!p || p.frame.locked) return false
   for (const selector of p.selectors) {

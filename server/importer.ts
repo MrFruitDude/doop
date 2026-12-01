@@ -267,7 +267,7 @@ async function sitemapPages(site: URL): Promise<string[]> {
   return pages
 }
 
-export interface DiscoveredPage {
+interface DiscoveredPage {
   url: string
   title: string
 }

@@ -43,6 +43,13 @@
   (no-unused-expressions off, unused-vars allows caught errors) rather than the TS-project rules.
 - Run `bun run lint` / `bun run lint:fix` (`lint:fix` lets oxlint autofix; review its edits).
 
+## Dead code (knip)
+
+- `bun run knip` (CI's lint job) fails on a file nothing imports, an export nothing outside its own module uses,
+  and a dependency that is unused or missing from `package.json`. Delete what it finds. An entry point it cannot
+  see (a path in a string) goes in `knip.jsonc`'s `entry`; an export kept although unused gets a `@public` JSDoc
+  tag saying why, and anything else kept is listed in `knip.jsonc` with its reason beside it.
+
 ## Isolated functions
 
 - A function handed to a browser page (`page.evaluate(fn)`, `evaluateOnNewDocument`, `waitForFunction`, `$eval`) is

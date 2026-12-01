@@ -15,9 +15,9 @@ import { decodeQuotes, usesFamily, type CustomFont } from './fonts.ts'
 import { DOOP_ATTR } from './doopAttrs.ts'
 import { placeInHead } from './htmlSlots.ts'
 
-export const WEB_FONTS_ORIGIN = 'https://fonts.googleapis.com'
+const WEB_FONTS_ORIGIN = 'https://fonts.googleapis.com'
 
-export type WebFontCategory = 'sans' | 'serif' | 'mono'
+type WebFontCategory = 'sans' | 'serif' | 'mono'
 
 export interface WebFont {
   family: string

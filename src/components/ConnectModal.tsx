@@ -561,7 +561,7 @@ function MethodSwitch<T extends string>({
 /** Live connection status: flips the moment an outside (non-resident) agent
  *  joins this canvas's presence, so nobody is left wondering whether the
  *  OAuth dance actually worked. */
-export function AgentArrival({ name }: { name?: string }) {
+function AgentArrival({ name }: { name?: string }) {
   const t = useT()
   const presences = useStore((s) => s.presences)
   const roster = useRoster()

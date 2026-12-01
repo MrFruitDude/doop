@@ -118,7 +118,7 @@ export function verificationMail(person: Person, change: EmailChange, url: strin
 }
 
 /** To the old address, once the change is made. */
-export function changedNotice(person: Person, oldEmail: string) {
+function changedNotice(person: Person, oldEmail: string) {
   return {
     to: oldEmail,
     subject: 'Your doop sign-in email changed',

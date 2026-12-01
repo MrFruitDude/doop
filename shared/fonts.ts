@@ -13,7 +13,7 @@ import { placeInHead } from './htmlSlots.ts'
 
 import { DOOP_ATTR } from './doopAttrs.ts'
 
-export const FONT_FORMATS = ['woff2', 'woff', 'truetype', 'opentype'] as const
+const FONT_FORMATS = ['woff2', 'woff', 'truetype', 'opentype'] as const
 export type FontFormat = (typeof FONT_FORMATS)[number]
 
 export type FontStyle = 'normal' | 'italic'

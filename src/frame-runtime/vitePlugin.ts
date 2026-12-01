@@ -25,7 +25,7 @@ import { normalizePath, type Plugin } from 'vite'
  * vitest, Storybook's dev server) keeps it readable for the debugger.
  */
 
-export const FRAME_RUNTIME_MODULE = 'virtual:frame-runtime'
+const FRAME_RUNTIME_MODULE = 'virtual:frame-runtime'
 const RESOLVED_ID = '\0' + FRAME_RUNTIME_MODULE
 const ENTRY = fileURLToPath(new URL('./main.ts', import.meta.url))
 

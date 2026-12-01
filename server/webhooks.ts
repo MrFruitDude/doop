@@ -41,7 +41,7 @@ import type { AgentTask, Canvas, ElementComment, Frame } from '../shared/types.t
 export const MAX_WEBHOOKS = 10
 export const RETRY_DELAYS_MS = [10_000, 60_000, 5 * 60_000]
 export const DISABLE_AFTER_FAILURES = 100
-export const TIMEOUT_MS = 10_000
+const TIMEOUT_MS = 10_000
 const USER_AGENT = 'doop-webhooks/1'
 const allowPrivate = () => env.WEBHOOK_ALLOW_PRIVATE_URLS
 
@@ -352,7 +352,7 @@ export function payloadFor(event: CanvasEvent): Record<string, unknown> {
   }
 }
 
-export function deliveryBody(canvas: Pick<Canvas, 'id' | 'name'>, event: CanvasEvent): Record<string, unknown> {
+function deliveryBody(canvas: Pick<Canvas, 'id' | 'name'>, event: CanvasEvent): Record<string, unknown> {
   return {
     id: `evt_${nanoid(12)}`,
     type: event.type,

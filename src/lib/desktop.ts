@@ -194,7 +194,7 @@ export function tabShortcutTarget(
 
 /** ⌘, (Ctrl+, elsewhere) opens Settings, as every Mac app and most desktop
  *  apps on Windows and Linux bind it. By physical key, like the tab chords. */
-export const SETTINGS_SHORTCUT: Chord = { code: 'Comma', mod: true }
+const SETTINGS_SHORTCUT: Chord = { code: 'Comma', mod: true }
 
 /** Where a shell-wide shortcut goes: a tab (tabShortcutTarget) or Settings.
  *  Null when the keys are neither. */
@@ -259,7 +259,7 @@ export function closeAllTabs() {
  *  Settings) there is no tab to close, so the window closes as it would in a
  *  browser whose last tab is closed — which is what the shell did for every
  *  Cmd+W before its menu said "Close Tab". */
-export function closeActiveTab() {
+function closeActiveTab() {
   const path = location.pathname
   const id = path.match(/^\/c\/([^/]+)/)?.[1]
   if (id) {

@@ -167,11 +167,11 @@ export const attributeStyles: StyleReader = (el, property) => {
 }
 
 /** Styles as the browser computed them for a mounted tree. */
-export const computedStyles: StyleReader = (el, property) => getComputedStyle(el).getPropertyValue(property).trim()
+const computedStyles: StyleReader = (el, property) => getComputedStyle(el).getPropertyValue(property).trim()
 
 /* ---- reading the file ---- */
 
-export function parseSvgMarkup(markup: string): SVGSVGElement | null {
+function parseSvgMarkup(markup: string): SVGSVGElement | null {
   const xml = new DOMParser().parseFromString(markup, 'image/svg+xml')
   const root = xml.documentElement
   if (root && root.localName === 'svg' && !xml.querySelector('parsererror')) return root as unknown as SVGSVGElement
@@ -845,7 +845,7 @@ class Writer {
 
 /** Read one SVG document into a standalone canvas element. `null` when the
  *  markup is not SVG or draws nothing an element could hold. */
-export function importSvg(root: SVGSVGElement, name: string, options: ImportOptions = {}): ImportedSvg | null {
+function importSvg(root: SVGSVGElement, name: string, options: ImportOptions = {}): ImportedSvg | null {
   const read = options.styles ?? attributeStyles
   const key = options.key ?? `svg${Math.random().toString(36).slice(2, 8)}`
   const size = rootSize(root)

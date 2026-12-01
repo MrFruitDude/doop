@@ -22,7 +22,7 @@ function findElement(doc: Document, selector: string): Element | null {
   }
 }
 
-export function readInteractions(el: Element): Interaction[] {
+function readInteractions(el: Element): Interaction[] {
   return parseInteractions(readInteractionAttrs((name) => el.getAttribute(name)))
 }
 

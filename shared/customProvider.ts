@@ -40,7 +40,7 @@ export type CustomApiType = (typeof CUSTOM_API_TYPES)[number]
 /** Which field a Chat Completions endpoint reads the output budget from:
  *  OpenAI's current one, or the older name many compatible servers still
  *  expect. */
-export const CUSTOM_TOKEN_PARAMS = ['max_tokens', 'max_completion_tokens'] as const
+const CUSTOM_TOKEN_PARAMS = ['max_tokens', 'max_completion_tokens'] as const
 export type CustomTokenParam = (typeof CUSTOM_TOKEN_PARAMS)[number]
 
 export interface CustomModel {
@@ -79,8 +79,8 @@ export interface CustomProviderConfig {
 }
 
 export const MAX_CUSTOM_PROVIDERS = 10
-export const MAX_CUSTOM_MODELS = 50
-export const MAX_CUSTOM_HEADERS = 10
+const MAX_CUSTOM_MODELS = 50
+const MAX_CUSTOM_HEADERS = 10
 const MAX_NAME = 60
 const MAX_URL = 500
 /* the composer's pick carries a model id of at most this (shared/agentRunner.ts) */

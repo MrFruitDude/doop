@@ -14,7 +14,7 @@ import { AGENT_ROLES, DEFAULT_ROLE_ID, mentionsFor, type AgentRole } from './age
 export const MAX_CUSTOM_AGENTS = 20
 export const MAX_AGENT_NAME = 32
 export const MAX_AGENT_BLURB = 80
-export const MIN_AGENT_BRIEF = 20
+const MIN_AGENT_BRIEF = 20
 export const MAX_AGENT_BRIEF = 2000
 
 /** a lowercase word: a letter, then letters and digits */

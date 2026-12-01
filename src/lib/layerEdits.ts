@@ -183,7 +183,7 @@ export function setFramesLocked(frames: Frame[], locked: boolean) {
 
 /** Set or clear the own lock of every element as one undo step; false when
  *  any selector no longer resolves. */
-export function setLayersLocked(frame: Frame, selectors: string[], locked: boolean): boolean {
+function setLayersLocked(frame: Frame, selectors: string[], locked: boolean): boolean {
   let html = frame.html
   // A lock is an attribute, so the positional paths hold between steps.
   for (const selector of selectors) {
@@ -303,10 +303,6 @@ export function nudgeSelection(dx: number, dy: number): boolean {
   if (frame.locked) return true
   void nudgeElements(frame.id, pickedSelectors(s), dx, dy)
   return true
-}
-
-export function duplicateLayer(frame: Frame, selector: string) {
-  duplicateLayers(frame, [selector])
 }
 
 /** Copy each element in place, right after itself, as one undo step. When
@@ -517,7 +513,7 @@ function commitMove(frame: Frame, moved: MovedElement | null): boolean {
 }
 
 /** Drop the element next to, or into, another; false when nothing moved. */
-export function moveLayer(frame: Frame, selector: string, target: DropTarget, flow?: FlowPlacement): boolean {
+function moveLayer(frame: Frame, selector: string, target: DropTarget, flow?: FlowPlacement): boolean {
   if (isLayerLocked(frame, selector)) return false
   return commitMove(frame, moveElement(frame.html, selector, target, flow))
 }

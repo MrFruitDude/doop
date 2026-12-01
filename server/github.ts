@@ -209,7 +209,7 @@ export async function deleteConnection(canvasId: string, id: string): Promise<bo
 /* Screen detection — pure functions over the repo's file listing      */
 
 export type ScreenKind = 'page' | 'story' | 'component' | 'static'
-export type PixelSource = 'static' | 'placeholder'
+type PixelSource = 'static' | 'placeholder'
 
 export interface RepoScreen {
   kind: ScreenKind

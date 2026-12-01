@@ -123,7 +123,7 @@ export interface ModelAccount {
 
 /** A custom provider as Settings shows it: the description, which headers
  *  are set and whether there is a key, never their values. */
-export interface CustomProviderStatus extends CustomProviderConfig {
+interface CustomProviderStatus extends CustomProviderConfig {
   headerNames: string[]
   hasKey: boolean
 }
@@ -144,7 +144,7 @@ export interface AccountStatus {
   custom?: CustomProviderStatus
 }
 
-export function isBuiltinAccountKind(value: unknown): value is BuiltinAccountKind {
+function isBuiltinAccountKind(value: unknown): value is BuiltinAccountKind {
   return typeof value === 'string' && ACCOUNT_KINDS.includes(value)
 }
 
@@ -349,7 +349,7 @@ export function accountModelFor(account: PolicySubject & Pick<ModelAccount, 'mod
 }
 
 /** Whether the picker may set this id on this account. */
-export function isKnownAccountModel(account: PolicySubject, model: string): boolean {
+function isKnownAccountModel(account: PolicySubject, model: string): boolean {
   return policyFor(account).isKnown(model)
 }
 
@@ -754,7 +754,7 @@ async function exchangeAndSave(
  * when Doop and the browser share a machine.
  */
 
-export const DEVICE_VERIFICATION_URL = env.CHATGPT_DEVICE_URL ?? `${ISSUER}/codex/device`
+const DEVICE_VERIFICATION_URL = env.CHATGPT_DEVICE_URL ?? `${ISSUER}/codex/device`
 /* the device endpoints sit under /api/accounts, and the code they hand back was
    minted against this redirect — not the loopback one the browser flow uses */
 const DEVICE_API = '/api/accounts'

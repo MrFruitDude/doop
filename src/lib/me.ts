@@ -46,7 +46,7 @@ export function offersUpgrade(me: Me | null | undefined): boolean {
   return !!me && me.billing && me.plan !== 'team'
 }
 
-export function loadMe(key: string): Promise<Me> {
+function loadMe(key: string): Promise<Me> {
   if (cache?.key !== key) {
     const promise = fetch('/api/me').then((r) => {
       if (!r.ok) throw new Error(`me ${r.status}`)

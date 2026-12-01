@@ -110,7 +110,7 @@ export class UnrenderableUse extends Error {
  *  reference's source text, so the next save stores the reference again and a later read
  *  (the definition repaired) renders it. base64url: nothing in it needs escaping, however
  *  a browser serializes the attribute on the way back. */
-export const LOST_USE_ATTR = 'data-doop-lost-use'
+const LOST_USE_ATTR = 'data-doop-lost-use'
 
 const LOST_USE_STYLE =
   'display:inline-block;box-sizing:border-box;padding:6px 10px;border:1px dashed #d92d20;border-radius:6px;background:#fff5f4;color:#b42318;font:12px/1.4 system-ui,sans-serif'
@@ -125,7 +125,7 @@ export function lostUsePlaceholder(use: string, name: string): string {
 const LOST_USE = new RegExp(`<div\\b[^>]*?\\s${LOST_USE_ATTR}="([A-Za-z0-9_-]*)"[^>]*>[^<]*</div>`, 'g')
 
 /** The component a `<doop-use>`'s source text names. */
-export function useRef(use: string): string {
+function useRef(use: string): string {
   return /\bcomponent\s*=\s*["']([^"']*)["']/i.exec(use)?.[1] ?? ''
 }
 
@@ -270,7 +270,7 @@ function contextElement(tag: string): Element {
 }
 
 /** Markup parsed as the content of a `parentTag`: a row's cells stay cells. */
-export function fragmentIn(markup: string, parentTag: string | undefined) {
+function fragmentIn(markup: string, parentTag: string | undefined) {
   const parent = parentTag?.toLowerCase()
   return parent && TABLE_CONTEXTS.has(parent) ? parseInContext(contextElement(parent), markup) : parseFragment(markup)
 }
@@ -577,15 +577,6 @@ export function renderInstance(
   renderPart(root, revision, overrides, key ? overrides.parts?.[key] : undefined, inner)
   markRoot(root, revision, id, overrides)
   return root
-}
-
-export function renderInstanceHtml(
-  def: ComponentDef,
-  state: Omit<InstanceState, 'rev' | 'componentId'>,
-  ctx: EngineContext,
-) {
-  const root = renderInstance(def, def, state.overrides, state.instanceId, { ctx, stack: [] })
-  return root ? serializeOuter(root) : ''
 }
 
 /* ------------------------------------------------------------------ */
@@ -1033,7 +1024,7 @@ function attrText(name: string, value: string): string {
 /** The `<doop-use>` tag for an instance element, children and all. `reconcile` reads the state
  *  an edit to the markup implies, not only what the marker says: what a main's template needs,
  *  so a change inside a nested instance of the main lands in the same write. */
-export function useTagFor(
+function useTagFor(
   el: Element,
   ctx: EngineContext,
   inTemplate = false,
@@ -1090,7 +1081,7 @@ const TEMPLATE_ONLY_ATTRS: Record<string, string> = {
 }
 
 /** Build an instance's overrides from a `<doop-use>`'s attributes, reporting what does not fit. */
-export function stateFromUseAttrs(use: Element, def: Revision, ctx: EngineContext): InstanceState {
+function stateFromUseAttrs(use: Element, def: Revision, ctx: EngineContext): InstanceState {
   const props: Record<string, string> = {}
   let parts: Record<string, PartOverride> = {}
   const root = templateRootShared(def.template)
@@ -1657,7 +1648,7 @@ export function compactDocument(html: string, ctx: EngineContext): string {
 }
 
 /** Outermost instances, also those below a main: the main itself is not an instance. */
-export function findInstancesEverywhere(html: string): Located[] {
+function findInstancesEverywhere(html: string): Located[] {
   return findMarked(html, DOOP_ATTR.instance)
 }
 
@@ -1684,7 +1675,7 @@ function hollowIds(html: string, ctx: EngineContext): Set<string> {
   return new Set([...usedComponentIds(html)].filter((id) => isHollow(ctx.find(id))))
 }
 
-export { stripComponentHead, syncComponentHead, usedComponentIds }
+export { syncComponentHead, usedComponentIds }
 
 /* ------------------------------------------------------------------ */
 /* Turning a main element into a template                              */
@@ -1692,7 +1683,7 @@ export { stripComponentHead, syncComponentHead, usedComponentIds }
 
 const PART_ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
 
-export function newPartKey(taken: Set<string>): string {
+function newPartKey(taken: Set<string>): string {
   for (;;) {
     const bytes = new Uint8Array(4)
     crypto.getRandomValues(bytes)
@@ -2049,14 +2040,6 @@ export function measureTree(root: ParentNode): Map<Element, Measured> {
     measured.set(el, { size, shape: `${el.tagName}${classes ? `.${classes}` : ''}(${inner})` })
   }
   return measured
-}
-
-export function shapeOf(el: Element): string | undefined {
-  return measureTree(el).get(el)?.shape
-}
-
-export function elementCount(el: Element): number {
-  return measureTree(el).get(el)?.size ?? 1
 }
 
 export function kidsOf(el: ParentNode): Element[] {

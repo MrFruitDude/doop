@@ -7,7 +7,6 @@ import { navigate } from '../App'
 import { Button } from './ui/button'
 import { Pressable } from './ui/pressable'
 import { Modal, ModalActions, ModalLede, ModalTitle } from './ui/modal'
-import { cn } from '@/lib/utils'
 import { ACCOUNT_KIND_LABELS } from '../../shared/modelMenu'
 import type { RunnerProvider } from '../../shared/agentRunner'
 import { isCustomProviderKind } from '../../shared/customProvider'
@@ -67,27 +66,6 @@ export function meterText(
   if (allowance.limit <= 0) return t('home.meterNoFreeTier')
   const left = Math.max(0, allowance.limit - allowance.used)
   return left === 0 ? t('home.meterUsedUp') : t('home.meterLeft', { left, count: allowance.limit })
-}
-
-export function MeterLine({ allowance }: { allowance: Allowance | null }) {
-  const t = useT()
-  if (!allowance) return null
-  /* their own account is behind the agent now — say so instead of counting,
-     and say it even where there is no free tier to count (limit 0) */
-  if (allowance.byoModel) {
-    return <span className="text-label text-success-ink">{byoText(allowance, t, undefined)}</span>
-  }
-  /* no free tier on this server: say what connecting gets them instead of
-     counting tasks that don't exist */
-  if (allowance.limit <= 0) {
-    return <span className="text-label text-ink-faint">{t('home.meterNoFreeTier')}</span>
-  }
-  const left = Math.max(0, allowance.limit - allowance.used)
-  return (
-    <span className={cn('text-label', left === 0 ? 'text-accent-ink' : 'text-ink-faint')}>
-      {left === 0 ? t('home.meterUsedUpLine') : t('home.meterLeft', { left, count: allowance.limit })}
-    </span>
-  )
 }
 
 export function LimitWall({

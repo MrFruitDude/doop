@@ -26,7 +26,7 @@ export const MAX_PREVIEW_SIDE = 7000
 export const PREVIEW_SIZE_MESSAGE = 'doop:preview-size'
 
 export const PROP_TYPES = ['text', 'image', 'link', 'enum', 'boolean'] as const
-export type ComponentPropType = (typeof PROP_TYPES)[number]
+type ComponentPropType = (typeof PROP_TYPES)[number]
 
 export interface ComponentProp {
   /** lowercase, since it doubles as an HTML attribute on `<doop-use>` */
@@ -223,7 +223,7 @@ export interface InstanceOverrides {
   parts?: Record<string, PartOverride>
 }
 
-export type ComponentIssueCode =
+type ComponentIssueCode =
   | 'unknown_component'
   | 'deleted_component'
   | 'unknown_prop'
@@ -250,15 +250,6 @@ export interface ComponentIssue {
   component?: string
   /** `unclosed_use` in slot or override content, which is whole: no later stream chunk closes it */
   inOverride?: boolean
-}
-
-/** One instance's identity as the editor needs it, read from the frame's markup. */
-export interface InstanceSummary {
-  instanceId: string
-  componentId: string
-  rev: number
-  props: Record<string, string>
-  overriddenParts: string[]
 }
 
 const PROP_NAME = /^[a-z][a-z0-9-]{0,39}$/

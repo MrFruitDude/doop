@@ -328,7 +328,7 @@ export function EffortSlider({
   )
 }
 
-export function NoVisionBadge() {
+function NoVisionBadge() {
   const t = useT()
   return <Badge className="flex-none">{t('models.noVisualReview')}</Badge>
 }

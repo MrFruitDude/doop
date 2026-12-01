@@ -21,7 +21,7 @@ import { DOOP_ATTR } from '../shared/doopAttrs.ts'
  */
 
 /** The default cap: imports, generated images and Free uploads. */
-export const MAX_ASSET_BYTES = FREE_UPLOAD_BYTES
+const MAX_ASSET_BYTES = FREE_UPLOAD_BYTES
 
 const MIME_EXT = {
   'image/png': 'png',

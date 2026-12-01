@@ -366,7 +366,7 @@ const TRAILING_PSEUDO_ELEMENT = /(::[\w-]+(?:\([^)]*\))?|:(?:before|after|first-
 /** Scoped by its subject: the element it styles has to be an instance or inside one, while what
  *  the selector says about that element's ancestors is left as written (`html.dark`, a theme
  *  attribute, a state on the instance root). Specificity stays the selector's own. */
-export function scopeSubject(selector: string, scope: string): string {
+function scopeSubject(selector: string, scope: string): string {
   const pseudo = TRAILING_PSEUDO_ELEMENT.exec(selector)?.[0] ?? ''
   const base = selector.slice(0, selector.length - pseudo.length).trim()
   return `:is(${base || '*'}):where(${scope}, ${scope} *)${pseudo}`
@@ -461,7 +461,7 @@ function withoutTheme(compound: string): string {
 }
 
 /** A selector scoped to the instance root: at or below it, its pseudo-classes left in place. */
-export function scopeSelector(selector: string, scope: string, prefix = ''): string {
+function scopeSelector(selector: string, scope: string, prefix = ''): string {
   const where = `:where(${scope})`
   const lead = /^(\*|[a-zA-Z][\w-]*)?((?:[.#](?:[\w\u0080-\uffff-]|\\.)+|\[[^\]]*\])*)/.exec(selector)?.[0] ?? ''
   const before = prefix ? `${prefix} ` : ''

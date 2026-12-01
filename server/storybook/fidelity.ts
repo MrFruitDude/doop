@@ -14,7 +14,7 @@ const CHANNEL_TOLERANCE = 32
 const MAX_FIDELITY_PIXELS = 4_000_000
 
 /** The share of matching pixels between two PNGs, 0-1, a size mismatch counted against it. */
-export async function comparePngs(a: Buffer, b: Buffer): Promise<number> {
+async function comparePngs(a: Buffer, b: Buffer): Promise<number> {
   const [left, right] = await Promise.all([
     sharp(a, { limitInputPixels: MAX_FIDELITY_PIXELS }).metadata(),
     sharp(b, { limitInputPixels: MAX_FIDELITY_PIXELS }).metadata(),

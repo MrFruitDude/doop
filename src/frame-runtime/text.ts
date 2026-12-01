@@ -17,13 +17,13 @@ import { DOOP_ATTR } from '../../shared/doopAttrs'
    Shares the edited element and the save path with edit.ts. */
 
 /** an inline run's style as it was before an edit touched it */
-export interface RunStyle {
+interface RunStyle {
   el: HTMLElement
   cssText: string
 }
 
 /** a formatting tag a layer-wide value turned into a span */
-export interface RenamedRun {
+interface RenamedRun {
   el: Element
   span: HTMLElement
 }

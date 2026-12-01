@@ -150,7 +150,7 @@ export function onPixelGrid(drawing: Drawing): Drawing {
 }
 
 /** DOM creation keeps typed text literal, including HTML-looking strings. */
-export function drawingElement(doc: Document, drawing: Drawing, standalone: boolean, ink = DRAWING_INK): Element {
+function drawingElement(doc: Document, drawing: Drawing, standalone: boolean, ink = DRAWING_INK): Element {
   const el =
     drawing.tool === 'path'
       ? doc.createElementNS('http://www.w3.org/2000/svg', 'svg')

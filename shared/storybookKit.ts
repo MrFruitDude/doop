@@ -120,7 +120,7 @@ const classPattern = (name: string) =>
   new RegExp(`\\.${regexEscape(cssEscape(name))}(?![\\w\\u0080-\\uffff-]|\\\\)`, 'g')
 
 /** Top-level blocks of a stylesheet text, escapes and strings respected. */
-export function topLevelRules(text: string): string[] {
+function topLevelRules(text: string): string[] {
   const out: string[] = []
   let depth = 0
   let quote = ''
@@ -183,7 +183,7 @@ const wrap = ({ wrappers, selector, body }: Peeled) =>
   wrappers.reduceRight((inner, at) => `${at}{${inner}}`, `${selector} { ${body} }`)
 
 /** A selector list split at its top-level commas. */
-export function selectorList(text: string): string[] {
+function selectorList(text: string): string[] {
   const out: string[] = []
   let depth = 0
   let start = 0
@@ -514,10 +514,10 @@ function rootRule(capture: ComponentCapture, tokenNames: Set<string>): string {
 
 const clampSize = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)))
 /** the width the server and the CLI render stories at */
-export const STORY_VIEWPORT_WIDTH = 1280
+const STORY_VIEWPORT_WIDTH = 1280
 const RESPONSIVE = /^@media[^{]*(?:(?:min|max)-width|width\s*[<>=])/i
 
-export function hashOf(value: unknown): string {
+function hashOf(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16)
 }
 

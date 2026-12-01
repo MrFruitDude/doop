@@ -14,7 +14,7 @@ import type { Frame as PageFrame } from 'puppeteer-core'
  */
 
 /** The longest a render waits for its fonts before capturing what it has. */
-export const FONT_SETTLE_MS = 5000
+const FONT_SETTLE_MS = 5000
 
 /** Rounds of layout-then-wait: a face that lands can reflow text into a
  *  weight or style not yet requested. */

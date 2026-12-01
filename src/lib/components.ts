@@ -120,7 +120,7 @@ function refuseLocked(frame: Frame, selector: string): boolean {
   return true
 }
 
-export async function makeComponent(frame: Frame, selector: string, name: string) {
+async function makeComponent(frame: Frame, selector: string, name: string) {
   if (refuseLocked(frame, selector)) return null
   const framesBefore = useStore.getState().canvas?.frames ?? []
   try {

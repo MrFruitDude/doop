@@ -45,7 +45,7 @@ export type ComposerSend =
   | { canvasId: string; status: 'error'; message: string; at: number }
 
 /** Who is streaming into a frame: enough to name, colour and identify them. */
-export type StreamActor = { name: string; color: string; agentKey?: string }
+type StreamActor = { name: string; color: string; agentKey?: string }
 
 export interface State {
   canvas: ClientCanvas | null

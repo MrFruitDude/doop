@@ -36,7 +36,7 @@ import type { ModelOption } from '../shared/modelMenu.ts'
 import { RUNNER_NAMES, type AgentRunner, type AgentRunners, type RunnerProvider } from '../shared/agentRunner.ts'
 
 /** the curated menu each built-in account kind's picker opens with */
-export const MODEL_MENUS: Record<BuiltinAccountKind, ModelOption[]> = {
+const MODEL_MENUS: Record<BuiltinAccountKind, ModelOption[]> = {
   chatgpt: AGENT_MODELS.map((m) => ({ ...m, vision: true })),
   'openai-key': AGENT_MODELS.map((m) => ({ ...m, vision: true })),
   'anthropic-key': ANTHROPIC_MODELS,

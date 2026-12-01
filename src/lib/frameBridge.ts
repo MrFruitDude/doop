@@ -564,6 +564,3 @@ export function setOutlines(on: boolean) {
   outlines = on
   for (const win of windows.values()) postToFrame(win, { type: 'doop:outlines', on })
 }
-export function outlinesOn() {
-  return outlines
-}
