@@ -1587,7 +1587,7 @@ export const FrameView = memo(function FrameView({
      updater for a lower-priority lane it later replays it from the state
      before it. A reset made during render is not in that queue, so the
      replay brought the stale probe back and the effect below re-picked the
-     element a link or a deselect had just cleared (pageCanvasBrowser). An
+     element a link or a deselect had just cleared (pageCanvas.browser). An
      update queued from an effect is replayed in order, after the refresh. */
   /* deselecting the frame drops its element selection too, so a stale
      outline never reappears when the frame is picked again */

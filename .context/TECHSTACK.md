@@ -1724,9 +1724,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 ## 7. Testing Stack
 
 - Vitest 5 - unit/integration tests across `server/` and `src/`; run via `bun run test`
-  (`vitest run`). Tests live in `tests/`.
+  (`vitest run`). Tests live in `tests/`, sorted into projects by name (`vite.config.ts`): a file
+  that starts a server is `*.server.test.ts`, one that drives Chromium `*.browser.test.ts`, the rest
+  are `unit`. A run starts only what its selected files' projects need (the migrated database
+  template, `tests/globalSetup.server.ts`; Chromium, `tests/globalSetup.browser.ts`), and
+  `startServer` / `pagePerTest` refuse a file in the wrong project.
 - Browser tests drive one shared Chromium and one fixture server (`tests/browser.ts`), which
-  `tests/globalSetup.ts` starts before any worker runs. The server hands out a production build:
+  `tests/globalSetup.browser.ts` starts before any worker runs. The server hands out a production build:
   `tests/fixtures.vite.config.ts` is the app's own build with every `tests/fixtures/*.html` as an
   entry beside `index.html`, built once per run (about a second, as its own `vite build` process
   with `NODE_ENV=production`) into a temp directory and served by `vite preview`; there is no dev
@@ -1736,7 +1740,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   what the canvas page itself does mounts the real `CanvasPage` with no backend
   (`tests/canvasPageFixture.ts`: the room's socket stubbed, the session and API answered by the
   test). Only a test about what the server does starts one, and serves the same build in front of
-  it with `serveBuilt(proxy)`: `pageControlsBrowser.test.ts`, whose subject is the room's broadcasts
+  it with `serveBuilt(proxy)`: `pageControls.browser.test.ts`, whose subject is the room's broadcasts
   racing the HTTP responses and undo against the stored pages.
 - CI runs the browser tests on the Chrome for Testing build named in `.chrome-version`, installed
   by the `test` job and passed as `CHROME_PATH`, so a runner image update cannot change the

@@ -470,7 +470,7 @@ stale after two minutes and asks the user to reopen Doop. Sign-out/server change
 end local activities. Apple controls delivery timing and activity availability.
 APNs delivery was verified on a physical iPhone against doop.design on 2026-10-08.
 
-Server checks: `bunx vitest run tests/liveActivities.test.ts tests/liveActivityDelivery.test.ts`.
+Server checks: `bunx vitest run tests/liveActivities.server.test.ts tests/liveActivityDelivery.test.ts`.
 
 ## Working agents
 

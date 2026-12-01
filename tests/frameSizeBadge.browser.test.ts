@@ -5,7 +5,7 @@ import { fixtureUrl, pagePerTest } from './browser'
 import type { Frame } from '../shared/types'
 
 /* the rulers fixture mounts the real Stage; its harness is declared in
-   rulersBrowser.test.ts */
+   rulers.browser.test.ts */
 
 const HTML = '<!doctype html><html><body style="margin:0;background:#eee"></body></html>'
 const frame = (id: string, y: number, height: number): Frame => ({

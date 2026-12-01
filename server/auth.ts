@@ -322,7 +322,7 @@ const APPLE_ISSUER = 'https://appleid.apple.com'
  *
  * Owned here rather than left to better-auth's built-in check (which does
  * the same, against a hardcoded key URL) so the suite can stand up its own
- * keys and drive the real endpoint; see tests/appleSignIn.test.ts.
+ * keys and drive the real endpoint; see tests/appleSignIn.server.test.ts.
  */
 export function appleIdentityTokenVerifier(
   audience: string,

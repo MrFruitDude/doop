@@ -1,9 +1,9 @@
 import { symlinkSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, startServer, type Server } from './harness'
 import { findBrowserPath } from '../server/screenshot'
-import { pagePerTest } from './browser'
+import { browserRig, pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage } from './canvasPageFixture'
 
 describe.skipIf(!findBrowserPath())('mobile guest canvas', () => {
@@ -48,7 +48,7 @@ describe.skipIf(!findBrowserPath())('shared canvas guest authentication', () => 
       NODE_ENV: 'production',
       BETTER_AUTH_SECRET: 'only-used-for-this-isolated-browser-test',
     })
-    symlinkSync(inject('browserRig')!.builtDir, path.join(server.dataDir, 'dist'), 'junction')
+    symlinkSync(browserRig().builtDir, path.join(server.dataDir, 'dist'), 'junction')
     const owner = new Client(server)
     await owner.signUp('owner@example.test', 'Owner')
     const canvas = await (await owner.post('/api/canvases', { name: 'Shared design' })).json()

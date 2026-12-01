@@ -5,7 +5,7 @@ import { fixtureUrl, pagePerTest } from './browser'
 import type { Frame } from '../shared/types'
 import type { ElementInfo, GeometryEdit } from '../src/lib/frameBridge'
 
-/* the fixture's harness: the same declaration as elementResizeBrowser.test.ts,
+/* the fixture's harness: the same declaration as elementResize.browser.test.ts,
    which TypeScript merges only while the two stay identical */
 declare global {
   interface Window {

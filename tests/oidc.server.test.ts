@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
-import { Client, serverCommand, startServer, type Server } from './harness.ts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Client, runTemplate, serverCommand, startServer, type Server } from './harness.ts'
 
 /**
  * The /api/oidc-config surface and the guarantee that configuring SSO
@@ -87,8 +87,9 @@ describe('boot-time refusal on partial OIDC config', () => {
        reads the OIDC settings, and replaying the whole journal on an empty one can outlast this
        test's limit (it did on Windows). The limit is the harness's bound on a boot: loading the
        server alone has taken 8 s on a busy Windows machine, where 15 s was not enough */
-    cpSync(inject('templateDir'), dataDir, { recursive: true })
-    const start = serverCommand(inject('compileCache'))
+    const { templateDir, compileCache } = runTemplate()
+    cpSync(templateDir, dataDir, { recursive: true })
+    const start = serverCommand(compileCache)
     const proc = spawn(start.command, start.args, {
       cwd: dataDir,
       env: {

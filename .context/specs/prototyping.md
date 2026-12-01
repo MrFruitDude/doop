@@ -195,8 +195,8 @@ takes the same parameters, defined once (`server/agentToolShapes.ts`), unless th
 ## Tests
 
 `tests/prototype.test.ts` (parser, canonical form, scanner, flows, editor writes, player helpers),
-`tests/prototypeMcp.test.ts` (tools), `tests/prototypeBrowser.test.ts` (player navigation, back,
+`tests/prototypeMcp.test.ts` (tools), `tests/prototype.browser.test.ts` (player navigation, back,
 overlays and their settings, live edits, hotspot flash, Escape, connectors, hidden hotspots, action
 badges, the anchor preview, inert edit mode), `tests/protoLabels.test.ts` (badge layout, node
-placement) and `tests/interactionsPanelBrowser.test.ts` (Prototype tab editing with undo, overlay
+placement) and `tests/interactionsPanel.browser.test.ts` (Prototype tab editing with undo, overlay
 settings, a hidden element's interactions).

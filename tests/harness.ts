@@ -22,11 +22,12 @@ const exits = new Map<string, Promise<void>>()
 declare module 'vitest' {
   interface ProvidedContext {
     /** a data directory with every migration applied, built once per run by
-     *  tests/globalSetup.ts; fresh servers copy it instead of replaying the
-     *  journal on an empty PGlite (~1s per boot) */
-    templateDir: string
-    /** NODE_COMPILE_CACHE shared by every server of the run (tests/globalSetup.ts) */
-    compileCache: string
+     *  tests/runSetup.ts; fresh servers copy it instead of replaying the
+     *  journal on an empty PGlite (~1s per boot). Only the server and browser
+     *  projects get it (vite.config.ts): read it through runTemplate() */
+    templateDir?: string
+    /** NODE_COMPILE_CACHE shared by every server of the run (tests/runSetup.ts) */
+    compileCache?: string
   }
 }
 
@@ -66,7 +67,21 @@ export function freePort(): Promise<number> {
  * dataDir) to reboot the same database on the same port.
  */
 export function startServer(env: Record<string, string> = {}, reuseDir?: string): Promise<Server> {
-  return boot(env, reuseDir, inject('templateDir'), inject('compileCache'))
+  const { templateDir, compileCache } = runTemplate()
+  return boot(env, reuseDir, templateDir, compileCache)
+}
+
+/** The run's migrated template and compile cache. Only a file whose name ends in
+ *  `.server.test.ts` or `.browser.test.ts` runs in a project that builds them
+ *  (vite.config.ts), so any other file that boots a server fails here, by name. */
+export function runTemplate(): { templateDir: string; compileCache: string } {
+  const templateDir = inject('templateDir')
+  const compileCache = inject('compileCache')
+  if (!templateDir || !compileCache)
+    throw new Error(
+      'no database template in this project: a test file that starts a server must be named *.server.test.ts (see vite.config.ts)',
+    )
+  return { templateDir, compileCache }
 }
 
 /** How a server process starts: Node itself running the source, as in production, with the

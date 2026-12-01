@@ -7,7 +7,7 @@ import { Client, startServer, type Server } from './harness.ts'
  * A real Storybook on the internet, imported by the server's renderer through the import section's
  * routes. Opt-in, since it needs the network and the Storybook's goodwill:
  *   STORYBOOK_LIVE_URL=https://react.carbondesignsystem.com STORYBOOK_LIVE_TITLES="Components/Button,Components/Tag" \
- *     bunx vitest run tests/storybookLive.test.ts
+ *     bunx vitest run tests/storybookLive.server.test.ts
  */
 
 const url = process.env.STORYBOOK_LIVE_URL

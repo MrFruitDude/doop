@@ -5,7 +5,7 @@ import { findBrowserPath } from '../server/screenshot'
 import { fixtureUrl, pagePerTest } from './browser'
 import type { Canvas, Frame } from '../shared/types'
 
-/* the part of the rulers fixture's harness used here (rulersBrowser.test.ts
+/* the part of the rulers fixture's harness used here (rulers.browser.test.ts
    declares the whole of it on Window) */
 type Harness = {
   seed: (canvas: Canvas) => void

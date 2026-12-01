@@ -179,7 +179,7 @@ OAuth requests for consent open `/oauth/consent`. The approval screen resolves t
 from a code bound to the signed-in account; `/api/mcp-consent/:code` handles approval and
 denial through better-auth. This also supports other MCP clients that request consent.
 
-`tests/claudeExtension.test.ts` extracts the actual archive outside the repository and checks
+`tests/claudeExtension.server.test.ts` extracts the actual archive outside the repository and checks
 tools, resources, OAuth and reconnecting against a fresh Doop server. Before releasing,
 also install it in Claude Desktop on macOS and Windows. Installation, build and release
 notes live in [`claude-extension/README.md`](../claude-extension/README.md). No directory

@@ -29,8 +29,9 @@ import { findBrowserPath, launchBrowser } from '../server/screenshot.ts'
 
 declare module 'vitest' {
   interface ProvidedContext {
-    /** null when no Chromium is installed; every browser test skips then */
-    browserRig: { wsEndpoint: string; fixtureOrigin: string; builtDir: string } | null
+    /** null when no Chromium is installed; unset outside the browser projects
+     *  (vite.config.ts), which only take files named *.browser.test.ts */
+    browserRig?: { wsEndpoint: string; fixtureOrigin: string; builtDir: string } | null
   }
 }
 
@@ -93,7 +94,7 @@ export interface BuiltServer {
  */
 export async function serveBuilt(
   proxy?: Record<string, ProxyOptions>,
-  builtDir = rig().builtDir,
+  builtDir = browserRig().builtDir,
 ): Promise<BuiltServer> {
   const server = await preview({
     configFile: false,
@@ -169,14 +170,19 @@ export interface TestBrowser {
   close(): Promise<void>
 }
 
-function rig(): { wsEndpoint: string; fixtureOrigin: string; builtDir: string } {
+/** The run's shared Chromium and built fixtures (tests/runSetup.ts). */
+export function browserRig(): { wsEndpoint: string; fixtureOrigin: string; builtDir: string } {
   const provided = inject('browserRig')
-  if (!provided) throw new Error('no browser rig: tests/globalSetup.ts found no Chromium')
+  if (provided === undefined)
+    throw new Error(
+      'no browser rig in this project: a test file that drives Chromium must be named *.browser.test.ts (see vite.config.ts)',
+    )
+  if (!provided) throw new Error('no browser rig: tests/runSetup.ts found no Chromium')
   return provided
 }
 
 export async function openBrowser(): Promise<TestBrowser> {
-  const { wsEndpoint, fixtureOrigin } = rig()
+  const { wsEndpoint, fixtureOrigin } = browserRig()
   const browser = await puppeteer.connect({ browserWSEndpoint: wsEndpoint })
   const context = await browser.createBrowserContext()
   return {
@@ -276,7 +282,7 @@ export function pagePerTest(options: { permissions?: Permission[] } = {}): TestP
 
 /** URL of a page in tests/fixtures on the shared fixture server. */
 export function fixtureUrl(file: string): string {
-  return `${rig().fixtureOrigin}${FIXTURES}/${file}`
+  return `${browserRig().fixtureOrigin}${FIXTURES}/${file}`
 }
 
 /*

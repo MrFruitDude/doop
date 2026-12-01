@@ -5,7 +5,7 @@ import { fixtureUrl, pagePerTest } from './browser'
 import type { Frame } from '../shared/types'
 
 /* the elementPanel fixture's harness, as far as this file uses it (the full
-   declaration lives in elementResizeBrowser.test.ts) */
+   declaration lives in elementResize.browser.test.ts) */
 type Harness = {
   seed: (frames: Frame | Frame[]) => void
   setZoom: (zoom: number) => void
