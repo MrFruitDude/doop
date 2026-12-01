@@ -1017,7 +1017,7 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
 
           if (canceled()) return 'ran'
           if (res.stop_reason === 'refusal') {
-            actions.setAgentStatus(canvasId, actor, "Couldn't address that feedback")
+            actions.setAgentStatus(canvasId, actor, "Couldn't address that feedback", { failed: true })
             refused = true
             break
           }
@@ -1153,6 +1153,7 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
             : unavailableModel
               ? 'Model not available on your account — pick another in Settings'
               : 'Hit a snag — waiting for a retry'),
+        { failed: true },
       )
     }
 
@@ -1176,15 +1177,16 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
       uncheckedChanges(runState, canvasId, { seen: true }).length === 0
     if (cappedDone) finished = true
     const exhausted = capped && !cappedDone
-    if (exhausted) actions.setAgentStatus(canvasId, actor, 'Hit its limit — waiting for a retry')
+    if (exhausted) actions.setAgentStatus(canvasId, actor, 'Hit its limit — waiting for a retry', { failed: true })
     const noMutation = finished && requireMutation && !deliveredWork(runState) && !blockedWebsiteAccess
     const unverifiedMutation =
       finished && !blockedWebsiteAccess && cards.length > 0 && uncheckedChanges(runState, canvasId).length > 0
     if (blockedWebsiteAccess && !staleAccount) {
-      actions.setAgentStatus(canvasId, actor, 'Website blocked — needs screenshots')
+      actions.setAgentStatus(canvasId, actor, 'Website blocked — needs screenshots', { failed: true })
     }
-    if (noMutation) actions.setAgentStatus(canvasId, actor, 'Nothing changed — waiting for a retry')
-    if (unverifiedMutation) actions.setAgentStatus(canvasId, actor, 'Change not verified — waiting for a retry')
+    if (noMutation) actions.setAgentStatus(canvasId, actor, 'Nothing changed — waiting for a retry', { failed: true })
+    if (unverifiedMutation)
+      actions.setAgentStatus(canvasId, actor, 'Change not verified — waiting for a retry', { failed: true })
     console.log(
       `[resident] run end canvas=${canvasId} agent=${role.name} turns=${turnsUsed} finished=${finished} capped=${capped} refused=${refused} crashed=${crashed} mutations=${runState.mutatedFrames.size} sources=${runState.sourceFrames.size} deliverables=${deliverableFrames.length} tokenWrites=${runState.tokenWrites} arrangeWrites=${runState.arrangeWrites} componentWrites=${runState.componentWrites} verified=${runState.verifiedFrames.size}`,
     )

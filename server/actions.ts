@@ -514,9 +514,11 @@ export function narrateAgent(canvasId: string, actor: Actor, status: string) {
   agentTouch(canvasId, actor, undefined, status.trim() || null)
 }
 
-/** Agent announces what it is working on right now (empty string clears it). */
-
-export function setAgentStatus(canvasId: string, actor: Actor, status: string) {
+/** Agent announces what it is working on right now (empty string clears it).
+ *  `failed` is a status saying why a run stopped ("Hit a snag — waiting for
+ *  a retry"): its row closes as a failure at once, so the clear at the end
+ *  of the run cannot close it as done work. */
+export function setAgentStatus(canvasId: string, actor: Actor, status: string, options: { failed?: boolean } = {}) {
   const clean = status.trim()
   agentTouch(canvasId, actor, undefined, clean || null)
 
@@ -524,10 +526,20 @@ export function setAgentStatus(canvasId: string, actor: Actor, status: string) {
   /* board cards stay open until explicitly completed — a status change
      narrates work ON a card, it doesn't end it */
   const open = list.find((t) => isAgentsTask(t, actor) && !t.endedAt && !t.queuedBy)
-  if (open?.status === clean) return // same status re-posted: nothing new
+  const now = Date.now()
+  const failure = options.failed && clean ? { failedAt: now, failureReason: clean, endedAt: now } : undefined
+  if (open?.status === clean) {
+    /* same status re-posted: nothing new, unless it is now why the run stopped */
+    if (failure) {
+      Object.assign(edit(open), failure)
+      stored.saveTask(canvasId, open)
+      broadcast(canvasId, { type: 'task', task: open })
+    }
+    return
+  }
   const runStartedAt = open ? (open.runStartedAt ?? open.startedAt) : undefined
   if (open) {
-    edit(open).endedAt = Date.now()
+    edit(open).endedAt = now
     stored.saveTask(canvasId, open)
     broadcast(canvasId, { type: 'task', task: open })
   }
@@ -539,13 +551,14 @@ export function setAgentStatus(canvasId: string, actor: Actor, status: string) {
       owner: actor.owner,
       color: actor.color,
       status: clean,
-      startedAt: Date.now(),
+      startedAt: now,
       ...(runStartedAt ? { runStartedAt } : {}),
+      ...failure,
     }
     prepend(taskLog, canvasId, task)
     stored.saveTask(canvasId, task)
     broadcast(canvasId, { type: 'task', task })
-    logActivity(canvasId, actor, `is working on: ${clean}`)
+    logActivity(canvasId, actor, failure ? `stopped: ${clean}` : `is working on: ${clean}`)
   }
 }
 
