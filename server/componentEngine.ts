@@ -1827,8 +1827,10 @@ export function carryBindings(next: Element, previous: Element | undefined, keep
     const key = attrOf(el, DOOP_ATTR.part)
     if (key && el.tagName !== USE_TAG && attrOf(el, DOOP_ATTR.prop)) old.set(key, el)
   }
+  /* the props the new markup binds itself; a prop carried here is not one, so a second element the
+     old main bound it on (a label as text and as an aria-label) gets its binding back too */
   const bound = new Set(boundProps(next))
-  const carried: string[] = []
+  const carried = new Set<string>()
   for (const el of templateElements(next)) {
     const key = attrOf(el, DOOP_ATTR.part)
     const was = key ? old.get(key) : undefined
@@ -1843,12 +1845,9 @@ export function carryBindings(next: Element, previous: Element | undefined, keep
       DOOP_ATTR.prop,
       kept.map(({ target, prop }) => (target === null ? prop : `${target}:${prop}`)).join(','),
     )
-    for (const { prop } of kept) {
-      bound.add(prop)
-      carried.push(prop)
-    }
+    for (const { prop } of kept) carried.add(prop)
   }
-  return carried
+  return [...carried]
 }
 
 /* ------------------------------------------------------------------ */

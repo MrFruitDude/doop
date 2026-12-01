@@ -1059,6 +1059,36 @@ describe('rewriting a main', () => {
     expect(updated.text).not.toContain('has no prop')
   })
 
+  it('carries a prop bound on several elements back onto every one of them', async () => {
+    const canvas = newCanvas()
+    await call('create_components', {
+      canvas_id: canvas.id,
+      components: [
+        {
+          name: 'Button',
+          html: '<button class="btn" data-doop-prop="aria-label:label"><span class="label" data-doop-prop="label">Back up now</span></button>',
+          props: PROPS,
+        },
+      ],
+    })
+    const frameId = await framed(canvas.id, '<doop-use component="Button" label="Restore"></doop-use>')
+    expect(renderedHtml(frameId)).toContain('aria-label="Restore"')
+
+    const updated = await call('update_component', {
+      canvas_id: canvas.id,
+      component: 'Button',
+      html: `<button class="btn"><span class="label">Back up now</span>${CARET}</button>`,
+      props: [...PROPS, { name: 'caret', type: 'boolean' }],
+    })
+    expect(updated.isError).toBe(false)
+    const template = findComponent(canvas.id, 'Button')!.template
+    expect(template).toMatch(/<button class="btn"[^>]*data-doop-prop="aria-label:label"/)
+    expect(template).toMatch(/<span class="label"[^>]*data-doop-prop="label"/)
+    expect(renderedHtml(frameId)).toContain('aria-label="Restore"')
+    expect(renderedHtml(frameId)).toContain('>Restore<')
+    expect(updated.text.match(/left out the data-doop-prop of “label”/g)).toHaveLength(1)
+  })
+
   it('names a prop the new markup binds nowhere, and its instances get their values back once it is bound', async () => {
     const canvas = newCanvas()
     await kitButton(canvas.id)
