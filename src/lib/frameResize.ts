@@ -21,13 +21,26 @@ export const MIN_FRAME_SIZE = 1
 
 /** The rect a drag on `handle` asks for, in whole world px: the size grows
  *  along the handle's axes (Shift keeps the aspect ratio), and a west or
- *  north edge moves so the opposite edge stays where it was. */
+ *  north edge moves so the opposite edge stays where it was. From the centre
+ *  (⌥, as in Figma) the opposite edges move as far the other way, so the
+ *  centre stays where it was. */
 export function resizeFrameRect(
   handle: ResizeHandle,
   orig: FrameRect,
   delta: ResizeDelta,
-  { keepRatio = false }: { keepRatio?: boolean } = {},
+  { keepRatio = false, fromCenter = false }: { keepRatio?: boolean; fromCenter?: boolean } = {},
 ): FrameRect {
+  if (fromCenter) {
+    const size = resizedSize(handle, orig, { dx: delta.dx * 2, dy: delta.dy * 2 }, { keepRatio })
+    const width = Math.max(MIN_FRAME_SIZE, size.width)
+    const height = Math.max(MIN_FRAME_SIZE, size.height)
+    return {
+      x: Math.round(orig.x + (orig.width - width) / 2),
+      y: Math.round(orig.y + (orig.height - height) / 2),
+      width,
+      height,
+    }
+  }
   const size = resizedSize(handle, orig, delta, { keepRatio })
   return {
     x: handle.includes('w') ? orig.x + orig.width - size.width : orig.x,

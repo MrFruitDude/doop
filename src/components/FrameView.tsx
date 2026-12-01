@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import type { ElementComment, Frame } from '../../shared/types'
 import { canEditOpenCanvas, pickedSelectors, useStore } from '../lib/store'
 import { isCanvasElement } from '../lib/drawing'
@@ -42,6 +42,18 @@ import { FRAME_BOOTSTRAP } from '../lib/frameRuntime'
 import { MOD_KEY, replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom } from '../lib/layoutZoom'
 import { recordCreates, recordUpdate, recordUpdates, trackSave } from '../lib/history'
+import {
+  imageBoxStyle,
+  imageHtml,
+  imageResizeMode,
+  imageShellBox,
+  imageShellSrc,
+  keepsRatio,
+  pictureRatio,
+  resizedImage,
+  startImage,
+  type ImageBox,
+} from '../lib/imageCrop'
 import { snapFrame } from '../lib/snap'
 import { visibleGuides } from '../lib/guides'
 import { gesture } from '../lib/gesture'
@@ -429,6 +441,12 @@ export const FrameView = memo(function FrameView({
   const me = getIdentity().clientId
   const editors = Object.values(presences).filter((p) => p.activeFrameId === frame.id && p.clientId !== me)
   const [dragging, setDragging] = useState(false)
+  /* a pasted image being resized: the picture as each move leaves it, drawn
+     by a plain <img> over the frame while its document is hidden, so the
+     drag never waits on the document (rewritten on every move, it caught up a
+     beat late and stuttered). Its markup is written once, at the release, and
+     the stand-in stays until the document shows that markup (`until`). */
+  const [imageDrag, setImageDrag] = useState<{ src: string; box: ImageBox; until?: string } | null>(null)
   /* a standalone shape on its way across the canvas shows as itself alone:
      no ring, grips or size badge until it is let go */
   const [shapeMoving, setShapeMoving] = useState(false)
@@ -596,6 +614,14 @@ export const FrameView = memo(function FrameView({
        the zoom it is now) rather than jumping by the pinch's displacement */
     let base = { x: start.x, y: start.y, rect: orig }
     let moved = false
+    /* a pasted image resizes as in Figma: scaled with its box, cropped with ⌘
+       (Ctrl elsewhere), squished with ⌃ on a Mac, decided live from the keys */
+    const origHtml = frame.html
+    const imageAtPress = mode === 'resize' ? imageShellBox(origHtml, orig) : null
+    const imageSrc = imageAtPress ? imageShellSrc(origHtml) : null
+    const ratioOf = pictureRatio(imageSrc)
+    let imageStart: ImageBox | null = null
+    let imageNow: ImageBox | null = null
     /* where the pointer let go, for a standalone element dropped on a frame */
     let last = { x: start.x, y: start.y }
     const stage = e.currentTarget.closest('.stage')
@@ -678,6 +704,7 @@ export const FrameView = memo(function FrameView({
       unsubscribe()
       for (const g of group) {
         useStore.getState().patchFrameLocal(g.id, g.orig)
+        if (imageAtPress) setImageDrag(null)
         /* peers followed the drag's broadcasts: they follow it back too */
         sendDrag(g.id, { id: g.id, ...g.orig })
       }
@@ -692,8 +719,12 @@ export const FrameView = memo(function FrameView({
     const onKey = (ev: KeyboardEvent) => {
       /* Ctrl pressed or let go mid-drag frees or snaps the frame at once, its
          guide going or coming back with it, as in Figma */
-      if (ev.key === 'Control' && !ev.repeat && moved)
+      const replays =
+        ev.key === 'Control' || (mode === 'resize' && (ev.key === 'Meta' || ev.key === 'Alt' || ev.key === 'Shift'))
+      if (replays && !ev.repeat && moved)
         onMove(replayWithKeys({ pointerId: e.pointerId, clientX: last.x, clientY: last.y }, ev))
+      /* ⌥ resizes from the centre: its release is heard here, not by the menu bar */
+      if (mode === 'resize' && ev.key === 'Alt') ev.preventDefault()
       if (mode !== 'move') return
       if (ev.key === 'Escape') cancel()
       if (ev.key === 'Alt') {
@@ -736,15 +767,20 @@ export const FrameView = memo(function FrameView({
          back by its rotation, and the far corner stays where it was */
       const turn = mode === 'resize' ? (frame.rotation ?? 0) : 0
       const pull = rotateVector({ x: dx, y: dy }, -turn)
+      /* ⌥ resizes from the centre, as in Figma; a turned frame turns about
+         its centre, so that one needs no re-anchoring */
+      /* a pasted image keeps its proportions unless squished or cropped */
+      const keepRatio = ev.shiftKey || (!!imageAtPress && keepsRatio(imageResizeMode(ev)))
+      const resized =
+        mode === 'resize'
+          ? resizeFrameRect(handle, from, { dx: pull.x, dy: pull.y }, { keepRatio, fromCenter: ev.altKey })
+          : null
       const raw =
-        mode === 'move'
+        mode === 'move' || !resized
           ? { ...from, x: Math.round(from.x + dx), y: Math.round(from.y + dy) }
-          : keepAnchorTurned(
-              handle,
-              from,
-              resizeFrameRect(handle, from, { dx: pull.x, dy: pull.y }, { keepRatio: ev.shiftKey }),
-              turn,
-            )
+          : ev.altKey
+            ? resized
+            : keepAnchorTurned(handle, from, resized, turn)
       /* edges pull onto neighbouring frames' edges/centers and the page's
          ruler guides; Ctrl (on a Mac too, as in Figma) held mid-drag drags
          free — ⌥ is the duplicate chord on a move now, so the bypass
@@ -753,10 +789,10 @@ export const FrameView = memo(function FrameView({
          hidden frame — there is nothing on the stage to line up with. */
       const others = currentPageCanvas()?.frames.filter((f) => !f.hidden && !groupIds.has(f.id)) ?? []
       /* a turned frame's edges lie along nothing: no snapping while resizing it */
-      const free = (mode === 'move' ? snapBypassHeld(ev) : ev.altKey || snapBypassHeld(ev)) || !!turn
+      const free = (mode === 'move' ? snapBypassHeld(ev) : ev.altKey || (!imageAtPress && snapBypassHeld(ev))) || !!turn
       let snapped = free ? { ...raw, guides: [] } : snapFrame(mode, raw, others, zoom, visibleGuides(), handle)
       /* with Shift the ratio wins: the snapped axis leads, the other follows */
-      if (mode === 'resize' && ev.shiftKey && !free) snapped = keepRatioAfterSnap(handle, from, raw, snapped)
+      if (mode === 'resize' && keepRatio && !free) snapped = keepRatioAfterSnap(handle, from, raw, snapped)
       useStore.getState().setSnapGuides(snapped.guides)
       if (mode === 'move') {
         /* the snapped delta of the dragged frame moves the whole group */
@@ -767,7 +803,20 @@ export const FrameView = memo(function FrameView({
         }
       } else {
         const { x, y, width, height } = snapped
-        useStore.getState().patchFrameLocal(frame.id, { x, y, width, height })
+        if (imageAtPress && imageSrc) {
+          /* the picture's own shape is known by the first move: the box is
+             fitted to it then */
+          imageStart ??= startImage(imageAtPress, orig, ratioOf())
+          const box = resizedImage(imageStart, orig, { x, y, width, height }, imageResizeMode(ev))
+          imageNow = box
+          /* the stand-in's box is in percentages of the frame, so both land in
+             one render: the store renders its change at once and this state's
+             a render later, which drew a crop against the old size, a jitter */
+          flushSync(() => {
+            setImageDrag({ src: imageSrc, box })
+            useStore.getState().patchFrameLocal(frame.id, { x, y, width, height })
+          })
+        } else useStore.getState().patchFrameLocal(frame.id, { x, y, width, height })
       }
       const live = useStore.getState().canvas?.frames ?? []
       for (const g of group) {
@@ -932,23 +981,41 @@ export const FrameView = memo(function FrameView({
       }
       /* ⌥ off at release: the copies were never real, and the stand-ins go */
       removeTempCopies()
-      const updates: { frameId: string; before: typeof orig; after: typeof orig }[] = []
+      /* the resized image's markup lands now, once */
+      if (imageNow && imageSrc) {
+        const html = imageHtml(origHtml, imageNow)
+        if (html !== origHtml) {
+          useStore.getState().patchFrameLocal(frame.id, { html })
+          setImageDrag({ src: imageSrc, box: imageNow, until: html })
+        } else setImageDrag(null)
+      }
+      const updates: {
+        frameId: string
+        before: typeof orig & { html?: string }
+        after: typeof orig & { html?: string }
+      }[] = []
       /* a click leaves every frame where it was: nothing to save, and no
          update for the room to announce. A drag under the click threshold
          still changed the frame on every move, so what counts is the rect */
       for (const g of group) {
         const f = live.find((x) => x.id === g.id)
         if (!f) continue
-        const after = { x: f.x, y: f.y, width: f.width, height: f.height }
+        const rect = { x: f.x, y: f.y, width: f.width, height: f.height }
+        /* a cropped or squished image saves its markup with its box, one step */
+        const html = useStore.getState().canvas?.frames.find((x) => x.id === f.id)?.html ?? f.html
+        const reshaped = !!imageAtPress && f.id === frame.id && html !== origHtml
         if (
-          after.x === g.orig.x &&
-          after.y === g.orig.y &&
-          after.width === g.orig.width &&
-          after.height === g.orig.height
+          !reshaped &&
+          rect.x === g.orig.x &&
+          rect.y === g.orig.y &&
+          rect.width === g.orig.width &&
+          rect.height === g.orig.height
         )
           continue
+        const after = reshaped ? { ...rect, html } : rect
+        const before = reshaped ? { ...g.orig, html: origHtml } : g.orig
         trackSave(api.updateFrame(f.id, after).catch(console.error))
-        updates.push({ frameId: f.id, before: g.orig, after })
+        updates.push({ frameId: f.id, before, after })
       }
       const [only, ...more] = updates
       if (only && !more.length) recordUpdate(only.frameId, only.before, only.after)
@@ -1087,6 +1154,15 @@ export const FrameView = memo(function FrameView({
   // acknowledged it. Inline edits already live there and set this on save.
   const htmlRequest = useRef(0)
   const [runtimeDocument, setRuntimeDocument] = useState<{ html: string; request: number } | null>(null)
+  /* the markup the document last showed, superseded posts included */
+  const [shownHtml, setShownHtml] = useState<string | null>(null)
+  /* the dragged image's stand-in: while dragging, then until the document
+     shows the markup the release wrote; markup no release wrote (a refused
+     save, a peer's edit) ends it */
+  const imageShown =
+    imageDrag && (!imageDrag.until || (frame.html === imageDrag.until && shownHtml !== imageDrag.until))
+      ? imageDrag
+      : null
   /* where the last right-click landed, in screen coordinates: Paste drops the
      frame there, and the menu's own box is not that point once Radix has
      flipped or shifted it away from a viewport edge */
@@ -1240,7 +1316,11 @@ export const FrameView = memo(function FrameView({
     let cancelled = false
     void requestFrame(frame.id, 'doop:html', { html: composed, basis }).then((reply) => {
       /* outdated: the runtime has edited since; that edit's save comes back instead */
-      if (!reply || reply.outdated || request !== htmlRequest.current) return
+      if (!reply || reply.outdated) return
+      /* the runtime shows documents in the order they were posted: a crop
+         being dragged follows each one, even one a newer post overtakes */
+      setShownHtml(html)
+      if (request !== htmlRequest.current) return
       /* the runtime shows it whether or not this effect is still current */
       noteFrameDocument(frame.id, html)
       if (!cancelled) setRuntimeDocument({ html, request })
@@ -1933,6 +2013,7 @@ export const FrameView = memo(function FrameView({
       // throttle can overwrite a newer style edit still waiting to save.
       localHtml.current = edited
       setRuntimeDocument({ html: edited, request: ++htmlRequest.current })
+      setShownHtml(edited)
       noteFrameDocument(frame.id, edited)
       /* a newly used library font brings its @font-face along, a hosted one
          its stylesheet link; the saved
@@ -2273,7 +2354,7 @@ export const FrameView = memo(function FrameView({
             className={cn(
               /* a standalone shape's stroke spills past its box */
               'absolute inset-0',
-              !isCanvasElement(frame.html) && 'overflow-hidden',
+              (!isCanvasElement(frame.html) || imageShown) && 'overflow-hidden',
               /* the white a design without a background sits on, one screen
                  pixel in from the edge: painted to the edge, it showed past the
                  scaled iframe's antialiased edge as a light seam */
@@ -2393,6 +2474,20 @@ export const FrameView = memo(function FrameView({
               leaveHover()
             }}
           >
+            {imageShown && (
+              /* a resized image drawn here while its own document waits: the same
+                 picture in the same box, laid out by the surface at once */
+              <img
+                src={imageShown.src}
+                alt=""
+                draggable={false}
+                className="pointer-events-none absolute block max-w-none"
+                style={{
+                  ...imageBoxStyle(imageShown.box),
+                  objectFit: imageShown.box.fit as React.CSSProperties['objectFit'],
+                }}
+              />
+            )}
             {/* always there, so the iframe never moves in the DOM (that reloads
                 it): it carries the iframe out by the bleed margin */}
             <div
@@ -2420,6 +2515,7 @@ export const FrameView = memo(function FrameView({
                 style={{
                   width: frame.width + 2 * bleed,
                   height: frame.height + 2 * bleed,
+                  ...(imageShown ? { opacity: 0 } : null),
                   /* while editing, the document takes the pointer back */
                   ...(bleed ? { pointerEvents: editing ? 'auto' : 'none' } : null),
                   ...(FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY
