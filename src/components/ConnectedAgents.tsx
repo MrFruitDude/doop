@@ -7,7 +7,7 @@ import { ConfirmDialog } from './ui/alert-dialog'
 import { Button } from './ui/button'
 import { Note } from './ui/note'
 import { CardDescription, CardHeader, CardRow, CardTitle, SettingsCard } from './ui/card'
-import { TrashIcon } from './ui/icons'
+import { UnplugIcon } from './ui/icons'
 
 /** The "Connected agents" card of /settings?pane=keys: the MCP clients this
  *  person approved over OAuth that still hold a live token, each with a
@@ -62,7 +62,7 @@ export function ConnectedAgents() {
               aria-label={t('agentKeys.disconnectAria', { name: connection.name })}
               onClick={() => setConfirming(connection)}
             >
-              <TrashIcon /> {t('agentKeys.disconnect')}
+              <UnplugIcon /> {t('agentKeys.disconnect')}
             </Button>
           }
         >

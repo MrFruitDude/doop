@@ -260,8 +260,8 @@ export function Settings() {
             <FontLibrary />
           ) : pane === 'keys' ? (
             <>
-              <ConnectedAgents />
               <AgentKeys />
+              <ConnectedAgents />
             </>
           ) : pane === 'webhooks' ? (
             <Webhooks />
