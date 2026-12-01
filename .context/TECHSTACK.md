@@ -323,6 +323,13 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   bound; Refresh asks again) and its `PATH` is given to every CLI process, since a GUI app's
   `/usr/bin:/bin` PATH lacks the `node` an npm install needs. Shells advertise this with
   `__DOOP_CLAUDE_CHOOSE__`.
+  Which login a run uses (`Login` in `claude.rs`): whatever that Claude Code is set up with, as `claude -p` in a
+  terminal would pick it (a Claude subscription, an API key or `apiKeyHelper`, a gateway, Bedrock, Vertex or another
+  cloud provider). Runs load no settings files (`--setting-sources ""`) and get a `--settings` file only the user can
+  read, holding `disableAllHooks` plus the login entries of their `~/.claude/settings.json` (`run_settings`); the
+  connection check (`claude auth status`) runs with the same environment. "Claude subscription only" (the Claude Code
+  settings modal, `login.json`; shells advertise `__DOOP_CLAUDE_LOGIN__`) strips the key, gateway and provider
+  variables and counts only a claude.ai sign-in as connected. The connected row names what pays (`loginLabel`).
   A run's outcome is read from Claude Code's closing `result` event (`run_result` in `claude.rs`):
   `is_error` decides success (an API error still says `subtype: "success"`), the text is `result`,
   else `errors`, and `error_max_turns` is sent as `limitReached`. The resident (`server/resident.ts`)
@@ -383,6 +390,19 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   Advanced: extra headers (routing and framing headers refused), `max_tokens` vs
   `max_completion_tokens`, and echoing `reasoning_content`. Tests: `customProvider.test.ts`,
   `customProvidersHttp.test.ts`, `customProviderForm.test.tsx`.
+- ChatGPT sign-ins (`withFreshToken` in `server/modelAccounts.ts`): the access token is refreshed before a model turn
+  that finds it within two minutes of expiry, one refresh per user at a time, from the stored row (refresh tokens are
+  single-use). When OpenAI refuses the refresh (400/401, except errors about our client such as `invalid_client`), the
+  dead tokens are dropped and the card fails with "Reconnect ChatGPT in Settings → Doop Agent". A ChatGPT row without
+  a refresh token is signed out (`isSignedOut`): runs on it fail at once, the account and runner lists carry
+  `signedOut`, the composer offers a Reconnect link and the Settings row a Reconnect button that signs in again onto
+  the same row. Tests: `chatgptTokenRefresh.test.ts`, `chatgptProviderSwitch.test.tsx`, `promptComposer.test.tsx`.
+- Image models through a custom provider: a Chat Completions provider can also serve catalogue image models
+  (`imageModels`: an `IMAGE_MODELS` id plus the id the endpoint knows it by). `generate_image` then posts to
+  `{base}/images/generations` through `customProviderFetch`; only the catalogue can be routed. A provider with image
+  models and no chat model is an image provider (`drawsOnly`), added from "Your own image provider" under Image model:
+  it switches on and off and disconnects like any connection, but is never the default, a composer pick or an image
+  describer. Tests: the gateway cases in `imageGen.test.ts`, the image-only cases in `defaultRouting.test.ts`.
 - Reasoning effort on a user's OpenAI account (ChatGPT subscription or OpenAI key): the pick lives
   in `model_accounts.reasoning_effort` (`REASONING_EFFORTS` in `shared/modelMenu.ts`: low / medium /
   high / xhigh), set through `PATCH /api/model-account/:kind { effort }`, read by `effortFor` in
@@ -437,6 +457,14 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   migration 0047, so a trimmed task history cannot move it). Tests: `agentRunner.test.ts`,
   `runnerQueue.test.ts`, `modelPickerRunners.test.tsx`, the pick cases in
   `localAgentRouting.test.ts`.
+- Other canvases (`server/resident.ts`, `READS_ELSEWHERE`, `server/canvasOverview.ts`): a Doop Agent run writes
+  only to its own canvas, but its reads can look at another one. `get_canvas`, `get_tokens` and `get_reference`
+  take an optional `canvas_id`, and `screenshot_frame`, `inspect_frame` and `get_frame_html` take a frame on another
+  canvas. The run reads with the access of the person who asked, else of the account it is billed to (an
+  automation): a canvas that account cannot view (`canReadCanvas`) is refused, and a frame on one answers as a
+  missing frame does. The other canvas is loaded and held for the one call (`withCanvasHeld`); a write handed a
+  `canvas_id` ignores it. `get_canvas`'s answer is built once for MCP and the resident (`canvasOverview.ts`).
+  Tests: `residentCanvasReads.test.ts`.
 - Shared tool shapes (`server/agentToolShapes.ts`): every tool both MCP agents and the resident call takes its
   parameters from one zod shape, there or beside its handler (`COMPONENT_TOOLS`). `server/mcp.ts` registers it with
   its call context (`canvas_id`, `agent_name`); the resident keeps each one in `SHARED_PARAMETERS` (`server/resident.ts`, typed so a
@@ -449,8 +477,9 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   the handler gets the checked input (text trimmed, defaults filled in). Unlike MCP, null for an optional parameter
   counts as not given, a tool's old parameter names are read as the new ones (`OLD_SPELLINGS`: `find`/`replace`,
   `page_id`), and parameters it does not list are kept. The resident-only tools with a hand-written schema are not
-  checked. The simple shared tools also share their handler (`server/sharedToolHandlers.ts`: `update_canvas`,
-  `create_canvas_page`, `set_canvas_pages`, `get_prototype`, `set_prototype_start`): it does
+  checked. The simple shared tools also share their handler (`server/sharedToolHandlers.ts`: `get_canvas`, `update_canvas`,
+  `create_canvas_page`, `set_canvas_pages`, `get_prototype`, `set_prototype_start`, `get_tokens`, `create_tokens`,
+  `set_tokens`, `set_token_themes`, `set_guidelines`, `save_decision`, `resolve_comment`, `set_status`): it does
   the work and gives the answer, the same JSON on both surfaces. Around it MCP checks the account's access to the
   canvas (the handler's `access`), marks the agent present and adds the feedback waiting for it; the Doop Agent
   counts a call that changed how the canvas is organised (`arranged`) as delivered work. The other shared tools still
@@ -626,6 +655,14 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   this needs the compact rows written out first. Tests: `frameRest.test.ts`,
   `compactFramesHttp.test.ts`, `frameRerenderStore.test.ts`, `frameRestBench.test.ts` (what a heavy
   page costs to read and store).
+- Editing the source as text (`shared/htmlSlots.ts`, `shared/htmlTokens.ts`): what goes into a frame's head or
+  body (the token block, font faces and web-font links, component stylesheets and head tags, an import's marker,
+  policy and `<base>`, the renderer's `<base>`) is inserted at an offset, so no other byte of the source moves.
+  `placeInHead(html, markup, 'start' | 'end')` and `bodySlots` find the place; `htmlTokens` reads the source as the
+  browser's tokenizer splits it, so a `<head>` in a comment, a script's string or an attribute value is not one, a
+  `<header>` is not a `<head>`, and a tag a stream has only half sent is never split. The component engine finds
+  comments and raw text with the same reader (`opaqueRanges`, `tagEndAt`). Tests: `htmlSlots.test.ts` (each place
+  checked against where parse5 puts it), `componentAttributeText.test.ts`.
 - Lean frame storage (`shared/frameCompose.ts`, `server/frameCompose.ts`, `src/lib/frameCompose.ts`): a
   frame's stored HTML is its source. What the canvas supplies to every frame is not in it: the
   stylesheet of each component it uses (`<style data-doop-component-css>`), the head tags those
@@ -1434,6 +1471,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   creation queued with transfers, and undo/redo. Browser regressions cover transformed shapes,
   stacking contexts, covered shapes, and delayed hit-test replies.
 
+- Rewriting a component's main (`update_component` html): `alignParts` carries old part keys onto the new markup
+  where tag and place line up, then `carryBindings` gives an element that took an old key and has no
+  `data-doop-prop` of its own the old element's bindings back, unless the new markup binds that prop elsewhere,
+  `props` is passed without it, or a text binding would land on an element that now holds elements.
+  `data-doop-prop=""` binds nothing there; a find + replace is left as written. A carried binding is reported as
+  `binding_carried`, and a text, image or link prop left bound to nothing as `prop_unbound` (`reportBindings`).
+  Tests: the `rewriting a main` cases in `componentTools.test.ts`.
 - Comment anchors (`shared/comments.ts`): an element comment is `frameId` + `elementId` (the
   element's `data-doop-id`) + `snippet`; a frame comment is `frameId` + design-px `x`/`y` and no
   `elementId` (the Comment tool makes one on the frame's background, or from its name, which
@@ -1666,6 +1710,23 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   plain try-again rather than being shown. Tests: `authError.test.ts`,
   `authFormBrowser.test.ts` (the real form in Chromium, against that exact edge body).
 
+- Email change (`server/emailChange.ts`, `shared/emailChange.ts`, `src/components/ChangeEmail.tsx`): Settings →
+  Your account → Email offers Change email… to an account with a password and a verified address. It is
+  better-auth's `user.changeEmail` behind before hooks: `POST /api/auth/change-email` also takes the `password` and
+  refuses, by `code`, `EMAIL_CHANGE_UNAVAILABLE` (production without SMTP; `/api/me` says so as `emailChange`),
+  `PASSWORD_REQUIRED`, `EMAIL_NOT_VERIFIED`, `INVALID_PASSWORD`, `EMAIL_IS_SAME`, `EMAIL_DOMAIN_RESTRICTED` and
+  `EMAIL_IN_USE`. The current address gets a confirmation link, which sends the new address a verification link
+  that makes the change; both act only for a session of that account (signed out, they go through sign-in first),
+  never for an admin's view-as session. Once changed, the old address gets a notice. Tests: `emailChange.test.ts`
+  (mail read back through `GET /test/mail`, a `DOOP_TEST_HOOKS` route), `changeEmailDialog.test.tsx`.
+
+- Workspace membership lives in the server's memory (`server/workspaces.ts`, loaded at boot); the database is its
+  saved copy, so a row written to `workspace_members` by hand takes effect only after a restart. Every add goes
+  through `addMember`: a workspace admin's invite, the default workspace at signup, or an instance admin's Admin →
+  Accounts → Add to workspace (`GET /api/admin/workspaces`, `POST /api/admin/workspaces/:id/members` with
+  `{ userId, role }`), which works on a workspace the admin is not in and keeps the plan gate (402). Tests:
+  `admin.test.ts`.
+
 - Account deletion: Settings → Your account ends with a Delete account card
   (`src/components/DeleteAccount.tsx`) and the iOS app has the same action; both call better-auth's
   `POST /api/auth/delete-user`, with the password when the account has one (`list-accounts` shows a
@@ -1778,6 +1839,14 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `workers/gemini/Dockerfile` builds the worker. Setup and limitations: `docs/gemini-cloud-pilot.md`.
   `DOOP_GEMINI_CLOUD_WORKERS` enables operator-managed routing and BYO metering; unset by default.
 
+- Shutdown (`server/index.ts`, `persist.flush`): on SIGTERM the server stops taking connections and requests,
+  writes everything it has waiting (debounced frames, version and component writes, background row writes, the
+  copies callers await) and exits once that has landed or after `SHUTDOWN_LIMIT_MS` (15 s), logging one
+  `[shutdown]` line either way; docker-compose gives it a 20 s stop grace. Tests: `persistShutdown.test.ts`.
+- Memory log (`server/memoryLog.ts`): every five minutes one line with the heap, RSS and what the store has loaded.
+- `bun run bench` (`scripts/bench/`): seeds a database, boots the server on it and times a set of scenarios
+  (opening pages, writes, reads) with its CPU and memory, as a baseline to compare a change against.
+
 - Stall watchdog (`server/stallWatchdog.ts`, watcher thread `server/stallWatcher.mjs`): every
   operation (`server/workBudget.ts` opens one per HTTP request, MCP or resident tool call and queued
   frame) is written into a `SharedArrayBuffer` when it begins and cleared when it ends, and the main
@@ -1811,7 +1880,10 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   only declares; `main.ts` sets everything up in one order, since listeners on one target run in the
   order they were added. `channel.ts` pins the intrinsics the key relay and the command check rely on
   when it is evaluated, before any design script runs; the runtime's own timers come from
-  `timers.ts`. The dev server rebuilds the script when one of its sources changes. Tests:
+  `timers.ts`. The dev server rebuilds the script when one of its sources changes. Every frame compiles its own
+  copy, so a production build minifies it, local names included, and fails if a character above U+00FF is left in
+  it (V8 would hold the script as a two-byte string); the dev server, vitest and Storybook's dev server keep it
+  readable. Tests:
   `frameRuntimeBuild.test.ts`, `frameRuntimeCss.test.ts` and the `*Browser.test.ts` files that drive
   frames.
 - Chromium shell (the macOS app): `desktop/src-tauri-chromium` builds the same sources (its
