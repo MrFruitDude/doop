@@ -713,11 +713,15 @@ export async function importPage(rawUrl: string, options: { includePreview?: boo
         }
         renderedHeight = Math.min(Math.max(info.pageHeight, 400), MAX_HEIGHT)
         const shotHeight = Math.min(Math.max(info.pageHeight, 400), MAX_PREVIEW_HEIGHT)
-        const screenshot = (await previewPage.screenshot({
-          type: 'jpeg',
-          quality: 80,
-          clip: { x: 0, y: 0, width: VIEWPORT_WIDTH, height: shotHeight },
-        })) as Buffer
+        /* Puppeteer hands back a Uint8Array, whose toString ignores 'base64'
+           and joins the bytes with commas: callers need a real Buffer. */
+        const screenshot = Buffer.from(
+          await previewPage.screenshot({
+            type: 'jpeg',
+            quality: 80,
+            clip: { x: 0, y: 0, width: VIEWPORT_WIDTH, height: shotHeight },
+          }),
+        )
         preview = {
           screenshot,
           finalUrl,
