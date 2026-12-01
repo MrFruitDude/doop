@@ -187,10 +187,6 @@ const schema = {
      message over an IPC channel the way SIGTERM shuts it down, and, outside production,
      serve GET /test/mail, the mail sent to an address, links and all (server/index.ts) */
   DOOP_TEST_HOOKS: bool({ default: false }),
-  /* how long an MCP refresh token still works after it was traded for a new one
-     (server/mcpTokens.ts): a minute, so two processes refreshing on one token file
-     are not signed out; tests shorten it to see the old token refused */
-  MCP_REFRESH_GRACE_MS: nonNegativeInt({ default: 60_000 }),
   /* what one operation (a request, a tool call, one frame of the propagation queue) may
      hand the component engine's HTML parser, and how long it may spend in it
      (server/workBudget.ts); 0 lifts a limit */

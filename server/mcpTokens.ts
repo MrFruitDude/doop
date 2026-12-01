@@ -2,7 +2,6 @@ import type { BetterAuthPlugin } from 'better-auth'
 import { createAuthMiddleware, isAPIError } from 'better-auth/api'
 import { and, eq, gt, sql } from 'drizzle-orm'
 import { db } from './db/index.ts'
-import { env } from './env.ts'
 import { oauthAccessToken } from './db/auth-schema.ts'
 
 /** An agent idle for less than this keeps its sign-in: every refresh issues a
@@ -16,12 +15,10 @@ import { oauthAccessToken } from './db/auth-schema.ts'
 export const MCP_REFRESH_TOKEN_TTL_S = 30 * 24 * 60 * 60
 
 /** How long a refresh token still works once it has been traded for a new
- *  one (`MCP_REFRESH_GRACE_MS`, a minute). Clients that run several processes
- *  on one token file (Claude Code) can refresh twice with the same token at
- *  once; the second would otherwise be refused and sign the agent out. */
-export function refreshGraceMs(): number {
-  return env.MCP_REFRESH_GRACE_MS
-}
+ *  one. Clients that run several processes on one token file (Claude Code)
+ *  can refresh twice with the same token at once; the second would otherwise
+ *  be refused and sign the agent out. */
+export const MCP_REFRESH_GRACE_MS = 60_000
 
 /** Retires a refresh token once it has been used, so a copy of it (a token
  *  file read by something else, a transcript) stops working a minute after
@@ -49,7 +46,7 @@ export function mcpRefreshRotation() {
 
 /** Moves a used refresh token's expiry to the end of its grace window, never later. */
 export async function retireRefreshToken(refreshToken: string, now = new Date()): Promise<void> {
-  const graceEnds = new Date(now.getTime() + refreshGraceMs())
+  const graceEnds = new Date(now.getTime() + MCP_REFRESH_GRACE_MS)
   await db
     .update(oauthAccessToken)
     .set({ refreshTokenExpiresAt: graceEnds })

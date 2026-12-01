@@ -11,7 +11,7 @@ vi.mock('../server/db/index.ts', () => ({
     return rig.db
   },
 }))
-import { pruneExpiredMcpTokens, refreshGraceMs, retireRefreshToken } from '../server/mcpTokens.ts'
+import { MCP_REFRESH_GRACE_MS, pruneExpiredMcpTokens, retireRefreshToken } from '../server/mcpTokens.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date('2026-11-01T12:00:00Z')
@@ -82,12 +82,12 @@ it('retires a traded refresh token at the end of its grace, and never extends on
   await token('traded', 'alice', 'claude', 1, 30)
   await token('other', 'alice', 'claude', 0, 30)
   await retireRefreshToken('rt-traded', NOW)
-  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + refreshGraceMs())
+  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + MCP_REFRESH_GRACE_MS)
   expect(await refreshExpiry('other')).toBe(NOW.getTime() + 30 * DAY)
 
   /* a second trade within the grace does not push it back */
   await retireRefreshToken('rt-traded', new Date(NOW.getTime() + 30_000))
-  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + refreshGraceMs())
+  expect(await refreshExpiry('traded')).toBe(NOW.getTime() + MCP_REFRESH_GRACE_MS)
 })
 
 it('keeps a retired row while its access token still works', async () => {
