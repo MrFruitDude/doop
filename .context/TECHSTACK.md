@@ -310,6 +310,17 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   feedback), 50 at a time with `kind`, `q` (searched on the server, account email included) and a
   `before=<at>:<id>` cursor for older pages. They never reach the humans on a canvas. Tests:
   `agentFeedback.test.ts`, `agentFeedbackHttp.test.ts` (separate HTTP requests).
+- Outbound webhooks (`shared/webhooks.ts`, `server/webhooks.ts`, `server/webhookRoutes.ts`,
+  `src/components/Webhooks.tsx`): a person registers URLs in Settings → Webhooks and Doop POSTs
+  signed canvas events there, for every canvas they durably reach. Agents make them over MCP too
+  (`server/mcpWebhooks.ts`: `create_webhook`, `list_webhooks`, `test_webhook`, `delete_webhook`),
+  with less reach, since an agent reads text other people wrote and a hook it was talked into keeps
+  sending: scoped to one canvas (`webhooks.canvas_id`, migration 0066) it edits with durable access,
+  `MAX_AGENT_WEBHOOKS_PER_CANVAS` there inside the account's cap, labelled with the agent's name
+  (`created_by_agent`) in Settings, and the owner is emailed when one is made. An agent sees, tests
+  and deletes only the hooks on the canvas it names; account-wide hooks, pausing and secret
+  rotation stay in Settings. The resident Doop Agent does not get the tools (comments start its
+  runs). Tests: `webhooks.test.ts`, `webhookRoutes.test.ts`, `mcpWebhooks.test.ts`.
 - Claude Code on the desktop (`shared/localAgent.ts`, `server/localAgent.ts`,
   `desktop/src-tauri/src/claude.rs`): the model menu is the CLI's aliases (`CLAUDE_MODEL_ALIASES`),
   which `claude --model` resolves to the newest model the installed CLI knows, plus a pinned

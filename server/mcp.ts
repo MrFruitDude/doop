@@ -166,6 +166,7 @@ const REVIEW_NUDGE =
 
 import type { Actor, Frame } from '../shared/types.ts'
 import { loadToolTargets } from './toolLoads.ts'
+import { registerWebhookTools } from './mcpWebhooks.ts'
 
 /** Reaches agents whose session predates set_status (or who skipped the guide). */
 type ToolContent = { content: { type: 'text' | 'image'; [k: string]: unknown }[] }
@@ -1453,6 +1454,8 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     },
     (input) => tellDoopTeam('feedback', input),
   )
+
+  registerWebhookTools(server, { ownerId, canvasFor, noCanvas, arrive, text, err })
 
   server.registerTool(
     'set_canvas_pages',

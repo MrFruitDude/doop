@@ -38,6 +38,13 @@ const BY_CONTEXT = [
   'take_repo_cards',
   'read_repo_files',
   'finish_repo_card',
+  /* outbound webhooks are set up only when the person asks their own agent;
+     the resident is started by comments, the very text a hook must not be
+     talked into by (server/mcpWebhooks.ts) */
+  'create_webhook',
+  'list_webhooks',
+  'test_webhook',
+  'delete_webhook',
 ]
 
 /** Real gaps: MCP agents can do these and resident agents cannot yet. */
