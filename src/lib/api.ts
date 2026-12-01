@@ -194,6 +194,15 @@ export interface AgentKeyInfo {
   lastUsedAt: number | null
 }
 
+/** An MCP client this person authorized over OAuth (Claude Code, Cursor…)
+ *  that still holds a live token. */
+export interface McpConnectionInfo {
+  clientId: string
+  name: string
+  connectedAt: number
+  lastUsedAt: number
+}
+
 /** The flow map of a canvas's synced app(s): link hotspots between frames
  *  and how often users actually navigated each pair. */
 export interface SyncFlow {
@@ -618,6 +627,9 @@ export const api = {
   createAgentKey: (name: string) =>
     req<AgentKeyInfo & { secret: string }>('/api/agent-keys', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAgentKey: (keyId: string) => req(`/api/agent-keys/${keyId}`, { method: 'DELETE' }),
+  listMcpConnections: () => req<McpConnectionInfo[]>('/api/mcp-connections'),
+  disconnectMcpClient: (clientId: string) =>
+    req(`/api/mcp-connections/${encodeURIComponent(clientId)}`, { method: 'DELETE' }),
   /* GitHub repos connected as import sources */
   listGithubConnections: (canvasId: string) => req<GithubConnectionInfo[]>(`/api/canvases/${canvasId}/github`),
   connectGithub: (canvasId: string, input: { repo: string; token?: string; pass?: string; branch?: string }) =>

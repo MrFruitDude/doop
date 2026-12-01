@@ -27,6 +27,7 @@ import { deliverRepoCard, readRepoFilesFor, repoCardBrief, repoCardTask } from '
 import { canvasRole } from './access.ts'
 import { roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
 import { isAgentKeySecret, verifyAgentKey } from './agentKeys.ts'
+import { touchMcpToken } from './mcpConnections.ts'
 import * as workspaces from './workspaces.ts'
 import { auth, getUserName, isBanned } from './auth.ts'
 import { capture, captureThrottled } from './analytics.ts'
@@ -2517,7 +2518,11 @@ export async function handleMcpRequest(req: Request, res: Response) {
   } else {
     /* OAuth gate: the 401 + WWW-Authenticate header is what triggers the
        browser approval flow in MCP clients (RFC 9728 discovery). */
-    session = await auth.api.getMcpSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)
+    const token = await auth.api.getMcpSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)
+    /* the row the plugin read carries its id, which its type leaves out */
+    const tokenId = (token as { id?: unknown } | null)?.id
+    if (typeof tokenId === 'string') touchMcpToken(tokenId)
+    session = token
   }
   /* ChatGPT re-fetches a rendered card's component template (resources/read)
      without a usable token — after a token rotation, or when an old chat is

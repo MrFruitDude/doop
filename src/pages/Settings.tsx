@@ -10,6 +10,7 @@ import { PlanSettings } from '../components/PlanSettings'
 import { AppearanceSettings } from '../components/AppearanceSettings'
 import { GeneralSettings } from '../components/GeneralSettings'
 import { AgentKeys } from '../components/AgentKeys'
+import { ConnectedAgents } from '../components/ConnectedAgents'
 import { Webhooks } from '../components/Webhooks'
 import { FontLibrary } from '../components/FontLibrary'
 import { CustomAgents } from '../components/CustomAgents'
@@ -258,7 +259,10 @@ export function Settings() {
           ) : pane === 'fonts' ? (
             <FontLibrary />
           ) : pane === 'keys' ? (
-            <AgentKeys />
+            <>
+              <ConnectedAgents />
+              <AgentKeys />
+            </>
           ) : pane === 'webhooks' ? (
             <Webhooks />
           ) : pane === 'account' ? (

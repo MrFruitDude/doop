@@ -115,6 +115,7 @@ import { RendererBusyError } from './renderBrowser.ts'
 import { getAsset, reconcileAssetRefs, beginTicketUpload, endTicketUpload, createAsset } from './assets.ts'
 import * as ingest from './ingest.ts'
 import * as agentKeys from './agentKeys.ts'
+import * as mcpConnections from './mcpConnections.ts'
 import { mountEditorPublicRoutes, mountEditorSessionRoutes } from './editorConnect.ts'
 import { mountCliPublicRoutes, mountCliSessionRoutes } from './cliConnect.ts'
 import * as backgrounds from './backgrounds.ts'
@@ -1677,6 +1678,20 @@ app.post('/api/agent-keys', async (req, res) => {
 app.delete('/api/agent-keys/:id', async (req, res) => {
   if (!(await agentKeys.deleteAgentKey(req.user!.id, req.params.id)))
     return res.status(404).json({ error: 'agent key not found' })
+  res.json({ ok: true })
+})
+
+/* ---- Connected agents: the MCP clients this person authorized over OAuth
+   (server/mcpConnections.ts). Disconnect deletes the client's tokens and
+   consent for this account only; the next /mcp call it makes is refused. */
+
+app.get('/api/mcp-connections', async (req, res) => {
+  res.json(await mcpConnections.listMcpConnections(req.user!.id))
+})
+
+app.delete('/api/mcp-connections/:clientId', async (req, res) => {
+  if (!(await mcpConnections.disconnectMcpClient(req.user!.id, req.params.clientId)))
+    return res.status(404).json({ error: 'connected agent not found' })
   res.json({ ok: true })
 })
 

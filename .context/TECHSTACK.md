@@ -1758,7 +1758,15 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 
 - MCP OAuth (better-auth `mcp()` plugin): 1h access tokens, 30-day refresh tokens
   (`MCP_REFRESH_TOKEN_TTL_S` in `server/mcpTokens.ts`; a refresh issues a new refresh token in a
-  new row and never revokes the old one, which stays valid until it expires). A daily prune
+  new row, and `mcpRefreshRotation`, an after hook on `/mcp/token`, moves the old one's expiry to
+  a minute later (`MCP_REFRESH_GRACE_MS`, so two processes refreshing on one token file are not
+  signed out), after which a copy of it is refused). Settings → Agent keys lists the clients a
+  person approved that still hold a live token (`server/mcpConnections.ts`, `GET
+/api/mcp-connections`: name from the OAuth application, first connected, last used, the token
+  row's `updated_at` touched at most once a minute by `/mcp`) and Disconnect
+  (`DELETE /api/mcp-connections/:clientId`) deletes that person's token rows and consent for the
+  client, so its next call is refused and reconnecting shows the consent page. Tests:
+  `mcpConnections.server.test.ts`, `mcpTokens.test.ts`. A daily prune
   deletes expired token rows but keeps the newest per user and client, since `allowance.ts` reads
   any row as proof an agent once connected. Consent (`server/mcpConsent.ts`, a plugin of before
   hooks ahead of `mcp()`): the plugin's authorize shows `/oauth/consent` only on `prompt=consent`
