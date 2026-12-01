@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { layoutBadges, placeNode, type BadgeAnchor, type Rect } from '../src/lib/protoLabels'
 
-/* Figma's badge at zoom 1: 24px square, 20px right of its hotspot, its middle
+/* The badge at zoom 1: 24px square, 20px right of its hotspot, its middle
    10px above the hotspot's, 4px kept between badges */
 const METRICS = { size: 24, gap: 20, lift: 10, space: 4 }
 

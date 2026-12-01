@@ -203,7 +203,7 @@ function protoRelease(): void {
   postToEditor({ type: 'doop:proto-release' })
 }
 
-/* A hidden element is left out, as Figma draws nothing for a hidden layer:
+/* A hidden element is left out, since a hidden layer draws nothing:
    its hotspot would sit over whatever lies where it would be (a closed
    menu's item over the card beneath). Its interactions stay in the HTML,
    where the Prototype tab reads them when it is picked. A box with no width

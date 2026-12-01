@@ -146,7 +146,7 @@ have room for Comment only in the strip; Prototype mode toggles from the Canvas 
   sits at the trigger's top-left plus the offset, labelled with
   the frame's name and the offset. Dragging it sets the offset, one undo step a drag; a locked
   layer's box does not drag.
-- **Connectors** (`PrototypeOverlay`, world space, drawn after Figma's): every live frame on the
+- **Connectors** (`PrototypeOverlay`, world space): every live frame on the
   page reports its hotspots through `doop:proto-scan` (script-created ones included), each outlined
   with a thin dotted line. An interaction that opens a frame on the page gets a connector into that
   frame from a hollow node beside the hotspot's edge. Every other one gets an action badge: a small
@@ -154,7 +154,7 @@ have room for Comment only in the strip; Prototype mode toggles from the Canvas 
   down, a URL the external-link glyph, a frame on another page an arrow right, a missing frame an
   arrow right in the failure red), joined to the hotspot's node by a short curve. The badge has no
   text; what it does (or the target it names) is its accessible name. Badges, curves and nodes never
-  take the pointer: a click on one reaches the design beneath, as in Figma. A node sits a few pixels
+  take the pointer: a click on one reaches the design beneath. A node sits a few pixels
   outside its hotspot's right edge, clear of a label set tight to the box; when a neighbouring
   hotspot starts closer, it centres in the gap and shrinks to fit (`placeNode`). `layoutBadges` in
   `src/lib/protoLabels.ts` places the badges: just right of the hotspot and a little above its
@@ -166,7 +166,7 @@ have room for Comment only in the strip; Prototype mode toggles from the Canvas 
   other hotspots in its way. Only when hotspots leave it no room does it sit over one, below its
   spot, still clear of the other badges. Badges and nodes stay the same size on screen at every
   zoom. The start frame wears a Start flag.
-- **Hidden hotspots**: as in Figma, the canvas draws nothing for a hidden element, whatever is in
+- **Hidden hotspots**: the canvas draws nothing for a hidden element, whatever is in
   focus: no box, no node, no connector and no badge. The scan leaves out an element CSS hides (as
   above), and one with no width or height whose interactions are all click, hover or press. Drawn,
   they would sit over whatever lies where they are (a closed menu's item over the card beneath it).

@@ -37,7 +37,7 @@ const HOPS = 4
 
 /**
  * Places the badges of links without a connector (Back, Close overlay, a
- * scroll target, a URL, a frame elsewhere) the way Figma does: just right of
+ * scroll target, a URL, a frame elsewhere) as a badge just right of
  * the hotspot and a little above its middle. Hotspots of one frame less than a
  * badge apart that say the same thing (a modal's Cancel and primary button,
  * both Close overlay) share one badge, beside the rightmost of them.

@@ -1834,8 +1834,7 @@ const READS_ELSEWHERE = new Set([
 ])
 
 /** What a read answers for a frame it may not look at, the same whether the frame is missing or out of reach. A frame
- *  of another canvas is known once that canvas is read: an actor canvas's newest frames are listed only by its actor
- *  (server/store.ts `loadPages`), which get_canvas opens. */
+ *  of another canvas is known once that canvas is read, which get_canvas does. */
 const FRAME_NOT_READABLE =
   'frame not found on this canvas or on one the person you work for can view. For a frame on another canvas, call get_canvas with that canvas_id first, then use a frame id it lists.'
 
@@ -1860,7 +1859,7 @@ async function withCanvasHeld(
   try {
     await store.load(otherId)
   } catch {
-    /* an actor canvas whose actor does not answer: the read fails, never an empty canvas */
+    /* a canvas that cannot be loaded: the read fails, never an empty canvas */
     return fail(`canvas ${otherId} could not be read just now; try again shortly`)
   }
   const release = store.hold(otherId)
