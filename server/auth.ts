@@ -12,7 +12,7 @@ import { mailerConfigured, sendMail } from './mailer.ts'
 import { acceptInvites, joinDefaultWorkspace } from './workspaces.ts'
 import { getInstanceSettings } from './instanceSettings.ts'
 import { purgeUserData } from './accountDeletion.ts'
-import { MCP_REFRESH_TOKEN_TTL_S, mcpRefreshRotation } from './mcpTokens.ts'
+import { MCP_REFRESH_TOKEN_TTL_S } from './mcpTokens.ts'
 import { mcpConsentGuard, mcpSignInRedirect } from './mcpConsent.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { createHash } from 'node:crypto'
@@ -705,9 +705,6 @@ function buildAuth() {
       /* after mcp(): turns the redirect its sign-in hook sends into one the
          email form's fetch can follow (see server/mcpConsent.ts) */
       mcpSignInRedirect(),
-      /* after mcp(): a refresh token stops working a minute after it is
-         traded for a new one (see server/mcpTokens.ts) */
-      mcpRefreshRotation(),
       /* password, domain and signed-in checks around changing the sign-in email */
       emailChangeGuard({ allowedDomains: SIGNUP_EMAIL_DOMAINS }),
       admin({ impersonationSessionDuration: 15 * 60 }),

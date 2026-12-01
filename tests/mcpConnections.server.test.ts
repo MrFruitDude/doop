@@ -3,8 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, startServer, type Server } from './harness.ts'
 
 /* People could not see or sign out the MCP clients they approved over OAuth,
-   and a refresh token stayed valid for its 30 days after the client had
-   traded it for a new one, so a copied token file outlived any refresh. */
+   so a copied token file stayed valid until its refresh token expired. */
 
 let server: Server
 
@@ -160,26 +159,5 @@ describe('connected agents', () => {
 
     expect((await intruder.delete(`/api/mcp-connections/${encodeURIComponent(clientId)}`)).status).toBe(404)
     expect((await mcpPing(tokens.access_token)).status).toBe(200)
-  })
-})
-
-describe('refresh token rotation', () => {
-  it('retires a refresh token once it has been traded, after a short grace', async () => {
-    const person = await new Client(server).signUp('connected-rotate@test.dev', 'Rotator')
-    const clientId = await register('Rotating Agent')
-    const first = await connect(person, clientId)
-
-    const second = await refresh(clientId, first.refresh_token)
-    expect(second.status).toBe(200)
-    const next = (await second.json()) as Tokens
-    expect(next.refresh_token).not.toBe(first.refresh_token)
-
-    /* a client refreshing twice at once (two processes, one token file) is not signed out */
-    expect((await refresh(clientId, first.refresh_token)).status).toBe(200)
-
-    /* the new token's lifetime is untouched */
-    expect((await refresh(clientId, next.refresh_token)).status).toBe(200)
-
-    /* the row's expiry moving to the end of the grace is in mcpTokens.test.ts */
   })
 })
