@@ -77,23 +77,38 @@ function backupPath(dir: string, version: string): string {
 }
 
 /** Flush a directory's files and the directory entries themselves, so a rename that follows
- *  never names files the disk does not hold yet. */
+ *  never names files the disk does not hold yet. Throws when a file cannot be flushed: a copy
+ *  the disk did not take must never replace the database it was made from. */
 function flushTree(dir: string): void {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const target = path.join(dir, entry.name)
     if (entry.isDirectory()) flushTree(target)
-    else if (entry.isFile()) flushPath(target)
+    else if (entry.isFile()) flushFile(target)
   }
-  flushPath(dir)
+  flushDir(dir)
 }
 
-function flushPath(target: string): void {
+function flushFile(target: string): void {
+  const fd = fs.openSync(target, 'r')
+  try {
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
+/** What a platform answers when a directory cannot be opened or flushed at all (Windows). */
+const NO_DIRECTORY_FLUSH = new Set(['EISDIR', 'EPERM', 'EACCES', 'EINVAL', 'ENOTSUP'])
+
+/** A directory's entries, flushed where the platform can; any other failure is the disk's and throws. */
+function flushDir(dir: string): void {
   let fd: number | undefined
   try {
-    fd = fs.openSync(target, 'r')
+    fd = fs.openSync(dir, 'r')
     fs.fsyncSync(fd)
-  } catch {
-    /* a platform that cannot fsync a directory (Windows) or a read-only handle: best effort */
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? String(error.code) : ''
+    if (!NO_DIRECTORY_FLUSH.has(code)) throw error
   } finally {
     if (fd !== undefined) fs.closeSync(fd)
   }
@@ -215,7 +230,7 @@ export async function upgradePgliteDir(dir: string, options: UpgradeOptions = {}
     }
     if (exists(dir)) fs.rmdirSync(dir)
     fs.renameSync(finished, dir)
-    flushPath(path.dirname(dir))
+    flushDir(path.dirname(dir))
     log(`[db] upgrade: put the upgraded database in place at ${dir}`)
     return null
   }
@@ -235,16 +250,16 @@ export async function upgradePgliteDir(dir: string, options: UpgradeOptions = {}
   )
   try {
     await copyDatabase(dir, building, log, pieceBytes)
+    flushTree(building)
   } catch (error) {
     fs.rmSync(building, { recursive: true, force: true })
     throw new Error(`Upgrading ${dir} failed; it is unchanged and the next start tries again.`, { cause: error })
   }
-  flushTree(building)
   fs.renameSync(building, finished)
   const backup = backupPath(dir, version)
   fs.renameSync(dir, backup)
   fs.renameSync(finished, dir)
-  flushPath(path.dirname(dir))
+  flushDir(path.dirname(dir))
   log(`[db] upgrade: done. The PostgreSQL ${version} directory is kept at ${backup}; delete it once you are sure.`)
   return backup
 }
