@@ -29,6 +29,20 @@ updates:
       # editors. Drop this once typescript-eslint supports 7.
       - dependency-name: typescript
         versions: ['>=7.0.0']
+      # better-auth 1.7 moves MCP auth to @better-auth/mcp on a new OAuth provider (other tables and
+      # endpoints) and changes the generic OAuth callback path: a migration, not a bump.
+      - dependency-name: better-auth
+        versions: ['>=1.7.0']
+      - dependency-name: better-call
+        versions: ['>=1.4.0']
+      # pglite 0.6 ships PostgreSQL 19 and refuses a data directory made by 0.5 (every ./data/pg).
+      - dependency-name: '@electric-sql/pglite'
+        versions: ['>=0.6.0']
+      # parse5 8.1 escapes < and > in serialized attribute values, which changes stored frame markup.
+      - dependency-name: parse5
+        versions: ['>=8.1.0']
+      # Pinned to the editor version vscode-extension/package.json's engines.vscode names.
+      - dependency-name: '@types/vscode'
 
   - package-ecosystem: cargo
     directories:
