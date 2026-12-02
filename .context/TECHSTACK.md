@@ -1646,11 +1646,18 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   agent's own edit is not a whole write; another agent's is refused unless it replaces the design
   (`replace`: MCP and resident `set_frame_html`, the resident's rewrite commit). The scanner skips
   `<doop-use` text in scripts, styles, textareas, titles and comments and in names like
-  `<doop-user-chip>`. Tests: `componentDrops.test.ts`, the `<doop-use>` cases in `inlineData.test.ts`. A component's CSS is read with CSS escapes honoured (Tailwind's `\'` in
-  `[class*='size-']` is part of a class name, not a string) and comments cut by the same read (a `/*`
-  inside a string or an unquoted `url(…)` is text); a sheet that still cannot be read to the end (a
-  string, block or comment left open, text outside a rule) is reported as `css_not_read` with where it
-  went wrong, beside `css_unmatched`. The CSS written for a component (its `data-doop-component-source`
+  `<doop-user-chip>`. Tests: `componentDrops.test.ts`, the `<doop-use>` cases in `inlineData.test.ts`. A component's CSS is read with postcss
+  (`server/componentCss.ts`): its tokenizer cuts the comments (a `/*` inside a string or an unquoted
+  `url(…)` is text; typed in `server/postcssTokenize.d.ts`), `postcss-safe-parser` reads the rules,
+  `postcss-selector-parser` cuts selectors into compounds with their names unescaped (Tailwind's `\'`
+  in `[class*='size-']` is part of a class name, not a string), and every text kept (selector, body,
+  prelude) is a slice of the sheet as written, so a kept rule is byte for byte its author's. What reading
+  loses is reported as `css_not_read` with where it went wrong, beside `css_unmatched`: a string,
+  block or comment left open (a string takes the rest of the sheet with it, as in a browser), or
+  text outside any rule, which the forgiving parser passes over (found as the gaps between the
+  rules it read). A declaration inside a rule that does not read costs only itself and is not
+  reported. A sheet read is remembered (the last 8, and each selector's compounds), since one frame
+  write reads its page's sheet once per main; a broken `sourceMappingURL` comment is never loaded. The CSS written for a component (its `data-doop-component-source`
   block) is kept apart from the page's: a rule of it naming nothing in the main is kept, scoped by
   its subject, when it is anchored to the component (a state, a script-added element), and left out
   as `css_not_kept` when not (`extractComponentCss`'s `own`, `sortUnmatched`, #517). Tests: `componentCssEscapes.test.ts`,

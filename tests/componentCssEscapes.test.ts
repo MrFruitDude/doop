@@ -55,6 +55,15 @@ describe('Tailwind classes in a component’s CSS', () => {
     expect(unreadCss(sheet)).toBeNull()
     expect(extractComponentCss(sheet, root, 'cmp').rawCss).toContain('color: red')
   })
+
+  /* Tailwind writes a class starting with a digit as a hex escape, whose space ends the escape
+     and is no descendant combinator */
+  it('reads a hex escape and the space ending it as one name', () => {
+    const root = rootOf('<div data-main class="2xl:p-4"></div>')
+    const sheet = String.raw`@media (width>=96rem) { .\32 xl\:p-4 { padding: 16px } }`
+    expect(unmatchedSelectors(sheet, root)).toEqual([])
+    expect(extractComponentCss(sheet, root, 'cmp').rawCss).toContain('padding: 16px')
+  })
 })
 
 describe('a sheet that cannot be read to the end', () => {
@@ -76,6 +85,25 @@ describe('a sheet that cannot be read to the end', () => {
 
   it('names trouble inside a media query', () => {
     expect(unreadCss(`@media (min-width: 1px) { .a { color: red } stray } .b { color: blue }`)).toBe('stray')
+  })
+
+  it('names a string left open in a group with everything after it, out of the group too', () => {
+    expect(unreadCss(`@media x { .a b { content: "x; } } .a i { color: blue }`)).toBe(
+      '.a b { content: "x; } } .a i { color: blue }',
+    )
+  })
+
+  it('lets a declaration that does not read cost that declaration alone, unreported', () => {
+    const root = rootOf('<div data-main class="a"><p class="b"></p></div>')
+    const sheet = '.a { color: red background: blue } .a .b { color: green } .a { color red; }'
+    expect(unreadCss(sheet)).toBeNull()
+    expect(extractComponentCss(sheet, root, 'cmp').rawCss).toContain('color: green')
+  })
+
+  it('reads a broken inline source map as a comment', () => {
+    const sheet = '.a { color: red } /*# sourceMappingURL=data:application/json;base64,bm90IGpzb24= */'
+    expect(unreadCss(sheet)).toBeNull()
+    expect(unreadCss('.a{} /*# sourceMappingURL=data:application/json;charset=x,abc */')).toBeNull()
   })
 
   it('cuts a long excerpt', () => {
