@@ -1,6 +1,8 @@
 import { env } from './env.ts'
 import { betterAuth } from 'better-auth'
-import { APIError } from 'better-auth/api'
+import { APIError, getIp } from 'better-auth/api'
+import { fromNodeHeaders } from 'better-auth/node'
+import type { IncomingHttpHeaders } from 'node:http'
 import { eq, inArray, or, isNull, ne, and, sql } from 'drizzle-orm'
 import { admin, mcp, genericOAuth, oneTimeToken } from 'better-auth/plugins'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
@@ -740,6 +742,14 @@ export let auth: ReturnType<typeof buildAuth>
 /** Must run after initDb() — the drizzle adapter captures the live db. */
 export function initAuth() {
   auth = buildAuth()
+}
+
+/** The client's address as Better Auth's own rate limits read it (`AUTH_IP_HEADERS`,
+ *  `AUTH_TRUSTED_PROXIES`), or null when no trustworthy one resolves. Never `req.ip`: behind
+ *  Railway's edge that is the edge's address, shared by everyone, so a per-address limit keyed
+ *  on it would let a few strangers lock everybody out. */
+export function clientAddress(req: { headers: IncomingHttpHeaders }): string | null {
+  return getIp(fromNodeHeaders(req.headers), auth.options)
 }
 
 /* userId -> display name, cached briefly: looked up on every authed MCP

@@ -16,6 +16,8 @@ import {
   type CliDeviceTokenError,
 } from '../shared/cliConnect.ts'
 import { answerWithKey, deleteOwnKey, rememberPending, takePending } from './editorConnect.ts'
+import { clientAddress } from './auth.ts'
+import { rateLimiter } from './rateLimit.ts'
 
 /* The server half of the doop CLI's browser sign-in (shared/cliConnect.ts):
 
@@ -52,7 +54,8 @@ const DEVICE_POLL_INTERVAL_S = 5
 const MAX_DEVICES = 1_000
 /** device sign-ins one address may start within the window */
 const MAX_STARTS = 10
-/** wrong user codes one person, or one address, may try within the window */
+/** wrong user codes one person, or one address, may try within the window: with 20^8 codes and
+ *  at most MAX_DEVICES waiting, ten guesses find one with odds of about 4 in 10 million */
 const MAX_MISSES = 10
 const RATION_WINDOW_MS = 10 * 60_000
 
@@ -77,30 +80,11 @@ interface DeviceSignIn {
   denied?: boolean
 }
 
-/** At most `limit` events per key within RATION_WINDOW_MS. A key whose last event is older than
- *  the window is dropped on every call, so the map holds only what is recent. */
-function ration(limit: number) {
-  const events = new Map<string, number[]>()
-  const recent = (key: string, now: number) => (events.get(key) ?? []).filter((at) => now - at < RATION_WINDOW_MS)
-  return {
-    /** whether any of `keys` has used up its events */
-    spent(keys: readonly string[]): boolean {
-      const now = Date.now()
-      for (const [key, times] of events) if (now - (times.at(-1) ?? 0) >= RATION_WINDOW_MS) events.delete(key)
-      return keys.some((key) => recent(key, now).length >= limit)
-    },
-    note(keys: readonly string[]): void {
-      const now = Date.now()
-      for (const key of keys) events.set(key, [...recent(key, now), now])
-    },
-  }
-}
-
 const codes = new Map<string, Code>()
 /** device sign-ins by their device code, in the order they started (so expiry order too) */
 const devices = new Map<string, DeviceSignIn>()
-const starts = ration(MAX_STARTS)
-const misses = ration(MAX_MISSES)
+const starts = rateLimiter({ limit: MAX_STARTS, windowMs: RATION_WINDOW_MS })
+const misses = rateLimiter({ limit: MAX_MISSES, windowMs: RATION_WINDOW_MS })
 
 function proves(verifier: unknown, challenge: string): boolean {
   if (typeof verifier !== 'string' || verifier.length < 43 || verifier.length > 128) return false
@@ -134,17 +118,19 @@ function pendingDevice(userCode: string): DeviceSignIn | null {
 
 /** The device sign-in a signed-in request names by its user code, or null after answering.
  *  Someone who keeps typing codes that match nothing is guessing: they are refused until the
- *  window has passed, counted per person and per address, so more accounts buy no more tries. */
+ *  window has passed, counted per person and, when the client's address is known, per address,
+ *  so more accounts from one place buy no more tries. */
 function deviceFor(req: Request, res: Response): DeviceSignIn | null {
-  const guesser = [`user:${req.user!.id}`, `ip:${req.ip}`]
-  if (misses.spent(guesser)) {
+  const address = clientAddress(req)
+  const guesser = [`user:${req.user!.id}`, ...(address ? [`ip:${address}`] : [])]
+  if (guesser.some((key) => misses.retryAfter(key) > 0)) {
     res.status(429).json({ error: 'too many wrong codes — wait a few minutes and try again' })
     return null
   }
   const userCode = normalizeUserCode(req.body?.user_code)
   const device = userCode ? pendingDevice(userCode) : null
   if (device) return device
-  misses.note(guesser)
+  for (const key of guesser) misses.take(key)
   res.status(404).json({ error: 'no sign-in is waiting for that code' })
   return null
 }
@@ -176,11 +162,12 @@ export function mountCliPublicRoutes(app: Express): void {
   app.post(CLI_SIGN_OUT_PATH, deleteOwnKey)
 
   app.post(CLI_DEVICE_CODE_PATH, (req: Request, res: Response) => {
-    /* anyone may start one, so each address may start only a few */
-    const starter = [`ip:${req.ip}`]
-    if (starts.spent(starter))
+    /* anyone may start one, so each address may start only a few. Without a trustworthy
+       address (no AUTH_IP_HEADERS behind a multi-hop proxy) there is none to count by, and
+       MAX_DEVICES alone bounds what waits: keying on the proxy's address would lock out everyone */
+    const address = clientAddress(req)
+    if (address && !starts.take(address))
       return res.status(429).json({ error: 'too many sign-ins started from here — try again in a few minutes' })
-    starts.note(starter)
     const device: DeviceSignIn = {
       userCode: newUserCode(),
       name: cliMachineName(typeof req.body?.name === 'string' ? req.body.name : ''),

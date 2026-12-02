@@ -197,8 +197,11 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
     (`/api/cli/device/check`) and approves or cancels it (`/approve`, `/deny`), and the next poll is answered once
     with an agent key minted then, as above. Ten codes that match nothing in ten minutes refuse that person and
     that address (429), one address starts at most ten sign-ins in ten minutes, and past 1,000 waiting a new
-    one is refused (503) rather than pushing a waiting one out. The CLI keeps polling through network errors
-    and 5xx answers, and refuses `--device` with a key or `--no-browser`. `/cli/device` resumes after a
+    one is refused (503) rather than pushing a waiting one out. The address is the client's as Better Auth's
+    own limits read it (`clientAddress` in `server/auth.ts`: `AUTH_IP_HEADERS`, `AUTH_TRUSTED_PROXIES`),
+    never `req.ip`, which behind Railway is the edge's, shared by everyone; with none resolved only the
+    per-person and 1,000 caps apply. The CLI keeps polling through network errors, stalls (20s a poll, never
+    past the code's expiry) and 5xx answers, and refuses `--device` with a key or `--no-browser`. `/cli/device` resumes after a
     sign-up like the other connect pages (`interruptedTarget`). Codes are in memory like the others. better-auth's device-authorization plugin is not used: its
     token endpoint answers a session token for the whole account, which the CLI must never hold. Tests:
     `cliConnect.test.ts`, `cliConnect.server.test.ts`, and the whole flow in `doopCli.server.test.ts`.
@@ -1758,7 +1761,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 
 - Rate limits (`server/rateLimit.ts`): every per-account or per-IP budget (MCP uploads, searches,
   image generation and imports, PDF exports, `/i/` renders, custom-provider probes, product and
-  agent feedback, ingest, the import routes) is a `rateLimiter({ limit, windowMs })`: a sliding
+  agent feedback, ingest, the import routes, CLI device sign-ins) is a `rateLimiter({ limit, windowMs })`: a sliding
   window in this process's memory, where a refused take uses nothing and keys whose window has
   passed are swept, so the map follows recent callers. `retryAfter` says when a slot frees (the
   upload refusal's "Retry in Ns"). Tests: `rateLimit.test.ts`, `rate-limit-wiring.test.ts`.

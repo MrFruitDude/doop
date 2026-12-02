@@ -154,7 +154,8 @@ describe('cli device sign-in', () => {
     expect(statuses.slice(0, 5)).toEqual([404, 404, 404, 404, 404])
     expect(statuses.at(-1)).toBe(429)
     /* past the limit even the right code is refused for a while, and misses are counted per
-       address too: another account from the same address (here, every request) gets no more */
+       client address too: another account from the same address (here, every request: the test
+       server reads a request without a forwarded address as localhost) gets no more */
     expect((await guesser.post('/api/cli/device/check', { user_code: grant.user_code })).status).toBe(429)
     expect((await owner.post('/api/cli/device/check', { user_code: grant.user_code })).status).toBe(429)
   })
@@ -164,5 +165,13 @@ describe('cli device sign-in', () => {
     for (let tries = 0; tries < 11; tries++) statuses.push((await post('/cli/device/code', { name: 'x' })).status)
     expect(statuses[0]).toBe(200)
     expect(statuses.at(-1)).toBe(429)
+  })
+
+  it('counts starts by the client address the proxy reports, so one busy address blocks nobody else', async () => {
+    const from = (address: string) => post('/cli/device/code', { name: 'x' }, { 'x-forwarded-for': address })
+    const statuses: number[] = []
+    for (let tries = 0; tries < 11; tries++) statuses.push((await from('203.0.113.7')).status)
+    expect(statuses.at(-1)).toBe(429)
+    expect((await from('198.51.100.9')).status).toBe(200)
   })
 })

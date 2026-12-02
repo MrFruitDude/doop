@@ -137,23 +137,32 @@ async function pasteCode(): Promise<string> {
 type Answer = Partial<SignedIn> & Partial<CliDeviceGrant> & { error?: string }
 
 /** POSTs `body` as JSON to `path` on `server`: whether it went through, and whatever JSON came
- *  back (none from a server from before the route, which answers with its app's page). */
+ *  back (none from a server from before the route, which answers with its app's page). With
+ *  `timeoutMs`, a request and its answer that take longer are given up as unreachable. */
 async function postJson(
   server: string,
   path: string,
   body: unknown,
+  timeoutMs?: number,
 ): Promise<{ ok: boolean; status: number; body: Answer }> {
-  let response: Response
   try {
-    response = await fetch(`${server}${path}`, {
+    const response = await fetch(`${server}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      ...(timeoutMs !== undefined && { signal: AbortSignal.timeout(timeoutMs) }),
     })
+    const text = await response.text()
+    let parsed: Answer = {}
+    try {
+      parsed = JSON.parse(text) as Answer
+    } catch {
+      /* not JSON: an older server's app page */
+    }
+    return { ok: response.ok, status: response.status, body: parsed }
   } catch (error) {
     throw new CliError(`could not reach ${server}: ${error instanceof Error ? error.message : String(error)}`)
   }
-  return { ok: response.ok, status: response.status, body: (await response.json().catch(() => ({}))) as Answer }
 }
 
 async function exchange(server: string, code: string, verifier: string): Promise<SignedIn> {
@@ -234,6 +243,9 @@ export async function browserLogin(server: string, env: NodeJS.ProcessEnv, noBro
   }
 }
 
+/** the longest one poll for the key may take, its answer read included */
+const POLL_TIMEOUT_MS = 20_000
+
 /** Polls for the key until the person approves on the page, as RFC 8628 §3.4 has a device do:
  *  every `interval` seconds, five more after each `slow_down`, until the grant expires. */
 async function pollForKey(server: string, grant: CliDeviceGrant): Promise<SignedIn> {
@@ -241,9 +253,17 @@ async function pollForKey(server: string, grant: CliDeviceGrant): Promise<Signed
   let interval = grant.interval
   while (Date.now() < deadline) {
     await sleep(interval * 1000)
-    /* a dropped connection or a server mid-deploy is not the end of a ten-minute wait: the
-       next poll may well get through, and the person may be approving right now */
-    const answer = await postJson(server, CLI_DEVICE_TOKEN_PATH, { device_code: grant.device_code }).catch(() => null)
+    const left = deadline - Date.now()
+    if (left <= 0) break
+    /* a dropped connection, a stalled one or a server mid-deploy is not the end of a ten-minute
+       wait: the next poll may well get through, and the person may be approving right now. A
+       poll never runs past the grant's lifetime, nor long enough to hold up the polls after it */
+    const answer = await postJson(
+      server,
+      CLI_DEVICE_TOKEN_PATH,
+      { device_code: grant.device_code },
+      Math.min(left, POLL_TIMEOUT_MS),
+    ).catch(() => null)
     if (!answer || answer.status >= 500) continue
     const { ok, body } = answer
     if (ok && body.key && body.user) return { key: body.key, user: body.user }
