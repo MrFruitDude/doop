@@ -13,6 +13,8 @@ import { hostedCopies, sendCopy } from './hostedCopies.ts'
  */
 
 export const ICONIFY_ENDPOINT = 'https://api.iconify.design'
+/** Iconify's public hosts, which serve the same API: its own client falls back along them. */
+const PUBLIC_HOSTS = [ICONIFY_ENDPOINT, 'https://api.simplesvg.com', 'https://api.unisvg.com']
 const FETCH_TIMEOUT_MS = 10_000
 const MAX_ICON_BYTES = 256 * 1024
 const CACHE_LIMIT = 4000
@@ -51,6 +53,54 @@ export function upstreamFor(prefix: string, file: string, query: Record<string, 
   return `${ICONIFY_ENDPOINT}/${prefix}/${name}.svg${search}`
 }
 
+/** Where Iconify is asked, in order: our own API (`ICONIFY_API_URL`) first, then the public hosts. */
+function iconifyHosts(): string[] {
+  return [...new Set([env.ICONIFY_API_URL, ...PUBLIC_HOSTS].filter((host): host is string => Boolean(host)))]
+}
+
+/** The request's headers, plus our API's key when the host is our own: the public hosts never see it. */
+function ownHostHeaders(host: string, headers: HeadersInit | undefined): Headers {
+  const merged = new Headers(headers)
+  if (env.ICONIFY_API_KEY && host === env.ICONIFY_API_URL) merged.set('authorization', `Bearer ${env.ICONIFY_API_KEY}`)
+  return merged
+}
+
+/** A host that answers this may still be served by the next: rate limited, or failing itself. */
+function worthAnotherHost(status: number): boolean {
+  return status === 429 || status >= 500
+}
+
+/**
+ * One Iconify API request (`/search?…`, `/<prefix>/<name>.svg?…`), asked of each host in turn
+ * until one answers it, each with its own `timeoutMs`. The public hosts limit requests per IP,
+ * and every agent's search and every new icon leaves from this server's one address, so a busy
+ * instance drew 429s that agents saw as Doop's. The last host's answer stands, whatever it is.
+ */
+export async function iconifyFetch(
+  pathAndQuery: string,
+  timeoutMs: number,
+  init: Omit<RequestInit, 'signal'> = {},
+): Promise<globalThis.Response> {
+  const hosts = iconifyHosts()
+  let failure: unknown
+  for (const [index, host] of hosts.entries()) {
+    const last = index === hosts.length - 1
+    try {
+      const res = await fetch(`${host}${pathAndQuery}`, {
+        ...init,
+        headers: ownHostHeaders(host, init.headers),
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      if (last || !worthAnotherHost(res.status)) return res
+      void res.body?.cancel().catch(() => undefined)
+    } catch (error) {
+      if (last) throw error
+      failure = error
+    }
+  }
+  throw failure ?? new Error('no Iconify host')
+}
+
 const icons = hostedCopies({
   provider: 'iconify',
   maxBytes: MAX_ICON_BYTES,
@@ -58,6 +108,11 @@ const icons = hostedCopies({
   maxActive: MAX_ACTIVE,
   maxWaiting: MAX_WAITING,
   timeoutMs: FETCH_TIMEOUT_MS,
+  /* the source URL names api.iconify.design (it is the bucket key); any Iconify host serves it */
+  fetch: (url, { signal: _whole, ...init }) => {
+    const { pathname, search } = new URL(url)
+    return iconifyFetch(pathname + search, FETCH_TIMEOUT_MS, init)
+  },
 })
 
 /** One icon's SVG, from memory, the bucket or Iconify; null when Iconify has no such icon. */

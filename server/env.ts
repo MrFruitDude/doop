@@ -283,6 +283,10 @@ const schema = {
   GITHUB_API_URL: origin({ default: 'https://api.github.com' }),
   GITHUB_OAUTH_TOKEN_URL: str({ default: 'https://github.com/login/oauth/access_token' }),
   PEXELS_API_KEY: str({ default: undefined }),
+  /* an Iconify API of our own (github.com/iconify/api): asked first, Iconify's public hosts after it */
+  ICONIFY_API_URL: origin({ default: undefined }),
+  /* sent to ICONIFY_API_URL alone, as `Authorization: Bearer …`, for a proxy in front of it that admits only Doop */
+  ICONIFY_API_KEY: str({ default: undefined }),
   BRANDFETCH_CLIENT_ID: str({ default: undefined }),
   ONEPAGELOVE_API_KEY: str({ default: undefined }),
   CONTEXT_DEV_API_KEY: str({ default: undefined }),
