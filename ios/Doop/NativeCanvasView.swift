@@ -5,6 +5,8 @@ struct NativeCanvasView: View {
     @StateObject private var model: CanvasModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    /// The canvas tools' width, so a comment card stays clear of them.
+    @State private var toolsWidth: CGFloat = 0
     @State private var sheet: Panel?
     @State private var prompt = ""
     @State private var agentAssignment = AgentAssignment.automatic
@@ -65,11 +67,6 @@ struct NativeCanvasView: View {
             }
             ZStack(alignment: .bottom) {
                 VStack(spacing: 10) {
-                    if let id = model.focusedCommentID, model.comments.contains(where: { $0.id == id }) {
-                        PinnedThreadCard(model: model, rootID: id).id(id)
-                    } else if model.commentDraft != nil {
-                        NewCommentCard(model: model)
-                    } else {
                     if peoplePickerOpen {
                         peoplePicker
                     } else if pagePickerOpen {
@@ -78,14 +75,20 @@ struct NativeCanvasView: View {
                         modelPicker
                     } else if showContextPicker {
                         contextPicker
-                    } else if model.selected != nil || clipboardAvailable {
+                    } else if !commentCardOpen && (model.selected != nil || (clipboardAvailable && !model.editingDisabled)) {
+                        // An open comment card floats at its pin (below); the selection bar
+                        // steps aside so the two do not crowd the composer.
                         selectionActions
                     }
                     composer
-                    }
                 }.frame(maxWidth: 620).padding(12)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .overlay {
+                // Clear of the tools over the canvas's trailing edge (a side rail holds them apart).
+                CommentPopover(model: model, anchor: model.commentAnchor,
+                               trailingInset: sideRailWidth == 0 && canvasToolsVisible ? toolsWidth + 12 : 0)
+            }
             .background(GeometryReader { proxy in
                 Color.clear
                     .onAppear { contentFrame = proxy.frame(in: .global) }
@@ -114,7 +117,15 @@ struct NativeCanvasView: View {
                     }
             }
             .overlay(alignment: .topTrailing) {
-                if sideRailWidth == 0 && canvasToolsVisible { canvasTools.padding(12) }
+                if sideRailWidth == 0 && canvasToolsVisible {
+                    canvasTools
+                        .background(GeometryReader { proxy in
+                            Color.clear
+                                .onAppear { toolsWidth = proxy.size.width }
+                                .onChange(of: proxy.size.width) { toolsWidth = $0 }
+                        })
+                        .padding(12)
+                }
             }
             .overlay(alignment: .trailing) {
                 if let panel = sidePanel {
@@ -168,14 +179,14 @@ struct NativeCanvasView: View {
                     // The agent gets a line of its own: beside a long canvas name its status had no room.
                     VStack(alignment: .leading, spacing: 8) {
                         Button { openPagePicker() } label: {
-                            Text(model.canvas?.name ?? initialName).font(.headline).lineLimit(1)
+                            canvasTitle
                                 .padding(.horizontal, 22).frame(height: 40)
                                 .modifier(ComposerGlass(cornerRadius: 20))
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .layoutPriority(1)
-                        .accessibilityLabel("Canvas \(model.canvas?.name ?? initialName), pages")
+                        .accessibilityLabel(canvasTitleAccessibilityLabel)
                         .accessibilityIdentifier("canvas.name")
                         if let agent = model.workingAgents.first {
                             // At most 420 pt wide, and as narrow as its status: the spacer takes
@@ -208,6 +219,17 @@ struct NativeCanvasView: View {
         .navigationTitle(sideRailWidth > 0 ? "" : model.canvas?.name ?? initialName).navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(sideRailWidth > 0 ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                // The bar's own title, with the lock in front while editing is disabled;
+                // a tap opens Pages, where editing is switched back on.
+                if sideRailWidth == 0 {
+                    // Not .disabled: that would draw the title grey while the canvas loads.
+                    Button { if model.canvas != nil { openPagePicker() } } label: { canvasTitle }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(canvasTitleAccessibilityLabel)
+                        .accessibilityIdentifier("canvas.title")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 if !model.presences.isEmpty {
                     Button { openPeoplePicker() } label: { Image(systemName: "person.2") }
@@ -248,6 +270,20 @@ struct NativeCanvasView: View {
             }
             #endif
         }
+        #if DEBUG
+        // -openComment <id>: open that thread's card at its pin, as a tap on the pin does,
+        // once it has loaded (for at most 30 s; leaving the canvas cancels the wait).
+        .task {
+            guard let id = UserDefaults.standard.string(forKey: "openComment") else { return }
+            for _ in 0..<150 where !model.comments.contains(where: { $0.id == id }) {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                if Task.isCancelled { return }
+            }
+            guard model.comments.contains(where: { $0.id == id }) else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if !Task.isCancelled { model.focusedCommentID = id }
+        }
+        #endif
         .onDisappear { model.stop() }
         .onChange(of: scenePhase) { phase in if phase == .active { clipboardAvailable = CanvasClipboard.isAvailable; model.start() } else if phase == .background { model.stop() } }
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
@@ -256,12 +292,22 @@ struct NativeCanvasView: View {
         }
         .onChange(of: model.promptScope?.key) { _ in copiedSelection = false }
         .onChange(of: model.deleted) { deleted in if deleted { dismiss() } }
+        // A picker the composer opens takes the space above it: the comment card closes.
+        .onChange(of: peoplePickerOpen || pagePickerOpen || modelPickerOpen || showContextPicker) { open in
+            if open { model.focusedCommentID = nil; model.commentDraft = nil }
+        }
         .onChange(of: promptFocused) { focused in if focused { pagePickerOpen = false; peoplePickerOpen = false } }
         .onChange(of: model.presences.isEmpty) { empty in if empty { peoplePickerOpen = false } }
+        // Editing can be disabled while Frame properties is open (from another window): close it.
+        .onChange(of: model.editingDisabled) { locked in if locked && sheet?.id == "inspector" { sheet = nil } }
         .onChange(of: model.activePageID) { _ in
             dismissedScope = nil
             if sheet?.id == "inspector" || sheet?.id == "export" { sheet = nil }
         }
+    }
+
+    private var commentCardOpen: Bool {
+        model.commentDraft != nil || model.focusedCommentID.map { id in model.comments.contains { $0.id == id } } == true
     }
 
     private var canSend: Bool {
@@ -439,6 +485,8 @@ struct NativeCanvasView: View {
                     pagePickerOpen = false
                 }.padding(.bottom, 12)
             }.frame(height: min(CGFloat(model.pages.count) * 60 + 12, 300))
+            Divider().padding(.horizontal, 12)
+            editingDisabledToggle
         }
         .padding(8).modifier(ComposerGlass())
         .accessibilityIdentifier("canvas.pageOptions")
@@ -468,6 +516,39 @@ struct NativeCanvasView: View {
                 .accessibilityAddTraits(current ? [.isSelected] : [])
             }
         }
+    }
+
+    /// The canvas name as the title shows it, behind a lock while editing is disabled.
+    private var canvasTitle: some View {
+        HStack(spacing: 6) {
+            if model.editingDisabled {
+                Image(systemName: "lock.fill").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(ComposerColors.muted)
+            }
+            Text(model.canvas?.name ?? initialName).font(.headline).lineLimit(1)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var canvasTitleAccessibilityLabel: String {
+        "Canvas \(model.canvas?.name ?? initialName)\(model.editingDisabled ? ", editing disabled" : ""), pages"
+    }
+
+    /// Read-only mode: the board stays viewable, commentable and promptable, but frames
+    /// cannot be moved, added, pasted, duplicated, deleted or edited from this device.
+    private var editingDisabledToggle: some View {
+        Toggle(isOn: $model.editingDisabled) {
+            HStack(spacing: 12) {
+                Image(systemName: model.editingDisabled ? "lock.fill" : "lock.open").font(.title3)
+                    .foregroundStyle(ComposerColors.action).frame(width: 28)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Disable editing")
+                    Text("View, comment and ask agents only").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 56)
+        .accessibilityIdentifier("canvas.editingDisabled")
     }
 
     /// "4 frames · 2 here": the page's frames and the people currently on it.
@@ -720,7 +801,11 @@ struct NativeCanvasView: View {
         case .pages:
             // Beside the canvas the list stays open, so a pick shows at once and the next is a tap away.
             PanelNavigation("Pages") {
-                ScrollView { pageRows { model.selectPage($0) }.padding(.horizontal, 8).padding(.vertical, 8) }
+                ScrollView {
+                    pageRows { model.selectPage($0) }.padding(.horizontal, 8).padding(.vertical, 8)
+                    Divider().padding(.horizontal, 20)
+                    editingDisabledToggle.padding(.horizontal, 8)
+                }
             }
         case .export(let selection):
             SelectionExportPanel(selection: selection, origin: model.client.server.origin)
@@ -742,16 +827,21 @@ struct NativeCanvasView: View {
 
     private var canvasTools: some View {
         VStack(spacing: 2) {
-            GlassDockButton(label: "Undo", symbol: "arrow.uturn.backward") { Task { await model.undo() } }
-                .disabled(!model.canUndo).accessibilityIdentifier("canvas.undo")
-                .keyboardShortcut("z", modifiers: .command)
-            Divider().frame(width: 24).padding(.vertical, 2)
-            GlassDockButton(label: "Add frame", symbol: "plus") { Task { await model.addFrame() } }
-                .disabled(!model.canEdit)
+            // Read-only keeps only the tools that look: no undo, no new frame, no properties.
+            if !model.editingDisabled {
+                GlassDockButton(label: "Undo", symbol: "arrow.uturn.backward") { Task { await model.undo() } }
+                    .disabled(!model.canUndo).accessibilityIdentifier("canvas.undo")
+                    .keyboardShortcut("z", modifiers: .command)
+                Divider().frame(width: 24).padding(.vertical, 2)
+                GlassDockButton(label: "Add frame", symbol: "plus") { Task { await model.addFrame() } }
+                    .disabled(!model.canEdit)
+            }
             GlassDockButton(label: "Fit canvas", symbol: "arrow.up.left.and.arrow.down.right") { model.viewportCommand += 1 }
             GlassDockButton(label: "Frames", symbol: "square.3.layers.3d") { sheet = .frames }
-            GlassDockButton(label: "Frame properties", symbol: "slider.horizontal.3") { sheet = .inspector }
-                .disabled(model.selected == nil || !model.canEdit)
+            if !model.editingDisabled {
+                GlassDockButton(label: "Frame properties", symbol: "slider.horizontal.3") { sheet = .inspector }
+                    .disabled(model.selected == nil || !model.canEdit)
+            }
         }.padding(.horizontal, 1).padding(.vertical, 4).modifier(FloatingGlass())
     }
 
@@ -835,17 +925,19 @@ struct NativeCanvasView: View {
                 guard let selection = model.selection else { return }
                 runSelectionAction { try await model.copySelection(selection); clipboardAvailable = true; copiedSelection = true }
             }
-            selectionAction("Paste", symbol: "doc.on.clipboard", id: "paste", disabled: !clipboardAvailable || !model.canEdit) {
-                let selection = model.selection
-                runSelectionAction { try await model.pasteSelection(selection) }
-            }
-            selectionAction("Duplicate", symbol: "plus.square.on.square", id: "duplicate", disabled: !canEditSelection) {
-                guard let selection = model.selection else { return }
-                runSelectionAction { try await model.duplicateSelection(selection) }
-            }
-            selectionAction("Delete", symbol: "trash", id: "delete", disabled: !canEditSelection) {
-                guard let selection = model.selection else { return }
-                runSelectionAction { try await model.deleteSelection(selection) }
+            if !model.editingDisabled {
+                selectionAction("Paste", symbol: "doc.on.clipboard", id: "paste", disabled: !clipboardAvailable || !model.canEdit) {
+                    let selection = model.selection
+                    runSelectionAction { try await model.pasteSelection(selection) }
+                }
+                selectionAction("Duplicate", symbol: "plus.square.on.square", id: "duplicate", disabled: !canEditSelection) {
+                    guard let selection = model.selection else { return }
+                    runSelectionAction { try await model.duplicateSelection(selection) }
+                }
+                selectionAction("Delete", symbol: "trash", id: "delete", disabled: !canEditSelection) {
+                    guard let selection = model.selection else { return }
+                    runSelectionAction { try await model.deleteSelection(selection) }
+                }
             }
             selectionAction("Comment", symbol: "bubble.left", id: "comment", disabled: model.selected == nil) { model.startCommentOnSelection() }
             selectionAction("Export", symbol: "square.and.arrow.up", id: "export", disabled: model.selection == nil) { openExport() }
@@ -1163,7 +1255,7 @@ private struct FrameInspector: View {
     @State private var deleting = false
     var body: some View {
         PanelNavigation("Frame properties", inline: true, cancellable: true,
-                        confirm: { Button(saving ? "Saving…" : "Save", action: save).disabled(saving) }) {
+                        confirm: { Button(saving ? "Saving…" : "Save", action: save).disabled(saving || model.editingDisabled) }) {
             Form {
                 Section("Frame") {
                     TextField("Name", text: $name)
@@ -1175,7 +1267,7 @@ private struct FrameInspector: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("Frame HTML")
                 }
                 if let error { Section { Text(error).foregroundStyle(.red) } }
-                Section { Button("Delete frame", role: .destructive) { deleting = true } }
+                Section { Button("Delete frame", role: .destructive) { deleting = true }.disabled(model.editingDisabled) }
             }
             .onAppear { name = original.name; width = original.width; height = original.height; html = original.html }
             .confirmationDialog("Delete this frame?", isPresented: $deleting, titleVisibility: .visible) {
@@ -1415,7 +1507,94 @@ private struct CanvasBackSwipeGuard: UIViewControllerRepresentable {
     }
 }
 
-/// The composer a long-press opens: one new comment at the pressed spot, apart from
+/// A comment card floating at its pin, the way the web and Figma open a thread: beside
+/// the pin where there is room, else under or over it, kept clear of the screen's edges
+/// and of the composer at the bottom. It follows the pin as the camera moves.
+private struct CommentPopover: View {
+    @ObservedObject var model: CanvasModel
+    @ObservedObject var anchor: CommentAnchor
+    /// Room the canvas tools take at the trailing edge.
+    var trailingInset: CGFloat = 0
+    @State private var cardHeight: CGFloat = 0
+
+    private static let margin: CGFloat = 12
+    private static let gap: CGFloat = 8
+    /// The pin's bubble, whose bottom-left corner is the anchor.
+    private static let pin: CGFloat = 28
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let place = anchor.place, hasCard {
+                let area = proxy.frame(in: .global)
+                let room = CGSize(width: area.width - trailingInset, height: area.height)
+                let width = min(340, max(room.width - 2 * Self.margin, 0))
+                let bottom = area.height - model.composerHeight - 12 - Self.gap
+                // Never taller than the space above the composer (a phone with the keyboard
+                // up): the thread's messages shrink and scroll instead.
+                let maxHeight = max(bottom - Self.margin, 0)
+                let height = min(cardHeight, maxHeight)
+                let spot: CGPoint = switch place {
+                case .at(let point):
+                    self.place(pin: CGPoint(x: point.x - area.minX, y: point.y - area.minY),
+                               width: width, height: height, in: room, bottom: bottom)
+                case .pinless:
+                    // Nothing to point at: docked above the composer, as the card used to be.
+                    CGPoint(x: max((area.width - width) / 2, Self.margin), y: max(bottom - height, Self.margin))
+                }
+                card(maxHeight: maxHeight)
+                    .frame(width: width)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(GeometryReader { card in
+                        Color.clear.preference(key: CommentCardHeightKey.self, value: card.size.height)
+                    })
+                    .offset(x: spot.x, y: spot.y)
+                    // Unmeasured, it would show a frame at the wrong height first.
+                    .opacity(cardHeight > 0 ? 1 : 0)
+                    .transition(.opacity)
+            }
+        }
+        .onPreferenceChange(CommentCardHeightKey.self) { cardHeight = $0 }
+    }
+
+    private var hasCard: Bool {
+        model.commentDraft != nil || model.focusedCommentID.map { id in model.comments.contains { $0.id == id } } == true
+    }
+
+    @ViewBuilder private func card(maxHeight: CGFloat) -> some View {
+        if let id = model.focusedCommentID, model.comments.contains(where: { $0.id == id }) {
+            PinnedThreadCard(model: model, rootID: id, maxHeight: maxHeight).id(id)
+        } else if model.commentDraft != nil {
+            NewCommentCard(model: model)
+        }
+    }
+
+    /// The card's top-left: right of the pin, else left of it, else under it, else over it,
+    /// always inside the screen and above the composer, so a pin panned off an edge
+    /// leaves its card at that edge.
+    private func place(pin: CGPoint, width: CGFloat, height: CGFloat, in size: CGSize, bottom: CGFloat) -> CGPoint {
+        let top = Self.margin
+        let lowest = max(top, bottom - height)
+        let rightmost = max(size.width - Self.margin - width, Self.margin)
+        let spot: CGPoint
+        if pin.x + Self.pin + Self.gap + width <= size.width - Self.margin {
+            spot = CGPoint(x: pin.x + Self.pin + Self.gap, y: pin.y - Self.pin)
+        } else if pin.x - Self.gap - width >= Self.margin {
+            spot = CGPoint(x: pin.x - Self.gap - width, y: pin.y - Self.pin)
+        } else {
+            let x = pin.x + Self.pin / 2 - width / 2
+            let below = pin.y + Self.gap
+            spot = below + height <= bottom ? CGPoint(x: x, y: below) : CGPoint(x: x, y: pin.y - Self.pin - Self.gap - height)
+        }
+        return CGPoint(x: min(max(spot.x, Self.margin), rightmost), y: min(max(spot.y, top), lowest))
+    }
+}
+
+private struct CommentCardHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// The card a long-press opens: one new comment at the pressed spot, apart from
 /// the Comments list, the way the web's Comment tool asks right at the pin.
 private struct NewCommentCard: View {
     @ObservedObject var model: CanvasModel
@@ -1466,6 +1645,8 @@ private struct NewCommentCard: View {
 private struct PinnedThreadCard: View {
     @ObservedObject var model: CanvasModel
     let rootID: String
+    /// The whole card's limit; the messages give way first.
+    var maxHeight: CGFloat = .infinity
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
@@ -1486,7 +1667,8 @@ private struct PinnedThreadCard: View {
                 .padding(.horizontal, 6).padding(.top, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 240)
+            // The reply row and padding take about 80 pt of the card.
+            .frame(maxHeight: max(min(240, maxHeight - 80), 44))
             .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .topTrailing) {
                 Button { model.focusedCommentID = nil } label: { Image(systemName: "xmark").font(.caption.weight(.semibold)) }

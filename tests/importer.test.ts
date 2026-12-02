@@ -62,7 +62,6 @@ function stubPage(options: PageStubOptions = {}) {
     },
   )
   if (options.snapshot?.sheets.length) {
-    evaluate.mockResolvedValueOnce(undefined) // __name shim
     evaluate.mockImplementationOnce(async (_pruner: unknown, css: string) => {
       const pruned = options.prune?.(css)
       return { css: pruned?.css ?? css, html: pruned?.html ?? options.snapshot?.html }
@@ -373,7 +372,6 @@ describe('webpage capture', () => {
         height: 777,
         html: '<html><head></head><body>From Context</body></html>',
       })
-      page.evaluate.mockResolvedValueOnce(undefined) // __name shim
       page.evaluate.mockReturnValueOnce(new Promise(() => {})) // the prune never returns
 
       const importing = importPage('https://example.com')

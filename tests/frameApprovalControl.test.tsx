@@ -9,6 +9,7 @@ import { ContextMenu, ContextMenuTrigger } from '../src/components/ui/context-me
 import { FrameContextMenu } from '../src/components/FrameContextMenu'
 import { Inspector } from '../src/components/Inspector'
 import { api, ApiError } from '../src/lib/api'
+import { getLocale } from '../src/lib/i18n'
 import { setFramesStatus } from '../src/lib/frameApproval'
 import { DEFAULT_FRAME_STATUSES } from '../shared/frameStatuses'
 import { useStore } from '../src/lib/store'
@@ -123,7 +124,7 @@ it('waits for confirmation, shows attribution on hover or focus, and lets a pers
   expect(container.textContent).toContain('approved for implementation')
   await act(async () => picker().focus())
   expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('Set by Reviewer')
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(new Date(11).toLocaleString())
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(new Date(11).toLocaleString(getLocale()))
   save.mockResolvedValueOnce({ ...approved, updatedAt: 12, approval: null })
   await choose('Draft')
   expect(save).toHaveBeenLastCalledWith('f', 'draft', 11)
@@ -245,18 +246,20 @@ it('blocks context-menu approval from the first HTML keystroke until the debounc
   type('<h1>Edited</h1>')
   type('<h1>Latest edit</h1>')
   expect(useFrameSaves.getState().pending.f).toBe(1)
-  act(() =>
+  act(() => {
     container
       .querySelector('[data-test-menu]')!
-      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 })),
-  )
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, button: 2 }))
+  })
   const sub = [...document.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent === 'Set status')!
   key(sub, 'ArrowRight')
   const item = () => document.querySelector('[role="menuitem"][data-status="approved"]')!
   expect(item().hasAttribute('data-disabled')).toBe(true)
   await act(async () => setFramesStatus([frame], APPROVED))
   expect(approve).not.toHaveBeenCalled()
-  act(() => vi.advanceTimersByTime(700))
+  act(() => {
+    vi.advanceTimersByTime(700)
+  })
   expect(update).toHaveBeenCalledWith('f', { html: '<h1>Latest edit</h1>' })
   expect(item().hasAttribute('data-disabled')).toBe(true)
   await act(async () => finish({ ...frame, updatedAt: 11, html: '<h1>Latest edit</h1>' }))

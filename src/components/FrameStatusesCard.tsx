@@ -49,10 +49,14 @@ export function FrameStatusesCard({
 }) {
   const t = useT()
   const [draft, setDraft] = useState<FrameStatus[]>(ws.frameStatuses)
-  /* fresh details (another admin's change) replace the list unless it is being edited */
+  /* the list as last saved: from the details, or from our own save's answer, which lands before the details
+     are fetched again */
   const [seen, setSeen] = useState(ws.frameStatuses)
   const dirty = JSON.stringify(draft) !== JSON.stringify(seen)
-  if (ws.frameStatuses !== seen) {
+  /* fresh details (another admin's change, our reload) replace the list unless it is being edited */
+  const [incoming, setIncoming] = useState(ws.frameStatuses)
+  if (ws.frameStatuses !== incoming) {
+    setIncoming(ws.frameStatuses)
     setSeen(ws.frameStatuses)
     if (!dirty) setDraft(ws.frameStatuses)
   }
@@ -139,6 +143,7 @@ export function FrameStatusesCard({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Pressable
+                          disabled={busy}
                           className="flex size-8 flex-none items-center justify-center rounded-row hover:bg-paper-deep"
                           aria-label={t('workspace.statusesColor', { name: status.name })}
                         >
@@ -152,6 +157,7 @@ export function FrameStatusesCard({
                               key={color}
                               className="justify-center"
                               aria-label={color}
+                              disabled={busy}
                               onSelect={() => update(status.id, { color })}
                             >
                               <StatusDot status={{ ...status, color }} />

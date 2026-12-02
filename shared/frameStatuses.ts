@@ -100,10 +100,11 @@ export function frameStatusOf(
   return own && own.category === category ? own : firstOfCategory(statuses, category)
 }
 
-const LEGACY_NAMES: Record<string, FrameStatusCategory> = {
-  ready_for_dev: 'approved',
-  needs_review: 'review',
-}
+/* a Map, so a name like `constructor` or `__proto__` finds nothing */
+const LEGACY_NAMES = new Map<string, FrameStatusCategory>([
+  ['ready_for_dev', 'approved'],
+  ['needs_review', 'review'],
+])
 
 /** A status named the way an agent or an older client names one: its id, its
  *  name (any case), a category, or a legacy value (`ready_for_dev`, `draft`). */
@@ -115,7 +116,7 @@ export function findFrameStatus(statuses: readonly FrameStatus[], query: string)
   const lower = q.toLowerCase()
   const byName = statuses.find((s) => s.name.toLowerCase() === lower)
   if (byName) return byName
-  const category = LEGACY_NAMES[lower] ?? (isFrameStatusCategory(lower) ? lower : undefined)
+  const category = LEGACY_NAMES.get(lower) ?? (isFrameStatusCategory(lower) ? lower : undefined)
   return category ? firstOfCategory(statuses, category) : undefined
 }
 

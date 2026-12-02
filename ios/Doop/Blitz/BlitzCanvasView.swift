@@ -679,9 +679,11 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate {
             guidePath.addLine(to: toScreen(end))
         }
         snapGuideLayer.path = snapGuides.isEmpty ? nil : guidePath.cgPath
+        var anchor: CGPoint?
         if let draft = model.commentDraft {
             draftPin.layer.isHidden = false
             draftPin.place(at: toScreen(draft.world))
+            anchor = toScreen(draft.world)
         } else {
             draftPin.layer.isHidden = true
         }
@@ -690,9 +692,17 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate {
             if let point = pinPoint(root) {
                 pin.layer.isHidden = false
                 pin.place(at: toScreen(point))
+                if root.id == model.focusedCommentID { anchor = toScreen(point) }
             } else {
                 pin.layer.isHidden = true
             }
+        }
+        // The card beside the pin is SwiftUI, laid out in window coordinates. A thread
+        // with no pin here (resolved, its element gone) still opens, docked by the composer.
+        if let anchor {
+            model.commentAnchor.move(to: .at(convert(anchor, to: nil)))
+        } else {
+            model.commentAnchor.move(to: model.commentDraft == nil && model.focusedCommentID != nil ? .pinless : nil)
         }
         for person in model.pagePresences {
             guard let cursor = cursors[person.clientId], let point = person.cursor else { continue }
@@ -986,7 +996,13 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate {
             if let drag, let frame = frames[drag.id] {
                 let target = frame.rect.origin
                 if gesture.state == .ended, hypot(translation.x, translation.y) > 3 {
-                    Task { await model.moveFrame(drag.id, x: target.x, y: target.y) }
+                    // A refused move (editing disabled mid-drag, connection lost) puts the frame back.
+                    let origin = drag.origin
+                    Task { [weak self] in
+                        guard let self, !(await self.model.moveFrame(drag.id, x: target.x, y: target.y)) else { return }
+                        self.frames[drag.id]?.move(to: origin)
+                        self.drawChrome()
+                    }
                 } else {
                     frame.move(to: drag.origin)
                 }

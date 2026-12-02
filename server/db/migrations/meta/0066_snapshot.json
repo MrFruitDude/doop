@@ -1,5 +1,5 @@
 {
-  "id": "25cd77ef-10e4-4ffd-9ccc-8525309e4ea2",
+  "id": "e9f40e6a-73ca-495b-bec9-b512e9d8aae1",
   "prevId": "fe8ac8ee-c136-43a2-8b99-41438d88fa46",
   "version": "7",
   "dialect": "postgresql",
@@ -4401,6 +4401,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "canvas_id": {
+          "name": "canvas_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_agent": {
+          "name": "created_by_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -4672,12 +4684,6 @@
         "link_sharing": {
           "name": "link_sharing",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "frame_statuses": {
-          "name": "frame_statuses",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

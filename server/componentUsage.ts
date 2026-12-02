@@ -1,6 +1,6 @@
 import { isApproved } from '../shared/frameStatuses.ts'
-import { INSTANCE_ATTR } from '../shared/components.ts'
 import type { Canvas, Frame } from '../shared/types.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /**
  * Where every component of a canvas is used, from ONE pass over its frames.
@@ -37,7 +37,7 @@ const stampOf = (frame: Frame) => `${frame.updatedAt}:${frame.rendered ?? 0}`
 const scanned = new WeakMap<Canvas, Map<string, FrameCounts>>()
 
 /* the leading space: an element's attribute, not a selector in a stylesheet */
-const MARKER = ` ${INSTANCE_ATTR}="`
+const MARKER = ` ${DOOP_ATTR.instance}="`
 
 const tally = { passes: 0, framesScanned: 0 }
 
