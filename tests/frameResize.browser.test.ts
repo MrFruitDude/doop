@@ -174,7 +174,8 @@ describe.skipIf(!findBrowserPath())('frame resize handles', () => {
 
   it('keeps the aspect ratio with Shift', async () => {
     await drag('e', 300, 0, { shift: true })
-    expect(rect()).toEqual({ x: 40, y: 60, width: 900, height: 750 })
+    /* the height grows about the west edge's centre */
+    expect(rect()).toEqual({ x: 40, y: -65, width: 900, height: 750 })
   })
 
   it('lets a frame shrink to a single pixel', async () => {
