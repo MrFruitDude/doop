@@ -1727,6 +1727,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   social sign-in tokens itself (`account.encryptOAuthTokens`). Sync-key secrets, APNs tokens and
   MCP OAuth tokens stay plaintext (looked up by value). Tests: `secretBox.test.ts`.
 
+- Rate limits (`server/rateLimit.ts`): every per-account or per-IP budget (MCP uploads, searches,
+  image generation and imports, PDF exports, `/i/` renders, custom-provider probes, product and
+  agent feedback, ingest, the import routes) is a `rateLimiter({ limit, windowMs })`: a sliding
+  window in this process's memory, where a refused take uses nothing and keys whose window has
+  passed are swept, so the map follows recent callers. `retryAfter` says when a slot frees (the
+  upload refusal's "Retry in Ns"). Tests: `rateLimit.test.ts`, `rate-limit-wiring.test.ts`.
+
 - Reading a failed auth call (`src/lib/authError.ts`): only our own API sends a string
   `error.code`, so `authErrorCode` is what `AuthPage.tsx` matches on and `authErrorMessage`
   is what it shows. Railway's edge answers in its own shape whenever it cannot reach the

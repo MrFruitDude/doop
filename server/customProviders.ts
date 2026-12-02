@@ -4,6 +4,7 @@ import { customTurn, type CustomTarget } from './agentModel.ts'
 import { customProviderFetch, reachableUrl } from './customProviderFetch.ts'
 import type { ModelOption } from '../shared/modelMenu.ts'
 import { MAX_CUSTOM_MODEL_ID, type CustomModel, type CustomProviderConfig } from '../shared/customProvider.ts'
+import { rateLimiter } from './rateLimit.ts'
 
 /**
  * What Settings asks of a custom provider while it is being set up: which
@@ -101,25 +102,10 @@ export async function testCustomProvider(target: CustomTarget, model: CustomMode
   }
 }
 
-const PROBE_WINDOW_MS = 10 * 60_000
-const PROBES_PER_WINDOW = 30
-const probeHits = new Map<string, number[]>()
+const probes = rateLimiter({ limit: 30, windowMs: 10 * 60_000 })
 
 /** Whether this person may send one more model-list or test request: each
  *  one makes this server call a URL they chose, so they are rationed. */
 export function takeProbeSlot(userId: string): boolean {
-  const now = Date.now()
-  /* forget people whose last probe has aged out, so the map follows recent
-     use rather than everyone who ever set up a provider */
-  for (const [user, hits] of probeHits) {
-    if (now - (hits.at(-1) ?? 0) >= PROBE_WINDOW_MS) probeHits.delete(user)
-  }
-  const hits = (probeHits.get(userId) ?? []).filter((at) => now - at < PROBE_WINDOW_MS)
-  if (hits.length >= PROBES_PER_WINDOW) {
-    probeHits.set(userId, hits)
-    return false
-  }
-  hits.push(now)
-  probeHits.set(userId, hits)
-  return true
+  return probes.take(userId)
 }

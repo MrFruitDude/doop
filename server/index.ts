@@ -190,6 +190,7 @@ import {
 } from './legacyFrames.ts'
 import { canvasAppBanner } from '../shared/iosApp.ts'
 import { COMPOSES_HEADER } from '../shared/frameCompose.ts'
+import { rateLimiter } from './rateLimit.ts'
 
 const PORT = env.PORT
 const HOST = env.HOST
@@ -3571,14 +3572,9 @@ app.post('/api/comments/:id/retry', async (req, res) => {
 /* Import one page immediately, or discover + import a user-reviewed set of
    same-site pages. Discovery and capture are separate requests on purpose:
    nothing gets added to the canvas until the user confirms the page list. */
-const importHits = new Map<string, number[]>()
+const imports = rateLimiter({ limit: 5, windowMs: 60_000 })
 function takeImportSlot(userId: string): boolean {
-  const now = Date.now()
-  const hits = (importHits.get(userId) ?? []).filter((t) => now - t < 60_000)
-  if (hits.length >= 5) return false
-  hits.push(now)
-  importHits.set(userId, hits)
-  return true
+  return imports.take(userId)
 }
 
 app.post('/api/canvases/:id/import/discover', async (req, res) => {
