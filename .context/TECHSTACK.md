@@ -1782,11 +1782,19 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 
 ## 5. Security and Secrets
 
-- better-auth 1.6.26 - authentication: email/password, generic OIDC/SSO, and Google / Microsoft /
+- better-auth 1.7.29 (with `@better-auth/oauth-provider`) - authentication: email/password, generic OIDC/SSO, and Google / Microsoft /
   GitHub / Apple sign-in (social providers, `GOOGLE_*` / `MICROSOFT_*` / `GITHUB_*` / `APPLE_*` client pairs; the iOS app
   signs in with Apple natively against `APPLE_APP_BUNDLE_IDENTIFIER`). Configuration and secrets
   (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, provider client IDs/secrets) come from the
-  environment (`.env`, documented in `.env.example`); never committed.
+  environment (`.env`, documented in `.env.example`); never committed. SSO is a generic OAuth
+  provider with id `oidc`, which 1.7 signs in like a social one (`signIn.social({ provider: 'oidc' })`,
+  callback `/api/auth/callback/oidc`). Identity providers were given the 1.6 callback,
+  `/api/auth/oauth2/callback/oidc`, so that is still the redirect URI Doop sends
+  (`ssoRedirectUri`) and the path it answers on (`currentAuthPath` in `server/mcpOAuth.ts`), and
+  an account is still found by the subject 1.6 stored (`accountSubject`). 1.7 verifies the ID
+  token against the provider's JWKS (issuer, audience, expiry and the request's nonce). An error
+  a hook throws in the provider callback reaches the sign-in page only if it carries a `code`
+  (`SIGNUP_RESTRICTED`); one without is a bare 400. Tests: `oidcAccountLinking.server.test.ts`.
 
 - Credentials kept for users are encrypted at rest (`server/secretBox.ts`): `sealedText` columns
   in `server/db/schema.ts` (model-account keys and tokens, integration and GitHub tokens,
@@ -1795,8 +1803,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   active; dev and tests use a built-in key, unset in production stores plaintext and warns). After
   boot `resealSecrets` (`server/secretBackfill.ts`) seals legacy plaintext and re-seals rows under
   a rotated-out key. Never filter on a sealed column; each write uses a fresh IV. better-auth seals
-  social sign-in tokens itself (`account.encryptOAuthTokens`). Sync-key secrets, APNs tokens and
-  MCP OAuth tokens stay plaintext (looked up by value). Tests: `secretBox.test.ts`.
+  social sign-in tokens itself (`account.encryptOAuthTokens`). Sync-key secrets and APNs tokens
+  stay plaintext (looked up by value); MCP OAuth tokens and client secrets are stored as hashes
+  (below). Tests: `secretBox.test.ts`.
 
 - Rate limits (`server/rateLimit.ts`): every per-account or per-IP budget (MCP uploads, searches,
   image generation and imports, PDF exports, `/i/` renders, custom-provider probes, product and
@@ -1861,23 +1870,53 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   public profile address is never used, and a failed read of either endpoint fails the sign-in. It
   always reads github.com's API, not `GITHUB_API_URL`. Tests: `oidcConfig.test.ts`.
 
-- MCP OAuth (better-auth `mcp()` plugin): 1h access tokens, 30-day refresh tokens
-  (`MCP_REFRESH_TOKEN_TTL_S` in `server/mcpTokens.ts`; a refresh issues a new refresh token in a
-  new row and never revokes the old one, which stays valid until it expires). Settings → Agent
-  keys lists the clients a person approved that still hold a live token
-  (`server/mcpConnections.ts`, `GET /api/mcp-connections`: name from the OAuth application, first
-  connected, last used, the token row's `updated_at` touched at most once a minute by `/mcp`), and
+- MCP OAuth (`server/mcpOAuth.ts`: `@better-auth/oauth-provider` with the `jwt` plugin, which signs
+  ID tokens; 1.7 dropped the `mcp()` plugin Doop used): endpoints under `/api/auth/oauth2/*`
+  (authorize, token, register, userinfo, introspect, revoke, consent, continue; the provider's
+  other routes and `/api/auth/token` are refused, `UNUSED_AUTH_PATHS` in `server/index.ts`), which
+  the root `/.well-known` documents name. 1h access tokens, 30-day refresh tokens
+  (`MCP_REFRESH_TOKEN_TTL_S` in `server/mcpTokens.ts`). A refresh rotates: the refresh token it
+  used is retired, and one used again after 30 s (`refreshTokenReuseInterval`, for a client that
+  retries a refresh whose answer it lost) ends every token of that grant. Access tokens are
+  opaque rows (`oauth_opaque_access_token`), never JWTs: `legacyOAuthRequest` drops the
+  `resource` an MCP client sends, which is what would make the provider issue a JWT, so
+  Disconnect ends a token at once; `/mcp` reads the row itself (`mcpGrant`: not expired or
+  revoked, client not disabled, session not ended). Tokens and client secrets are stored as the
+  base64url SHA-256 of the value (`storedToken`). Tables: `oauth_client`, `oauth_refresh_token`,
+  `oauth_opaque_access_token` (with Doop's `last_used_at`), `oauth_client_consent`, `jwks`, and
+  the provider's unused `oauth_resource`, `oauth_client_resource`, `oauth_client_assertion`.
+  Migration `0067_oauth_provider` creates them and copies 1.6's `oauth_application`,
+  `oauth_access_token` and `oauth_consent` rows over, hashing in SQL, so agents connected before
+  the upgrade keep their tokens, secrets and approvals; the three old tables are left as they
+  were (`legacyOauth*` in `server/db/auth-schema.ts`) and are no longer read.
+  What agents and identity providers stored from 1.6 still answers, by a rewrite of the request
+  ahead of better-auth (`legacyOAuthRequest`, called by the `/api/auth/*` mount):
+  `/api/auth/mcp/{authorize,token,register,userinfo,jwks}`, `/api/auth/oauth2/callback/:id` and
+  the old SSO start `/api/auth/sign-in/oauth2`; a token request sent as JSON, and a client secret
+  in the Basic header or the body whichever the client registered (`presentClientCredentials`);
+  a registration naming scopes Doop does not offer or response types besides `code`
+  (`registrationBody`). `allowInsecureRedirectUri` admits plain-http redirects only on an
+  instance itself served over http.
+  Consent is the provider's own: a client gets a code without the page only once this person
+  approved it for every scope asked (`oauth_client_consent`). The authorize endpoint sends the
+  browser to `/auth` (signed out) or `/oauth/consent` with the request as the page's query,
+  signed by the server (`sig`, `exp`, `ba_*`). The sign-in page's auth client
+  (`oauthProviderClient` in `src/lib/auth.ts`) sends that query with the sign-in and follows the
+  answer; a provider sign-in comes back through `authorizeResumePath` (`shared/signInPath.ts`).
+  The consent page posts it to `POST /api/mcp-consent` (`GET` names the client), which checks
+  the signature (`consentClient`) and records the answer for the session's account
+  (`auth.api.oauth2Consent`). Signing out of the browser ends the access tokens issued under
+  that session; a grant with `offline_access` (what `/mcp` asks clients for) keeps refreshing.
+  Settings → Agent keys lists the clients a person approved that still hold a live token
+  (`server/mcpConnections.ts`, `GET /api/mcp-connections`: name from the client, first
+  connected, last used, `last_used_at` touched at most once a minute by `/mcp`), and
   Disconnect (`DELETE /api/mcp-connections/:clientId`) deletes that person's token rows and consent
-  for the client, so its next call is refused and reconnecting shows the consent page. Tests:
-  `mcpConnections.server.test.ts`. A daily prune
-  deletes expired token rows but keeps the newest per user and client, since `allowance.ts` reads
-  any row as proof an agent once connected. Consent (`server/mcpConsent.ts`, a plugin of before
-  hooks ahead of `mcp()`): the plugin's authorize shows `/oauth/consent` only on `prompt=consent`
-  and registration is open, so `/mcp/authorize` is marked `prompt=consent` unless this person
-  already approved this client for every requested scope (`oauth_consent` rows, written when they
-  press Connect), and always when signed out; `/mcp/token` refuses a code still awaiting approval
-  (the pending request is stored under the consent page's own code), and `/oauth2/consent`
-  approves only for the person who made the request. Tests: `mcpConsent.test.ts`.
+  for the client, so its next call is refused and reconnecting shows the consent page. A daily
+  prune deletes expired refresh tokens and expired access tokens but keeps the newest access
+  token per user and client, since `allowance.ts` reads any row as proof an agent once connected.
+  Tests: `mcpConsent.server.test.ts`, `mcpConnections.server.test.ts`, `mcpTokens.test.ts`,
+  `mcpOAuthAliases.server.test.ts`, `mcpOAuthPaths.test.ts`, `mcpLoginPage.server.test.ts`,
+  `oauthProviderMigration.server.test.ts` (a 1.6 database booted on this version).
 
 ## 6. Build and Dependency Management
 

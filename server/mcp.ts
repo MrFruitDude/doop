@@ -12,7 +12,6 @@ import { normalizePageBackground } from '../shared/pageBackground.ts'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import type { Request, Response } from 'express'
-import { fromNodeHeaders } from 'better-auth/node'
 import { z } from 'zod'
 import { store } from './store.ts'
 import { composedHtml, stampRender } from './frameCompose.ts'
@@ -28,8 +27,9 @@ import { canvasRole } from './access.ts'
 import { roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
 import { isAgentKeySecret, verifyAgentKey } from './agentKeys.ts'
 import { touchMcpToken } from './mcpConnections.ts'
+import { MCP_SCOPES, mcpGrant } from './mcpOAuth.ts'
 import * as workspaces from './workspaces.ts'
-import { auth, getUserName, isBanned } from './auth.ts'
+import { getUserName, isBanned } from './auth.ts'
 import { capture, captureThrottled } from './analytics.ts'
 import { captureFeature } from './featureEvents.ts'
 import { inspectFrame, renderFrame } from './screenshot.ts'
@@ -2387,8 +2387,6 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
 }
 
 /** Stateless streamable-HTTP MCP endpoint. */
-/* what the protected-resource document advertises; ChatGPT requests exactly these */
-const MCP_SCOPES = ['openid', 'profile', 'email', 'offline_access']
 
 const ANONYMOUS_METHODS = new Set(['ping', 'resources/list', 'resources/read'])
 
@@ -2438,12 +2436,13 @@ function rememberClientName(bearer: string, name: unknown) {
 async function oauthClientName(clientId: string): Promise<string | undefined> {
   if (oauthClientNames.has(clientId)) return oauthClientNames.get(clientId)
   const [app] = await db
-    .select({ name: authSchema.oauthApplication.name })
-    .from(authSchema.oauthApplication)
-    .where(eq(authSchema.oauthApplication.clientId, clientId))
+    .select({ name: authSchema.oauthClient.name })
+    .from(authSchema.oauthClient)
+    .where(eq(authSchema.oauthClient.clientId, clientId))
+  const name = app?.name ?? undefined
   if (oauthClientNames.size >= MAX_REMEMBERED_CLIENTS) oauthClientNames.clear()
-  oauthClientNames.set(clientId, app?.name)
-  return app?.name
+  oauthClientNames.set(clientId, name)
+  return name
 }
 
 export async function handleMcpRequest(req: Request, res: Response) {
@@ -2477,11 +2476,9 @@ export async function handleMcpRequest(req: Request, res: Response) {
   } else {
     /* OAuth gate: the 401 + WWW-Authenticate header is what triggers the
        browser approval flow in MCP clients (RFC 9728 discovery). */
-    const token = await auth.api.getMcpSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)
-    /* the row the plugin read carries its id, which its type leaves out */
-    const tokenId = (token as { id?: unknown } | null)?.id
-    if (typeof tokenId === 'string') touchMcpToken(tokenId)
-    session = token
+    const grant = bearer ? await mcpGrant(bearer).catch(() => null) : null
+    if (grant) touchMcpToken(grant.id)
+    session = grant
   }
   /* ChatGPT re-fetches a rendered card's component template (resources/read)
      without a usable token — after a token rotation, or when an old chat is

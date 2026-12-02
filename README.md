@@ -665,7 +665,9 @@ etc.), alongside email/password — not a replacement for it. Set `OIDC_ISSUER`,
 `OIDC_CLIENT_ID`, and `OIDC_CLIENT_SECRET` together to enable it; a partial set refuses
 to boot rather than run with SSO half-configured. `OIDC_SCOPES` (default
 `openid email profile`) and `OIDC_PROVIDER_NAME` (default `SSO`, shown on the login
-button — e.g. `Zitadel`) are optional. Signing in via SSO links to an existing
+button — e.g. `Zitadel`) are optional. Register
+`<BETTER_AUTH_URL>/api/auth/oauth2/callback/oidc` as the redirect URI at the provider.
+Signing in via SSO links to an existing
 email/password account when the emails match and the provider marks the email
 verified, and this works even on an instance with no SMTP configured, where a
 local account could otherwise never verify on its own. SSO alone never grants

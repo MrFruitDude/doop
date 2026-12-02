@@ -18,35 +18,62 @@ const pg = new PGlite()
 
 beforeAll(async () => {
   rig.db = drizzle(pg, { schema: authSchema }) as unknown as NodePgDatabase<typeof authSchema>
-  await pg.exec(`create table oauth_access_token (
-    id text primary key, access_token text not null unique, refresh_token text unique,
-    access_token_expires_at timestamp, refresh_token_expires_at timestamp, client_id text not null,
-    user_id text, scopes text not null, created_at timestamp not null default now(),
-    updated_at timestamp not null default now())`)
+  /* the two token tables as the migration makes them, less the foreign keys to tables this test has no use for */
+  await pg.exec(`create table oauth_refresh_token (
+    id text primary key, token text not null unique, client_id text not null, session_id text, user_id text not null,
+    reference_id text, expires_at timestamp not null, created_at timestamp not null, revoked timestamp,
+    rotated_at timestamp, rotation_replay_response text, rotation_replay_expires_at timestamp,
+    auth_time timestamp, scopes text[] not null, requested_user_info_claims text[], resources text[],
+    confirmation jsonb, authorization_code_id text);
+  create table oauth_opaque_access_token (
+    id text primary key, token text not null unique, client_id text not null, session_id text, user_id text,
+    reference_id text, refresh_id text references oauth_refresh_token(id) on delete set null,
+    expires_at timestamp not null, created_at timestamp not null, revoked timestamp, scopes text[] not null,
+    requested_user_info_claims text[], resources text[], confirmation jsonb, authorization_code_id text,
+    last_used_at timestamp)`)
 })
 afterAll(async () => {
   await pg.close()
 })
 beforeEach(async () => {
   await rig.db.delete(authSchema.oauthAccessToken)
+  await rig.db.delete(authSchema.oauthRefreshToken)
 })
 
+const HOUR = 60 * 60 * 1000
+const SCOPES = ['openid', 'offline_access']
+
+/** One sign-in's pair: a refresh token good for `ttlDays` and the hour-long access token issued with it. */
 async function token(id: string, userId: string, clientId: string, issuedDaysAgo: number, ttlDays: number) {
   const createdAt = new Date(NOW.getTime() - issuedDaysAgo * DAY)
-  await rig.db.insert(authSchema.oauthAccessToken).values({
+  await rig.db.insert(authSchema.oauthRefreshToken).values({
     id,
-    accessToken: `at-${id}`,
-    refreshToken: `rt-${id}`,
-    refreshTokenExpiresAt: new Date(createdAt.getTime() + ttlDays * DAY),
+    token: `rt-${id}`,
     clientId,
     userId,
-    scopes: 'openid offline_access',
+    scopes: SCOPES,
     createdAt,
+    expiresAt: new Date(createdAt.getTime() + ttlDays * DAY),
+  })
+  await rig.db.insert(authSchema.oauthAccessToken).values({
+    id,
+    token: `at-${id}`,
+    clientId,
+    userId,
+    refreshId: id,
+    scopes: SCOPES,
+    createdAt,
+    expiresAt: new Date(createdAt.getTime() + HOUR),
   })
 }
 
 async function remaining() {
   const rows = await rig.db.select({ id: authSchema.oauthAccessToken.id }).from(authSchema.oauthAccessToken)
+  return rows.map((r) => r.id).sort()
+}
+
+async function remainingRefresh() {
+  const rows = await rig.db.select({ id: authSchema.oauthRefreshToken.id }).from(authSchema.oauthRefreshToken)
   return rows.map((r) => r.id).sort()
 }
 
@@ -57,14 +84,18 @@ it('deletes expired rows but keeps the newest per user and client', async () => 
   await token('codex', 'alice', 'codex', 60, 7)
   await token('bob', 'bob', 'claude', 45, 7)
 
-  expect(await pruneExpiredMcpTokens(NOW)).toBe(2)
+  /* two access tokens, and all five refresh tokens: none can be used again */
+  expect(await pruneExpiredMcpTokens(NOW)).toBe(7)
   expect(await remaining()).toEqual(['bob', 'codex', 'newest'])
+  expect(await remainingRefresh()).toEqual([])
 })
 
 it('leaves refresh tokens that are still valid alone', async () => {
   await token('live-old', 'alice', 'claude', 10, 30)
   await token('live-new', 'alice', 'claude', 1, 30)
 
-  expect(await pruneExpiredMcpTokens(NOW)).toBe(0)
-  expect(await remaining()).toEqual(['live-new', 'live-old'])
+  /* the older sign-in's access token ran out long ago; its refresh token still makes new ones */
+  expect(await pruneExpiredMcpTokens(NOW)).toBe(1)
+  expect(await remaining()).toEqual(['live-new'])
+  expect(await remainingRefresh()).toEqual(['live-new', 'live-old'])
 })
