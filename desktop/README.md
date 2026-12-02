@@ -36,7 +36,7 @@ finished sign-in returns through a `doop://auth?token=…` link (deep-link
 plugin, scheme in `tauri.conf.json`) that the page redeems for a session — see
 `src/lib/desktopAuth.ts`. macOS only routes `doop://` to an installed bundle, so
 `tauri dev` cannot receive it. To test locally, build a `.app` with
-`bunx tauri build --debug --bundles app` (a debug build still targets
+`bun run build --debug --bundles app` (a debug build still targets
 localhost:4300) and launch it. A built bundle treats localhost as a remote
 origin, so temporarily add `http://localhost:4300` to `remote.urls` in
 `capabilities/default.json` for that test or the page gets no IPC (no events,
@@ -92,7 +92,11 @@ bun install
 bun run dev    # opens the shell against the local vite server (localhost:4300)
 ```
 
-`bun run dev` expects the dev server in the repo root to be running.
+`bun run dev` expects the dev server in the repo root to be running. `dev` and
+`build` run the shell the platform ships (`scripts/tauri.mjs`): on macOS the
+Chromium shell in `src-tauri-chromium/` (needs cmake and ninja, see
+[Chromium shell](#chromium-shell-the-macos-app)), elsewhere `src-tauri/`. The
+Tauri 2 shell in `src-tauri/` is not built or run on macOS.
 
 On Linux, also install the WebKitGTK build dependencies from
 [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/#linux), e.g. on
@@ -230,7 +234,7 @@ policy; an existing CLI login is not a promise of unlimited usage.
 ## Build
 
 ```sh
-bun run build  # macOS: .app + .dmg; Windows: NSIS .exe; Linux: AppImage, .deb, .rpm (in src-tauri/target/release/bundle/)
+bun run build  # macOS: .app + .dmg (src-tauri-chromium/target/release/bundle/); Windows: NSIS .exe; Linux: AppImage, .deb, .rpm (src-tauri/target/release/bundle/)
 ```
 
 On Linux, finish the AppImage with
@@ -274,8 +278,8 @@ markers, the Claude / Codex / fonts commands, self-update) is shared.
 
 ```sh
 brew install cmake ninja   # cef-dll-sys builds CEF's C++ wrapper
-bun run dev:chromium       # against localhost:4300
-bun run build:chromium     # src-tauri-chromium/target/release/bundle/{macos,dmg}
+bun run dev                # on macOS, the same as dev:chromium; against localhost:4300
+bun run build              # on macOS, the same as build:chromium: src-tauri-chromium/target/release/bundle/{macos,dmg}
 ```
 
 The first build downloads the CEF binary distribution (Chromium 154, about
