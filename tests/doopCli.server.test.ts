@@ -80,8 +80,15 @@ describe('the doop CLI', () => {
 
   /** Runs `doop login` with no key and no browser to open (BROWSER=none: the test is the
    *  browser), and answers the sign-in link it printed and how it ended. */
-  async function startLogin(config: string, env: Record<string, string> = {}) {
-    const child = spawn('node', [join(process.cwd(), 'public/cli/doop.mjs'), 'login'], {
+  async function startLogin(config: string) {
+    const started = spawnLogin(config, ['login'], /https?:\/\/\S+\/cli\/connect\?\S+/)
+    return { link: started.printed.then((found) => new URL(found[0])), ended: started.ended }
+  }
+
+  /** Runs `doop login` with `args`, and answers the first match of `printed` in what it says
+   *  on stderr, and how it ended. */
+  function spawnLogin(config: string, args: string[], printed: RegExp, env: Record<string, string> = {}) {
+    const child = spawn('node', [join(process.cwd(), 'public/cli/doop.mjs'), ...args], {
       cwd: config,
       env: {
         ...process.env,
@@ -99,17 +106,17 @@ describe('the doop CLI', () => {
     const ended = new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve) =>
       child.on('close', (code) => resolve({ code, stdout, stderr })),
     )
-    const link = new Promise<URL>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`no sign-in link printed: ${stderr}`)), 20_000)
+    const found = new Promise<RegExpExecArray>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`nothing like ${printed} printed: ${stderr}`)), 20_000)
       child.stderr.on('data', (chunk: Buffer) => {
         stderr += chunk.toString()
-        const found = /https?:\/\/\S+\/cli\/connect\?\S+/.exec(stderr)
-        if (!found) return
+        const match = printed.exec(stderr)
+        if (!match) return
         clearTimeout(timer)
-        resolve(new URL(found[0]))
+        resolve(match)
       })
     })
-    return { link, ended }
+    return { printed: found, ended }
   }
 
   /** What the approval page does when the signed-in person presses Connect. */
@@ -180,6 +187,45 @@ describe('the doop CLI', () => {
       expect(inCi.code).toBe(4)
       expect(inCi.stderr).toContain('DOOP_API_KEY')
       expect(Date.now() - started).toBeLessThan(10_000)
+    } finally {
+      rmSync(config, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  it('signs in with a device code: the person types it on the page, the CLI polls for its key', async () => {
+    const config = mkdtempSync(join(tmpdir(), 'doop-cli-device-'))
+    const quiet = { DOOP_CONFIG_DIR: config, DOOP_API_KEY: '' }
+    try {
+      const login = spawnLogin(config, ['login', '--device'], /\/cli\/device\s+([B-Z]{4}-[B-Z]{4})\s/)
+      const [, userCode] = await login.printed
+      /* what the page does when the person types the code and presses Connect */
+      expect((await owner.post('/api/cli/device/approve', { user_code: userCode })).status).toBe(204)
+      const done = await login.ended
+      expect(done.code).toBe(0)
+      expect(done.stdout).toContain(`signed in to ${server.base} as CLI Owner`)
+      expect((await doop(['whoami'], config, quiet)).stdout).toContain('CLI Owner')
+      expect(await cliKeys()).toHaveLength(1)
+
+      /* a key a device sign-in made is deleted on logout, like a browser sign-in's */
+      expect((await doop(['logout'], config, quiet)).stdout).toContain("this machine's key is deleted")
+      expect(await cliKeys()).toHaveLength(0)
+
+      /* cancelled on the page: the CLI says so and saves nothing */
+      const cancelled = spawnLogin(config, ['login', '--device'], /\/cli\/device\s+([B-Z]{4}-[B-Z]{4})\s/)
+      const [, cancelledCode] = await cancelled.printed
+      expect((await owner.post('/api/cli/device/deny', { user_code: cancelledCode })).status).toBe(204)
+      const refused = await cancelled.ended
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain('cancelled in the browser')
+      expect(await cliKeys()).toHaveLength(0)
+
+      /* two ways in at once is a mistake to say, not one to pick between quietly */
+      expect((await doop(['login', '--device', '--no-browser'], config, quiet)).code).toBe(2)
+      expect((await doop(['login', '--device', '--key', 'dpk_x'], config, quiet)).code).toBe(2)
+
+      const inCi = await doop(['login', '--device'], config, { ...quiet, CI: 'true' })
+      expect(inCi.code).toBe(4)
+      expect(inCi.stderr).toContain('DOOP_API_KEY')
     } finally {
       rmSync(config, { recursive: true, force: true })
     }

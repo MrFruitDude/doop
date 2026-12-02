@@ -8,7 +8,7 @@ import type { DesktopSignInProvider, ProviderRedirects } from '../lib/desktopAut
 import { safeRelativeTarget } from '../lib/safeTarget'
 import { CODEX_SETUP_PATH } from '../lib/codexConnection'
 import { EDITOR_CONNECT_PATH } from '../../shared/editorConnect'
-import { CLI_CONNECT_PATH } from '../../shared/cliConnect'
+import { CLI_CONNECT_PATH, CLI_DEVICE_PATH } from '../../shared/cliConnect'
 import { signupLanding } from '../../shared/firstCanvas'
 import { isDesktopShell } from '../lib/shell'
 import { posthog } from '../lib/posthog'
@@ -53,7 +53,8 @@ function interruptedTarget(): string | null {
     location.pathname === '/oauth/consent' ||
     location.pathname === CODEX_SETUP_PATH ||
     location.pathname === EDITOR_CONNECT_PATH ||
-    location.pathname === CLI_CONNECT_PATH
+    location.pathname === CLI_CONNECT_PATH ||
+    location.pathname === CLI_DEVICE_PATH
   )
     return location.pathname + location.search
   const params = new URLSearchParams(location.search)
