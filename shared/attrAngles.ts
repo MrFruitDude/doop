@@ -192,11 +192,13 @@ export function findInComparable(
   let unescaped = ''
   let from = 0
   for (const value of valuesWithEscapes(html)) {
-    ESCAPED_ANGLE.lastIndex = value.start
-    for (let match = ESCAPED_ANGLE.exec(html); match && match.index < value.end; match = ESCAPED_ANGLE.exec(html)) {
-      escapes.push(match.index)
-      unescaped += html.slice(from, match.index) + (match[1] === 'lt' ? '<' : '>')
-      from = match.index + 4
+    /* within this value only: a search of `html` from here would run on to the next escape,
+       however far off, for every value that has none */
+    for (const match of html.slice(value.start, value.end).matchAll(ESCAPED_ANGLE)) {
+      const at = value.start + match.index
+      escapes.push(at)
+      unescaped += html.slice(from, at) + (match[1] === 'lt' ? '<' : '>')
+      from = at + 4
     }
   }
   if (!escapes.length) return undefined
