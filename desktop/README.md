@@ -286,7 +286,7 @@ bun run build:chromium     # src-tauri-chromium/target/release/bundle/{macos,dmg
 
 The first build downloads the CEF binary distribution (Chromium 154, about
 300 MB) into `~/Library/Caches/tauri-cef`. Both scripts run the Tauri 3 CLI
-(`@tauri-apps/cli@3.0.0-alpha.5`), which compiles the five helper apps and
+(`@tauri-apps/cli@3.0.0-alpha.6`), which compiles the five helper apps and
 puts them, with `Chromium Embedded Framework.framework`, in
 `Contents/Frameworks`; `tauri dev` runs from that bundle too, since CEF finds
 its helpers by bundle path. Without `--target` the build is for the machine's

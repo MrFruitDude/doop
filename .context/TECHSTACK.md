@@ -2,7 +2,7 @@
 
 ## 1. Language and Runtime
 
-- TypeScript 5.9 (strict mode) - primary language across `server/`, `src/`, and `shared/`.
+- TypeScript 6.0 (strict mode) - primary language across `server/`, `src/`, and `shared/`.
   `bun run typecheck` uses `tsgo` (`@typescript/native-preview`, the TypeScript 7 Go compiler) for
   speed; the JS `typescript` package serves editors and the ESLint parser.
 - Node.js 26 LTS - runtime, pinned in `.node-version` (and `engines`, the Dockerfiles, CI and the
@@ -1928,8 +1928,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `frameRuntimeBuild.test.ts`, `frameRuntimeCss.test.ts` and the `*Browser.test.ts` files that drive
   frames.
 - Chromium shell (the macOS app): `desktop/src-tauri-chromium` builds the same sources (its
-  `[[bin]]` and build script point into `desktop/src-tauri`) on Tauri 3.0.0-alpha.5 with
-  `tauri-runtime-cef` 3.0.0-alpha.6 (CEF 154, Chromium 154), so frame iframes render out of the
+  `[[bin]]` and build script point into `desktop/src-tauri`) on Tauri 3.0.0-alpha.6 with
+  `tauri-runtime-cef` 3.0.0-alpha.7 (CEF 154, Chromium 154), so frame iframes render out of the
   editor's process. Same name, bundle id and executable as the WebKit app it replaces, so the
   WebKit app updates into it. Linking the CEF runtime makes `build.rs` set `cfg(chromium)`, which
   selects the runtime in `main()`, keeps the profile in `Application Support/design.doop.desktop/cef`

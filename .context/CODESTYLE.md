@@ -97,7 +97,7 @@ string. A new attribute gets its entry there first. Spelled out on purpose: test
   `erasableSyntaxOnly` and `verbatimModuleSyntax` are on: Node strips server types at runtime, so no
   parameter properties or enums, and type-only imports use `import type`.
   `bun run typecheck` runs `tsgo`, the native TypeScript 7 compiler from `@typescript/native-preview`,
-  which rejects `baseUrl` - keep path mapping in `paths` only. The `typescript` package stays at 5.x
+  which rejects `baseUrl` - keep path mapping in `paths` only. The `typescript` package stays at 6.x
   for editors and the ESLint parser.
 - `noUncheckedIndexedAccess`: indexing an array, record, or regex match group yields
   `T | undefined`. Destructure with a default, guard with `if (!x) return`, or `?? ''` for capture
