@@ -12,7 +12,7 @@ import { hostedCopies, sendCopy } from './hostedCopies.ts'
  * and kept in the bucket (server/hostedCopies.ts).
  */
 
-export const ICONIFY_ENDPOINT = 'https://api.iconify.design'
+const ICONIFY_ENDPOINT = 'https://api.iconify.design'
 /** Iconify's public hosts, which serve the same API: its own client falls back along them. */
 const PUBLIC_HOSTS = [ICONIFY_ENDPOINT, 'https://api.simplesvg.com', 'https://api.unisvg.com']
 const FETCH_TIMEOUT_MS = 10_000
