@@ -75,9 +75,9 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   (`PagesPanel.tsx`, viewers too; the link always names its page). Agents get the form in the MCP
   instructions, the guide's Pages bullet and the resident kickoff. Tests: `pageLink.test.ts`, the
   "pages in the URL" cases in `tests/pageCanvasBrowser.test.ts`.
-- Radix UI primitives (`@radix-ui/react-*`, ^1.x-2.x) + shadcn 4.19.0 - accessible UI primitives
+- Radix UI primitives (`@radix-ui/react-*`, ^1.x-2.x) + shadcn 4.23.1 - accessible UI primitives
   generated into `src/components/ui`.
-- `@anthropic-ai/sdk` 1.14.0 and `@modelcontextprotocol/sdk` 1.12.0 - power the built-in Doop
+- `@anthropic-ai/sdk` 1.14.0 and `@modelcontextprotocol/sdk` 1.32.2 - power the built-in Doop
   Agent and the MCP server that lets external agents (e.g. Claude Code) design on a canvas.
 - Design inspiration (`server/inspiration.ts`, `search_inspiration` in MCP and the resident agent):
   One Page Love's API (`ONEPAGELOVE_API_KEY`; unset, the tool tells agents to brief without an
@@ -567,7 +567,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `GET /api/analytics-config` (`analyticsConfig` in `server/analytics.ts`: `VITE_POSTHOG_KEY`, else
   `POSTHOG_KEY`, else null and the app sends nothing) and through that server's `/relay`.
   `$os = iOS` without `$lib = posthog-ios` is mobile Safari. Tests: `analyticsConfig.test.ts`.
-- `ws` 8.18.0 - WebSocket server for realtime multiplayer (cursors, presence, frame edits,
+- `ws` 8.23.1 - WebSocket server for realtime multiplayer (cursors, presence, frame edits,
   activity feed) over one room per canvas.
 - Storybook import (`.context/specs/storybook-import.md`, an extension: `server/storybook/`,
   `src/integrations/storybook/`, shared `shared/storybook*.ts`, CLI `cli/doop-storybook.ts` built to
@@ -886,7 +886,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 ## 3. Data and Persistence
 
 - PostgreSQL 16 (`postgres:16-alpine` in `docker-compose.yml`) - primary database.
-- drizzle-orm 0.45.2 + drizzle-kit - schema in `server/db/schema.ts` and
+- drizzle-orm 0.45.4 + drizzle-kit - schema in `server/db/schema.ts` and
   `server/db/auth-schema.ts`; migrations generated via `npx drizzle-kit generate` into
   `server/db/migrations`, applied at boot by `server/db/index.ts` (never by drizzle-kit itself).
 - `@electric-sql/pglite` 0.5.4 - embedded Postgres so `bun run dev` works with zero external
@@ -995,7 +995,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   to a canvas's frames, components and tokens now goes through the entry. Tests:
   `canvasWrites.test.ts`, `importWrites.test.ts`, `canvasWritesLibrary.test.ts`,
   `writeBoundaryHttp.test.ts`.
-- `pg` 8.22.0 - Postgres driver for the real-database path.
+- `pg` 8.23.1 - Postgres driver for the real-database path.
 - Frame HTML in memory (`server/store.ts`, `server/frameHtml.ts`): the store keeps every canvas
   and frame, but frame HTML (most of the data) loads per page. Boot reads `frames` without `html`;
   `store.loadPages(canvasId, pageIds, frameIds?)` reads the HTML of the frames on those pages (and of
@@ -1907,9 +1907,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 ## 10. Frontend Stack
 
 - React 19.3.1 + Vite 8 - SPA, entry at `index.html`.
-- Tailwind CSS 4.3.3 (`@tailwindcss/vite` 4.3.3) - styling; `tw-animate-css` 1.4.0 for animation
+- Tailwind CSS 4.3.5 (`@tailwindcss/vite` 4.3.5) - styling; `tw-animate-css` 1.4.0 for animation
   utilities. Design tokens in `src/styles.css` (see `.context/DESIGN.md`).
-- Tauri 2.11 (`tauri` crate, `desktop/src-tauri`) with `@tauri-apps/cli` 2.12.6 - desktop app wrapper around the
+- Tauri 2.11 (`tauri` crate, `desktop/src-tauri`) with `@tauri-apps/cli` 2.13.0 - desktop app wrapper around the
   web build.
 - Frame runtime (`src/frame-runtime/`): the script every frame iframe runs (morphing posted HTML in,
   hit testing, text editing, styles, the key relay, prototype triggers), written as TypeScript modules
@@ -1985,12 +1985,12 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 - oxlint 1.x + oxlint-tsgolint (type-aware rules) - lint, config in `.oxlintrc.json`; ESLint 10 with
   the typescript-eslint parser runs the `process.env` ban and the screen-composition rules in `eslint.config.js`, and
   `eslint-plugin-unicorn` 80 for `isolated-functions` only ([CODESTYLE.md](CODESTYLE.md#isolated-functions)).
-- knip 6.48 (`bun run knip`, `knip.jsonc`) - fails on an unused file, export or dependency
+- knip 6.49 (`bun run knip`, `knip.jsonc`) - fails on an unused file, export or dependency
   ([CODESTYLE.md](CODESTYLE.md#dead-code-knip)).
-- Prettier 3.9.6 - formatting (no semicolons, single quotes, printWidth 120), config in
+- Prettier 3.10.1 - formatting (no semicolons, single quotes, printWidth 120), config in
   `.prettierrc.json`.
-- Husky 9.1.7 + lint-staged 17.3.0 - pre-commit hook runs `lint-staged` (`.husky/pre-commit`).
-- commitlint 21.2.2 (`@commitlint/config-conventional`) - conventional commit / PR title linting,
+- Husky 9.1.7 + lint-staged 17.6.3 - pre-commit hook runs `lint-staged` (`.husky/pre-commit`).
+- commitlint 21.3.0 (`@commitlint/config-conventional`) - conventional commit / PR title linting,
   config in `commitlint.config.js`.
 
 ## OSS integration scope

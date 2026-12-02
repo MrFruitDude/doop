@@ -526,6 +526,7 @@ export function PrototypePlayer({
   const baseFrame = frameById(current.frameId)
   const stage = viewport ?? { w: 0, h: 0 }
   const baseScale = baseFrame ? screenLayout(baseFrame, stage, scaling).scale : 1
+  // oxlint-disable-next-line react/refs -- baseGeometry reads stackRef, which setStack writes together with the state
   const baseBox = baseGeometry()?.box ?? { left: 0, top: 0, width: stage.w, height: stage.h }
   /* an overlay against an edge sits on the part of the screen in view */
   const visibleBase: StageBox = {

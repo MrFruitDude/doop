@@ -301,6 +301,7 @@ export function AuthPage({
   const [redirecting, setRedirecting] = useState(false)
   useEffect(() => {
     if (!autoRedirect || redirecting) return
+    // oxlint-disable-next-line react/set-state-in-effect -- marks the round trip to the provider, an external system, as started
     setRedirecting(true)
     void ssoSignIn()
     // oxlint-disable-next-line react/exhaustive-deps -- the start is a one-off per page load, not a reaction to ssoSignIn changing

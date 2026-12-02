@@ -36,6 +36,9 @@
     // Off: its `for…of` case (`for (const a of [...el.attributes])`) drops the copy that lets a loop change what it
     // walks: a live `el.attributes`, or a waiter set its callbacks edit. 38 hits, most of them that copy on purpose.
     "unicorn/no-useless-spread": "off",
+    // Off: it reports every `void` whose operand is not a call. The 11 hits are all on purpose: a layout read that
+    // forces a reflow (`void el.offsetWidth`), a value kept only for its type check, and a callback made to return nothing.
+    "typescript/no-meaningless-void-operator": "off",
     // A type guard such as `isTokenName(x): x is string` narrows a string that fails it to `never`, which the
     // template still prints as the string it is.
     "typescript/restrict-template-expressions": ["error", { "allowNever": true }],
