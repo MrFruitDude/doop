@@ -9,6 +9,7 @@ import * as schema from './schema.ts'
 /**
  * DATABASE_URL set   -> real Postgres (production: Railway/Fly managed PG)
  * DATABASE_URL unset -> PGlite, an embedded Postgres persisted to ./data/pg
+ *                       (a directory from an older PGlite is upgraded first: pgliteUpgrade.ts)
  * Same dialect, same schema, same queries either way.
  *
  * Schema changes: edit schema.ts / auth-schema.ts, then `npx drizzle-kit
@@ -37,6 +38,9 @@ export async function initDb(): Promise<void> {
     const { PGlite } = await import('@electric-sql/pglite')
     const { drizzle } = await import('drizzle-orm/pglite')
     const dir = path.join(process.cwd(), 'data', 'pg')
+    /* a directory PGlite 0.5 wrote (PostgreSQL 18) is copied into a current one first, and kept */
+    const { upgradePgliteDir } = await import('./pgliteUpgrade.ts')
+    await upgradePgliteDir(dir)
     fs.mkdirSync(dir, { recursive: true }) // PGlite's own mkdir isn't recursive
     pgliteClient = new PGlite(dir)
     const pgliteDb = drizzle(pgliteClient, { schema })

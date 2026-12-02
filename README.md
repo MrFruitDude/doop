@@ -103,8 +103,10 @@ lockfile); the server itself runs on Node.
 `bun run dev` and `bun run build` also package the Claude Desktop extension with a Node script,
 so Node must be on your `PATH` as well.
 
-Everything works with no configuration: data persists to an embedded Postgres (PGlite) in `data/pg`,
-and every optional integration (SMTP, stock photos, object storage, analytics) degrades gracefully
+Everything works with no configuration: data persists to an embedded Postgres (PGlite) in `data/pg`
+(a `data/pg` from before PGlite 0.6 is upgraded by the first start, which keeps the old one as
+`data/pg.pg18-backup`; delete that once you are sure, and leave room on the disk for both), and
+every optional integration (SMTP, stock photos, object storage, analytics) degrades gracefully
 until its variable in [.env.example](.env.example) is set ([the ones that matter](#environment-variables)).
 The built-in [Doop Agent](#the-doop-agent) runs once a user connects a model account in Settings
 (or on the server's `ANTHROPIC_API_KEY` if you raise `RESIDENT_TASK_LIMIT`) — agents you connect

@@ -7,7 +7,9 @@
       "dependencies": {
         "@anthropic-ai/sdk": "^1.14.0",
         "@aws-sdk/client-s3": "^3.1179.0",
-        "@electric-sql/pglite": "^0.5.4",
+        "@electric-sql/pglite": "^0.6.1",
+        "@electric-sql/pglite-pg18": "npm:@electric-sql/pglite@0.5.17",
+        "@electric-sql/pglite-tools": "^0.5.1",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@radix-ui/react-alert-dialog": "^1.2.1",
         "@radix-ui/react-collapsible": "^1.2.1",
@@ -262,7 +264,11 @@
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
 
-    "@electric-sql/pglite": ["@electric-sql/pglite@0.5.8", "", {}, "sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q=="],
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.6.1", "", {}, "sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw=="],
+
+    "@electric-sql/pglite-pg18": ["@electric-sql/pglite@0.5.17", "", {}, "sha512-8SvKjiUjaU+0O0dbxjOfN+jXz14TEqDWbwDkYOW1aQ11y/ph2JvFVI27ABBo5nfw+ZfSqy4hKCNlbnbB1TDE+g=="],
+
+    "@electric-sql/pglite-tools": ["@electric-sql/pglite-tools@0.5.1", "", { "peerDependencies": { "@electric-sql/pglite": "0.6.1" } }, "sha512-fm+ga6SXBlWfWwR99Zze4lIQtR6htEivxNSzy8A4JoKudkw9pKhvO5nXFGjOi0aYhXhzB3hWE6znCAjHYVlQeA=="],
 
     "@emnapi/core": ["@emnapi/core@1.11.2", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.2", "tslib": "^2.4.0" } }, "sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA=="],
 

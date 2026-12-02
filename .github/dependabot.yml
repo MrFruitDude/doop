@@ -35,9 +35,13 @@ updates:
         versions: ['>=1.7.0']
       - dependency-name: better-call
         versions: ['>=1.4.0']
-      # pglite 0.6 ships PostgreSQL 19 and refuses a data directory made by 0.5 (every ./data/pg).
+      # Moved by hand, together. A PGlite release that ships a new PostgreSQL major refuses every
+      # ./data/pg made before it, so it needs an upgrade step (server/db/pgliteUpgrade.ts);
+      # pglite-tools pins the exact pglite it works with; and `@electric-sql/pglite-pg18` is
+      # PGlite 0.5 under another name, kept at 0.5 to read the directories 0.5 wrote.
       - dependency-name: '@electric-sql/pglite'
-        versions: ['>=0.6.0']
+      - dependency-name: '@electric-sql/pglite-tools'
+      - dependency-name: '@electric-sql/pglite-pg18'
       # parse5 8.1 escapes < and > in serialized attribute values, which changes stored frame markup.
       - dependency-name: parse5
         versions: ['>=8.1.0']

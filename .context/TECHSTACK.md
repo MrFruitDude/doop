@@ -924,8 +924,17 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 - drizzle-orm 0.45.4 + drizzle-kit - schema in `server/db/schema.ts` and
   `server/db/auth-schema.ts`; migrations generated via `npx drizzle-kit generate` into
   `server/db/migrations`, applied at boot by `server/db/index.ts` (never by drizzle-kit itself).
-- `@electric-sql/pglite` 0.5.4 - embedded Postgres so `bun run dev` works with zero external
-  services.
+- `@electric-sql/pglite` 0.6.1 (PostgreSQL 19) - embedded Postgres so `bun run dev` works with zero
+  external services, kept in `./data/pg`. Production is PostgreSQL 16, so nothing may rely on what
+  only 19 does. A directory PGlite 0.5 wrote is PostgreSQL 18, which 0.6 cannot open, so
+  `initDb` upgrades it first (`server/db/pgliteUpgrade.ts`): the 0.5 engine
+  (`@electric-sql/pglite-pg18`, an alias loaded only then) reads it, pg_dump
+  (`@electric-sql/pglite-tools`) carries the schema and COPY the rows, in pieces, into
+  `data/pg.upgrade-tmp`; row counts are compared; then renames put it at `data/pg` and keep the old
+  one as `data/pg.pg18-backup`. The old directory is only renamed, so a start that dies begins
+  again from it, or, once it is moved aside, puts the finished `data/pg.upgraded` in place.
+  The next PGlite with a new PostgreSQL major needs the same step: `CURRENT_PG_VERSION` there is
+  checked against the engine. Tests: `pgliteUpgrade.server.test.ts`.
 - Write boundary (`server/journal.ts`): every operation is one transaction over the in-memory
   state. `runOperation` opens it (an MCP tool call, detached from its HTTP request; a resident tool
   call; one frame of the propagation queue; an idle stream's settling), and the HTTP middleware
