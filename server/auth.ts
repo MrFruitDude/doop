@@ -1,6 +1,6 @@
 import { env } from './env.ts'
 import { betterAuth } from 'better-auth'
-import { APIError, getIp } from 'better-auth/api'
+import { APIError, getIP } from 'better-auth/api'
 import { fromNodeHeaders } from 'better-auth/node'
 import type { IncomingHttpHeaders } from 'node:http'
 import type { GithubProfile } from 'better-auth/social-providers'
@@ -470,7 +470,7 @@ function assertSignupDomainAllowed(email: string): void {
 /* Which request header holds the client IP, for Better Auth's per-client rate limits.
    Unset, it reads only a single-hop X-Forwarded-For; behind a proxy that adds hops
    (Fly, Cloudflare, Railway) it finds no IP and every visitor shares one bucket.
-   Lowercased: getIp also takes a plain headers object, whose lookup is case-sensitive. */
+   Lowercased: getIP also takes a plain headers object, whose lookup is case-sensitive. */
 export function loadIpAddressConfig() {
   const ipAddressHeaders = env.AUTH_IP_HEADERS.map((h) => h.toLowerCase())
   const trustedProxies = env.AUTH_TRUSTED_PROXIES
@@ -749,7 +749,7 @@ export function initAuth() {
  *  Railway's edge that is the edge's address, shared by everyone, so a per-address limit keyed
  *  on it would let a few strangers lock everybody out. */
 export function clientAddress(req: { headers: IncomingHttpHeaders }): string | null {
-  return getIp(fromNodeHeaders(req.headers), auth.options)
+  return getIP(fromNodeHeaders(req.headers), auth.options)
 }
 
 /* userId -> display name, cached briefly: looked up on every authed MCP
