@@ -47,7 +47,10 @@ HTML/CSS engine (Stylo + Taffy + Parley), compiled into the app as a static libr
   Tapping a pin opens a card with that thread and a reply field, floating at the pin
   as on the web (`CommentPopover`: beside it where there is room, else under or over
   it, clear of the canvas tools and the composer, following the pin as the camera
-  moves; the canvas reports the pin's screen point through `CanvasModel.commentAnchor`).
+  moves, never taller than the space above the composer; the canvas reports the pin's
+  screen point through `CanvasModel.commentAnchor`). A thread with no pin (resolved, or
+  its element gone) opens docked above the composer, and opening a composer picker
+  closes the card.
   The agent composer stays where it is. Press and hold anywhere to comment there: on
   an element, a point on a frame's background, or empty canvas, the same anchors as
   the web's Comment tool; a draft pin marks the spot, the same floating card takes the

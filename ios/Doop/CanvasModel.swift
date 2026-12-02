@@ -726,22 +726,28 @@ func commentInitials(_ name: String) -> String {
     name.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined().uppercased()
 }
 
-/// The screen point (window coordinates) of the pin a comment card belongs to: the
-/// pin's bottom-left corner, the spot commented on. Moves with the camera.
+/// Where the open comment card's pin is: its bottom-left corner (the spot commented
+/// on) in window coordinates, moving with the camera; `pinless` for a thread with no
+/// pin to sit at (resolved, or its element gone); nil while no card is open or the
+/// canvas has not placed it yet.
 @MainActor
 final class CommentAnchor: ObservableObject {
-    @Published private(set) var point: CGPoint?
+    enum Place: Equatable {
+        case at(CGPoint)
+        case pinless
+    }
 
-    private var latest: CGPoint?
+    @Published private(set) var place: Place?
+    private var latest: Place?
 
     /// Published on the next turn of the main queue: the canvas reports from inside
     /// SwiftUI's update pass too, where publishing is not allowed.
-    func move(to point: CGPoint?) {
-        guard point != latest else { return }
-        latest = point
+    func move(to place: Place?) {
+        guard place != latest else { return }
+        latest = place
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.latest == point, self.point != point else { return }
-            self.point = point
+            guard let self, self.latest == place, self.place != place else { return }
+            self.place = place
         }
     }
 }

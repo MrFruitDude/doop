@@ -697,12 +697,12 @@ final class CanvasView: UIView, UIGestureRecognizerDelegate {
                 pin.layer.isHidden = true
             }
         }
-        // The card beside the pin is SwiftUI, laid out in window coordinates.
-        // A thread whose pin is gone keeps its card where it last was.
-        if model.commentDraft == nil && model.focusedCommentID == nil {
-            model.commentAnchor.move(to: nil)
-        } else if let anchor {
-            model.commentAnchor.move(to: convert(anchor, to: nil))
+        // The card beside the pin is SwiftUI, laid out in window coordinates. A thread
+        // with no pin here (resolved, its element gone) still opens, docked by the composer.
+        if let anchor {
+            model.commentAnchor.move(to: .at(convert(anchor, to: nil)))
+        } else {
+            model.commentAnchor.move(to: model.commentDraft == nil && model.focusedCommentID != nil ? .pinless : nil)
         }
         for person in model.pagePresences {
             guard let cursor = cursors[person.clientId], let point = person.cursor else { continue }

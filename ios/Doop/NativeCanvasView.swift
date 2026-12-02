@@ -67,11 +67,7 @@ struct NativeCanvasView: View {
             }
             ZStack(alignment: .bottom) {
                 VStack(spacing: 10) {
-                    // An open comment card floats at its pin (below); the bar above the
-                    // composer steps aside so the two do not crowd each other.
-                    if commentCardOpen {
-                        EmptyView()
-                    } else if peoplePickerOpen {
+                    if peoplePickerOpen {
                         peoplePicker
                     } else if pagePickerOpen {
                         pagePicker
@@ -79,7 +75,9 @@ struct NativeCanvasView: View {
                         modelPicker
                     } else if showContextPicker {
                         contextPicker
-                    } else if model.selected != nil || (clipboardAvailable && !model.editingDisabled) {
+                    } else if !commentCardOpen && (model.selected != nil || (clipboardAvailable && !model.editingDisabled)) {
+                        // An open comment card floats at its pin (below); the selection bar
+                        // steps aside so the two do not crowd the composer.
                         selectionActions
                     }
                     composer
@@ -270,17 +268,22 @@ struct NativeCanvasView: View {
             case "pages": DispatchQueue.main.asyncAfter(deadline: .now() + 2) { openPagePicker() }
             default: break
             }
-            // -openComment <id>: open that thread's card at its pin, as a tap on the pin does.
-            if let id = UserDefaults.standard.string(forKey: "openComment") {
-                Task { @MainActor in
-                    // Once the thread has loaded and the first page is shown.
-                    while !model.comments.contains(where: { $0.id == id }) { try? await Task.sleep(nanoseconds: 200_000_000) }
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    model.focusedCommentID = id
-                }
-            }
             #endif
         }
+        #if DEBUG
+        // -openComment <id>: open that thread's card at its pin, as a tap on the pin does,
+        // once it has loaded (for at most 30 s; leaving the canvas cancels the wait).
+        .task {
+            guard let id = UserDefaults.standard.string(forKey: "openComment") else { return }
+            for _ in 0..<150 where !model.comments.contains(where: { $0.id == id }) {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                if Task.isCancelled { return }
+            }
+            guard model.comments.contains(where: { $0.id == id }) else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if !Task.isCancelled { model.focusedCommentID = id }
+        }
+        #endif
         .onDisappear { model.stop() }
         .onChange(of: scenePhase) { phase in if phase == .active { clipboardAvailable = CanvasClipboard.isAvailable; model.start() } else if phase == .background { model.stop() } }
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
@@ -289,6 +292,10 @@ struct NativeCanvasView: View {
         }
         .onChange(of: model.promptScope?.key) { _ in copiedSelection = false }
         .onChange(of: model.deleted) { deleted in if deleted { dismiss() } }
+        // A picker the composer opens takes the space above it: the comment card closes.
+        .onChange(of: peoplePickerOpen || pagePickerOpen || modelPickerOpen || showContextPicker) { open in
+            if open { model.focusedCommentID = nil; model.commentDraft = nil }
+        }
         .onChange(of: promptFocused) { focused in if focused { pagePickerOpen = false; peoplePickerOpen = false } }
         .onChange(of: model.presences.isEmpty) { empty in if empty { peoplePickerOpen = false } }
         // Editing can be disabled while Frame properties is open (from another window): close it.
@@ -1517,14 +1524,24 @@ private struct CommentPopover: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let point = anchor.point, hasCard {
+            if let place = anchor.place, hasCard {
                 let area = proxy.frame(in: .global)
-                let local = CGPoint(x: point.x - area.minX, y: point.y - area.minY)
                 let room = CGSize(width: area.width - trailingInset, height: area.height)
                 let width = min(340, max(room.width - 2 * Self.margin, 0))
                 let bottom = area.height - model.composerHeight - 12 - Self.gap
-                let spot = place(pin: local, width: width, height: cardHeight, in: room, bottom: bottom)
-                card
+                // Never taller than the space above the composer (a phone with the keyboard
+                // up): the thread's messages shrink and scroll instead.
+                let maxHeight = max(bottom - Self.margin, 0)
+                let height = min(cardHeight, maxHeight)
+                let spot: CGPoint = switch place {
+                case .at(let point):
+                    self.place(pin: CGPoint(x: point.x - area.minX, y: point.y - area.minY),
+                               width: width, height: height, in: room, bottom: bottom)
+                case .pinless:
+                    // Nothing to point at: docked above the composer, as the card used to be.
+                    CGPoint(x: max((area.width - width) / 2, Self.margin), y: max(bottom - height, Self.margin))
+                }
+                card(maxHeight: maxHeight)
                     .frame(width: width)
                     .fixedSize(horizontal: false, vertical: true)
                     .background(GeometryReader { card in
@@ -1543,30 +1560,32 @@ private struct CommentPopover: View {
         model.commentDraft != nil || model.focusedCommentID.map { id in model.comments.contains { $0.id == id } } == true
     }
 
-    @ViewBuilder private var card: some View {
+    @ViewBuilder private func card(maxHeight: CGFloat) -> some View {
         if let id = model.focusedCommentID, model.comments.contains(where: { $0.id == id }) {
-            PinnedThreadCard(model: model, rootID: id).id(id)
+            PinnedThreadCard(model: model, rootID: id, maxHeight: maxHeight).id(id)
         } else if model.commentDraft != nil {
             NewCommentCard(model: model)
         }
     }
 
-    /// The card's top-left: right of the pin, else left of it, else under it, else over it.
+    /// The card's top-left: right of the pin, else left of it, else under it, else over it,
+    /// always inside the screen and above the composer, so a pin panned off an edge
+    /// leaves its card at that edge.
     private func place(pin: CGPoint, width: CGFloat, height: CGFloat, in size: CGSize, bottom: CGFloat) -> CGPoint {
         let top = Self.margin
         let lowest = max(top, bottom - height)
-        let besideY = min(max(pin.y - Self.pin, top), lowest)
+        let rightmost = max(size.width - Self.margin - width, Self.margin)
+        let spot: CGPoint
         if pin.x + Self.pin + Self.gap + width <= size.width - Self.margin {
-            return CGPoint(x: pin.x + Self.pin + Self.gap, y: besideY)
+            spot = CGPoint(x: pin.x + Self.pin + Self.gap, y: pin.y - Self.pin)
+        } else if pin.x - Self.gap - width >= Self.margin {
+            spot = CGPoint(x: pin.x - Self.gap - width, y: pin.y - Self.pin)
+        } else {
+            let x = pin.x + Self.pin / 2 - width / 2
+            let below = pin.y + Self.gap
+            spot = below + height <= bottom ? CGPoint(x: x, y: below) : CGPoint(x: x, y: pin.y - Self.pin - Self.gap - height)
         }
-        if pin.x - Self.gap - width >= Self.margin {
-            return CGPoint(x: pin.x - Self.gap - width, y: besideY)
-        }
-        let x = min(max(pin.x + Self.pin / 2 - width / 2, Self.margin), max(size.width - Self.margin - width, Self.margin))
-        let below = pin.y + Self.gap
-        if below + height <= bottom { return CGPoint(x: x, y: below) }
-        let above = pin.y - Self.pin - Self.gap - height
-        return CGPoint(x: x, y: min(max(above, top), lowest))
+        return CGPoint(x: min(max(spot.x, Self.margin), rightmost), y: min(max(spot.y, top), lowest))
     }
 }
 
@@ -1626,6 +1645,8 @@ private struct NewCommentCard: View {
 private struct PinnedThreadCard: View {
     @ObservedObject var model: CanvasModel
     let rootID: String
+    /// The whole card's limit; the messages give way first.
+    var maxHeight: CGFloat = .infinity
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
@@ -1646,7 +1667,8 @@ private struct PinnedThreadCard: View {
                 .padding(.horizontal, 6).padding(.top, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 240)
+            // The reply row and padding take about 80 pt of the card.
+            .frame(maxHeight: max(min(240, maxHeight - 80), 44))
             .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .topTrailing) {
                 Button { model.focusedCommentID = nil } label: { Image(systemName: "xmark").font(.caption.weight(.semibold)) }
