@@ -23,12 +23,6 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # TypeScript 7 (the Go compiler) ships no JS compiler API, and typescript-eslint throws on it
-      # ("does not support TS 7.0", typescript-eslint#10940). Type-checking already runs on that
-      # compiler through tsgo; the `typescript` package stays on 6.x for the ESLint parser and
-      # editors. Drop this once typescript-eslint supports 7.
-      - dependency-name: typescript
-        versions: ['>=7.0.0']
       # better-auth 1.7 moves MCP auth to @better-auth/mcp on a new OAuth provider (other tables and
       # endpoints) and changes the generic OAuth callback path: a migration, not a bump.
       - dependency-name: better-auth

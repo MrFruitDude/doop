@@ -413,7 +413,7 @@ function AddToWorkspaceModal({ user, onClose }: { user: AdminUser; onClose: () =
       .catch(() => setLoadFailed(true))
   }
 
-  // oxlint-disable-next-line react/exhaustive-deps, react/set-state-in-effect -- the list loads once when the dialog opens
+  // oxlint-disable-next-line react/set-state-in-effect -- the list loads once when the dialog opens
   useEffect(() => loadWorkspaces(), [])
 
   async function add() {

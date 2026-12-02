@@ -1219,8 +1219,8 @@ contributors sign the [CLA](CLA.md); a bot asks for it on your first PR.
 | Command                           | What it does                                                                      |
 | --------------------------------- | --------------------------------------------------------------------------------- |
 | `bun run test`                    | Vitest over `tests/`: unit tests plus integration tests that boot the real server |
-| `bun run typecheck`               | `tsgo`, the native TypeScript compiler                                            |
-| `bun run lint` / `bun run format` | oxlint + ESLint / Prettier                                                        |
+| `bun run typecheck`               | `tsc`, the native TypeScript 7 compiler                                           |
+| `bun run lint` / `bun run format` | oxlint / Prettier                                                                 |
 | `bun run doc-lint`                | Checks that `CLAUDE.md` and `.context/` stay in step with the code                |
 | `bun run storybook`               | The component catalogue on :6006                                                  |
 

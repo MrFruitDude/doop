@@ -2,9 +2,9 @@
 
 ## 1. Language and Runtime
 
-- TypeScript 6.0 (strict mode) - primary language across `server/`, `src/`, and `shared/`.
-  `bun run typecheck` uses `tsgo` (`@typescript/native-preview`, the TypeScript 7 Go compiler) for
-  speed; the JS `typescript` package serves editors and the ESLint parser.
+- TypeScript 7.0 (strict mode) - primary language across `server/`, `src/`, and `shared/`. The
+  `typescript` package is the native (Go) compiler: `bun run typecheck` runs its `tsc`, editors use
+  its language server, and it has no JavaScript compiler API for tools to import.
 - Node.js 26 LTS - runtime, pinned in `.node-version` (and `engines`, the Dockerfiles, CI and the
   self-hosted runner image). Node runs the server's TypeScript itself by stripping types, with no
   build step or loader: `node --watch server/index.ts` in dev, `NODE_ENV=production node
@@ -2057,9 +2057,11 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 
 ## 11. Developer Experience Tooling
 
-- oxlint 1.x + oxlint-tsgolint (type-aware rules) - lint, config in `.oxlintrc.json`; ESLint 10 with
-  the typescript-eslint parser runs the `process.env` ban and the screen-composition rules in `eslint.config.js`, and
-  `eslint-plugin-unicorn` 80 for `isolated-functions` only ([CODESTYLE.md](CODESTYLE.md#isolated-functions)).
+- oxlint 1.x + oxlint-tsgolint (type-aware rules) - the only linter, config in `.oxlintrc.json`. Three
+  JS plugins ride on it: `oxlint-plugin-eslint` for `no-restricted-syntax` (the `process.env` ban and the
+  screen-composition rules) and the repo's own `scripts/lint-isolated-functions.mjs` and
+  `scripts/lint-import-boundaries.mjs`. JS plugins are an alpha oxlint API, so each rule is tested through
+  oxlint itself ([CODESTYLE.md](CODESTYLE.md#linting-oxlint)).
 - knip 6.49 (`bun run knip`, `knip.jsonc`) - fails on an unused file, export or dependency
   ([CODESTYLE.md](CODESTYLE.md#dead-code-knip)).
 - Prettier 3.10.1 - formatting (no semicolons, single quotes, printWidth 120), config in
