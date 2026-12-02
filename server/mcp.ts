@@ -2102,7 +2102,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       inputSchema: {
         frame_id: z.string(),
         scale: z
-          .union([z.literal(1), z.literal(2)])
+          .literal([1, 2])
           .optional()
           .describe('Device scale factor: 1 (default) or 2 for a retina-resolution image'),
         agent_name: agentName.optional(),

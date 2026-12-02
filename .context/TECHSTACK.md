@@ -496,7 +496,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
 - Shared tool shapes (`server/agentToolShapes.ts`): every tool both MCP agents and the resident call takes its
   parameters from one zod shape, there or beside its handler (`COMPONENT_TOOLS`). `server/mcp.ts` registers it with
   its call context (`canvas_id`, `agent_name`); the resident keeps each one in `SHARED_PARAMETERS` (`server/resident.ts`, typed so a
-  shared tool cannot be left out) and sends it as JSON Schema (`jsonSchemaOf`, the MCP SDK's conversion options), with
+  shared tool cannot be left out) and sends it as JSON Schema (`jsonSchemaOf`: zod's `z.toJSONSchema`, draft 7, input side, which is how the MCP SDK converts a zod 4 shape), with
   its own wording for a parameter its run reads differently (a page from its page
   list, the comment named in its request), `required` for what a run must pass, `omit` for a file on the agent's
   own machine and `extend` for run state (`awaiting_answer`, `as_reference`). Tool descriptions stay with each
@@ -505,7 +505,13 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   the handler gets the checked input (text trimmed, defaults filled in). Unlike MCP, null for an optional parameter
   counts as not given, a tool's old parameter names are read as the new ones (`OLD_SPELLINGS`: `find`/`replace`,
   `page_id`), and parameters it does not list are kept. The resident-only tools with a hand-written schema are not
-  checked. The simple shared tools also share their handler (`server/sharedToolHandlers.ts`: `get_canvas`, `update_canvas`,
+  checked. zod is 4.x, one copy shared with the MCP SDK (`zod ^3.25 || ^4`), so `registerTool` takes these shapes as
+  they are. What a refused resident call and a REST 400 (`server/validated.ts`) say is still zod 3's wording
+  (`plainWording` in `server/zodWording.ts`, passed to that one parse, never `z.config`: the SDK and better-auth may
+  share the copy), and a wrong type is said once, without the bounds zod 4 also checks. An MCP call is checked by the
+  SDK and answers in zod 4's own words. A free-keyed object is `keyed` (`shared/schemaFields.ts`), whose JSON Schema
+  leaves out zod 4's `propertyNames`; objects no longer carry `additionalProperties: false` (unknown parameters were
+  always dropped, never refused). The simple shared tools also share their handler (`server/sharedToolHandlers.ts`: `get_canvas`, `update_canvas`,
   `create_canvas_page`, `set_canvas_pages`, `get_prototype`, `set_prototype_start`, `get_tokens`, `create_tokens`,
   `set_tokens`, `set_token_themes`, `set_guidelines`, `save_decision`, `resolve_comment`, `set_status`): it does
   the work and gives the answer, the same JSON on both surfaces. Around it MCP checks the account's access to the
@@ -513,7 +519,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   counts a call that changed how the canvas is organised (`arranged`) as delivered work. The other shared tools still
   have a handler on each surface. Tests: `agentToolParity.test.ts` (names, then each parameter's type, bounds and
   requiredness, with the exceptions listed), `residentPageTools.test.ts` (the check), `sharedToolHandlers.test.ts`
-  (both surfaces answer alike).
+  (both surfaces answer alike), `zodWording.test.ts`.
 - Pages over MCP (`server/mcp.ts`): `get_canvas` lists `pages` (id, name, `startFrameId`) and
   every frame's `pageId`, and narrows to one page with `page_id`; `create_canvas_page` adds an
   empty page at the end (`actions.createCanvasPage`, a server-minted id, `MAX_PAGES` enforced)
