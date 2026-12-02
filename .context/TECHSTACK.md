@@ -1321,9 +1321,10 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   (a standalone `<img data-doop-drawing="image">` shell) resizes as in Figma (`src/lib/imageCrop.ts`, #654): a
   plain drag keeps its proportions and scales the whole picture, ⌃ on a Mac squishes it (`object-fit: fill`,
   from any grip; the grips swallow ⌃-click's context menu), ⌘ (Ctrl elsewhere) crops it, the picture keeping
-  its size and place on the canvas while the edges cut it or uncover more. The `<img>` box is percentages of
-  the shell, fitted to the picture and `cover` once resized, and the document clips it. While dragging, the
-  frame's document is hidden and a plain `<img>` over the surface shows each move (`flushSync` with the
+  its size and place on the canvas (in the frame's own axes when it is turned) while the edges cut it or uncover
+  more. The `<img>` box is percentages of the shell and the document clips it; only a squish changes how it
+  fits its picture, stretching the picture's own drawn box (`pictureBox`). While dragging, the frame's
+  document is hidden and a plain `<img>` with the image's own styles shows each move (`flushSync` with the
   store's resize, so a crop is never drawn against the old size); the markup is written once at the release,
   and the stand-in stays until the document shows it. Tests: `imageCrop.test.ts`.
   The frame Inspector's X / Y / W / H are the same `NumberField` the element panel uses

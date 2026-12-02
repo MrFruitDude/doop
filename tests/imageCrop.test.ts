@@ -6,10 +6,10 @@ import {
   imageResizeMode,
   imageShellBox,
   imageShellSrc,
+  imageShellStyle,
   keepsRatio,
   pictureBox,
   resizedImage,
-  startImage,
 } from '../src/lib/imageCrop'
 import { resizeFrameRect } from '../src/lib/frameResize'
 
@@ -39,6 +39,10 @@ describe('imageShellBox', () => {
   it('reads a pasted image as filling its shell', () => {
     expect(imageShellBox(shell(PASTED), { width: 600, height: 400 })).toEqual({ ...FULL, fit: 'contain' })
     expect(imageShellSrc(shell(PASTED))).toBe('/a/x.png')
+    expect(imageShellStyle(shell(PASTED + 'opacity:0.5;border-radius:12px;'))).toMatchObject({
+      opacity: '0.5',
+      borderTopLeftRadius: '12px',
+    })
   })
   it('is null for anything but an image shell', () => {
     const rect = '<!doctype html><html><head></head><body data-doop-canvas-element="true"><div></div></body></html>'
@@ -48,41 +52,50 @@ describe('imageShellBox', () => {
   })
 })
 
-describe('startImage', () => {
-  it('fits a letterboxed box to its picture, so nothing moves, and fills it by cover', () => {
-    /* a 2:1 picture in a box made square sits in its middle half */
-    expect(pictureBox({ ...FULL, fit: 'contain' }, { width: 400, height: 400 }, 2)).toMatchObject({
+describe('pictureBox', () => {
+  const size = { width: 400, height: 400 }
+  it('finds a letterboxed picture inside its box', () => {
+    /* a 2:1 picture in a square box sits in its middle half */
+    expect(pictureBox({ ...FULL, fit: 'contain' }, size, { width: 800, height: 400 })).toMatchObject({
       left: 0,
       top: 0.25,
       width: 1,
       height: 0.5,
-    })
-    expect(startImage({ ...FULL, fit: 'contain' }, { width: 400, height: 400 }, 2)).toEqual({
-      left: 0,
-      top: 0.25,
-      width: 1,
-      height: 0.5,
-      fit: 'cover',
     })
   })
-  it('keeps a squished picture stretched', () => {
-    expect(startImage({ ...FULL, fit: 'fill' }, { width: 400, height: 400 }, 2).fit).toBe('fill')
+  it('draws a picture at its own size under none, and under scale-down when it is smaller', () => {
+    const small = { width: 100, height: 100 }
+    const centred = { left: 0.375, top: 0.375, width: 0.25, height: 0.25 }
+    expect(pictureBox({ ...FULL, fit: 'none' }, size, small)).toMatchObject(centred)
+    expect(pictureBox({ ...FULL, fit: 'scale-down' }, size, small)).toMatchObject(centred)
+  })
+  it('is the box itself under fill, and unknown while the size has not loaded', () => {
+    expect(pictureBox({ ...FULL, fit: 'fill' }, size, null)).toEqual({ ...FULL, fit: 'fill' })
+    expect(pictureBox({ ...FULL }, size, null)).toEqual(FULL)
+    expect(pictureBox({ ...FULL, fit: 'contain' }, size, null)).toBeNull()
+  })
+  it('is unknown for an object-position it does not read', () => {
+    expect(pictureBox({ ...FULL, fit: 'contain', position: 'left top' }, size, { width: 2, height: 1 })).toBeNull()
   })
 })
 
 describe('resizedImage', () => {
   const from = { x: 100, y: 50, width: 600, height: 400 }
-  const start = { ...FULL, fit: 'cover' }
-  it('scales the whole image by default, its proportions locked', () => {
+  const start = { ...FULL, fit: 'contain' }
+  it('scales the whole image by default, how it fits its picture unchanged', () => {
     expect(resizedImage(start, from, { ...from, width: 300, height: 200 }, null)).toEqual(start)
     expect(keepsRatio(null)).toBe(true)
     expect(keepsRatio('crop')).toBe(false)
     expect(keepsRatio('squish')).toBe(false)
   })
-  it('stretches when squished', () => {
-    expect(resizedImage(start, from, { ...from, height: 100 }, 'squish')).toEqual({ ...FULL, fit: 'fill' })
+  it('stretches the picture over its own box when squished', () => {
+    const picture = { left: 0.25, top: 0, width: 0.5, height: 1, fit: 'contain' }
+    expect(resizedImage(start, from, { ...from, height: 100 }, 'squish', { squishFrom: picture })).toEqual({
+      ...picture,
+      fit: 'fill',
+    })
   })
-  it('keeps the picture still on the canvas when cropped, from any side', () => {
+  it('keeps the picture still on the canvas when cropped, from any side, its fit unchanged', () => {
     expect(resizedImage(start, from, { ...from, height: 100 }, 'crop')).toMatchObject({ top: 0, height: 4 })
     const to = { x: 250, y: 150, width: 450, height: 300 }
     expect(croppedBox(start, from, to)).toEqual({
@@ -90,8 +103,20 @@ describe('resizedImage', () => {
       top: -100 / 300,
       width: 600 / 450,
       height: 400 / 300,
-      fit: 'cover',
+      fit: 'contain',
     })
+  })
+  it('crops a turned image in its own axes', () => {
+    /* a 100×100 image turned 90° clockwise, its own east edge (pointing down
+       the canvas) pulled in by 20: its west edge stays put, so the centre goes
+       from (50, 50) to (50, 40) and the unturned box is 80×100 about it */
+    const square = { x: 0, y: 0, width: 100, height: 100 }
+    const turned = { x: 10, y: -10, width: 80, height: 100 }
+    const box = croppedBox({ ...FULL }, square, turned, 90)
+    expect(box.left).toBeCloseTo(0)
+    expect(box.top).toBeCloseTo(0)
+    expect(box.width).toBeCloseTo(100 / 80)
+    expect(box.height).toBeCloseTo(1)
   })
 })
 

@@ -48,10 +48,11 @@ import {
   imageResizeMode,
   imageShellBox,
   imageShellSrc,
+  imageShellStyle,
   keepsRatio,
-  pictureRatio,
+  pictureBox,
+  pictureSize,
   resizedImage,
-  startImage,
   type ImageBox,
 } from '../lib/imageCrop'
 import { snapFrame } from '../lib/snap'
@@ -446,7 +447,13 @@ export const FrameView = memo(function FrameView({
      drag never waits on the document (rewritten on every move, it caught up a
      beat late and stuttered). Its markup is written once, at the release, and
      the stand-in stays until the document shows that markup (`until`). */
-  const [imageDrag, setImageDrag] = useState<{ src: string; box: ImageBox; until?: string } | null>(null)
+  const [imageDrag, setImageDrag] = useState<{
+    src: string
+    box: ImageBox
+    /* the image's own inline styles: opacity, corner radius, filters */
+    style: Record<string, string>
+    until?: string
+  } | null>(null)
   /* a standalone shape on its way across the canvas shows as itself alone:
      no ring, grips or size badge until it is let go */
   const [shapeMoving, setShapeMoving] = useState(false)
@@ -619,8 +626,11 @@ export const FrameView = memo(function FrameView({
     const origHtml = frame.html
     const imageAtPress = mode === 'resize' ? imageShellBox(origHtml, orig) : null
     const imageSrc = imageAtPress ? imageShellSrc(origHtml) : null
-    const ratioOf = pictureRatio(imageSrc)
-    let imageStart: ImageBox | null = null
+    const imageStyle = imageAtPress ? imageShellStyle(origHtml) : {}
+    const sizeOf = pictureSize(imageSrc)
+    /* where the picture itself is drawn at the press, which a squish stretches
+       over; asked again on each move until the picture's size is known */
+    let squishFrom: ImageBox | null = null
     let imageNow: ImageBox | null = null
     /* where the pointer let go, for a standalone element dropped on a frame */
     let last = { x: start.x, y: start.y }
@@ -804,16 +814,18 @@ export const FrameView = memo(function FrameView({
       } else {
         const { x, y, width, height } = snapped
         if (imageAtPress && imageSrc) {
-          /* the picture's own shape is known by the first move: the box is
-             fitted to it then */
-          imageStart ??= startImage(imageAtPress, orig, ratioOf())
-          const box = resizedImage(imageStart, orig, { x, y, width, height }, imageResizeMode(ev))
+          const fit = imageResizeMode(ev)
+          if (fit === 'squish') squishFrom ??= pictureBox(imageAtPress, orig, sizeOf())
+          const box = resizedImage(imageAtPress, orig, { x, y, width, height }, fit, {
+            rotation: frame.rotation ?? 0,
+            squishFrom,
+          })
           imageNow = box
           /* the stand-in's box is in percentages of the frame, so both land in
              one render: the store renders its change at once and this state's
              a render later, which drew a crop against the old size, a jitter */
           flushSync(() => {
-            setImageDrag({ src: imageSrc, box })
+            setImageDrag({ src: imageSrc, box, style: imageStyle })
             useStore.getState().patchFrameLocal(frame.id, { x, y, width, height })
           })
         } else useStore.getState().patchFrameLocal(frame.id, { x, y, width, height })
@@ -986,7 +998,7 @@ export const FrameView = memo(function FrameView({
         const html = imageHtml(origHtml, imageNow)
         if (html !== origHtml) {
           useStore.getState().patchFrameLocal(frame.id, { html })
-          setImageDrag({ src: imageSrc, box: imageNow, until: html })
+          setImageDrag({ src: imageSrc, box: imageNow, style: imageStyle, until: html })
         } else setImageDrag(null)
       }
       const updates: {
@@ -2483,8 +2495,11 @@ export const FrameView = memo(function FrameView({
                 draggable={false}
                 className="pointer-events-none absolute block max-w-none"
                 style={{
+                  ...imageShown.style,
                   ...imageBoxStyle(imageShown.box),
-                  objectFit: imageShown.box.fit as React.CSSProperties['objectFit'],
+                  ...(imageShown.box.fit
+                    ? { objectFit: imageShown.box.fit as React.CSSProperties['objectFit'] }
+                    : null),
                 }}
               />
             )}
