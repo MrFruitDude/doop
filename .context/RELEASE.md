@@ -159,8 +159,8 @@ in `.github/actions/setup-desktop`:
   600 MB, Chromium for both architectures. The first Chromium launch brings the
   WebKit app's cookies and localStorage over (`src/webkit_migration.rs`), so the switch keeps
   people signed in. Each Chromium security release needs a CEF bump (`tauri-runtime-cef`) and a
-  desktop release. The Tauri 2 shell is not built on macOS (`desktop/scripts/tauri.mjs` sends
-  `bun run dev` / `build` there to the Chromium shell).
+  desktop release. Rolling back means publishing a WebKit macOS build with a higher version to
+  the feed; it starts from its old WebKit store, as it was before the switch.
   release-please bumps the Chromium `tauri.conf.json` and `Cargo.toml` with the WebKit shell's.
 
 ## Claude Desktop extension
