@@ -712,6 +712,23 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `<header>` is not a `<head>`, and a tag a stream has only half sent is never split. The component engine finds
   comments and raw text with the same reader (`opaqueRanges`, `tagEndAt`). Tests: `htmlSlots.test.ts` (each place
   checked against where parse5 puts it), `componentAttributeText.test.ts`.
+- Serialized markup compared as text (`shared/attrAngles.ts`): the server serializes with parse5 8.1, which writes
+  `<` and `>` in attribute values as `&lt;` and `&gt;` (the HTML Standard's serializer since 2025, and what current
+  browsers send back); parse5 up to 8.0 left them as they are, and frames, component templates, kept revisions,
+  published copies and overrides stored then still hold that text (a Tailwind `[&>svg]:size-4`, JSON, `srcdoc`).
+  Nothing is backfilled: the escaped form is what is written, and old text takes it when its element is next
+  serialized. The engine compares instances as elements, so a stored instance is left byte for byte. Where
+  serialized text is compared with text kept from earlier it goes through `sameMarkup` / `comparableMarkup` (the
+  escapes of quoted attribute values as the characters, also in the markup an overrides attribute holds as JSON,
+  whose escapes are one level down): a main against its stored template and head tags (`prepareMains`, so no
+  revision), `rendersSame`, a definition against its published copy (`sameAsPublished`), a nested instance against
+  the template's own `<doop-use>` (`isTemplateUse`, so no `use` override), a regenerated `html` override against
+  the one kept, the Storybook fingerprint (taken of the comparable form, so hashes kept from 8.0 still match) and
+  the CLI's "did the canvas change" hash. `edit_frame_html` whose text is not found as written is looked for with
+  the frame's attribute values unescaped (`findInComparable`). Read with `htmlTokens`, so markup inside an SVG
+  `<title>` is not normalised. Tests: `attrAngles.test.ts`, `serializerForms.test.ts` (fixture
+  `tests/fixtures/parse5-8.0/canvas.json`, a canvas written with parse5 8.0.1), the hash cases in
+  `storybookKit.test.ts` and `doopCli.server.test.ts`.
 - Lean frame storage (`shared/frameCompose.ts`, `server/frameCompose.ts`, `src/lib/frameCompose.ts`): a
   frame's stored HTML is its source. What the canvas supplies to every frame is not in it: the
   stylesheet of each component it uses (`<style data-doop-component-css>`), the head tags those

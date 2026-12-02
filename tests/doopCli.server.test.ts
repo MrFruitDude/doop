@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { execFile, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { findBrowserPath } from '../server/screenshot.ts'
+import { comparableMarkup } from '../shared/attrAngles.ts'
 import { Client, startServer, type Server } from './harness.ts'
 
 /*
@@ -720,6 +722,34 @@ describe('the doop CLI', () => {
     } finally {
       rmSync(bare, { recursive: true, force: true })
     }
+  })
+
+  it('does not take a server that came to escape < and > in attributes for a change on the canvas', async () => {
+    const file = 'designs/angles.html'
+    const path = join(work, file)
+    /* markup as the server answers it now, serialized by parse5 8.1 */
+    writeFileSync(path, '<main><p class="[&amp;&gt;b]:font-bold" title="a&lt;b">One <b>x</b></p></main>')
+    expect((await doop(['push', file])).code).toBe(0)
+    /* the checkout as it was left when the server answered the same frame from parse5 8.0:
+       the file and the hash of it both sides agreed on (shared/attrAngles.ts) */
+    const then = comparableMarkup(readFileSync(path, 'utf8'))
+    expect(then).toContain('class="[&amp;>b]:font-bold" title="a<b"')
+    const statePath = join(work, '.doop/state.json')
+    const state = JSON.parse(readFileSync(statePath, 'utf8')) as { frames: Record<string, { hash: string }> }
+    state.frames[file]!.hash = createHash('sha256').update(then).digest('hex')
+    writeFileSync(statePath, JSON.stringify(state))
+
+    /* untouched since: the file takes the canvas's text; edited since: the edit is kept, no conflict */
+    writeFileSync(path, then)
+    expect((await doop(['pull', file])).stdout).toMatch(/pulled\s+designs\/angles\.html/)
+    writeFileSync(path, then.replace('One', 'Two'))
+    state.frames[file]!.hash = createHash('sha256').update(then).digest('hex')
+    writeFileSync(statePath, JSON.stringify(state))
+    const pulled = await doop(['pull', file])
+    expect(pulled.code).toBe(0)
+    expect(pulled.stdout).toMatch(/local changes kept\s+designs\/angles\.html/)
+    expect(readFileSync(path, 'utf8')).toContain('Two <b>x</b>')
+    expect((await doop(['push', file])).stdout).toMatch(/pushed\s+designs\/angles\.html/)
   })
 
   it.skipIf(!findBrowserPath())(
