@@ -42,9 +42,6 @@ updates:
       - dependency-name: '@electric-sql/pglite'
       - dependency-name: '@electric-sql/pglite-tools'
       - dependency-name: '@electric-sql/pglite-pg18'
-      # parse5 8.1 escapes < and > in serialized attribute values, which changes stored frame markup.
-      - dependency-name: parse5
-        versions: ['>=8.1.0']
       # Pinned to the editor version vscode-extension/package.json's engines.vscode names.
       - dependency-name: '@types/vscode'
 
