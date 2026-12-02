@@ -5,6 +5,8 @@ struct NativeCanvasView: View {
     @StateObject private var model: CanvasModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    /// The canvas tools' width, so a comment card stays clear of them.
+    @State private var toolsWidth: CGFloat = 0
     @State private var sheet: Panel?
     @State private var prompt = ""
     @State private var agentAssignment = AgentAssignment.automatic
@@ -65,12 +67,11 @@ struct NativeCanvasView: View {
             }
             ZStack(alignment: .bottom) {
                 VStack(spacing: 10) {
-                    if let id = model.focusedCommentID, model.comments.contains(where: { $0.id == id }) {
-                        PinnedThreadCard(model: model, rootID: id).id(id)
-                    } else if model.commentDraft != nil {
-                        NewCommentCard(model: model)
-                    } else {
-                    if peoplePickerOpen {
+                    // An open comment card floats at its pin (below); the bar above the
+                    // composer steps aside so the two do not crowd each other.
+                    if commentCardOpen {
+                        EmptyView()
+                    } else if peoplePickerOpen {
                         peoplePicker
                     } else if pagePickerOpen {
                         pagePicker
@@ -82,10 +83,14 @@ struct NativeCanvasView: View {
                         selectionActions
                     }
                     composer
-                    }
                 }.frame(maxWidth: 620).padding(12)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .overlay {
+                // Clear of the tools over the canvas's trailing edge (a side rail holds them apart).
+                CommentPopover(model: model, anchor: model.commentAnchor,
+                               trailingInset: sideRailWidth == 0 && canvasToolsVisible ? toolsWidth + 12 : 0)
+            }
             .background(GeometryReader { proxy in
                 Color.clear
                     .onAppear { contentFrame = proxy.frame(in: .global) }
@@ -114,7 +119,15 @@ struct NativeCanvasView: View {
                     }
             }
             .overlay(alignment: .topTrailing) {
-                if sideRailWidth == 0 && canvasToolsVisible { canvasTools.padding(12) }
+                if sideRailWidth == 0 && canvasToolsVisible {
+                    canvasTools
+                        .background(GeometryReader { proxy in
+                            Color.clear
+                                .onAppear { toolsWidth = proxy.size.width }
+                                .onChange(of: proxy.size.width) { toolsWidth = $0 }
+                        })
+                        .padding(12)
+                }
             }
             .overlay(alignment: .trailing) {
                 if let panel = sidePanel {
@@ -257,6 +270,15 @@ struct NativeCanvasView: View {
             case "pages": DispatchQueue.main.asyncAfter(deadline: .now() + 2) { openPagePicker() }
             default: break
             }
+            // -openComment <id>: open that thread's card at its pin, as a tap on the pin does.
+            if let id = UserDefaults.standard.string(forKey: "openComment") {
+                Task { @MainActor in
+                    // Once the thread has loaded and the first page is shown.
+                    while !model.comments.contains(where: { $0.id == id }) { try? await Task.sleep(nanoseconds: 200_000_000) }
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    model.focusedCommentID = id
+                }
+            }
             #endif
         }
         .onDisappear { model.stop() }
@@ -275,6 +297,10 @@ struct NativeCanvasView: View {
             dismissedScope = nil
             if sheet?.id == "inspector" || sheet?.id == "export" { sheet = nil }
         }
+    }
+
+    private var commentCardOpen: Bool {
+        model.commentDraft != nil || model.focusedCommentID.map { id in model.comments.contains { $0.id == id } } == true
     }
 
     private var canSend: Bool {
@@ -1474,7 +1500,82 @@ private struct CanvasBackSwipeGuard: UIViewControllerRepresentable {
     }
 }
 
-/// The composer a long-press opens: one new comment at the pressed spot, apart from
+/// A comment card floating at its pin, the way the web and Figma open a thread: beside
+/// the pin where there is room, else under or over it, kept clear of the screen's edges
+/// and of the composer at the bottom. It follows the pin as the camera moves.
+private struct CommentPopover: View {
+    @ObservedObject var model: CanvasModel
+    @ObservedObject var anchor: CommentAnchor
+    /// Room the canvas tools take at the trailing edge.
+    var trailingInset: CGFloat = 0
+    @State private var cardHeight: CGFloat = 0
+
+    private static let margin: CGFloat = 12
+    private static let gap: CGFloat = 8
+    /// The pin's bubble, whose bottom-left corner is the anchor.
+    private static let pin: CGFloat = 28
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let point = anchor.point, hasCard {
+                let area = proxy.frame(in: .global)
+                let local = CGPoint(x: point.x - area.minX, y: point.y - area.minY)
+                let room = CGSize(width: area.width - trailingInset, height: area.height)
+                let width = min(340, max(room.width - 2 * Self.margin, 0))
+                let bottom = area.height - model.composerHeight - 12 - Self.gap
+                let spot = place(pin: local, width: width, height: cardHeight, in: room, bottom: bottom)
+                card
+                    .frame(width: width)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(GeometryReader { card in
+                        Color.clear.preference(key: CommentCardHeightKey.self, value: card.size.height)
+                    })
+                    .offset(x: spot.x, y: spot.y)
+                    // Unmeasured, it would show a frame at the wrong height first.
+                    .opacity(cardHeight > 0 ? 1 : 0)
+                    .transition(.opacity)
+            }
+        }
+        .onPreferenceChange(CommentCardHeightKey.self) { cardHeight = $0 }
+    }
+
+    private var hasCard: Bool {
+        model.commentDraft != nil || model.focusedCommentID.map { id in model.comments.contains { $0.id == id } } == true
+    }
+
+    @ViewBuilder private var card: some View {
+        if let id = model.focusedCommentID, model.comments.contains(where: { $0.id == id }) {
+            PinnedThreadCard(model: model, rootID: id).id(id)
+        } else if model.commentDraft != nil {
+            NewCommentCard(model: model)
+        }
+    }
+
+    /// The card's top-left: right of the pin, else left of it, else under it, else over it.
+    private func place(pin: CGPoint, width: CGFloat, height: CGFloat, in size: CGSize, bottom: CGFloat) -> CGPoint {
+        let top = Self.margin
+        let lowest = max(top, bottom - height)
+        let besideY = min(max(pin.y - Self.pin, top), lowest)
+        if pin.x + Self.pin + Self.gap + width <= size.width - Self.margin {
+            return CGPoint(x: pin.x + Self.pin + Self.gap, y: besideY)
+        }
+        if pin.x - Self.gap - width >= Self.margin {
+            return CGPoint(x: pin.x - Self.gap - width, y: besideY)
+        }
+        let x = min(max(pin.x + Self.pin / 2 - width / 2, Self.margin), max(size.width - Self.margin - width, Self.margin))
+        let below = pin.y + Self.gap
+        if below + height <= bottom { return CGPoint(x: x, y: below) }
+        let above = pin.y - Self.pin - Self.gap - height
+        return CGPoint(x: x, y: min(max(above, top), lowest))
+    }
+}
+
+private struct CommentCardHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// The card a long-press opens: one new comment at the pressed spot, apart from
 /// the Comments list, the way the web's Comment tool asks right at the pin.
 private struct NewCommentCard: View {
     @ObservedObject var model: CanvasModel
