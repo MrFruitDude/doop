@@ -461,10 +461,16 @@ function withoutTheme(compound: string): string {
   return bare || '*'
 }
 
+/** The selector's first compound, up to its first pseudo-class or combinator: a tag, then classes,
+ *  ids and attributes. A name may hold escapes, and a hex escape (`\32 `, Tailwind's leading digit)
+ *  runs to six hex digits and the one space that ends it, which is no descendant combinator. */
+const LEAD_COMPOUND =
+  /^(\*|[a-zA-Z][\w-]*)?((?:[.#](?:[\w\u0080-\uffff-]|\\(?:[0-9a-fA-F]{1,6}[ \t\n\r\f]?|[^\n0-9a-fA-F]))+|\[[^\]]*\])*)/
+
 /** A selector scoped to the instance root: at or below it, its pseudo-classes left in place. */
 function scopeSelector(selector: string, scope: string, prefix = ''): string {
   const where = `:where(${scope})`
-  const lead = /^(\*|[a-zA-Z][\w-]*)?((?:[.#](?:[\w\u0080-\uffff-]|\\.)+|\[[^\]]*\])*)/.exec(selector)?.[0] ?? ''
+  const lead = LEAD_COMPOUND.exec(selector)?.[0] ?? ''
   const before = prefix ? `${prefix} ` : ''
   return `${before}${where} ${selector}, ${before}${lead}${where}${selector.slice(lead.length)}`
 }

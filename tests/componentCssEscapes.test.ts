@@ -62,7 +62,12 @@ describe('Tailwind classes in a component’s CSS', () => {
     const root = rootOf('<div data-main class="2xl:p-4"></div>')
     const sheet = String.raw`@media (width>=96rem) { .\32 xl\:p-4 { padding: 16px } }`
     expect(unmatchedSelectors(sheet, root)).toEqual([])
-    expect(extractComponentCss(sheet, root, 'cmp').rawCss).toContain('padding: 16px')
+    const { css, rawCss } = extractComponentCss(sheet, root, 'cmp')
+    expect(rawCss).toContain('padding: 16px')
+    /* scoped on the instance root itself: the scope joins the whole first compound, never the
+       escape's digit alone (`.\32:where(…) xl\:p-4` names a descendant and misses the root) */
+    expect(css).toContain(String.raw`.\32 xl\:p-4:where([data-doop-instance="cmp"])`)
+    expect(css).not.toContain(String.raw`.\32:where`)
   })
 })
 
