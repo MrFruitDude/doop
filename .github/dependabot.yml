@@ -23,12 +23,6 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # better-auth 1.7 moves MCP auth to @better-auth/mcp on a new OAuth provider (other tables and
-      # endpoints) and changes the generic OAuth callback path: a migration, not a bump.
-      - dependency-name: better-auth
-        versions: ['>=1.7.0']
-      - dependency-name: better-call
-        versions: ['>=1.4.0']
       # Moved by hand, together. A PGlite release that ships a new PostgreSQL major refuses every
       # ./data/pg made before it, so it needs an upgrade step (server/db/pgliteUpgrade.ts);
       # pglite-tools pins the exact pglite it works with; and `@electric-sql/pglite-pg18` is
