@@ -30,3 +30,21 @@ export function withoutSignInError(search: string): string {
   const rest = params.toString()
   return rest ? `?${rest}` : ''
 }
+
+/** How long before a signed request's expiry it is already treated as run out. */
+const SIGNED_QUERY_MARGIN_MS = 30_000
+
+/** Whether the sign-in page's signed authorize request (the provider signs it for ten minutes)
+ *  has run out, or is about to. The server refuses every sign-in sent with one that has, so a
+ *  page left open is then no use until the request is signed again (`authorizeResumePath`).
+ *  `pageAgeMs` is how long this page has been open: the browser's clock may be off, but a page
+ *  open for longer than the request was signed for holds a spent one whatever the clock says. */
+export function signedQueryStale(search: string, pageAgeMs: number, now = Date.now()): boolean {
+  const params = new URLSearchParams(search)
+  if (!params.has('sig')) return false
+  const expiresAt = Number(params.get('exp')) * 1000
+  if (!Number.isFinite(expiresAt) || expiresAt <= 0) return false
+  if (now > expiresAt - SIGNED_QUERY_MARGIN_MS) return true
+  const issuedAt = Number(params.get('ba_iat'))
+  return issuedAt > 0 && pageAgeMs > expiresAt - issuedAt - SIGNED_QUERY_MARGIN_MS
+}

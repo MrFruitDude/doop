@@ -1874,7 +1874,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   ID tokens; 1.7 dropped the `mcp()` plugin Doop used): endpoints under `/api/auth/oauth2/*`
   (authorize, token, register, userinfo, introspect, revoke, consent, continue; the provider's
   other routes and `/api/auth/token` are refused, `UNUSED_AUTH_PATHS` in `server/index.ts`), which
-  the root `/.well-known` documents name. 1h access tokens, 30-day refresh tokens
+  the root `/.well-known` documents name (less the provider's `end_session_endpoint`, which is refused). 1h access tokens, 30-day refresh tokens
   (`MCP_REFRESH_TOKEN_TTL_S` in `server/mcpTokens.ts`). A refresh rotates: the refresh token it
   used is retired, and one used again after 30 s (`refreshTokenReuseInterval`, for a client that
   retries a refresh whose answer it lost) ends every token of that grant. Access tokens are
@@ -1903,6 +1903,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   signed by the server (`sig`, `exp`, `ba_*`). The sign-in page's auth client
   (`oauthProviderClient` in `src/lib/auth.ts`) sends that query with the sign-in and follows the
   answer; a provider sign-in comes back through `authorizeResumePath` (`shared/signInPath.ts`).
+  The signature lasts ten minutes and the server refuses any sign-in sent with a spent one, so
+  a page left open that long has the request signed again before its next request
+  (`refreshStaleAuthorizeQuery`, `signedQueryStale`; `staleAuthorizeQuery.test.ts`).
   The consent page posts it to `POST /api/mcp-consent` (`GET` names the client), which checks
   the signature (`consentClient`) and records the answer for the session's account
   (`auth.api.oauth2Consent`). Signing out of the browser ends the access tokens issued under
