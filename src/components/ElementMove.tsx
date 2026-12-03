@@ -987,6 +987,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
 
   return {
     start,
+    /** ends the press under way, so a hit test it still waits on picks nothing */
+    cancel: () => cleanup.current?.(),
     moving: movingOwner !== null,
     preview: (
       <>

@@ -1927,6 +1927,9 @@ export const FrameView = memo(function FrameView({
     if (probeTimer.current !== null) window.clearTimeout(probeTimer.current)
     probeTimer.current = null
     probeReq.current += 1
+    /* so would the double-click's own second press, when its hit test (asked
+       with the group still picked) answers after this */
+    elementMove.cancel()
     useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector })
     setProbe({ ...hit, point: at })
     return true
