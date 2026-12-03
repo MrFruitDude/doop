@@ -1245,6 +1245,36 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
       expect(await shown()).toEqual([true, true])
     })
 
+    it('hands the keys to the screen stepped to when the step is pressed as the last screen appears', async () => {
+      await page.evaluate((canvas) => {
+        const w = window as unknown as Fixture
+        w.seed(canvas)
+        w.play('home')
+      }, CANVAS)
+      await screen('home')
+      await page.click('[aria-label="Next frame"]')
+      await page.waitForFunction(() => document.activeElement?.matches('iframe[data-doop-proto-frame="detail"]'))
+      /* Previous is pressed in the turn MENU is put on screen, which is before
+         the player has switched MENU on: a mutation observer answers the render
+         that shows it, ahead of that render's effects. MENU's switch then ran
+         as the screen being left and took the step's hand-off with it, so no
+         screen took the keys. */
+      await page.evaluate(() => {
+        const stage = document.querySelector('[data-proto-stage]')!
+        const shown = new MutationObserver(() => {
+          if (document.querySelector('[data-proto-screen="menu"]')?.getAttribute('data-proto-role') !== 'still') return
+          shown.disconnect()
+          document.querySelector<HTMLElement>('[aria-label="Previous frame"]')!.click()
+          document.body.setAttribute('data-stepped-back', '')
+        })
+        shown.observe(stage, { subtree: true, attributes: true, attributeFilter: ['data-proto-role'] })
+      })
+      await page.click('[aria-label="Next frame"]')
+      await page.waitForSelector('body[data-stepped-back]')
+      await page.waitForFunction(() => document.querySelector('[data-proto-count]')?.textContent === '2 / 3')
+      await page.waitForFunction(() => document.activeElement?.matches('iframe[data-doop-proto-frame="detail"]'))
+    })
+
     it('pins a comment to the element clicked in comment mode, without playing it', async () => {
       await page.evaluate((canvas) => {
         const w = window as unknown as Fixture & { posted: { url: string; body: Record<string, unknown> }[] }

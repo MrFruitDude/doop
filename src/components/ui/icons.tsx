@@ -407,6 +407,7 @@ export const HotspotIcon = icon(SquareMousePointer)
 export const MessageSquareIcon = icon(MessageSquare)
 /** draft a page: a page skeleton */
 export const LayoutTemplateIcon = icon(LayoutTemplate)
+/** image crop mode */
 
 /* the plan and upgrade surfaces */
 export const RocketIcon = icon(Rocket)

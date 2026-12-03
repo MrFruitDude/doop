@@ -1,4 +1,5 @@
 import { bleedSheet } from './bleed'
+import { restoreCropBgInClone } from './images'
 import { replayScript } from './replay'
 import { stillSheet, vCursorSheet, vOutlineSheet, vSheet } from './sheets'
 import { serializeText } from './text'
@@ -27,6 +28,13 @@ function cleanClone(root: HTMLElement): HTMLElement {
   }
   root.querySelectorAll('[data-v-path-hidden]').forEach((el) => {
     el.removeAttribute('data-v-path-hidden')
+  })
+  restoreCropBgInClone(root)
+  root.querySelectorAll('[data-v-crop-hidden]').forEach((el) => {
+    el.removeAttribute('data-v-crop-hidden')
+  })
+  root.querySelectorAll('[data-v-crop-bg-hidden]').forEach((el) => {
+    el.removeAttribute('data-v-crop-bg-hidden')
   })
   root.querySelectorAll('[data-v-proto-flash]').forEach((el) => {
     el.removeAttribute('data-v-proto-flash')
