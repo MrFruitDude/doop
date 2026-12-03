@@ -557,7 +557,16 @@ function shownPages(canvasId: string, pageIds: unknown): Set<string> {
 /** `page:load`: read the page and send its frames whole. From the moment they
  *  are sent this browser gets the page's frames with their HTML, so nothing
  *  written after the read is missed: the room sends in order on one socket. */
-async function sendPage(conn: Conn, pageId: string, attempt = 0): Promise<void> {
+async function sendPage(conn: Conn, pageId: string): Promise<void> {
+  const reading = beginOperation('room page:load', conn.canvasId)
+  try {
+    await readAndSendPage(conn, pageId)
+  } finally {
+    endOperation(reading)
+  }
+}
+
+async function readAndSendPage(conn: Conn, pageId: string, attempt = 0): Promise<void> {
   const canvas = store.getCanvas(conn.canvasId)
   if (!canvas || !canvasPages(canvas).some((page) => page.id === pageId)) return
   try {
@@ -574,7 +583,7 @@ async function sendPage(conn: Conn, pageId: string, attempt = 0): Promise<void> 
   const frames = pageFrames(current, pageId)
   /* a frame moved onto the page meanwhile: read again */
   if (!frames.every(htmlLoaded)) {
-    if (attempt < 3) return sendPage(conn, pageId, attempt + 1)
+    if (attempt < 3) return readAndSendPage(conn, pageId, attempt + 1)
     send(conn.ws, { type: 'page:failed', pageId })
     return
   }
@@ -4026,6 +4035,15 @@ function clientMessage(ws: WebSocket, raw: WebSocket.RawData): ClientMessage | u
   return undefined
 }
 
+/** What the slow-operation ledger and a stall line call a join. It is named only, not run
+ *  inside the operation (`withinOperation`): a join's parsing stays unscoped work, which is
+ *  logged when it goes over its budget, where a refusal would throw with nothing to catch it. */
+function joinLabel(msg: Extract<ClientMessage, { type: 'join' }>): string {
+  if (msg.pagesOnDemand === true) return 'room join'
+  const frames = store.getCanvas(msg.canvasId)?.frames.length ?? 0
+  return `room join, whole canvas of ${frames} frame(s)`
+}
+
 wss.on('connection', (ws, upgradeReq) => {
   /* the session cookie rides the upgrade request; resolve it once */
   const sessionPromise = auth.api.getSession({ headers: fromNodeHeaders(upgradeReq.headers) }).catch(() => null)
@@ -4033,6 +4051,15 @@ wss.on('connection', (ws, upgradeReq) => {
   ws.on('message', async (raw) => {
     const msg = clientMessage(ws, raw)
     if (!msg) return
+    const joining = msg.type === 'join' ? beginOperation(joinLabel(msg), msg.canvasId) : undefined
+    try {
+      await onRoomMessage(msg)
+    } finally {
+      if (joining) endOperation(joining)
+    }
+  })
+
+  const onRoomMessage = async (msg: ClientMessage) => {
     const conn = conns.get(ws)
 
     if (msg.type === 'join') {
@@ -4204,7 +4231,7 @@ wss.on('connection', (ws, upgradeReq) => {
         )
         break
     }
-  })
+  }
 
   ws.on('close', () => {
     const conn = conns.get(ws)

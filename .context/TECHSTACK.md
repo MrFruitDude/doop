@@ -2025,7 +2025,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   itself (`process.exit` in a worker ends only the worker). It writes with `fs.writeSync(2)`: a
   worker's console goes through the blocked main thread. Debounced frame writes cannot be flushed
   in that exit. `[slow-op]` lines file any operation over `SLOW_OP_LOG_MS` (2 s) with the worst
-  event-loop delay (`monitorEventLoopDelay`) while it ran; event streams are left out. Tests:
+  event-loop delay (`monitorEventLoopDelay`) while it ran; event streams are left out. A room `join` and `page:load` are named in both too (`room join`,
+  with the frame count when the whole canvas is sent), though their parsing stays unscoped work. Tests:
   `stallWatchdog.test.ts`.
 
 - Docker - `Dockerfile` + `docker-compose.yml`; `docker compose up` runs the app container
