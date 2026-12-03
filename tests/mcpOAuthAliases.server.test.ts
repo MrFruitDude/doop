@@ -206,6 +206,9 @@ describe('what the provider answers beside the flow', () => {
         /* 404 is "no such auth route"; anything else is the provider answering */
         expect((await fetch(endpoint, { method, redirect: 'manual' })).status, name).not.toBe(404)
       }
+      /* and names no endpoint besides those and userinfo: the provider's end-session endpoint is closed */
+      const named = Object.keys(doc).filter((key) => key.endsWith('_endpoint') || key.endsWith('_uri'))
+      expect(named.sort()).toEqual([...Object.keys(endpoints), 'userinfo_endpoint'].sort())
     }
   })
 

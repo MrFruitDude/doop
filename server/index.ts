@@ -3820,22 +3820,27 @@ app.all('/mcp', handleMcpRequest)
 
 /* OAuth discovery metadata at the root, where MCP clients look for it
    (better-auth serves these under /api/auth; we bridge the web-standard
-   handlers into Express) */
-function bridge(handler: (req: globalThis.Request) => Promise<globalThis.Response>) {
+   handlers into Express). The provider names its end-session endpoint, which Doop keeps
+   closed (UNUSED_AUTH_PATHS): a document must not send a client to an address that answers
+   404, so it is left out. */
+function discoveryDocument(handler: (req: globalThis.Request) => Promise<globalThis.Response>) {
   return async (req: express.Request, res: express.Response) => {
     const out = await handler(new globalThis.Request(`${req.protocol}://${req.get('host')}${req.originalUrl}`))
+    const { end_session_endpoint: _closed, ...document } = (await out.json()) as Record<string, unknown>
     res.status(out.status)
-    out.headers.forEach((v, k) => res.setHeader(k, v))
-    res.send(await out.text())
+    out.headers.forEach((v, k) => k.toLowerCase() !== 'content-length' && res.setHeader(k, v))
+    res.send(JSON.stringify(document))
   }
 }
 app.get('/.well-known/oauth-authorization-server', (req, res) =>
-  bridge(oauthProviderAuthServerMetadata(auth))(req, res),
+  discoveryDocument(oauthProviderAuthServerMetadata(auth))(req, res),
 )
 /* The same document under the OpenID Connect name: ChatGPT accepts either,
    but its Enterprise workspace-domain restriction reads only this one (it
    needs the userinfo_endpoint better-auth already lists there). */
-app.get('/.well-known/openid-configuration', (req, res) => bridge(oauthProviderOpenIdConfigMetadata(auth))(req, res))
+app.get('/.well-known/openid-configuration', (req, res) =>
+  discoveryDocument(oauthProviderOpenIdConfigMetadata(auth))(req, res),
+)
 
 /* Protected-resource metadata must name the exact endpoint the CLIENT
    connected to (RFC 9728 §3.3 — strict clients such as Muse reject a `resource`
