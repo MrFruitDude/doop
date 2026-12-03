@@ -1326,6 +1326,13 @@ export const FrameView = memo(function FrameView({
   }, [runtimeReady, frame.id])
   useEffect(() => {
     if (!runtimeReady || editing || suspendPost || html !== frame.html) return
+    /* This render is behind the frame: effects run in a later task than their render, and
+       the runtime's next edit can be saved in between. `localHtml` is that newer edit's by
+       now, so the check below would take this document for someone else's and post it,
+       putting the older document back over the edit in the runtime (and a later edit, made
+       on that, would save without it). The render that follows has the frame as it is. */
+    const live = useStore.getState().canvas?.frames.find((f) => f.id === frame.id)
+    if (live && live.html !== frame.html) return
     /* the runtime made this document itself (an edit), and the canvas's styles in it are current */
     if (html === localHtml.current && shared === shownShared.current) return
     const basis = savedEdit.current?.html === html ? savedEdit.current.edit : undefined
