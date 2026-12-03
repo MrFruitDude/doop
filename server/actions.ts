@@ -52,13 +52,16 @@ import { decodeEscapedHtml, looksEscapedHtml, repairEscapedHtml } from './escape
 import { forgetLibrary } from './componentLibrary.ts'
 import { frameStatusesOf } from './workspaces.ts'
 import {
+  DEFAULT_FRAME_STATUSES,
   findFrameStatus,
   frameStatusOf,
   isApproved,
   isReopened,
   isSignOff,
-  legacyApprovalStatus,
+  statusRecord,
+  statusView,
   type FrameStatus,
+  type FrameStatusView,
 } from '../shared/frameStatuses.ts'
 import {
   advanceInstanceMarks,
@@ -2601,12 +2604,12 @@ export function broadcastLibrary(library: Pick<Canvas, 'id' | 'workspaceId'>, ac
 }
 
 /** A canvas moved between a workspace and its owner's personal space (or got
- *  an owner): its team is now another scope's, so its room hears the new one. */
-export function announceTeam(canvasId: string) {
+ *  an owner): its room hears what comes with the scope, the team and the
+ *  frame statuses. */
+export function announceScopeChange(canvasId: string) {
   const canvas = store.getCanvas(canvasId)
   if (!canvas) return
   broadcast(canvas.id, { type: 'team', team: teamOfCanvas(canvas) })
-  /* its frame statuses are the new scope's too */
   broadcast(canvas.id, { type: 'frame-statuses', statuses: frameStatusesOf(canvas.workspaceId) })
 }
 
@@ -3164,13 +3167,10 @@ export function frameStatusesFor(canvasId: string): FrameStatus[] {
   return frameStatusesOf(store.getCanvas(canvasId)?.workspaceId)
 }
 
-/** A frame's status as agents read it: the status's name and category. */
-export function frameStatusView(frame: Pick<Frame, 'canvasId' | 'approval'>): {
-  status: string
-  statusCategory: string
-} {
-  const status = frameStatusOf(frame.approval, frameStatusesFor(frame.canvasId))
-  return { status: status.name, statusCategory: status.category }
+/** A frame's status as agents read it (shared/frameStatuses.ts statusView),
+ *  against its canvas's statuses; the defaults for a frame not on a canvas. */
+export function frameStatusView(frame: { canvasId?: string; approval?: Frame['approval'] }): FrameStatusView {
+  return statusView(frame.approval, frame.canvasId ? frameStatusesFor(frame.canvasId) : DEFAULT_FRAME_STATUSES)
 }
 
 /** Set a frame's status (shared/frameStatuses.ts). A status is a human call,
@@ -3191,20 +3191,12 @@ export const setFrameStatus = atomic(function setFrameStatus(
   const before = frameStatusOf(current.approval, statuses)
   if (before.id === status.id && !isReopened(current.approval)) return current
   const actor = agent ?? resolveActor({ name: user.name, kind: 'user' })
-  const first = statuses.find((s) => s.category === 'draft')
-  const approval =
-    status.id === first?.id
-      ? null
-      : {
-          status: legacyApprovalStatus(status.category),
-          statusId: status.id,
-          category: status.category,
-          approvedBy: user.name,
-          approvedByUserId: user.id,
-          approvedAt: Math.max(Date.now(), current.updatedAt + 1),
-          approvedFrameUpdatedAt: current.updatedAt,
-          ...(agent ? { approvedVia: agent.name } : {}),
-        }
+  const approval = statusRecord(status, statuses, {
+    user,
+    agentName: agent?.name,
+    at: Math.max(Date.now(), current.updatedAt + 1),
+    frameUpdatedAt: current.updatedAt,
+  })
   const frame = store.updateFrame(frameId, { approval }, actor.name)!
   broadcast(frame.canvasId, { type: 'frame:updated', frame: frameForViewers(frame), actor })
   logActivity(

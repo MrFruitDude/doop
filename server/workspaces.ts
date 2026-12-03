@@ -316,7 +316,7 @@ export function onFrameStatusesChanged(listener: (workspaceId: string) => void) 
 /** Set the workspace's frame statuses, or go back to the defaults (null).
  *  Frames whose status is gone from the list read as the first status of
  *  their category (shared/frameStatuses.ts), so nothing is rewritten. */
-export function setFrameStatuses(id: string, statuses: FrameStatus[] | null): WorkspaceRecord | undefined {
+function setFrameStatuses(id: string, statuses: FrameStatus[] | null): WorkspaceRecord | undefined {
   const ws = records.get(id)
   if (!ws) return undefined
   const before = { frameStatuses: ws.frameStatuses, updatedAt: ws.updatedAt }
@@ -389,8 +389,8 @@ async function deleteWorkspace(id: string): Promise<void> {
   await dropWorkspaceSkills(id)
   /* each canvas now has its owner's personal team; open rooms hear it. Lazy:
      actions depends on this module through the font library */
-  const { announceTeam } = await import('./actions.ts')
-  for (const canvasId of detached) announceTeam(canvasId)
+  const { announceScopeChange } = await import('./actions.ts')
+  for (const canvasId of detached) announceScopeChange(canvasId)
 }
 
 /** Mirror a Stripe subscription onto the row. The one place billing state

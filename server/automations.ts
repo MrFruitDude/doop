@@ -31,7 +31,6 @@ import {
   triggerMatchesStatus,
 } from '../shared/automations.ts'
 import { frameStatusOf, isReopened } from '../shared/frameStatuses.ts'
-import { frameStatusesOf } from './workspaces.ts'
 
 /** Workflows share one durable runner for schedules and design approvals.
  * Approval receipts prevent duplicate dispatch after restarts or log pruning.
@@ -339,7 +338,7 @@ function sourceIsCurrent(source: ApprovedSource): boolean {
 
 /** The status a source entered, as its canvas names it now. */
 function statusName(source: ApprovedSource): string {
-  return frameStatusOf(source.approval, frameStatusesOf(store.getCanvas(source.canvasId)?.workspaceId)).name
+  return frameStatusOf(source.approval, actions.frameStatusesFor(source.canvasId)).name
 }
 
 function runContext(state: AutomationRunState, canvasId: string): string {
@@ -583,7 +582,7 @@ export async function runAutomation(
         .from(automationApprovals)
         .where(eq(automationApprovals.automationId, id))
       const handled = new Set(receipts.map((receipt) => `${receipt.frameId}:${receipt.approvedAt}`))
-      const statuses = frameStatusesOf(canvas.workspaceId)
+      const statuses = actions.frameStatusesFor(canvas.id)
       for (const frame of canvas.frames) {
         if (
           !frame.approval ||

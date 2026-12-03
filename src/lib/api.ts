@@ -1048,7 +1048,7 @@ export const api = {
   setLibraryPublish: (id: string, libraryPublish: LibraryPublishPolicy) =>
     req<WorkspaceSummary>(`/api/workspaces/${id}`, { method: 'PATCH', body: JSON.stringify({ libraryPublish }) }),
   /* the workspace's frame statuses; null goes back to the defaults */
-  setWorkspaceFrameStatuses: (id: string, statuses: FrameStatus[] | null) =>
+  setWorkspaceFrameStatuses: (id: string, statuses: readonly FrameStatus[] | null) =>
     req<WorkspaceSummary>(`/api/workspaces/${id}/frame-statuses`, {
       method: 'PUT',
       body: JSON.stringify({ statuses }),

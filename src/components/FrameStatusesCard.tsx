@@ -11,6 +11,7 @@ import type { WorkspaceDetail } from '../../shared/types'
 import { api, errorMessage } from '../lib/api'
 import { posthog } from '../lib/posthog'
 import { useT, type PlainMessageKey } from '../lib/i18n'
+import { addToCategory, moveInCategory, newStatusId, patchStatus, removeStatus } from '../lib/frameStatusList'
 import { CATEGORY_LABEL, StatusDot } from './FrameApproval'
 import { Button } from './ui/button'
 import { CardHeader, CardDescription, CardTitle, SettingsCard } from './ui/card'
@@ -30,8 +31,31 @@ const CATEGORY_MEANING: Record<FrameStatusCategory, PlainMessageKey> = {
   done: 'workspace.statusesDoneMeaning',
 }
 
-function newId(): string {
-  return `s${Math.random().toString(36).slice(2, 10)}`
+/** An edited copy of a list that also changes underneath: the list as last
+ *  saved comes from the details, or from our own save's answer, which lands
+ *  before the details are fetched again. Fresh details (another admin's change,
+ *  our reload) replace the copy unless it is being edited. */
+function useEditedCopy<T>(incoming: T) {
+  const [draft, setDraft] = useState(incoming)
+  const [saved, setSaved] = useState(incoming)
+  const [seen, setSeen] = useState(incoming)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+  if (incoming !== seen) {
+    setSeen(incoming)
+    setSaved(incoming)
+    if (!dirty) setDraft(incoming)
+  }
+  return {
+    draft,
+    dirty,
+    edit: (change: (current: T) => T) => setDraft(change),
+    discard: () => setDraft(saved),
+    /** the server's answer to a save: both the copy and the saved list */
+    commit: (value: T) => {
+      setDraft(value)
+      setSaved(value)
+    },
+  }
 }
 
 /** Workspace → General → Frame statuses: the statuses its canvases' frames
@@ -48,58 +72,17 @@ export function FrameStatusesCard({
   onToast: (message: string) => void
 }) {
   const t = useT()
-  const [draft, setDraft] = useState<FrameStatus[]>(ws.frameStatuses)
-  /* the list as last saved: from the details, or from our own save's answer, which lands before the details
-     are fetched again */
-  const [seen, setSeen] = useState(ws.frameStatuses)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(seen)
-  /* fresh details (another admin's change, our reload) replace the list unless it is being edited */
-  const [incoming, setIncoming] = useState(ws.frameStatuses)
-  if (ws.frameStatuses !== incoming) {
-    setIncoming(ws.frameStatuses)
-    setSeen(ws.frameStatuses)
-    if (!dirty) setDraft(ws.frameStatuses)
-  }
+  const list = useEditedCopy<readonly FrameStatus[]>(ws.frameStatuses)
   const [busy, setBusy] = useState(false)
-  const problem = dirty ? parseFrameStatuses(draft) : undefined
+  const problem = list.dirty ? parseFrameStatuses(list.draft) : undefined
   const error = typeof problem === 'string' ? problem : undefined
 
-  function update(id: string, patch: Partial<FrameStatus>) {
-    setDraft((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)))
-  }
-  function move(id: string, by: -1 | 1) {
-    setDraft((list) => {
-      const status = list.find((s) => s.id === id)
-      if (!status) return list
-      const same = list.filter((s) => s.category === status.category)
-      const at = same.indexOf(status)
-      const other = same[at + by]
-      if (!other) return list
-      const i = list.indexOf(status)
-      const j = list.indexOf(other)
-      const next = [...list]
-      next[i] = other
-      next[j] = status
-      return next
-    })
-  }
   function add(category: FrameStatusCategory) {
-    setDraft((list) => {
-      const last = list.reduce((at, s, i) => (s.category === category ? i : at), -1)
-      const status: FrameStatus = {
-        id: newId(),
-        name: t('workspace.statusesNewName'),
-        color: SWATCHES[1]!,
-        category,
-      }
-      return [...list.slice(0, last + 1), status, ...list.slice(last + 1)]
-    })
-  }
-  function remove(id: string) {
-    setDraft((list) => list.filter((s) => s.id !== id))
+    const status = { id: newStatusId(), name: t('workspace.statusesNewName'), color: SWATCHES[1]!, category }
+    list.edit((current) => addToCategory(current, status))
   }
 
-  async function save(statuses: FrameStatus[] | null) {
+  async function save(statuses: readonly FrameStatus[] | null) {
     setBusy(true)
     try {
       const summary = await api.setWorkspaceFrameStatuses(ws.id, statuses)
@@ -107,8 +90,7 @@ export function FrameStatusesCard({
         count: summary.frameStatuses.length,
         custom: summary.frameStatusesCustom,
       })
-      setDraft(summary.frameStatuses)
-      setSeen(summary.frameStatuses)
+      list.commit(summary.frameStatuses)
       onChange()
       onToast(t('workspace.statusesSaved'))
     } catch (caught) {
@@ -125,7 +107,7 @@ export function FrameStatusesCard({
         <CardDescription>{t('workspace.statusesDescription')}</CardDescription>
       </CardHeader>
       {FRAME_STATUS_CATEGORIES.map((category) => {
-        const items = draft.filter((s) => s.category === category)
+        const items = list.draft.filter((s) => s.category === category)
         return (
           <section
             key={category}
@@ -137,91 +119,35 @@ export function FrameStatusesCard({
               <span className="text-caption text-ink-faint">{t(CATEGORY_MEANING[category])}</span>
             </div>
             <ul className="flex flex-col gap-1.5">
-              {items.map((status, index) => (
-                <li key={status.id} className="flex items-center gap-2" data-status={status.id}>
-                  {admin ? (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Pressable
-                          disabled={busy}
-                          className="flex size-8 flex-none items-center justify-center rounded-row hover:bg-paper-deep"
-                          aria-label={t('workspace.statusesColor', { name: status.name })}
-                        >
-                          <StatusDot status={status} />
-                        </Pressable>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent width="sm" align="start">
-                        <div className="grid grid-cols-4 gap-1 p-1">
-                          {SWATCHES.map((color) => (
-                            <DropdownMenuItem
-                              key={color}
-                              className="justify-center"
-                              aria-label={color}
-                              disabled={busy}
-                              onSelect={() => update(status.id, { color })}
-                            >
-                              <StatusDot status={{ ...status, color }} />
-                            </DropdownMenuItem>
-                          ))}
-                        </div>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ) : (
+              {items.map((status, index) =>
+                admin ? (
+                  <EditableStatusRow
+                    key={status.id}
+                    status={status}
+                    busy={busy}
+                    first={index === 0}
+                    last={index === items.length - 1}
+                    only={items.length === 1}
+                    onPatch={(patch) => list.edit((current) => patchStatus(current, status.id, patch))}
+                    onMove={(by) => list.edit((current) => moveInCategory(current, status.id, by))}
+                    onRemove={() => list.edit((current) => removeStatus(current, status.id))}
+                  />
+                ) : (
+                  <li key={status.id} className="flex items-center gap-2" data-status={status.id}>
                     <span className="flex size-8 flex-none items-center justify-center">
                       <StatusDot status={status} />
                     </span>
-                  )}
-                  {admin ? (
-                    <Input
-                      variant="well"
-                      className="max-w-[320px]"
-                      value={status.name}
-                      maxLength={MAX_FRAME_STATUS_NAME}
-                      disabled={busy}
-                      aria-label={t('workspace.statusesName')}
-                      onChange={(event) => update(status.id, { name: event.target.value })}
-                    />
-                  ) : (
                     <span className="text-body text-ink">{status.name}</span>
-                  )}
-                  {admin && (
-                    <span className="flex items-center">
-                      <IconButton
-                        size="sm"
-                        aria-label={t('workspace.statusesMoveUp', { name: status.name })}
-                        disabled={busy || index === 0}
-                        onClick={() => move(status.id, -1)}
-                      >
-                        <ArrowUpIcon size="rail" />
-                      </IconButton>
-                      <IconButton
-                        size="sm"
-                        aria-label={t('workspace.statusesMoveDown', { name: status.name })}
-                        disabled={busy || index === items.length - 1}
-                        onClick={() => move(status.id, 1)}
-                      >
-                        <ArrowDownIcon size="rail" />
-                      </IconButton>
-                      <IconButton
-                        size="sm"
-                        variant="danger"
-                        aria-label={t('workspace.statusesRemove', { name: status.name })}
-                        disabled={busy || items.length === 1}
-                        onClick={() => remove(status.id)}
-                      >
-                        <TrashIcon size="rail" />
-                      </IconButton>
-                    </span>
-                  )}
-                </li>
-              ))}
+                  </li>
+                ),
+              )}
             </ul>
             {admin && (
               <Button
                 size="inline"
                 variant="bare"
                 className="mt-2"
-                disabled={busy || draft.length >= MAX_FRAME_STATUSES}
+                disabled={busy || list.draft.length >= MAX_FRAME_STATUSES}
                 onClick={() => add(category)}
               >
                 <PlusIcon size="rail" />
@@ -233,15 +159,20 @@ export function FrameStatusesCard({
       })}
       {admin && (
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3 sm:px-[22px]">
-          <Button size="sm" variant="primary" disabled={busy || !dirty || !!error} onClick={() => void save(draft)}>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy || !list.dirty || !!error}
+            onClick={() => void save(list.draft)}
+          >
             {t('common.save')}
           </Button>
-          {dirty && (
-            <Button size="sm" disabled={busy} onClick={() => setDraft(seen)}>
+          {list.dirty && (
+            <Button size="sm" disabled={busy} onClick={list.discard}>
               {t('common.cancel')}
             </Button>
           )}
-          {ws.frameStatusesCustom && !dirty && (
+          {ws.frameStatusesCustom && !list.dirty && (
             <Button size="sm" disabled={busy} onClick={() => void save(null)}>
               {t('workspace.statusesReset')}
             </Button>
@@ -254,5 +185,111 @@ export function FrameStatusesCard({
         </div>
       )}
     </SettingsCard>
+  )
+}
+
+/** One status as an admin edits it: colour, name, and its place in its category. */
+function EditableStatusRow({
+  status,
+  busy,
+  first,
+  last,
+  only,
+  onPatch,
+  onMove,
+  onRemove,
+}: {
+  status: FrameStatus
+  busy: boolean
+  first: boolean
+  last: boolean
+  /** the only status of its category, which must keep one */
+  only: boolean
+  onPatch: (patch: Partial<Omit<FrameStatus, 'id'>>) => void
+  onMove: (by: -1 | 1) => void
+  onRemove: () => void
+}) {
+  const t = useT()
+  return (
+    <li className="flex items-center gap-2" data-status={status.id}>
+      <StatusColorMenu status={status} disabled={busy} onPick={(color) => onPatch({ color })} />
+      <Input
+        variant="well"
+        className="max-w-[320px]"
+        value={status.name}
+        maxLength={MAX_FRAME_STATUS_NAME}
+        disabled={busy}
+        aria-label={t('workspace.statusesName')}
+        onChange={(event) => onPatch({ name: event.target.value })}
+      />
+      <span className="flex items-center">
+        <IconButton
+          size="sm"
+          aria-label={t('workspace.statusesMoveUp', { name: status.name })}
+          disabled={busy || first}
+          onClick={() => onMove(-1)}
+        >
+          <ArrowUpIcon size="rail" />
+        </IconButton>
+        <IconButton
+          size="sm"
+          aria-label={t('workspace.statusesMoveDown', { name: status.name })}
+          disabled={busy || last}
+          onClick={() => onMove(1)}
+        >
+          <ArrowDownIcon size="rail" />
+        </IconButton>
+        <IconButton
+          size="sm"
+          variant="danger"
+          aria-label={t('workspace.statusesRemove', { name: status.name })}
+          disabled={busy || only}
+          onClick={onRemove}
+        >
+          <TrashIcon size="rail" />
+        </IconButton>
+      </span>
+    </li>
+  )
+}
+
+/** The status's dot, opening a menu of the swatches it can wear. */
+function StatusColorMenu({
+  status,
+  disabled,
+  onPick,
+}: {
+  status: FrameStatus
+  disabled: boolean
+  onPick: (color: string) => void
+}) {
+  const t = useT()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Pressable
+          disabled={disabled}
+          className="flex size-8 flex-none items-center justify-center rounded-row hover:bg-paper-deep"
+          aria-label={t('workspace.statusesColor', { name: status.name })}
+        >
+          <StatusDot status={status} />
+        </Pressable>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent width="sm" align="start">
+        <div className="grid grid-cols-4 gap-1 p-1">
+          {SWATCHES.map((color) => (
+            <DropdownMenuItem
+              key={color}
+              className="justify-center"
+              aria-label={color}
+              disabled={disabled}
+              onSelect={() => onPick(color)}
+            >
+              <StatusDot status={{ ...status, color }} />
+            </DropdownMenuItem>
+          ))}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

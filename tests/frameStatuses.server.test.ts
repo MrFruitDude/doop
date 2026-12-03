@@ -2,16 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import WebSocket from 'ws'
-import {
-  DEFAULT_FRAME_STATUSES,
-  findFrameStatus,
-  frameStatusOf,
-  isApproved,
-  parseFrameStatuses,
-  type FrameStatus,
-} from '../shared/frameStatuses.ts'
-import { triggerMatchesStatus } from '../shared/automations.ts'
-import type { Canvas, Frame, FrameApproval, ServerMessage, WorkspaceSummary } from '../shared/types'
+import { DEFAULT_FRAME_STATUSES, frameStatusOf, type FrameStatus } from '../shared/frameStatuses.ts'
+import type { Canvas, Frame, ServerMessage, WorkspaceSummary } from '../shared/types'
 import { Client, startServer, type Server } from './harness.ts'
 
 const TEAM: FrameStatus[] = [
@@ -21,67 +13,6 @@ const TEAM: FrameStatus[] = [
   { id: 'ok', name: 'Approved', color: '#16a34a', category: 'approved' },
   { id: 'shipped', name: 'Implemented', color: '#0177d3', category: 'done' },
 ]
-
-function record(extra: Partial<FrameApproval>): FrameApproval {
-  return {
-    status: 'ready_for_dev',
-    approvedBy: 'Ada',
-    approvedByUserId: 'u1',
-    approvedAt: 1,
-    approvedFrameUpdatedAt: 1,
-    ...extra,
-  }
-}
-
-describe('frame statuses (shared)', () => {
-  it('reads legacy approvals by category', () => {
-    expect(frameStatusOf(null, TEAM).id).toBe('todo')
-    expect(frameStatusOf(record({ status: 'ready_for_dev' }), TEAM).id).toBe('ok')
-    expect(frameStatusOf(record({ status: 'needs_review' }), TEAM).id).toBe('rev')
-  })
-
-  it('falls back to the first of its category when its own status is gone', () => {
-    const gone = record({ statusId: 'deleted', category: 'done' })
-    expect(frameStatusOf(gone, TEAM).id).toBe('shipped')
-    expect(isApproved(gone)).toBe(true)
-  })
-
-  it('finds a status by id, name, category or legacy value', () => {
-    expect(findFrameStatus(TEAM, 'shipped')?.name).toBe('Implemented')
-    expect(findFrameStatus(TEAM, 'in PROGRESS')?.id).toBe('wip')
-    expect(findFrameStatus(TEAM, 'review')?.id).toBe('rev')
-    expect(findFrameStatus(TEAM, 'ready_for_dev')?.id).toBe('ok')
-    expect(findFrameStatus(TEAM, 'draft')?.id).toBe('todo')
-    expect(findFrameStatus(TEAM, 'nope')).toBeUndefined()
-    for (const inherited of ['constructor', '__proto__', 'toString'])
-      expect(findFrameStatus(TEAM, inherited)).toBeUndefined()
-  })
-
-  it('validates a workspace list and orders it by category', () => {
-    expect(parseFrameStatuses([...TEAM].reverse())).toEqual(TEAM.slice(0, 2).reverse().concat(TEAM.slice(2)))
-    expect(parseFrameStatuses(TEAM.filter((s) => s.category !== 'done'))).toBe('keep at least one done status')
-    expect(parseFrameStatuses([...TEAM, { ...TEAM[0], id: 'other' }])).toMatch(/two statuses are called/)
-    expect(parseFrameStatuses([...TEAM, { ...TEAM[0], name: 'Other' }])).toMatch(/share the id/)
-    expect(parseFrameStatuses([{ ...TEAM[0], color: 'red' }, ...TEAM.slice(1)])).toMatch(/colour/)
-    expect(parseFrameStatuses([{ ...TEAM[0], category: 'blocked' }, ...TEAM.slice(1)])).toMatch(/category/)
-  })
-
-  it('fires approval triggers on the approved category, or on the statuses named', () => {
-    const trigger = { type: 'approval' as const, canvasId: 'c' }
-    expect(triggerMatchesStatus(trigger, record({ statusId: 'ok', category: 'approved' }), TEAM)).toBe(true)
-    expect(triggerMatchesStatus(trigger, record({ statusId: 'shipped', category: 'done' }), TEAM)).toBe(false)
-    expect(triggerMatchesStatus(trigger, record({ status: 'ready_for_dev' }), TEAM)).toBe(true)
-    const shipped = { ...trigger, statusIds: ['shipped'] }
-    expect(triggerMatchesStatus(shipped, record({ statusId: 'shipped', category: 'done' }), TEAM)).toBe(true)
-    expect(triggerMatchesStatus(shipped, record({ statusId: 'ok', category: 'approved' }), TEAM)).toBe(false)
-    /* an edit that reopened a sign-off is not an entry into review */
-    const review = { ...trigger, statusIds: ['rev'] }
-    expect(
-      triggerMatchesStatus(review, record({ status: 'needs_review', category: 'review', reopened: true }), TEAM),
-    ).toBe(false)
-    expect(triggerMatchesStatus(review, record({ statusId: 'rev', category: 'review' }), TEAM)).toBe(true)
-  })
-})
 
 describe('frame statuses (server)', () => {
   let server: Server

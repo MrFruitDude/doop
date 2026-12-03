@@ -1,7 +1,7 @@
 import { clientIntegrations } from '../integrations'
 import { useEffect, useRef, useState } from 'react'
 import type { CanvasMeta } from '../../shared/types'
-import { firstOfCategory, type FrameStatus } from '../../shared/frameStatuses'
+import { clearsStatus, type FrameStatus } from '../../shared/frameStatuses'
 import { StatusDot } from '../components/FrameApproval'
 import { AGENT_ROLES, roleById, roleName } from '../../shared/agents'
 import { useCanvasRoster } from '../hooks/use-roster'
@@ -766,8 +766,6 @@ function WhenNode({
   )
 }
 
-/** "into ▾ Canvas" / "on ▾ Canvas": a menu of the user's canvases with
- *  their previews, in the same bordered control as the other pickers. */
 /** "Any approved status" is no `statusIds`: Radix keeps "" for nothing chosen. */
 const ANY_APPROVED = '__approved'
 
@@ -794,10 +792,8 @@ function StatusTriggerPicker({
       live = false
     }
   }, [canvasId])
-  /* the first draft status is a frame with no status at all, which records no move to start a run on */
-  const statuses = (loaded?.canvasId === canvasId ? loaded.statuses : []).filter(
-    (s, _, all) => s.id !== firstOfCategory(all, 'draft').id,
-  )
+  /* moving to the first draft status records nothing, so there is no move to start a run on */
+  const statuses = (loaded?.canvasId === canvasId ? loaded.statuses : []).filter((s, _, all) => !clearsStatus(s, all))
   /* a status the workspace has since removed still shows as picked, by its id */
   const picked = value && !statuses.some((s) => s.id === value) ? value : undefined
   return (
@@ -824,6 +820,8 @@ function StatusTriggerPicker({
   )
 }
 
+/** "into ▾ Canvas" / "on ▾ Canvas": a menu of the user's canvases with
+ *  their previews, in the same bordered control as the other pickers. */
 function CanvasPicker({
   word,
   value,

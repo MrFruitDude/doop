@@ -74,14 +74,14 @@ export function isReopened(approval: FrameApproval | null | undefined): boolean 
 
 /** The pre-statuses reading of a category, still written on every record so
  *  clients and agents that know only `ready_for_dev` keep working. */
-export function legacyApprovalStatus(category: FrameStatusCategory): FrameApproval['status'] {
+function legacyApprovalStatus(category: FrameStatusCategory): FrameApproval['status'] {
   if (isSignOff(category)) return 'ready_for_dev'
   return category === 'review' ? 'needs_review' : 'draft'
 }
 
 /** The first status of a category: where a frame lands when its own status is
  *  gone from the list, or when an edit reopens it (the first `review`). */
-export function firstOfCategory(statuses: readonly FrameStatus[], category: FrameStatusCategory): FrameStatus {
+function firstOfCategory(statuses: readonly FrameStatus[], category: FrameStatusCategory): FrameStatus {
   return (
     statuses.find((s) => s.category === category) ??
     DEFAULT_FRAME_STATUSES.find((s) => s.category === category) ??
@@ -98,6 +98,64 @@ export function frameStatusOf(
   const category = approvalCategory(approval)
   const own = approval?.statusId ? statuses.find((s) => s.id === approval.statusId) : undefined
   return own && own.category === category ? own : firstOfCategory(statuses, category)
+}
+
+/** The first draft status is a frame with no status at all: moving there
+ *  clears the record, so nothing remembers the move. */
+export function clearsStatus(status: FrameStatus, statuses: readonly FrameStatus[]): boolean {
+  return status.id === firstOfCategory(statuses, 'draft').id
+}
+
+/** What a frame's status reads as for agents: the status's name and category,
+ *  plus the pre-statuses `approvalStatus` older agents filter on. */
+export interface FrameStatusView {
+  status: string
+  statusCategory: FrameStatusCategory
+  approvalStatus: FrameApproval['status']
+}
+
+export function statusView(
+  approval: FrameApproval | null | undefined,
+  statuses: readonly FrameStatus[],
+): FrameStatusView {
+  const status = frameStatusOf(approval, statuses)
+  return { status: status.name, statusCategory: status.category, approvalStatus: legacyApprovalStatus(status.category) }
+}
+
+/** Who moves a frame to a status, and the version of it they saw. */
+export interface StatusSetter {
+  user: { id: string; name: string }
+  /** the agent that set it for the person, when one did */
+  agentName?: string
+  at: number
+  frameUpdatedAt: number
+}
+
+/** The record a frame carries once moved to `status`: null for the first draft
+ *  status (no status), else the status with who set it. */
+export function statusRecord(
+  status: FrameStatus,
+  statuses: readonly FrameStatus[],
+  by: StatusSetter,
+): FrameApproval | null {
+  if (clearsStatus(status, statuses)) return null
+  return {
+    status: legacyApprovalStatus(status.category),
+    statusId: status.id,
+    category: status.category,
+    approvedBy: by.user.name,
+    approvedByUserId: by.user.id,
+    approvedAt: by.at,
+    approvedFrameUpdatedAt: by.frameUpdatedAt,
+    ...(by.agentName ? { approvedVia: by.agentName } : {}),
+  }
+}
+
+/** A signed-off record after its design changed: the first review status,
+ *  keeping the sign-off it lost as attribution. */
+export function reopenedRecord(approval: FrameApproval): FrameApproval {
+  const { statusId: _statusId, ...signOff } = approval
+  return { ...signOff, status: 'needs_review', category: 'review', reopened: true }
 }
 
 /* a Map, so a name like `constructor` or `__proto__` finds nothing */
@@ -118,6 +176,17 @@ export function findFrameStatus(statuses: readonly FrameStatus[], query: string)
   if (byName) return byName
   const category = LEGACY_NAMES.get(lower) ?? (isFrameStatusCategory(lower) ? lower : undefined)
   return category ? firstOfCategory(statuses, category) : undefined
+}
+
+/** The status a request to set one names: `statusId`, or the pre-statuses
+ *  `status: ready_for_dev | draft`. Undefined when it names none of `statuses`. */
+export function requestedStatus(
+  statuses: readonly FrameStatus[],
+  { statusId, status }: { statusId?: unknown; status?: unknown },
+): FrameStatus | undefined {
+  if (typeof statusId === 'string') return statuses.find((s) => s.id === statusId)
+  if (status === 'ready_for_dev' || status === 'draft') return findFrameStatus(statuses, status)
+  return undefined
 }
 
 const STATUS_ID = /^[A-Za-z0-9_-]{1,32}$/
@@ -155,6 +224,6 @@ export function parseFrameStatuses(raw: unknown): FrameStatus[] | string {
 }
 
 /** What agents are shown of a list: no colours. */
-export function statusesForAgents(statuses: readonly FrameStatus[]): { id: string; name: string; category: string }[] {
+export function statusesForAgents(statuses: readonly FrameStatus[]): Omit<FrameStatus, 'color'>[] {
   return statuses.map(({ id, name, category }) => ({ id, name, category }))
 }

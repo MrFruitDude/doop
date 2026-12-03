@@ -53,7 +53,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   or category); `set_frame_approval` takes a status name or category, MCP and resident alike. Approval automations
   fire on entering the approved category, or on the statuses in `trigger.statusIds`. The Inspector's Status
   dropdown, the frame menu's Set status submenu and the badge show it; Workspace → General edits the list.
-  Tests: `frameStatuses.server.test.ts`, `frameApproval.server.test.ts`, `frameApprovalControl.test.tsx`, `frameStatusesCard.test.tsx`.
+  Tests: `frameStatuses.test.ts` (the rules), `frameStatuses.server.test.ts` (routes, room, MCP), `frameApproval.server.test.ts`, `frameApprovalControl.test.tsx`, `frameStatusesCard.test.tsx`, `frameStatusList.test.ts`.
 - Element links use `/c/<canvasId>?frame=<frameId>&element=<data-doop-id>` (no selector form,
   and no backwards compatibility for the old one). `src/lib/elementLink.ts` owns copying from the
   element menu and Layers menu, stamping first when the element has no id; `Stage.tsx`
@@ -149,7 +149,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   (`actions.canvasRoster` / `rosterFor` on the server, `useRoster` / `useCanvasRoster` in the
   browser): the canvas GET and room `init` carry `team` (every `brief` emptied, so view links never
   read instructions) and a `team` room message updates open canvases, also when a canvas moves
-  between a workspace and its owner's personal space (`actions.announceTeam`). Comments, the composer (an
+  between a workspace and its owner's personal space (`actions.announceScopeChange`, which sends the frame statuses too). Comments, the composer (an
   @mention there picks the card's pipeline), automation steps (the shared parser keeps the
   candidate ids, `narrowStepRoles` picks the canvas's first real one on save, and the step's canvas
   is checked again when it runs) and `get_canvas` (`customAgents`) read it. Work left for an agent

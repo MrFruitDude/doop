@@ -94,7 +94,7 @@ import { automationsRouter, startScheduler } from './automations.ts'
 import { startMcpTokenPrune } from './mcpTokens.ts'
 import { integrationsRouter, relayDesktopCallback } from './integrations.ts'
 import { extensions } from './extensions.ts'
-import { findFrameStatus, isSignOff } from '../shared/frameStatuses.ts'
+import { isSignOff, requestedStatus } from '../shared/frameStatuses.ts'
 import * as workspaces from './workspaces.ts'
 import { uploadCap } from './entitlements.ts'
 import { startStallWatchdog } from './stallWatchdog.ts'
@@ -1857,14 +1857,14 @@ app.put('/api/canvases/:id/workspace', (req, res) => {
   const closed = !workspaces.linkSharingAllowed(c.workspaceId) && store.closeCanvasSharing(c)
   /* Close connections that lost access before sending the destination team's roster. */
   afterCommit(() => (closed ? sharingClosed(c.id) : refreshRoomRoles(c.id)))
-  actions.announceTeam(c.id)
+  actions.announceScopeChange(c.id)
   res.json({ ok: true })
 })
 
 app.post('/api/canvases/:id/claim', (req, res) => {
   const c = store.claimCanvas(req.params.id, req.user!.id)
   if (!c) return res.status(409).json({ error: 'not found or already owned' })
-  actions.announceTeam(c.id)
+  actions.announceScopeChange(c.id)
   res.json({ ok: true })
 })
 
@@ -3294,13 +3294,7 @@ app.put(
     const { status, statusId, expectedUpdatedAt } = req.body ?? {}
     if (expectedUpdatedAt === undefined)
       return res.status(400).json({ error: 'expectedUpdatedAt is required to set the reviewed version’s status' })
-    const statuses = actions.frameStatusesFor(current.canvasId)
-    const target =
-      typeof statusId === 'string'
-        ? statuses.find((s) => s.id === statusId)
-        : status === 'ready_for_dev' || status === 'draft'
-          ? findFrameStatus(statuses, status)
-          : undefined
+    const target = requestedStatus(actions.frameStatusesFor(current.canvasId), { statusId, status })
     if (!target) return res.status(400).json({ error: 'statusId must be one of this canvas’s frame statuses' })
     if (isSignOff(target.category) && actions.isFrameStreaming(current.id))
       return res.status(409).json({ error: 'Wait for the design to finish before signing it off.' })

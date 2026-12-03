@@ -2,7 +2,6 @@ import express from 'express'
 import { resolveAgentBrand } from '../shared/agentBrand.ts'
 import { roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
 import { canvasPages } from '../shared/pages.ts'
-import { statusFields } from './canvasOverview.ts'
 import type { Actor, Frame } from '../shared/types.ts'
 import { canvasRole } from './access.ts'
 import * as actions from './actions.ts'
@@ -69,7 +68,7 @@ function summaryOf(frame: Frame) {
     pageId: frame.pageId,
     width: frame.width,
     height: frame.height,
-    ...statusFields(frame),
+    ...actions.frameStatusView(frame),
     updatedAt: new Date(frame.updatedAt).toISOString(),
     updatedBy: frame.updatedBy,
     version: versionOf(frame),

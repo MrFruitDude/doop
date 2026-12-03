@@ -90,7 +90,7 @@ import {
   findComponent,
   instancesIn,
 } from './componentActions.ts'
-import { canvasOverview, frameSummary, statusFields } from './canvasOverview.ts'
+import { canvasOverview, frameSummary } from './canvasOverview.ts'
 import {
   COMPONENT_TOOLS,
   componentWriteNotes,
@@ -2125,7 +2125,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       try {
         const inspection = await inspectFrame({ ...f }, { selectors })
         return withFeedbackNotice(
-          text({ ...inspection, ...statusFields(f) }),
+          text({ ...inspection, ...actions.frameStatusView(f) }),
           f.canvasId,
           agent_name ? actorFrom(agent_name) : undefined,
         )
