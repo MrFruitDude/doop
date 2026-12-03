@@ -546,10 +546,14 @@ export function PrototypePlayer({
   const screenProps = (entry: Entry) => ({
     entry,
     frame: frameById(entry.frameId),
+    /* only the screen that takes input now: a screen's switch can run a turn
+       after the render that asked for it, and a step taken in between
+       (the pager, pressed as the last screen appeared) left its hand-off to
+       the screen it was leaving, which is switched off before it can focus */
     takeFocus: () => {
-      const handoff = focusHandoff.current
+      if (!focusHandoff.current || topEntry()?.key !== entry.key) return false
       focusHandoff.current = false
-      return handoff
+      return true
     },
     register: (key: number, win: Window | null) => {
       if (win) windows.current.set(key, win)
@@ -1090,7 +1094,8 @@ function ProtoScreen({
        as a message, and a key pressed into a focused screen whose runtime
        had not yet heard it was dropped. */
     const focused = document.activeElement
-    const takesFocus = interactive && ((screenHasFocus() && focused !== iframe) || latest.current.takeFocus())
+    const handed = interactive && latest.current.takeFocus()
+    const takesFocus = interactive && (handed || (screenHasFocus() && focused !== iframe))
     focusOnSwitch.current = takesFocus ? reqId : null
     postToFrame(iframe.contentWindow, { type: 'doop:proto', on: interactive, reqId })
   }, [shown, interactive])
