@@ -1920,6 +1920,8 @@ export const FrameView = memo(function FrameView({
   async function enterGroup(at: { x: number; y: number }): Promise<boolean> {
     const selected = pickedHere()
     if (!selected.length) return false
+    /* the double-click's own second press; a press started while the frame answers is another */
+    const press = elementMove.press()
     const reply = await requestFrame(frame.id, 'doop:enter-group', { ...at, selected })
     const hit = reply?.hit
     if (!hit || typeof hit.selector !== 'string') return false
@@ -1929,7 +1931,7 @@ export const FrameView = memo(function FrameView({
     probeReq.current += 1
     /* so would the double-click's own second press, when its hit test (asked
        with the group still picked) answers after this */
-    elementMove.cancel()
+    elementMove.cancel(press)
     useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector })
     setProbe({ ...hit, point: at })
     return true
