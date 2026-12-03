@@ -616,6 +616,41 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
     }
   })
 
+  it("steps the prototype with a mouse's Back button and leaves the browser's history alone", async () => {
+    /* presenting over the editor: the history behind the player is the app's
+       (in the desktop shell, the tab opened before), not the prototype's */
+    await page.evaluate(() => history.pushState({}, '', '#opened'))
+    await page.evaluate((canvas) => (window as unknown as Fixture).seed(canvas), CANVAS)
+    await page.evaluate(() => (window as unknown as Fixture).play('home'))
+    const steps = () =>
+      page.evaluate(() => (window as unknown as Fixture).messages.filter((m) => m.type === 'doop:proto-step').length)
+
+    /* over the screen, where its own document hears the button */
+    await clickUntil(await screen('home'), '#go', async () => (await current()) === 'DETAIL')
+    await screen('detail')
+    await page.waitForFunction(() => !document.querySelector('iframe[data-doop-proto-frame="home"]'))
+    for (let attempt = 0; (await current()) !== 'HOME'; attempt++) {
+      if (attempt === 40) throw new Error('the Back button never stepped the prototype')
+      await page.mouse.click(500, BAR + 300, { button: 'back' })
+      await sleep(50)
+    }
+    expect(await steps()).toBeGreaterThan(0)
+    expect(await page.evaluate(() => location.hash)).toBe('#opened')
+
+    /* over the player's own bar */
+    await clickUntil(await screen('home'), '#go', async () => (await current()) === 'DETAIL')
+    await page.waitForFunction(() => !document.querySelector('iframe[data-doop-proto-frame="home"]'))
+    await page.mouse.click(500, BAR / 2, { button: 'back' })
+    await page.waitForFunction(() => document.querySelector('[data-proto-current]')?.textContent === 'HOME')
+
+    /* on the first screen there is nowhere to go, and Forward has no step */
+    await page.mouse.click(500, BAR / 2, { button: 'back' })
+    await page.mouse.click(500, BAR / 2, { button: 'forward' })
+    await sleep(100)
+    expect(await current()).toBe('HOME')
+    expect(await page.evaluate(() => location.hash)).toBe('#opened')
+  })
+
   it('keeps interactions inert in a frame the editor drives', async () => {
     await page.evaluate(() => (window as unknown as Fixture).addRawFrame())
     const handle = await page.waitForSelector('iframe#raw')

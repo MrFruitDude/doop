@@ -184,6 +184,8 @@ interface FrameEvents {
   'doop:proto-release': NoFields
   /** a wheel no box of a playing screen could take, in px: the player's to scroll */
   'doop:proto-wheel': { deltaX: number; deltaY: number }
+  /** a mouse's Back or Forward button let go over a playing screen: the player's step, not the browser's */
+  'doop:proto-step': { direction: 'back' | 'forward' }
 }
 
 /** Messages of a map, each `{ type, ...fields }`, with whatever else every one carries. */

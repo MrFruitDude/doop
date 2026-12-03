@@ -1789,6 +1789,14 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   selected; with one selected, or an element picked in it, only the links into and out of it, as
   Figma does); MCP has `get_prototype` and
   `set_prototype_start`. `tests/prototypeBrowser.test.ts` drives the player in Chromium.
+- A mouse's Back and Forward buttons (`src/lib/sideButtons.ts`, `sideButtonStep` in `shared/prototype.ts`) never
+  move the browser's history on a canvas, as in Figma: there it is the pages opened before (in the desktop app,
+  the last tab). `CanvasPage` and the player refuse the step in the page's document (`takeSideButtons`), and the
+  frame runtime in a frame's own (`proto.ts`: a text edit, a playing screen), on `mousedown`, `mouseup` and
+  `auxclick` alike. In the player Back steps the prototype (closes an overlay, else one screen back; from a screen
+  as `doop:proto-step`) and Forward does nothing; on the full-page route Forward is the history's, and Back on the
+  first screen leaves in a browser but not in the desktop shell. Tests: `sideButtons.browser.test.ts`, the Back
+  button case in `prototype.browser.test.ts`.
 
 ## 5. Security and Secrets
 

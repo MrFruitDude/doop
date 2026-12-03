@@ -11,6 +11,8 @@ import {
   type ProtoTransition,
 } from '../../shared/prototype'
 import { canCommentOpenCanvas, useStore } from '../lib/store'
+import { isDesktopShell } from '../lib/shell'
+import { takeSideButtons } from '../lib/sideButtons'
 import { frameHtmlReady } from '../lib/pages'
 import { showFrames } from '../lib/ws'
 import { posthog } from '../lib/posthog'
@@ -273,6 +275,22 @@ export function PrototypePlayer({
     setMove({ from, to, transition: from.transition, duration: from.duration, back: true, ready: false })
   }
 
+  /* A mouse's Back and Forward buttons step the prototype, never the app
+     around it: presenting over the editor, the browser's history is the
+     pages opened before (in the desktop app, the last tab). Back closes an
+     overlay, else goes one screen back; Forward only has somewhere to go on
+     the full page, whose screens are history entries. Only there, in a
+     browser, does Back on the first screen leave, as its Back button does. */
+  function sideStep(direction: 'back' | 'forward') {
+    if (direction === 'forward') {
+      if (syncUrl) history.forward()
+      return
+    }
+    const atStart = stackRef.current.length < 2 && !overlaysRef.current.length
+    if (atStart && syncUrl && !isDesktopShell()) return history.back()
+    back()
+  }
+
   /* swap: the new overlay takes the top one's place (or opens, with none
      up), and the focus the replaced one held moves into it */
   function openOverlay(i: Interaction, anchor: { x: number; y: number } | undefined, swap = false) {
@@ -436,9 +454,9 @@ export function PrototypePlayer({
   }
 
   /* the latest handlers for the listeners below, which subscribe once */
-  const handlers = useRef({ escape, back, jumpTo, release, topWindow, commentKey })
+  const handlers = useRef({ escape, back, jumpTo, release, topWindow, commentKey, sideStep })
   useLayoutEffect(() => {
-    handlers.current = { escape, back, jumpTo, release, topWindow, commentKey }
+    handlers.current = { escape, back, jumpTo, release, topWindow, commentKey, sideStep }
   })
 
   useEffect(() => {
@@ -461,11 +479,15 @@ export function PrototypePlayer({
       postToFrame(win, { type: 'doop:proto-key', key: e.key })
     }
     const onUp = () => handlers.current.release()
+    /* the side buttons over the player's own bar and letterbox; over a screen
+       its runtime hears them and sends doop:proto-step */
+    const releaseSideButtons = takeSideButtons((direction) => handlers.current.sideStep(direction))
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('pointerup', onUp)
     return () => {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointerup', onUp)
+      releaseSideButtons()
     }
   }, [])
   useEffect(() => {
@@ -572,6 +594,11 @@ export function PrototypePlayer({
         const { deltaX, deltaY } = data
         if (Number.isFinite(deltaX) && Number.isFinite(deltaY))
           wrappers.current.get(entry.key)?.scrollBy(deltaX, deltaY)
+      }
+      /* a side button let go over a screen, the covered ones included: a
+         press that began before a step can come up on the screen it left */
+      else if (data.type === 'doop:proto-step') {
+        if (data.direction === 'back' || data.direction === 'forward') sideStep(data.direction)
       }
       /* Escape with the focus in a screen: the same overlay-first path as a
          key pressed on the player itself */

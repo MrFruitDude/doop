@@ -522,3 +522,8 @@ export function prototypeLinks(canvas: Canvas): PrototypeLink[] {
   }
   return links
 }
+
+/** which way a mouse's side button steps: its Back (3) and Forward (4) buttons, null for any other */
+export function sideButtonStep(button: number): 'back' | 'forward' | null {
+  return button === 3 ? 'back' : button === 4 ? 'forward' : null
+}
