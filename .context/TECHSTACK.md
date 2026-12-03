@@ -1774,7 +1774,10 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   desktop tab strip (`--app-inset`), its controls in a bar above the screens (never over the design), scaled by the viewer's pick (actual size, responsive, fit width,
   fit, fill; `screenLayout`, remembered under `doop:proto-scaling`; Fit, the default, only ever
   shrinks, as Figma's "Fit width and height" does, so a phone screen on a big monitor stays at its
-  design size, while Fit width and Fill still enlarge); the
+  design size, while Fit width and Fill still enlarge). A screen larger than the player scrolls
+  in the player's own scroller, and a wheel no box of the screen can take is handed to it
+  (`doop:proto-wheel`, `wheelRelay.ts`), since a gesture that began on the screen's document (one
+  a little longer than its frame) stays there and the screen stopped; the
   Prototype tab and `PrototypeOverlay.tsx` edit and draw them (every link while no frame is
   selected; with one selected, or an element picked in it, only the links into and out of it, as
   Figma does); MCP has `get_prototype` and
