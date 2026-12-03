@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
+import { PgDialect } from 'drizzle-orm/pg-core'
+import type { SQL } from 'drizzle-orm'
 import * as authSchema from '../server/db/auth-schema.ts'
 
 const rig = vi.hoisted(() => ({ db: undefined as unknown as NodePgDatabase<typeof authSchema> }))
@@ -98,4 +100,15 @@ it('leaves refresh tokens that are still valid alone', async () => {
   expect(await pruneExpiredMcpTokens(NOW)).toBe(1)
   expect(await remaining()).toEqual(['live-new'])
   expect(await remainingRefresh()).toEqual(['live-new', 'live-old'])
+})
+
+it('compares expiry in UTC whatever time zone the process runs in', async () => {
+  /* node-postgres writes a Date parameter in the process's local time, and a `timestamp` column
+     reads that as UTC: in Berlin, an access token with an hour left was deleted. PGlite sends a
+     Date as UTC, so the parameter itself is what this checks. */
+  const execute = vi.spyOn(rig.db, 'execute')
+  await pruneExpiredMcpTokens(NOW)
+  const params = execute.mock.calls.flatMap(([query]) => new PgDialect().sqlToQuery(query as SQL).params)
+  execute.mockRestore()
+  expect(params).toEqual([NOW.toISOString(), NOW.toISOString()])
 })

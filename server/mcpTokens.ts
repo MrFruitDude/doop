@@ -26,6 +26,10 @@ function deletedRows(result: unknown): number {
  *  `allowance.ts` reads any row, expired or not, as proof the user once
  *  connected an agent. Returns the number of rows deleted. */
 export async function pruneExpiredMcpTokens(now = new Date()): Promise<number> {
+  /* The columns are `timestamp` holding UTC, as drizzle writes them. A Date handed to node-postgres
+     as it is goes out in the process's own time zone, which the column would read as UTC: east of
+     UTC that called access tokens expired hours early, and they are only an hour long. */
+  const before = now.toISOString()
   const access = await db.execute(sql`
     delete from oauth_opaque_access_token where id in (
       select id from (
@@ -33,10 +37,10 @@ export async function pruneExpiredMcpTokens(now = new Date()): Promise<number> {
           row_number() over (partition by user_id, client_id order by created_at desc, id desc) as newest
         from oauth_opaque_access_token
       ) ranked
-      where newest > 1 and expires_at < ${now}
+      where newest > 1 and expires_at < ${before}
     )`)
   /* an access token outlives the refresh token it came from only as that kept row */
-  const refresh = await db.execute(sql`delete from oauth_refresh_token where expires_at < ${now}`)
+  const refresh = await db.execute(sql`delete from oauth_refresh_token where expires_at < ${before}`)
   return deletedRows(access) + deletedRows(refresh)
 }
 
