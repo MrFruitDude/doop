@@ -9,10 +9,6 @@ export function useFrameStatuses(): readonly FrameStatus[] {
   return useStore((s) => s.canvas?.frameStatuses) ?? DEFAULT_FRAME_STATUSES
 }
 
-export function currentFrameStatuses(): readonly FrameStatus[] {
-  return useStore.getState().canvas?.frameStatuses ?? DEFAULT_FRAME_STATUSES
-}
-
 /** Move frames to a status. Waits for server confirmation: a sign-off must
  *  never appear to succeed offline, and a frame with changes still saving or
  *  streaming is never signed off. */
