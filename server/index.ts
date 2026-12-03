@@ -129,6 +129,8 @@ import { seed } from './seed.ts'
 import * as allowance from './allowance.ts'
 import * as modelAccounts from './modelAccounts.ts'
 import { getLocalAgentPreference } from './localAgentPreferences.ts'
+import { getCliAgentPreferences } from './cliAgentPreferences.ts'
+import { isLocalProvider, localAgentKindOf } from '../shared/localAgent.ts'
 import { productFeedbackEnabled, productFeedbackRouter } from './productFeedback.ts'
 import { serverTierInfo } from './agentModel.ts'
 import { imageModelAvailability, serverImageGenEnabled } from './imageGen.ts'
@@ -1625,11 +1627,14 @@ app.put('/api/agent-runners/default', async (req, res) => {
   if (!isRunnerProvider(provider)) return res.status(400).json({ error: 'unknown connection' })
   try {
     const userId = req.user!.id
-    const account = provider === 'claude-local' ? null : await modelAccounts.getAccount(userId, provider)
+    const local = localAgentKindOf(provider)
+    const account = isLocalProvider(provider) ? null : await modelAccounts.getAccount(userId, provider)
     const usable =
-      provider === 'claude-local'
+      local === 'claude'
         ? (await getLocalAgentPreference(userId)).enabled
-        : account?.enabled && modelAccounts.runsAgent(account)
+        : local
+          ? (await getCliAgentPreferences(userId))[local].enabled
+          : account?.enabled && modelAccounts.runsAgent(account)
     if (!usable) return res.status(400).json({ error: 'connect and switch that on first' })
     await setStoredDefault(userId, provider)
     res.json(await accountsView(userId))
@@ -2207,7 +2212,8 @@ app.post('/api/canvases/:id/github/:connId/analyze', async (req, res) => {
 async function importRunner(userId: string, outside: boolean): Promise<GithubImportRunner> {
   if (outside) return { kind: 'agent', client: await allowance.latestAgentClient(userId) }
   const { default: provider } = await readConnections(userId)
-  if (provider === 'claude-local') return { kind: 'plan', online: localAgentRuns.online(userId) }
+  const local = localAgentKindOf(provider)
+  if (local) return { kind: 'plan', online: localAgentRuns.online(userId, local) }
   return { kind: 'doop' }
 }
 
