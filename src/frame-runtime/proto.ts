@@ -7,7 +7,7 @@ import {
   type ProtoTrigger,
 } from '../../shared/prototype'
 import type { ScannedHotspot } from '../lib/frameBridge'
-import { isTrusted, postToEditor } from './channel'
+import { isTrusted, postToEditor, runtimePort, sendToEditor } from './channel'
 import { cssPath, designRect } from './geometry'
 import { editing } from './edit'
 import type { EditorMessage, EditorMessageOf } from './protocol'
@@ -254,7 +254,8 @@ export function installProto(): void {
      document hears the button (a text edit on the canvas, a playing screen),
      on every event of it, since engines differ on which one navigates. A
      playing prototype hands the step to the player, once, as the button
-     comes up. */
+     comes up, down the private port: the player may move the page's history
+     on it, which a design's own script must not be able to ask for. */
   for (const type of ['mousedown', 'mouseup', 'auxclick'] as const) {
     window.addEventListener(
       type,
@@ -262,7 +263,7 @@ export function installProto(): void {
         const direction = sideButtonStep(ev.button)
         if (!direction || !isTrusted(ev)) return
         ev.preventDefault()
-        if (type === 'mouseup' && protoActive()) postToEditor({ type: 'doop:proto-step', direction })
+        if (type === 'mouseup' && protoActive() && runtimePort) sendToEditor({ event: 'side-button', direction })
       },
       true,
     )

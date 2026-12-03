@@ -1793,10 +1793,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   move the browser's history on a canvas, as in Figma: there it is the pages opened before (in the desktop app,
   the last tab). `CanvasPage` and the player refuse the step in the page's document (`takeSideButtons`), and the
   frame runtime in a frame's own (`proto.ts`: a text edit, a playing screen), on `mousedown`, `mouseup` and
-  `auxclick` alike. In the player Back steps the prototype (closes an overlay, else one screen back; from a screen
-  as `doop:proto-step`) and Forward does nothing; on the full-page route Forward is the history's, and Back on the
-  first screen leaves in a browser but not in the desktop shell. Tests: `sideButtons.browser.test.ts`, the Back
-  button case in `prototype.browser.test.ts`.
+  `auxclick` alike. In the player Back steps the prototype (closes an overlay, else one screen back)
+  and Forward does nothing; on the full-page route Forward is the history's, and Back is too while an earlier
+  screen is behind (by the entry's depth, which a reload and Restart keep, not the player's stack), leaving from
+  the first screen in a browser but not in the desktop shell (`sideButtonMove` in `src/lib/prototypePlayer.ts`).
+  A screen sends the step over a private port the player hands its runtime (`side-button`, as the editor's keys
+  travel), never as a window message, so a design's script cannot move the page's history. Tests: `sideButtons.browser.test.ts`, the Back
+  button cases in `prototype.browser.test.ts`, the side-button case in `prototype.test.ts`.
 
 ## 5. Security and Secrets
 

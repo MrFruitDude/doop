@@ -18,7 +18,13 @@ describe.skipIf(!findBrowserPath())("a mouse's side buttons on the canvas", { ti
 
   it('leave the history alone over the stage, a frame and the chrome', async () => {
     await openCanvasPage(page, [canvasFrame({ id: 'a', name: 'A', x: 0, y: 0, width: 400, height: 300 })])
-    await page.evaluate(() => history.pushState(history.state, '', '#opened'))
+    /* an entry on each side, so both buttons have somewhere to go */
+    await page.evaluate(() => {
+      history.pushState(history.state, '', '#opened')
+      history.pushState(history.state, '', '#later')
+      history.back()
+    })
+    await page.waitForFunction(() => location.hash === '#opened')
     const frame = (await page.waitForSelector('iframe[title="A"]'))!
     const box = (await frame.boundingBox())!
     const spots = [

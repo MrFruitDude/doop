@@ -1,4 +1,4 @@
-import { sideButtonStep } from '../../shared/prototype'
+import { sideButtonStep, type SideButtonStep } from '../../shared/prototype'
 
 const EVENTS = ['mousedown', 'mouseup', 'auxclick'] as const
 
@@ -13,7 +13,7 @@ const EVENTS = ['mousedown', 'mouseup', 'auxclick'] as const
  * This covers the page's own document; a frame's document hears the buttons
  * over itself and refuses them there (src/frame-runtime/proto.ts).
  */
-export function takeSideButtons(onStep?: (direction: 'back' | 'forward') => void): () => void {
+export function takeSideButtons(onStep?: (direction: SideButtonStep) => void): () => void {
   function onButton(e: MouseEvent) {
     const direction = sideButtonStep(e.button)
     if (!direction) return
