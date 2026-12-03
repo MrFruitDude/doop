@@ -27,6 +27,7 @@
         .adopted { position: absolute; left: 200px; top: 100px; width: 100px; height: 100px }
         .picked { position: absolute; left: 100px; top: 0; width: 100px; height: 100px; display: block }
         .blobbed { position: absolute; left: 0; top: 200px; width: 100px; height: 100px; display: block }
+        .chained { position: absolute; left: 200px; top: 200px; width: 100px; height: 100px; display: block }
       </style></head><body><img class="picked" srcset="/tests/fixtures/raster/blue.svg 1x"><script>
         document.body.appendChild(Object.assign(document.createElement('div'), { className: 'made' }))
         var chart = Object.assign(document.createElement('canvas'), { className: 'chart', width: 10, height: 10 })
@@ -36,7 +37,13 @@
         document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet)
         document.body.appendChild(Object.assign(document.createElement('div'), { className: 'adopted' }))
         var blob = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="rgb(0,128,128)"/></svg>'], { type: 'image/svg+xml' })
-        document.body.appendChild(Object.assign(document.createElement('img'), { className: 'blobbed', src: URL.createObjectURL(blob) }))
+        var blobbed = Object.assign(document.createElement('img'), { className: 'blobbed', src: URL.createObjectURL(blob) })
+        /* an image that only exists once another has loaded */
+        blobbed.addEventListener('load', function () {
+          var next = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="rgb(128,128,0)"/></svg>'], { type: 'image/svg+xml' })
+          document.body.appendChild(Object.assign(document.createElement('img'), { className: 'chained', src: URL.createObjectURL(next) }))
+        })
+        document.body.appendChild(blobbed)
       </scr` + `ipt></body></html>`
 
       /* mount the runtime the way FrameView does */
@@ -87,6 +94,7 @@
           adopted: at(250 * scale, 150 * scale),
           picked: at(150 * scale, 50 * scale),
           blobbed: at(50 * scale, 250 * scale),
+          chained: at(250 * scale, 250 * scale),
         }
       }
 

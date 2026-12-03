@@ -16,6 +16,7 @@ interface Rendered {
   adopted: number[]
   picked: number[]
   blobbed: number[]
+  chained: number[]
 }
 
 /* the user-triggered export is drawn by the browser showing the frame:
@@ -188,6 +189,8 @@ describe.skipIf(!findBrowserPath())('rasterizing a frame in the browser', () => 
     )
     expect(out.blobbed).toEqual([0, 128, 128, 255])
     expect(out.picked).toEqual([0, 0, 255, 255])
+    /* an image the first one's load handler added is waited for too */
+    expect(out.chained).toEqual([128, 128, 0, 255])
   })
 
   it('waits for an image still loading when the export is asked for', async () => {

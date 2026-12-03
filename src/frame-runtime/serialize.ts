@@ -105,7 +105,8 @@ function imagesSettled(): Promise<unknown> {
       }),
     )
   }
-  return Promise.all(waits)
+  /* a design's own load handler may have added another image: look again */
+  return waits.length ? Promise.all(waits).then(imagesSettled) : Promise.resolve()
 }
 
 function snapshotNow(): Promise<string | null> {
