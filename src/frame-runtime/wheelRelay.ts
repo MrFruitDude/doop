@@ -77,8 +77,11 @@ function scrollRoom(el: Element, cs: CSSStyleDeclaration, dx: number, dy: number
 
 /* does a box on the event's path (shadow roots included) take the wheel?
    The page scrolls unless told not to; any other box only when it says so.
-   An html left visible hands body's overflow to the page instead. */
-function wheelScrolls(ev: WheelEvent, dx: number, dy: number): boolean {
+   An html left visible hands body's overflow to the page instead.
+   `bounded`, for a playing prototype: a box that keeps its scroll to itself
+   (`overscroll-behavior: contain` or `none`, a modal's list) takes the
+   wheel at its end too, as it does from the browser's own chaining. */
+function wheelScrolls(ev: WheelEvent, dx: number, dy: number, bounded: boolean): boolean {
   const root = document.scrollingElement || document.documentElement
   const body = document.body
   const rootStyle = apply(readComputedStyle, window, [document.documentElement]) as CSSStyleDeclaration
@@ -96,6 +99,9 @@ function wheelScrolls(ev: WheelEvent, dx: number, dy: number): boolean {
     const overflow = dy ? rules.overflowY : rules.overflowX
     if (isRoot ? overflow === 'hidden' || overflow === 'clip' : !/^(auto|scroll|overlay)$/.test(overflow)) continue
     if (scrollRoom(box, cs, dx, dy) >= 1) return true
+    /* the page's own boundary is the html element's, whoever gave it its overflow */
+    const boundary = dy ? cs.overscrollBehaviorY : cs.overscrollBehaviorX
+    if (bounded && (boundary === 'contain' || boundary === 'none')) return true
   }
   return false
 }
@@ -129,7 +135,7 @@ export function installWheelRelay(): void {
         dx = dy
         dy = 0
       }
-      if ((dy && wheelScrolls(ev, 0, dy)) || (dx && wheelScrolls(ev, dx, 0))) return
+      if ((dy && wheelScrolls(ev, 0, dy, played)) || (dx && wheelScrolls(ev, dx, 0, played))) return
       if (!played) return sendWheel(ev, false, false)
       apply(preventDefault, ev, [])
       const mode = apply(readDeltaMode, ev, []) as number
