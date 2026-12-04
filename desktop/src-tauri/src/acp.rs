@@ -22,7 +22,7 @@ use std::{
     process::{Child, ChildStdin},
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc::{sync_channel, RecvTimeoutError},
+        mpsc::{channel, sync_channel, RecvTimeoutError, Sender, SyncSender},
         Arc,
     },
     time::{Duration, Instant},
@@ -335,7 +335,7 @@ fn read_line(reader: &mut impl BufRead, limit: usize) -> Result<Option<String>, 
     Ok(Some(String::from_utf8_lossy(&line).into_owned()))
 }
 
-fn pump(source: impl Read + Send + 'static, limit: usize, sender: std::sync::mpsc::SyncSender<Event>, stderr: bool) {
+fn pump(source: impl Read + Send + 'static, limit: usize, sender: SyncSender<Event>, stderr: bool) {
     std::thread::spawn(move || {
         let mut reader = BufReader::new(source);
         loop {
@@ -355,10 +355,28 @@ fn pump(source: impl Read + Send + 'static, limit: usize, sender: std::sync::mps
     });
 }
 
-fn send(stdin: &mut ChildStdin, message: &Value) -> Result<(), String> {
+/// The agent's input, written from a thread of its own. A write to an agent
+/// that has stopped reading blocks once the pipe is full, and a prompt is
+/// larger than a pipe; the loop that watches the stop flag and the clocks must
+/// never wait on one. Ending the process breaks the pipe, which ends the thread.
+fn writer(mut stdin: ChildStdin, events: SyncSender<Event>) -> Sender<String> {
+    let (sender, lines) = channel::<String>();
+    std::thread::spawn(move || {
+        for line in lines {
+            if let Err(error) = stdin.write_all(line.as_bytes()).and_then(|()| stdin.flush()) {
+                let _ = events.send(Event::Closed(Some(format!("Could not reach the agent: {error}"))));
+                break;
+            }
+        }
+    });
+    sender
+}
+
+/// Queues a message for the agent; never blocks.
+fn send(stdin: &Sender<String>, message: &Value) -> Result<(), String> {
     let mut line = message.to_string();
     line.push('\n');
-    stdin.write_all(line.as_bytes()).and_then(|()| stdin.flush()).map_err(|e| format!("Could not reach the agent: {e}"))
+    stdin.send(line).map_err(|_| "Could not reach the agent".to_string())
 }
 
 /// Runs one prompt on an agent already started with piped stdin, stdout and
@@ -387,14 +405,14 @@ fn converse(
     on_text: &mut impl FnMut(&str),
 ) -> Result<Outcome, String> {
     let name = session.agent_name.clone();
-    let mut stdin = child.stdin.take().ok_or("its input is missing")?;
     let (sender, receiver) = sync_channel(64);
+    let stdin = writer(child.stdin.take().ok_or("its input is missing")?, sender.clone());
     pump(child.stdout.take().ok_or("its output is missing")?, MAX_LINE_BYTES, sender.clone(), false);
     if let Some(stderr) = child.stderr.take() {
         pump(stderr, 64_000, sender, true);
     }
     let mut conversation = Conversation::new(session);
-    send(&mut stdin, &conversation.open())?;
+    send(&stdin, &conversation.open())?;
     let started = Instant::now();
     let mut heard = Instant::now();
     let mut errors: Vec<String> = Vec::new();
@@ -410,7 +428,7 @@ fn converse(
         } else if cancel.load(Ordering::SeqCst) {
             stopping = Some(Instant::now());
             if let Some(id) = conversation.session_id() {
-                let _ = send(&mut stdin, &json!({"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": id}}));
+                let _ = send(&stdin, &json!({"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": id}}));
             }
         } else if started.elapsed() > watch.total {
             return Ok(Outcome {
@@ -433,7 +451,7 @@ fn converse(
                 }
                 let (replies, progress) = conversation.receive(&message);
                 for reply in replies {
-                    send(&mut stdin, &reply)?;
+                    send(&stdin, &reply)?;
                 }
                 if let Some(text) = progress {
                     on_text(&text);
@@ -696,6 +714,25 @@ exec sleep 30"#);
         let outcome = drive(agent(&script), session(), &watch(), &cancel, |_| {});
         assert_eq!(outcome, Outcome::failed("Task stopped."));
         assert!(started.elapsed() < Duration::from_secs(3));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stop_ends_a_run_whose_agent_stopped_reading() {
+        // The prompt is larger than a pipe holds, and the agent never reads it.
+        let script = r#"read -r line; printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"mcpCapabilities":{"http":true}}}}'
+read -r line; printf '%s\n' '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"ses_1"}}'
+exec sleep 30"#;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = cancel.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            flag.store(true, Ordering::SeqCst);
+        });
+        let started = Instant::now();
+        let outcome = drive(agent(script), Session { prompt: "x".repeat(4_000_000), ..session() }, &watch(), &cancel, |_| {});
+        assert_eq!(outcome, Outcome::failed("Task stopped."));
+        assert!(started.elapsed() < Duration::from_secs(8));
     }
 
     #[test]

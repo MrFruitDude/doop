@@ -7,7 +7,7 @@
 import { create } from 'zustand'
 import { api, type CliAgentStatus } from './api'
 import { useStore } from './store'
-import { CLI_AGENTS, CLI_DEFAULT_MODEL, type CliAgentId } from '../../shared/localAgent'
+import { CLI_AGENTS, type CliAgentId } from '../../shared/localAgent'
 
 /** One agent on this computer, as the shell's `cli_agent_status` answers. */
 export interface CliNativeStatus {
@@ -83,34 +83,23 @@ export async function syncCliAgentModels(userId: string, agent: CliAgentId) {
   const native = await readNative(userId, agent, { models: true })
   /* an empty list is a CLI that did not answer, not a CLI without models */
   if (!native?.models?.length || sameList(native.models, current.models)) return
-  savePreference(agent, await api.setCliAgent(agent, { enabled: true, model: current.model, models: native.models }))
+  /* the list alone: the person may have switched the agent off or picked another model meanwhile */
+  savePreference(agent, await api.setCliAgent(agent, { models: native.models }))
 }
 
 /** Connects the agent on this computer (the shell asks the person first) and switches it on. */
 export async function connectCliAgent(userId: string, agent: CliAgentId) {
   await invokeShell('cli_agent_connect', { userId, agent, enabled: true })
   const native = await readNative(userId, agent, { models: true })
-  const model = useCliAgents.getState().preferences?.[agent]?.model ?? CLI_DEFAULT_MODEL
   savePreference(
     agent,
-    await api.setCliAgent(agent, {
-      enabled: true,
-      model,
-      ...(native?.models?.length ? { models: native.models } : {}),
-    }),
+    await api.setCliAgent(agent, { enabled: true, ...(native?.models?.length ? { models: native.models } : {}) }),
   )
 }
 
 /** Switches the agent on or off, or picks its model; the connection on this computer stays. */
 export async function setCliAgent(agent: CliAgentId, change: { enabled?: boolean; model?: string }) {
-  const current = useCliAgents.getState().preferences?.[agent]
-  savePreference(
-    agent,
-    await api.setCliAgent(agent, {
-      enabled: change.enabled ?? current?.enabled ?? false,
-      model: change.model ?? current?.model ?? CLI_DEFAULT_MODEL,
-    }),
-  )
+  savePreference(agent, await api.setCliAgent(agent, change))
 }
 
 /** Switches the agent off for the account and, in the desktop app, forgets this computer's agreement. */
@@ -122,12 +111,16 @@ export async function disconnectCliAgent(userId: string, agent: CliAgentId) {
   await readNative(userId, agent)
 }
 
-/** The agents this computer can carry a task out on right now. */
+/**
+ * The agents this computer can carry a task out on. Whether the account has
+ * one switched on is the server's to say at each poll: the copy here goes
+ * stale as soon as it is switched on from another browser.
+ */
 export function readyCliAgents(): CliAgentId[] {
-  const { preferences, native } = useCliAgents.getState()
+  const { native } = useCliAgents.getState()
   return CLI_AGENTS.filter((agent) => {
     const here = native[agent]
-    return !!preferences?.[agent].enabled && !!here?.installed && here.enabled && !here.outdated
+    return !!here?.installed && here.enabled && !here.outdated
   })
 }
 

@@ -163,9 +163,12 @@ export class LocalAgentRuns {
   }
 
   /** Ends the person's runs: all of them, the desktop forgotten until it
-   *  polls again, or one agent's, which leaves the desktop's other work alone. */
+   *  polls again, or one agent's, which leaves the desktop's other work alone
+   *  and only stops counting that agent as online there. */
   async cancel(userId: string, agent?: LocalAgentKind) {
+    const device = this.devices.get(userId)
     if (!agent) this.devices.delete(userId)
+    else if (device) this.devices.set(userId, { ...device, agents: device.agents.filter((a) => a !== agent) })
     await Promise.all(
       [...this.runs.values()]
         .filter((r) => r.userId === userId && !r.closing && (!agent || agentOf(r.job) === agent))

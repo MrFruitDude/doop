@@ -78,14 +78,14 @@ it('preserves an in-flight run when changing the selected model', async () => {
   expect(mocks.save).toHaveBeenCalledExactlyOnceWith('alice', { enabled: true, model: 'claude-opus-5' })
   expect(mocks.cancel).not.toHaveBeenCalled()
 })
-it('cancels an in-flight run when local execution is explicitly disabled', async () => {
+it("ends Claude Code's runs, and no other agent's, when the Plan is switched off", async () => {
   const response = await fetch(origin, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ enabled: false, model: 'claude-opus-5' }),
   })
   expect(response.status).toBe(200)
-  expect(mocks.cancel).toHaveBeenCalledExactlyOnceWith('alice')
+  expect(mocks.cancel).toHaveBeenCalledExactlyOnceWith('alice', 'claude')
 })
 
 const deviceId = '12345678-1234-4234-8234-123456789abc'
@@ -124,6 +124,23 @@ it('saves a CLI agent, keeping its stored models when none are sent', async () =
 it("stops a CLI agent's runs when it is switched off, and no other agent's", async () => {
   await post('/cli/opencode', { enabled: false, model: 'default' }, 'PUT')
   expect(mocks.cancel).toHaveBeenCalledExactlyOnceWith('alice', 'opencode')
+})
+
+it('changes only the CLI agent settings a request sends', async () => {
+  mocks.cli.mockResolvedValue({ opencode: { enabled: false, model: 'openai/gpt-5.6', models: [] } })
+  await post('/cli/opencode', { models: ['anthropic/claude-sonnet-5'] }, 'PUT')
+  expect(mocks.saveCli).toHaveBeenLastCalledWith('alice', 'opencode', {
+    enabled: false,
+    model: 'openai/gpt-5.6',
+    models: ['anthropic/claude-sonnet-5'],
+  })
+  expect(mocks.cancel).not.toHaveBeenCalled()
+  await post('/cli/opencode', { enabled: true }, 'PUT')
+  expect(mocks.saveCli).toHaveBeenLastCalledWith('alice', 'opencode', {
+    enabled: true,
+    model: 'openai/gpt-5.6',
+    models: [],
+  })
 })
 
 it('refuses an unknown CLI agent and a model that is no id', async () => {

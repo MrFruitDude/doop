@@ -223,8 +223,20 @@ describe('CLI agents on the desktop', () => {
     const onClaude = runs.start('alice', { model: 'default' }, harness())
     const job = runs.poll('alice', 'desktop', Date.now(), ['claude', 'opencode'])!
     await runs.cancel('alice', 'opencode')
-    expect(runs.online('alice', 'opencode')).toBe(true)
+    expect(runs.online('alice', 'opencode')).toBe(false)
+    expect(runs.online('alice', 'claude')).toBe(true)
     await runs.finish(job.id, 'alice', 'desktop', { success: true, text: 'kept' })
     expect(await onClaude).toEqual({ success: true, text: 'kept' })
+  })
+
+  it("stops Claude Code's runs and leaves another agent's run going", async () => {
+    const runs = new LocalAgentRuns()
+    const onClaude = runs.start('alice', { model: 'default' }, harness())
+    const onOpenCode = runs.start('alice', { agent: 'opencode', model: 'default' }, harness())
+    await runs.cancel('alice', 'claude')
+    expect(await onClaude).toMatchObject({ success: false, text: 'Local Claude run stopped.' })
+    const job = runs.poll('alice', 'desktop', Date.now(), ['opencode'])!
+    await runs.finish(job.id, 'alice', 'desktop', { success: true, text: 'kept' })
+    expect(await onOpenCode).toEqual({ success: true, text: 'kept' })
   })
 })

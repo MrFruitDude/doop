@@ -598,8 +598,8 @@ export const api = {
       body: JSON.stringify({ deviceId, agents }),
     }),
   cliAgents: () => req<Record<CliAgentId, CliAgentStatus>>('/api/local-agent/cli'),
-  /** `models` left out keeps the list the desktop last sent */
-  setCliAgent: (agent: CliAgentId, preference: { enabled: boolean; model: string; models?: string[] }) =>
+  /** Changes only what is given; the rest stays as the account has it. */
+  setCliAgent: (agent: CliAgentId, preference: { enabled?: boolean; model?: string; models?: string[] }) =>
     req<CliAgentStatus>(`/api/local-agent/cli/${agent}`, { method: 'PUT', body: JSON.stringify(preference) }),
   finishLocalAgent: (id: string, deviceId: string, result: LocalAgentResult) =>
     req<{ ok: boolean }>(`/api/local-agent/finish/${id}`, {

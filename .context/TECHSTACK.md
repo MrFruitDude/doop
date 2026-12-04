@@ -391,16 +391,21 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   1.19.6, the version this was checked against. The person agrees per account and computer in a native dialog
   (`cli_agent_connect`); shells advertise the agents they run with `__DOOP_CLI_AGENTS__`. The account's side is
   `cli_agent_preferences` (migration 0068: on/off, model, and the models `opencode models` listed on the desktop,
-  so a browser's menus match), `GET /api/local-agent/cli` and `PUT /api/local-agent/cli/:agent`. The relay is the
+  so a browser's menus match), `GET /api/local-agent/cli` and `PUT /api/local-agent/cli/:agent`, which changes
+  only the settings sent (the desktop's model-list refresh sends the list alone, so it never undoes a switch made
+  meanwhile). The relay is the
   Plan's (`server/localAgentRuns.ts`): a job carries `agent` (absent is Claude Code, which older shells read), a
   desktop's poll names the agents it can run now and is handed only work for those, `online(userId, agent)` is per
-  agent, and switching an agent off stops its runs alone. `resolveDefault` takes a CLI agent as a marked default,
+  agent, and switching an agent off, the Plan included, stops its runs alone. The desktop names every agent
+  connected on that computer (`readyCliAgents`) and the server keeps those the account has on, so one switched on
+  from a browser is picked up at the next poll. `acp.rs` writes to the CLI from a thread of its own, so a CLI that
+  stops reading cannot hold up Stop or the time limits. `resolveDefault` takes a CLI agent as a marked default,
   and as the fallback only after the Plan and every account, since it runs only while the desktop is open; like
   the Plan it never hands work on while the desktop is away. Not there yet: a file panel for a CLI Doop did not
   find, an installer, an effort dial, and Antigravity's `agy`, which has no ACP mode. Tests: the unit tests in
   `acp.rs` and `cli_agents.rs` (an ignored one drives a real OpenCode), `localAgentRuns.test.ts`,
   `localAgentRouting.test.ts`, `localAgentPreferences.test.ts`, `agentRunners.test.ts`,
-  `cliAgentPreferences.test.ts`, `cliAgentRow.test.tsx`.
+  `cliAgentPreferences.test.ts`, `cliAgents.test.ts`, `cliAgentRow.test.tsx`.
 - Checked work (`server/changeChecks.ts`, its header has the rules): a resident run on a card must have
   looked at what it changed before it finishes. Tests: `residentChecks.test.ts`.
 - Model menus (`server/modelCatalog.ts`, `GET /api/model-account/models`): the connected

@@ -37,10 +37,11 @@ const pollSchema = deviceSchema.extend({
     .max(8)
     .optional(),
 })
-/* `models` is what the CLI listed on the desktop; left out, the stored list stays */
+/* Only what is sent changes, so a write of one setting (the list the CLI gave
+   the desktop, say) never puts back an older value of another. */
 const cliPreferenceSchema = z.object({
-  enabled: z.boolean(),
-  model: z.string().max(200).refine(isCliModel, 'Invalid model'),
+  enabled: z.boolean().optional(),
+  model: z.string().max(200).refine(isCliModel, 'Invalid model').optional(),
   models: z.array(z.string().max(200)).max(MAX_CLI_MODELS).optional(),
 })
 
@@ -58,7 +59,8 @@ localAgentRouter.put('/', (req, res, next) => {
   }
   const userId = req.user!.id
   void (async () => {
-    if (!parsed.data.enabled) await localAgentRuns.cancel(userId)
+    /* the Plan's switch ends Claude Code's runs, not another agent's */
+    if (!parsed.data.enabled) await localAgentRuns.cancel(userId, 'claude')
     await saveLocalAgentPreference(userId, parsed.data)
     res.json(await getLocalAgentPreference(userId))
     wake(userId)
@@ -89,10 +91,11 @@ localAgentRouter.put('/cli/:agent', (req, res, next) => {
   }
   const userId = req.user!.id
   void (async () => {
-    if (!parsed.data.enabled) await localAgentRuns.cancel(userId, agent)
+    if (parsed.data.enabled === false) await localAgentRuns.cancel(userId, agent)
     const { [agent]: stored } = await getCliAgentPreferences(userId)
     const saved = await saveCliAgentPreference(userId, agent, {
-      ...parsed.data,
+      enabled: parsed.data.enabled ?? stored.enabled,
+      model: parsed.data.model ?? stored.model,
       models: parsed.data.models ?? stored.models,
     })
     res.json({ ...saved, online: localAgentRuns.online(userId, agent) })
