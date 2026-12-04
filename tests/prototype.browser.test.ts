@@ -1432,8 +1432,21 @@ describe.skipIf(!findBrowserPath())('prototype player', { timeout: 30_000 }, () 
         await countIs('2 / 3')
         await page.keyboard.press('ArrowLeft')
         await countIs('1 / 3')
+        /* with the focus in the screen, whose own script takes the key (a
+           carousel's, listening on the window): the player leaves it alone */
+        const carousel = await screen('home')
+        await carousel.focus('#go')
+        await carousel.evaluate(() => {
+          const take = (ev: KeyboardEvent) => ev.key === 'ArrowRight' && ev.preventDefault()
+          window.addEventListener('keydown', take)
+          ;(window as unknown as { dropCarousel: () => void }).dropCarousel = () =>
+            window.removeEventListener('keydown', take)
+        })
+        await page.keyboard.press('ArrowRight')
+        await sleep(300)
+        expect(await page.$eval('[data-proto-count]', (el) => el.textContent)).toBe('1 / 3')
+        await carousel.evaluate(() => (window as unknown as { dropCarousel: () => void }).dropCarousel())
         /* with the focus in the screen, which has no use for the key */
-        await (await screen('home')).focus('#go')
         await page.keyboard.press('ArrowRight')
         await countIs('2 / 3')
         await page.waitForFunction(() => document.activeElement?.matches('iframe[data-doop-proto-frame="detail"]'))

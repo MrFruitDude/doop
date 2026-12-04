@@ -227,7 +227,9 @@ export function PrototypePlayer({
   const chromeTimer = useRef<number | null>(null)
   const chromeHold = useRef({ pointer: false, menus: 0 })
   function chromeHeld(): boolean {
-    if (chromeHold.current.pointer || chromeHold.current.menus > 0 || commentingRef.current) return true
+    if (chromeHold.current.pointer || chromeHold.current.menus > 0) return true
+    /* comment mode holds them only while this viewer may still comment */
+    if (commentingRef.current && canCommentOpenCanvas(useStore.getState())) return true
     const focused = document.activeElement
     return !!focused?.closest('[data-proto-bar], [data-proto-pager]') && focused.matches(':focus-visible')
   }
@@ -273,7 +275,6 @@ export function PrototypePlayer({
      player there: no bar, no pager, the width filled whatever was picked */
   const touch = useMediaQuery(TOUCH_PLAYER_QUERY)
   const bare = touch || hideUi
-  const rootRef = useRef<HTMLDivElement>(null)
   const [pickedScaling, setPickedScaling] = useState(readProtoScaling)
   const scaling = playerScaling(pickedScaling, touch)
   const setScaling = (next: ProtoScaling) => {
@@ -649,9 +650,13 @@ export function PrototypePlayer({
         return flash(translate(SCALING_LABELS[next]))
       }
       case 'fullscreen': {
-        const leaving = document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen()
+        /* the whole page, not the player's own element: its menus are drawn
+           in a portal beside it, and would be left out of the full screen */
+        const leaving = document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen()
         /* refused (no gesture behind it, or a shell without full screen): nothing changes */
-        leaving?.catch(() => {})
+        leaving.catch(() => {})
         return
       }
     }
@@ -743,7 +748,6 @@ export function PrototypePlayer({
 
   return (
     <div
-      ref={rootRef}
       /* below the shell's tab strip, by the --app-inset contract (App.tsx) */
       className="fixed inset-x-0 bottom-0 top-[var(--app-inset,0px)] z-[80] flex flex-col overflow-hidden bg-code"
       role="dialog"
