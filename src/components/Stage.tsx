@@ -1284,10 +1284,7 @@ export function Stage({
             />
             {/* `world` is likewise a behaviour hook: pan hit-testing checks
             classList.contains('world') to tell background from frame */}
-            <div
-              className="world absolute left-0 top-0 origin-top-left will-change-transform data-rezoom:**:transition-none!"
-              ref={worldRef}
-            >
+            <div className="world absolute left-0 top-0 origin-top-left data-rezoom:**:transition-none!" ref={worldRef}>
               <CommentThreadLayer.Provider value={threadLayer}>
                 <FrameLabelLayer.Provider value={labelLayer}>
                   <FrameStack frames={canvas?.frames ?? []} layoutZoom={layoutZoom} onFollowLink={followFrameLink} />
