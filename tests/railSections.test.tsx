@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DashSection } from '../src/components/ui/dash'
 import { useRailSections } from '../src/lib/railSections'
 
@@ -61,4 +61,18 @@ it('remembers the folded groups in this browser', () => {
 
   act(() => toggleOf('Agents').click())
   expect(JSON.parse(localStorage.getItem('doop-rail-sections') ?? '[]')).toEqual([])
+})
+
+it('starts with the groups folded before the page was reloaded', async () => {
+  localStorage.setItem('doop-rail-sections', JSON.stringify(['agents']))
+  vi.resetModules()
+  const reloaded = await import('../src/lib/railSections')
+  expect(reloaded.useRailSections.getState().folded).toEqual(['agents'])
+})
+
+it('starts with every group open when what was saved cannot be read', async () => {
+  localStorage.setItem('doop-rail-sections', '{"agents":true')
+  vi.resetModules()
+  const reloaded = await import('../src/lib/railSections')
+  expect(reloaded.useRailSections.getState().folded).toEqual([])
 })
