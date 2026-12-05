@@ -16,7 +16,7 @@ import { offersFeedback, openFeedback } from '../lib/feedback'
 import { CanvasSearchModal } from './CanvasSearchModal'
 import { ConnectModal } from './ConnectModal'
 import { NativeAppCard } from './NativeAppPromo'
-import { DashNavItem, DashSectionLabel, DashSidebar, DashSidebarBrand } from './ui/dash'
+import { DashNavItem, DashSection, DashSidebar, DashSidebarBrand } from './ui/dash'
 import { Dot } from './ui/dot'
 import { IconButton } from './ui/icon-button'
 import { Button } from './ui/button'
@@ -437,88 +437,91 @@ export function AppRail({
         </DashNavItem>
       </nav>
 
-      <DashSectionLabel density="rail">{t('rail.workspaces')}</DashSectionLabel>
-      <nav className="flex flex-col gap-0.5">
-        {spaces.map((w) => (
-          <div key={w.id} className="contents">
-            <DashNavItem
-              density="rail"
-              icon={<BuildingIcon size="rail" />}
-              count={
-                w.active ? undefined : (
-                  <span className="inline-flex items-center gap-1" title={t('rail.noPlanYet')}>
-                    <LockIcon width={12} height={12} aria-hidden />
-                  </span>
-                )
-              }
-              active={active === `ws:${w.id}` && openWorkspace !== w.id}
-              className={cn(openWorkspace === w.id && 'text-ink')}
-              aria-expanded={openWorkspace === w.id}
-              onClick={() => scope(`ws:${w.id}`)}
-            >
-              {w.name}
-            </DashNavItem>
-            {openWorkspace === w.id && (
-              <div role="group" aria-label={w.name} className="flex flex-col gap-0.5 pl-[18px]">
-                <DashNavItem
-                  density="rail"
-                  icon={<GridIcon size="rail" />}
-                  active={!workspacePane}
-                  onClick={() => scope(`ws:${w.id}`)}
-                >
-                  {t('rail.workspaceCanvases')}
-                </DashNavItem>
-                {workspacePanesFor(w.role).map((p) => (
+      <DashSection id="workspaces" label={t('rail.workspaces')}>
+        <nav className="flex flex-col gap-0.5">
+          {spaces.map((w) => (
+            <div key={w.id} className="contents">
+              <DashNavItem
+                density="rail"
+                icon={<BuildingIcon size="rail" />}
+                count={
+                  w.active ? undefined : (
+                    <span className="inline-flex items-center gap-1" title={t('rail.noPlanYet')}>
+                      <LockIcon width={12} height={12} aria-hidden />
+                    </span>
+                  )
+                }
+                active={active === `ws:${w.id}` && openWorkspace !== w.id}
+                className={cn(openWorkspace === w.id && 'text-ink')}
+                aria-expanded={openWorkspace === w.id}
+                onClick={() => scope(`ws:${w.id}`)}
+              >
+                {w.name}
+              </DashNavItem>
+              {openWorkspace === w.id && (
+                <div role="group" aria-label={w.name} className="flex flex-col gap-0.5 pl-[18px]">
                   <DashNavItem
-                    key={p}
                     density="rail"
-                    icon={paneRows[p].icon}
-                    active={workspacePane === p}
-                    onClick={() => openPane(w.id, p)}
+                    icon={<GridIcon size="rail" />}
+                    active={!workspacePane}
+                    onClick={() => scope(`ws:${w.id}`)}
                   >
-                    {paneRows[p].label}
+                    {t('rail.workspaceCanvases')}
                   </DashNavItem>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        <DashNavItem density="rail" icon={<FolderPlusIcon size="rail" />} onClick={createWorkspace}>
-          {spaces.length ? t('rail.newWorkspace') : t('rail.createWorkspace')}
-        </DashNavItem>
-      </nav>
+                  {workspacePanesFor(w.role).map((p) => (
+                    <DashNavItem
+                      key={p}
+                      density="rail"
+                      icon={paneRows[p].icon}
+                      active={workspacePane === p}
+                      onClick={() => openPane(w.id, p)}
+                    >
+                      {paneRows[p].label}
+                    </DashNavItem>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          <DashNavItem density="rail" icon={<FolderPlusIcon size="rail" />} onClick={createWorkspace}>
+            {spaces.length ? t('rail.newWorkspace') : t('rail.createWorkspace')}
+          </DashNavItem>
+        </nav>
+      </DashSection>
 
-      <DashSectionLabel density="rail">{t('rail.explore')}</DashSectionLabel>
-      <nav className="flex flex-col gap-0.5">
-        <DashNavItem
-          density="rail"
-          icon={<WebIcon size="rail" />}
-          active={active === 'community'}
-          onClick={() => go('/community')}
-        >
-          {t('rail.community')}
-        </DashNavItem>
-      </nav>
+      <DashSection id="explore" label={t('rail.explore')}>
+        <nav className="flex flex-col gap-0.5">
+          <DashNavItem
+            density="rail"
+            icon={<WebIcon size="rail" />}
+            active={active === 'community'}
+            onClick={() => go('/community')}
+          >
+            {t('rail.community')}
+          </DashNavItem>
+        </nav>
+      </DashSection>
 
-      <DashSectionLabel density="rail">{t('rail.resources')}</DashSectionLabel>
-      <nav className="flex flex-col gap-0.5">
-        <DashNavItem
-          density="rail"
-          icon={<WorkflowIcon size="rail" />}
-          active={active === 'automations'}
-          onClick={() => go('/automations')}
-        >
-          {t('rail.automations')}
-        </DashNavItem>
-        <DashNavItem
-          density="rail"
-          icon={<BlocksIcon size="rail" />}
-          active={active === 'integrations'}
-          onClick={() => go('/integrations')}
-        >
-          {t('rail.integrations')}
-        </DashNavItem>
-      </nav>
+      <DashSection id="resources" label={t('rail.resources')}>
+        <nav className="flex flex-col gap-0.5">
+          <DashNavItem
+            density="rail"
+            icon={<WorkflowIcon size="rail" />}
+            active={active === 'automations'}
+            onClick={() => go('/automations')}
+          >
+            {t('rail.automations')}
+          </DashNavItem>
+          <DashNavItem
+            density="rail"
+            icon={<BlocksIcon size="rail" />}
+            active={active === 'integrations'}
+            onClick={() => go('/integrations')}
+          >
+            {t('rail.integrations')}
+          </DashNavItem>
+        </nav>
+      </DashSection>
 
       {/* a page's own group keeps the drawer's contract: a pick puts it away */}
       <div
@@ -530,38 +533,39 @@ export function AppRail({
         {children}
       </div>
 
-      <DashSectionLabel density="rail">{t('rail.agents')}</DashSectionLabel>
-      <div className="flex flex-col gap-0.5">
-        {agents.map((a) => (
+      <DashSection id="agents" label={t('rail.agents')}>
+        <div className="flex flex-col gap-0.5">
+          {agents.map((a) => (
+            <DashNavItem
+              key={a.name}
+              as="div"
+              density="rail"
+              title={t('rail.agentCanvases', { count: a.canvases })}
+              icon={<AgentTile name={a.name} />}
+              trailing={
+                a.lastAt > 0 && now - a.lastAt < LIVE_WINDOW ? (
+                  <Dot size="sm" className="bg-success" title={t('rail.workingNow')} />
+                ) : (
+                  <span className="text-caption text-ink-faint">{a.lastAt > 0 ? timeAgo(a.lastAt) : ''}</span>
+                )
+              }
+            >
+              {a.name}
+            </DashNavItem>
+          ))}
           <DashNavItem
-            key={a.name}
-            as="div"
             density="rail"
-            title={t('rail.agentCanvases', { count: a.canvases })}
-            icon={<AgentTile name={a.name} />}
-            trailing={
-              a.lastAt > 0 && now - a.lastAt < LIVE_WINDOW ? (
-                <Dot size="sm" className="bg-success" title={t('rail.workingNow')} />
-              ) : (
-                <span className="text-caption text-ink-faint">{a.lastAt > 0 ? timeAgo(a.lastAt) : ''}</span>
-              )
+            icon={
+              <span className="grid size-[18px] flex-none place-items-center">
+                <CirclePlusIcon size="rail" />
+              </span>
             }
+            onClick={connect}
           >
-            {a.name}
+            {t('rail.connectAgent')}
           </DashNavItem>
-        ))}
-        <DashNavItem
-          density="rail"
-          icon={
-            <span className="grid size-[18px] flex-none place-items-center">
-              <CirclePlusIcon size="rail" />
-            </span>
-          }
-          onClick={connect}
-        >
-          {t('rail.connectAgent')}
-        </DashNavItem>
-      </div>
+        </div>
+      </DashSection>
 
       <RailFooter inDrawer={inDrawer} />
     </div>
