@@ -123,6 +123,17 @@ in `.github/actions/setup-desktop`:
   `server.rs`, `serverSettings.test.tsx`.
 - The shell tells the page its platform via `window.__DOOP_DESKTOP_PLATFORM__` (read in
   `src/lib/shell.ts`); only macOS gets the overlay title bar / traffic-light inset.
+- Touchpad pinch on Linux (`desktop/src-tauri/src/pinch.rs`): WebKitGTK keeps a pinch for its own zoom gesture, which
+  scales the whole page and tells the page nothing, so the shell switches that gesture off (found on the view under
+  `wk-view-zoom-gesture`; left alone if a WebKitGTK names it otherwise) and reads the pinch with its own, handing the
+  element under the fingers the Ctrl+wheel a browser sends, which the canvas zooms on. Needs a desktop release.
+  Tests: the unit tests in `pinch.rs`, and one that pinches a real web view, run by hand since it needs a display
+  (`xvfb-run cargo test pinch -- --ignored`).
+- Touchpad pinch on Windows (`main.rs`): the window is built with `zoom_hotkeys_enabled(true)`, since wry ties
+  WebView2's `IsPinchZoomEnabled` to that flag and, off, WebView2 drops a pinch before the page hears of it. On, the
+  pinch reaches the page as Ctrl+wheel, which the canvas zooms on and cancels. The flag also turns WebView2's own zoom
+  on (Ctrl+wheel, Ctrl+plus / minus / 0), so a page that does not cancel those zooms as it would in a browser. Needs
+  a desktop release; not covered by a test (it takes a Windows machine with a touchpad).
 - Tab shortcuts (`TAB_SHORTCUTS` / `tabShortcutTarget` in `src/lib/desktop.ts`), shell only: ⌘1
   (Ctrl+1 elsewhere) opens Home and ⌘2…⌘9 the open canvas tabs in strip order, as in Figma's
   desktop app; ⌘, (Ctrl+,) opens Settings (`SETTINGS_SHORTCUT`, `shellShortcutTarget`); read

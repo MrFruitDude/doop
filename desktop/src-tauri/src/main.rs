@@ -62,6 +62,8 @@ mod codex;
 mod external;
 mod fonts;
 mod host_env;
+#[cfg(all(target_os = "linux", not(chromium)))]
+mod pinch;
 mod server;
 mod updates;
 mod view_menu;
@@ -560,7 +562,17 @@ fn main() {
             let builder = builder
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(true);
+            // WebView2 drops a touchpad pinch before the page hears of it unless
+            // its pinch zoom is on, and wry ties that to this one flag (off by
+            // default); on, the pinch reaches the page as the Ctrl+wheel the
+            // canvas zooms on and cancels, as in a browser. Windows only: on the
+            // other platforms the flag adds a zoom of the shell's own instead
+            // (Linux reads the pinch itself, src/pinch.rs).
+            #[cfg(windows)]
+            let builder = builder.zoom_hotkeys_enabled(true);
             let _webview_window = builder.build()?;
+            #[cfg(all(target_os = "linux", not(chromium)))]
+            pinch::install(&_webview_window);
             server::check_on_launch(app.handle(), entry.parse()?);
             #[cfg(target_os = "macos")]
             if let Ok(ns_window) = _webview_window.ns_window() {
