@@ -62,8 +62,6 @@ mod codex;
 mod external;
 mod fonts;
 mod host_env;
-#[cfg(all(target_os = "linux", not(chromium)))]
-mod pinch;
 mod server;
 mod updates;
 mod view_menu;
@@ -297,24 +295,32 @@ fn chromium_runtime() -> tauri_runtime_cef::Cef {
     }
 }
 
-/// Application Support/<identifier>/cef, worked out by hand: the runtime is
+/// The app's data directory with /cef, worked out by hand: the runtime is
 /// configured before the app (and its path resolver) exists. Keep the
 /// identifier in step with both tauri.conf.json files.
 #[cfg(chromium)]
 fn chromium_profile_dir() -> Option<PathBuf> {
     const IDENTIFIER: &str = "design.doop.desktop";
-    let home = std::env::var_os("HOME")?;
     let profile = if cfg!(debug_assertions) {
         "cef-dev"
     } else {
         "cef"
     };
-    Some(
-        PathBuf::from(home)
-            .join("Library/Application Support")
-            .join(IDENTIFIER)
-            .join(profile),
-    )
+    Some(data_home()?.join(IDENTIFIER).join(profile))
+}
+
+/// Where the platform keeps an app's data: Application Support on macOS,
+/// `XDG_DATA_HOME` (~/.local/share unless set to an absolute path) elsewhere.
+#[cfg(chromium)]
+fn data_home() -> Option<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    if cfg!(target_os = "macos") {
+        return Some(home.join("Library/Application Support"));
+    }
+    let chosen = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute());
+    Some(chosen.unwrap_or_else(|| home.join(".local/share")))
 }
 
 // CEF starts its renderer, GPU and utility processes from this same binary;
@@ -565,14 +571,11 @@ fn main() {
             // WebView2 drops a touchpad pinch before the page hears of it unless
             // its pinch zoom is on, and wry ties that to this one flag (off by
             // default); on, the pinch reaches the page as the Ctrl+wheel the
-            // canvas zooms on and cancels, as in a browser. Windows only: on the
-            // other platforms the flag adds a zoom of the shell's own instead
-            // (Linux reads the pinch itself, src/pinch.rs).
+            // canvas zooms on and cancels, as in a browser. Windows only: the
+            // Chromium shells (macOS, Linux) send that Ctrl+wheel as they are.
             #[cfg(windows)]
             let builder = builder.zoom_hotkeys_enabled(true);
             let _webview_window = builder.build()?;
-            #[cfg(all(target_os = "linux", not(chromium)))]
-            pinch::install(&_webview_window);
             server::check_on_launch(app.handle(), entry.parse()?);
             #[cfg(target_os = "macos")]
             if let Ok(ns_window) = _webview_window.ns_window() {

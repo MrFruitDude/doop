@@ -892,7 +892,6 @@ dependencies = [
 name = "doop-desktop"
 version = "0.15.2"
 dependencies = [
- "gtk",
  "objc2",
  "objc2-app-kit",
  "reqwest",
@@ -909,7 +908,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml_edit",
- "webkit2gtk",
 ]
 
 [[package]]

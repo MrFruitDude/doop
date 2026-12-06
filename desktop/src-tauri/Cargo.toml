@@ -41,12 +41,6 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSButton", "NSControl", "NSEvent", "NSResponder", "NSView", "NSWindow"] }
 
-# The web view's widget and its gestures, to give a touchpad pinch to the
-# canvas (src/pinch.rs); the versions tauri itself links.
-[target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.19"
-webkit2gtk = "3.0"
-
 [profile.release]
 strip = true
 lto = true
