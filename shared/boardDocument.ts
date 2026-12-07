@@ -14,7 +14,7 @@ import { z } from 'zod'
  * [a, b, c, d, e, f] from its parent's box to its own.
  */
 
-export const BOARD_VERSION = 1
+const BOARD_VERSION = 1
 
 const color = z.object({ r: z.number(), g: z.number(), b: z.number(), a: z.number() })
 export type BoardColor = z.infer<typeof color>
