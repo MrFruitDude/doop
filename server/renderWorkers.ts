@@ -31,8 +31,10 @@ export const RENDER_WORKER_PATH = '/render-worker'
 const SESSION_START_TIMEOUT_MS = 20_000
 /* a full-size PNG of a frame at the 50M px cap, base64 in one DevTools message, has room to spare */
 const MAX_MESSAGE_BYTES = 512 * 1024 * 1024
-/* lobby keepalive: a worker that answers no ping in this long is gone */
-const PING_INTERVAL_MS = 20_000
+/* keepalive for lobby and session sockets alike: a worker silent for two of these is gone (10-15s). A laptop
+   whose lid closes keeps its sockets open; at 20s and lobby only, a render waited 36s on one (measured) */
+const PING_INTERVAL_MS = 5_000
+const MISSED_PINGS = 2
 
 interface Lobby {
   id: string
@@ -42,7 +44,6 @@ interface Lobby {
   /* sessions this worker has running now */
   sessions: number
   connectedAt: number
-  alive: boolean
 }
 
 interface PendingSession {
@@ -185,16 +186,38 @@ export function handleRenderWorkerUpgrade(req: IncomingMessage, socket: Duplex, 
     clearTimeout(waiting.timer)
     wss.handleUpgrade(req, socket, head, (ws) => {
       const { lobby } = waiting
+      watchLiveness(ws, socket)
       lobby.sessions++
       ws.on('close', () => lobby.sessions--)
       waiting.resolve(ws)
     })
     return
   }
-  wss.handleUpgrade(req, socket, head, (ws) => joinLobby(ws, url))
+  wss.handleUpgrade(req, socket, head, (ws) => joinLobby(ws, url, socket))
 }
 
-function joinLobby(ws: WebSocket, url: URL): void {
+/** Ends a socket whose worker went silent: pinged every `PING_INTERVAL_MS`, it is cut after `MISSED_PINGS`
+ *  intervals with nothing heard, a pong or any byte of a message (a frame's screenshot can take longer than an
+ *  interval to arrive over a slow link, and its bytes say the worker is there). Cutting a session's socket
+ *  disconnects its browser, so the renderer's retry moves the render on; cutting the lobby rejects its waiting
+ *  launches, so the next one falls back. */
+function watchLiveness(ws: WebSocket, socket: Duplex): void {
+  let silent = 0
+  const heard = () => (silent = 0)
+  ws.on('pong', heard)
+  socket.on('data', heard)
+  const timer = setInterval(() => {
+    if (++silent > MISSED_PINGS) {
+      ws.terminate()
+      return
+    }
+    ws.ping()
+  }, PING_INTERVAL_MS)
+  timer.unref?.()
+  ws.on('close', () => clearInterval(timer))
+}
+
+function joinLobby(ws: WebSocket, url: URL, socket: Duplex): void {
   const lobby: Lobby = {
     id: randomBytes(8).toString('hex'),
     ws,
@@ -202,20 +225,10 @@ function joinLobby(ws: WebSocket, url: URL): void {
     platform: (url.searchParams.get('platform') ?? 'unknown').slice(0, 32),
     sessions: 0,
     connectedAt: Date.now(),
-    alive: true,
   }
   lobbies.set(lobby.id, lobby)
   console.log(`[render-workers] ${lobby.name} (${lobby.platform}) connected`)
-  ws.on('pong', () => (lobby.alive = true))
-  const ping = setInterval(() => {
-    if (!lobby.alive) {
-      ws.terminate()
-      return
-    }
-    lobby.alive = false
-    ws.ping()
-  }, PING_INTERVAL_MS)
-  ping.unref?.()
+  watchLiveness(ws, socket)
   ws.on('message', (data) => {
     /* the one thing a worker says in its lobby: that it could not start a browser */
     let message: { type?: string; session?: string; error?: string }
@@ -232,7 +245,6 @@ function joinLobby(ws: WebSocket, url: URL): void {
     waiting.reject(new Error(String(message.error ?? 'the worker could not start a browser').slice(0, 300)))
   })
   ws.on('close', () => {
-    clearInterval(ping)
     lobbies.delete(lobby.id)
     for (const [session, waiting] of pending) {
       if (waiting.lobby !== lobby) continue

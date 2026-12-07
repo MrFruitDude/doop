@@ -85,6 +85,28 @@ describe('the worker lobby', () => {
     await until(async () => (await health()).workers.connected === 0, 'the worker to leave')
   })
 
+  it('drops a worker that goes silent, as a closed laptop lid does, and keeps one that answers', async () => {
+    const join = (name: string, autoPong: boolean) =>
+      new WebSocket(`ws://127.0.0.1:${server.port}/render-worker?name=${name}&platform=test`, {
+        headers: { Authorization: `Bearer ${TOKEN}` },
+        autoPong,
+      })
+    const answering = join('answers', true)
+    const silent = join('silent', false)
+    await Promise.all(
+      [answering, silent].map(
+        (socket) => new Promise((resolve, reject) => socket.once('open', resolve).once('error', reject)),
+      ),
+    )
+    await until(async () => (await health()).workers.connected === 2, 'both workers to be counted')
+    const dropped = new Promise((resolve) => silent.once('close', resolve))
+    await until(async () => (await health()).workers.connected === 1, 'the silent worker to be dropped', 25_000)
+    await dropped
+    expect(answering.readyState).toBe(WebSocket.OPEN)
+    answering.close()
+    await until(async () => (await health()).workers.connected === 0, 'the answering worker to leave')
+  }, 40_000)
+
   it('answers 404 to an upgrade on any other path', async () => {
     expect(await upgradeStatus('/not-a-socket', TOKEN)).toBe(404)
   })
