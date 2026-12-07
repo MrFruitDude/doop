@@ -214,8 +214,17 @@ const frame = z.object({
   height: z.number(),
   /** a layer tree (Figma), or … */
   root: node.optional(),
-  /** … a finished HTML document (Paper, a website) */
+  /** … a finished HTML document (Paper, a website); `board-asset:<key>` in it names an image of `assets` */
   html: z.string().optional(),
+})
+
+/** A design token the board's frames name as `var(--name)` (shared/designTokens.ts) */
+const token = z.object({
+  name: z.string(),
+  type: z.string(),
+  value: z.string(),
+  themes: z.record(z.string(), z.string()).optional(),
+  description: z.string().optional(),
 })
 export type BoardFrame = z.infer<typeof frame>
 
@@ -235,5 +244,7 @@ export const boardDocumentSchema = z.object({
   assets: z.record(z.string(), asset).default({}),
   /** the board's flow start, by the source's frame id */
   startFrame: z.string().optional(),
+  /** created on the canvas before the frames land; a name the canvas already has keeps its value */
+  tokens: z.array(token).default([]),
 })
 export type BoardDocument = z.infer<typeof boardDocumentSchema>

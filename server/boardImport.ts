@@ -4,7 +4,7 @@ import { env } from './env.ts'
 import { setPrototypeStart } from './prototypeTools.ts'
 import { store } from './store.ts'
 import { boardDocumentSchema, type BoardDocument, type BoardNode } from '../shared/boardDocument.ts'
-import { boardFontFamilies, boardFrameHtml } from '../shared/boardHtml.ts'
+import { boardFontStacks, boardFrameHtml } from '../shared/boardHtml.ts'
 import { webFontFamilies } from '../shared/webFonts.ts'
 import { fontsForCanvas } from './fonts.ts'
 import { canvasPages, framePageId } from '../shared/pages.ts'
@@ -25,7 +25,8 @@ export interface BoardImportOptions {
   /** where the board's origin lands; by default to the right of the page's frames */
   x?: number
   y?: number
-  /** source family → a family the canvas has, written after it in each font stack */
+  /** source family → a family the canvas has, named first in each font stack (layer-tree frames;
+   *  an HTML frame keeps the stacks it was written with) */
   fontAliases?: Record<string, string>
 }
 
@@ -40,6 +41,9 @@ export interface BoardImportResult {
   /** families the board names that the canvas has no font for: upload them (upload_font) or
    *  alias them (font_aliases), else they render in a fallback */
   fontsMissing: string[]
+  tokensCreated: number
+  /** board tokens the canvas already had (its value kept) or refused, with why */
+  tokensKept: { name: string; error: string }[]
 }
 
 /** What a document asks of the server, before anything is written. */
@@ -89,10 +93,27 @@ async function landBoard(
   const originY = options.y ?? 0
 
   const loadable = new Set([...fontsForCanvas(canvas).map((f) => f.family), ...webFontFamilies()])
-  const fontsMissing = boardFontFamilies(doc.frames).filter(
-    (family) => !loadable.has(family) && !loadable.has(fontAliases?.[family] ?? ''),
-  )
-  const result: BoardImportResult = { pageId, frames: [], failed: [], dropped: [], assets: urls.size, fontsMissing }
+  const loads = (family: string) => loadable.has(family) || loadable.has(fontAliases?.[family] ?? '')
+  /* a stack is missing when nothing in it loads; it is reported by its last family, the one a
+     source writes after a PostScript name ("CabinetGrotesk-Regular", "Cabinet Grotesk") */
+  const fontsMissing = [
+    ...new Set(
+      boardFontStacks(doc.frames)
+        .filter((stack) => !stack.some(loads))
+        .map((stack) => stack[stack.length - 1]!),
+    ),
+  ].sort()
+  const tokens = doc.tokens.length ? await landTokens(canvasId, doc, options.actor) : { created: 0, kept: [] }
+  const result: BoardImportResult = {
+    pageId,
+    frames: [],
+    failed: [],
+    dropped: [],
+    assets: urls.size,
+    fontsMissing,
+    tokensCreated: tokens.created,
+    tokensKept: tokens.kept,
+  }
   const idOf = new Map<string, string>()
   for (const frame of doc.frames) {
     const { html } = boardFrameHtml(frame, { assetUrl, fontAliases })
@@ -139,6 +160,23 @@ async function landBoard(
     if (current && setPrototypeStart(current, pageId, start, options.actor).ok) result.startFrameId = start
   }
   return result
+}
+
+/** The board's tokens onto the canvas in one write. A token the canvas already has, or one it
+ *  refuses, keeps the canvas's value and is reported, never fails the import. */
+async function landTokens(
+  canvasId: string,
+  doc: BoardDocument,
+  actor: Actor,
+): Promise<{ created: number; kept: { name: string; error: string }[] }> {
+  const answer = await runImportWrite('board import tokens', canvasId, {
+    type: 'create-tokens',
+    tokens: doc.tokens,
+    actor,
+  })
+  const results = answer?.results ?? []
+  const kept = results.flatMap((r) => (r.result === 'error' ? [{ name: r.name, error: r.message }] : []))
+  return { created: results.length - kept.length, kept }
 }
 
 function hasInteractions(node: BoardNode): boolean {

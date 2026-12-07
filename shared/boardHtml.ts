@@ -32,7 +32,10 @@ const RESET =
   'p{white-space:pre-wrap;overflow-wrap:break-word}'
 
 export function boardFrameHtml(frame: BoardFrame, ctx: BoardHtmlContext): BoardHtmlResult {
-  if (frame.html !== undefined) return { html: frame.html, dropped: [] }
+  if (frame.html !== undefined) {
+    const html = frame.html.replace(/board-asset:([\w:.-]+)/g, (whole, key: string) => ctx.assetUrl(key) || whole)
+    return { html, dropped: [] }
+  }
   if (!frame.root) throw new Error(`frame ${frame.name} has neither a layer tree nor HTML`)
   const dropped: string[] = []
   const root = frame.root
@@ -493,12 +496,31 @@ function escapeText(s: string): string {
 }
 
 /** Every font family a board's text names, for checking against what the canvas can load. */
-export function boardFontFamilies(frames: readonly BoardFrame[]): string[] {
-  const families = new Set<string>()
+const GENERIC_FAMILIES =
+  /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|math|emoji|fangsong|ui-[a-z-]+|-apple-system|BlinkMacSystemFont)$/i
+
+/** Every font stack the board's text asks for, each as its families without the generic ones: a
+ *  layer tree's runs name one family each, an HTML frame's `font-family` declarations a stack (a
+ *  stack naming a token, `var(--…)`, is left out: the canvas resolves it). */
+export function boardFontStacks(frames: readonly BoardFrame[]): string[][] {
+  const stacks = new Map<string, string[]>()
+  const add = (stack: string[]) => {
+    const families = stack.filter((f) => f && !GENERIC_FAMILIES.test(f))
+    if (families.length) stacks.set(families.join('\u0000'), families)
+  }
   const walk = (node: BoardNode) => {
-    for (const run of node.text?.runs ?? []) families.add(run.fontFamily)
+    for (const run of node.text?.runs ?? []) add([run.fontFamily])
     for (const child of node.children ?? []) walk(child)
   }
-  for (const frame of frames) if (frame.root) walk(frame.root)
-  return [...families].sort()
+  for (const frame of frames) {
+    if (frame.root) walk(frame.root)
+    /* quoted names come as `&quot;…&quot;` in a style attribute and `"…"` in a stylesheet; neither crosses a tag */
+    const declaration = /font-family\s*:\s*((?:&quot;[^<>]*?&quot;|"[^"<>]*"|'[^'<>]*'|[^;"'}<>&]|&(?!quot;))+)/gi
+    for (const m of (frame.html ?? '').matchAll(declaration)) {
+      const value = m[1]!.replace(/&quot;/g, '"')
+      if (value.includes('var(')) continue
+      add(value.split(',').map((f) => f.trim().replace(/^['"]|['"]$/g, '')))
+    }
+  }
+  return [...stacks.values()]
 }
