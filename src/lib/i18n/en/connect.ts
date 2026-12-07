@@ -6,6 +6,7 @@ export const connect = {
   blurbCodex: 'ChatGPT desktop and Codex CLI',
   blurbVibe: 'Vibe CLI and Vibe Desktop',
   blurbCursor: 'Add Doop to Cursor',
+  blurbT3: 'Every agent on every machine T3 Code runs',
   otherClientName: 'Other MCP client',
   headlessName: 'Headless agent or server',
   blurbHeadless: 'n8n, Mastra, CI and scripts, with an agent key',
@@ -91,6 +92,17 @@ export const connect = {
   vibeSignInTitle: 'Sign in from Vibe',
   vibeSignInBody:
     'Adding the server opens your browser to approve the connection. In a Vibe session, run the command below if Doop asks you to sign in again.',
+
+  t3Lede:
+    'T3 Code hands Doop to every agent it runs, on this machine and the machines you linked to it. Its MCP gateway signs in for them, so no agent keeps a Doop key.',
+  t3AddTitle: 'Add Doop to T3 Code',
+  t3AddBody:
+    'This opens a new T3 Code thread with the setup written out. Press Send, and T3’s agent adds Doop here and on each machine linked with full access.',
+  t3SignInTitle: 'Sign in through the MCP gateway',
+  t3SignInBody:
+    'On each machine, turn on Settings → Labs → MCP gateway, then sign in to Doop under Settings → MCP servers. Approve the connection in your browser and paste the address it ends on back into T3 Code.',
+  t3PointWithPrompt: 'Start a new thread with any agent and send this as your first message.',
+  t3PointNoPrompt: 'Start a new thread with any agent and tell it which canvas to work on.',
 
   cursorLede: 'Add Doop to Cursor, sign in, and start designing together.',
   cursorAddTitle: 'Add Doop to Cursor',

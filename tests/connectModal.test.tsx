@@ -70,7 +70,7 @@ it('opens on the agent picker and walks to an agent’s own steps and back', asy
   await mount('c1')
   expect(text()).toContain('Choose your agent')
   expect(text()).not.toContain('Connect your plan')
-  expect(buttons().filter((b) => b.dataset.slot === 'choice-row')).toHaveLength(8)
+  expect(buttons().filter((b) => b.dataset.slot === 'choice-row')).toHaveLength(9)
 
   await pickAgent('Codex')
   expect(mocks.capture).toHaveBeenCalledWith('connect_ai_agent_chosen', { agent: 'codex' })
@@ -229,3 +229,23 @@ it.each(['https://doop.design', 'http://localhost:4301'])(
     expect(document.querySelector('a[download]')).toBeNull()
   },
 )
+
+// Decode the rendered T3 Code link: it carries the setup prompt for this server and changes nothing by itself.
+it('opens T3 Code on a new thread holding the setup prompt for this server', async () => {
+  vi.stubGlobal('location', new URL('https://doop.lumomeals.com'))
+  await mount('t3-canvas')
+  await pickAgent('T3 Code')
+
+  const link = Array.from(document.body.querySelectorAll('a')).find((a) => a.textContent === 'Open in T3 Code')!
+  expect(link.getAttribute('href')).toMatch(/^t3code:\/\/new\?prompt=/)
+  expect(link.getAttribute('target')).toBeNull()
+  const prompt = decodeURIComponent(link.getAttribute('href')!.slice('t3code://new?prompt='.length))
+  expect(prompt).toContain('https://doop.lumomeals.com/mcp')
+  expect(prompt).toContain('name "doop-lumomeals"')
+  expect(prompt).toContain('t3_environment_links')
+  expect(prompt).toContain('Add no headers and no key')
+  expect(text()).toContain('Nothing changes until you press Send in T3 Code.')
+  expect(text()).toContain('Settings → Labs → MCP gateway')
+  expect(text()).toContain('Work on Doop canvas t3-canvas.')
+  expect(document.querySelector('[data-slot="collapsible-trigger"]')?.getAttribute('aria-expanded')).toBe('false')
+})

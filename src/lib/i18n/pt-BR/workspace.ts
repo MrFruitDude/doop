@@ -179,6 +179,13 @@ export const workspace: Catalog['workspace'] = {
   claudeManualTo: 'como',
   claudeManualFallback: '. Se o arquivo não abrir, use no Claude',
 
+  /* T3 Code */
+  t3Open: 'Abrir no T3 Code',
+  t3OpenStatus: 'Nada muda até você clicar em Enviar no T3 Code.',
+  t3ManualPrompt: 'Se o T3 Code não abrir, inicie uma nova thread nele e envie isto:',
+  t3ManualAddBefore: 'Ou adicione você mesmo em cada máquina: Settings → MCP servers → Add, com o nome',
+  t3ManualAddAfter: ', este endereço e nenhuma chave:',
+
   cursorAdd: 'Adicionar ao Cursor',
   connectionHelp: 'Ajuda com a conexão',
   cursorHelpBefore: 'Se o Cursor não abrir, abra o painel',

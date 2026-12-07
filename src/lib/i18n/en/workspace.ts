@@ -180,6 +180,13 @@ export const workspace = {
   claudeManualFallback: '. If the file doesn’t open, use Claude’s',
 
   /* Cursor */
+  /* T3 Code */
+  t3Open: 'Open in T3 Code',
+  t3OpenStatus: 'Nothing changes until you press Send in T3 Code.',
+  t3ManualPrompt: 'If T3 Code doesn’t open, start a new thread there and send this:',
+  t3ManualAddBefore: 'Or add it yourself on each machine: Settings → MCP servers → Add, named',
+  t3ManualAddAfter: ', with this address and no key:',
+
   cursorAdd: 'Add to Cursor',
   connectionHelp: 'Connection help',
   cursorHelpBefore: 'If Cursor does not open, open its',
