@@ -1009,8 +1009,15 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   for answering the page's requests (the dev bench: 35-54 ms against 18-34 ms) and its Chrome CPU
   and memory go to zero; with the worker on the same machine render time was unchanged (a screenshot
   ~285 ms either way). Across a network every page request and the screenshot itself (base64 in
-  one DevTools message) cross the session socket, so expect it to add that link's latency and
-  bandwidth; not measured yet. Tests: `renderWorker.test.ts`,
+  one DevTools message) cross the session socket. Measured 2026-12-07, Doop in Docker on a 6-core
+  Linux host behind Tailscale Serve, a MacBook lending its Chrome over the tailnet (one run each of 43
+  operations, both machines busy with other work): a screenshot 500 ms median against 550 ms on the
+  server's own Chrome, the host's CPU for the run 2.5 s against 17.6 s, its container's peak memory
+  323 MB against 580 MB (node alone idles near 280 MB). A worker is pinged every 5s on its lobby and
+  each session, and one silent for two intervals is cut (any bytes arriving count as heard): a laptop
+  whose lid closes keeps its sockets open, and a render in flight then took 16s (36s with the earlier
+  20s lobby-only ping), one requested later 1.2s on the server's own Chrome; the worker is back two
+  seconds after it wakes. Tests: `renderWorker.test.ts`,
   `renderWorker.server.test.ts` (a real worker and Chrome), the worker cases in `publicUrl.test.ts`.
 - `pdf-lib` 1.17.1 - joins the vector PDF export (`server/pdfExport.ts`): headless Chrome prints
   each frame onto a page of its own size (inside an iframe of the frame's size, as the canvas shows

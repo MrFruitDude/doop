@@ -397,8 +397,8 @@ function xmlEscape(text: string): string {
 
 /** The launchd agent that keeps `command` running from login on, restarting it when it exits. */
 /* Interactive, not Background: a render is something a person or agent waits on, and a Background agent runs on
-   the efficiency cores with throttled I/O (measured over a tailnet: three times the CPU seconds per screenshot,
-   899 ms against 676 ms run by hand). */
+   the efficiency cores with throttled I/O (on a busy laptop, over a tailnet: about three times the CPU seconds
+   per screenshot, 899 ms against 676 ms run by hand, part of which may be that laptop's load). */
 export function launchdPlist(command: string[], log: string): string {
   const args = command.map((arg) => `    <string>${xmlEscape(arg)}</string>`).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
