@@ -1,5 +1,73 @@
 # Changelog
 
+## [0.18.0](https://github.com/MrFruitDude/doop/compare/v0.17.0...v0.18.0) (2026-12-07)
+
+
+### Features
+
+* **agent:** Mistral integration — Le Chat subscription, API key, server free tier, Vibe in Connect AI ([#761](https://github.com/MrFruitDude/doop/issues/761)) ([f2dfee0](https://github.com/MrFruitDude/doop/commit/f2dfee079634b19773ddf2d06b5e607d66d67c87))
+* **auth:** invite-only sign-up and a configurable EHLO name ([59f20fa](https://github.com/MrFruitDude/doop/commit/59f20facbb2545098252c3606d95520b0e2e7c77))
+* bring the live Lumo branch to main ([3478540](https://github.com/MrFruitDude/doop/commit/34785408f16b8621376ffb638afada8ec8dc712d))
+* **canvas:** add interactive image crop mode ([#748](https://github.com/MrFruitDude/doop/issues/748)) ([9429927](https://github.com/MrFruitDude/doop/commit/9429927ee99425535b15c7d6d8b2ef366c244f4b))
+* **cli:** sign in with a device code ([#752](https://github.com/MrFruitDude/doop/issues/752)) ([5920d1a](https://github.com/MrFruitDude/doop/commit/5920d1aac6fd5ca7e984eaa3b378128dfb7b2a4a))
+* **desktop:** run canvas tasks on OpenCode over ACP ([#779](https://github.com/MrFruitDude/doop/issues/779)) ([18049d3](https://github.com/MrFruitDude/doop/commit/18049d3cfc66d8e932463210f6d2dc24b75039d8))
+* **import:** board import from Figma via a neutral board document ([8e5e080](https://github.com/MrFruitDude/doop/commit/8e5e0808cdb9384c4ff8e9ea87e761070f3861c6))
+* **import:** import Paper boards with their tokens and images ([cb5671e](https://github.com/MrFruitDude/doop/commit/cb5671ee95f42e5e4d112efe362666e91cff7588))
+* **ios:** open comment threads in a card at their pin, apart from the composer ([#744](https://github.com/MrFruitDude/doop/issues/744)) ([eb65782](https://github.com/MrFruitDude/doop/commit/eb65782b5f7bfd3bccc047c28a0c1c744ed5e34d))
+* **rail:** fold the rail's groups from their captions ([#812](https://github.com/MrFruitDude/doop/issues/812)) ([3af0795](https://github.com/MrFruitDude/doop/commit/3af0795b3f86a15d2092190b661af5c373cd1c09))
+* **render:** render workers lend the server their Chrome ([16a4707](https://github.com/MrFruitDude/doop/commit/16a47074a109ccd2a3b34c06bc409cdff4f4d702))
+* **self-host:** release image, auto-updater and immutable asset caching ([af822a4](https://github.com/MrFruitDude/doop/commit/af822a4401a83e1798c0a77b4c78f08a0aafed97))
+* **self-host:** servers update themselves on release, and the bundle is cached at the edge ([206ba32](https://github.com/MrFruitDude/doop/commit/206ba320e36270a6caf9acb72f4161c506a59d53))
+* switch between teams on different servers from the account menu ([c0889bc](https://github.com/MrFruitDude/doop/commit/c0889bc2b5eee8acf7c08f8e08761c081d95cbda))
+
+
+### Bug Fixes
+
+* **board-import:** read a frame's version from Doop-Frame in the font backfill ([8f79be3](https://github.com/MrFruitDude/doop/commit/8f79be32dfa95bd1b492f788c5373590584da72a))
+* **canvas:** keep a double-click inside the group it went into when the press answers late ([#775](https://github.com/MrFruitDude/doop/issues/775)) ([812537d](https://github.com/MrFruitDude/doop/commit/812537d17618b208c670859fa62a27f5658a33f0))
+* **canvas:** keep a mouse's Back and Forward buttons from switching tabs ([#781](https://github.com/MrFruitDude/doop/issues/781)) ([eef07de](https://github.com/MrFruitDude/doop/commit/eef07de5eaf2327a63602137e65d6fd4b033ef06))
+* **canvas:** keep an edit saved while an older document is on its way to the frame ([#778](https://github.com/MrFruitDude/doop/issues/778)) ([32a9267](https://github.com/MrFruitDude/doop/commit/32a92673074d9c4ee53b4107f7a0875811c4e911))
+* **canvas:** show the open canvas in browser tab titles ([#796](https://github.com/MrFruitDude/doop/issues/796)) ([a9d4922](https://github.com/MrFruitDude/doop/commit/a9d4922fabcf93b2e291ce2ac5e7b2239e1ab6f6))
+* **cli:** explain how to recover from a missing asset upload subcommand ([#797](https://github.com/MrFruitDude/doop/issues/797)) ([6a4cd1c](https://github.com/MrFruitDude/doop/commit/6a4cd1c3d667a7c9fdfe42cebb86203c10407984))
+* **export:** wait for images still loading before a frame is snapshotted ([#780](https://github.com/MrFruitDude/doop/issues/780)) ([4c21b1d](https://github.com/MrFruitDude/doop/commit/4c21b1d879bbc417e53866e86b8abe908b9a1984))
+* **icons:** ask our own Iconify API first to stop 429s ([#746](https://github.com/MrFruitDude/doop/issues/746)) ([7f34d6a](https://github.com/MrFruitDude/doop/commit/7f34d6a2c9ef58ce2dde1eb3d77ec5968c453cb4))
+* **import:** name the aliased font first and keep Figma's leading trim ([c701171](https://github.com/MrFruitDude/doop/commit/c701171db0a19388070e9f25b097278434d6799d))
+* **mcp:** keep import_board's schema and parity in line with the other tools ([99a3169](https://github.com/MrFruitDude/doop/commit/99a3169c8ffa1b9bc3fd329eaa8a8fb75ff67ee8))
+* **pages:** focus the name field after Rename ([#811](https://github.com/MrFruitDude/doop/issues/811)) ([84b8146](https://github.com/MrFruitDude/doop/commit/84b814645d81529f5e39b2cb1f4662b1bc5024d3))
+* **prototype:** hand the keys to the screen stepped to, not the one being left ([#776](https://github.com/MrFruitDude/doop/issues/776)) ([36dede1](https://github.com/MrFruitDude/doop/commit/36dede14dcd2fe8c5af578d69ddb15d5fba3fb27))
+* **prototype:** scroll a tall screen on when its own document runs out ([#768](https://github.com/MrFruitDude/doop/issues/768)) ([d8e26cb](https://github.com/MrFruitDude/doop/commit/d8e26cb4e354aa2bc5e8e20cd006e583fab69e81))
+* **prototype:** take an anchor drag's final offset from the release ([#753](https://github.com/MrFruitDude/doop/issues/753)) ([2fae74a](https://github.com/MrFruitDude/doop/commit/2fae74a11eaab93c378e34a726440fb9dd728d08))
+* **render-worker:** reinstall over a running macOS service ([7ce3fa3](https://github.com/MrFruitDude/doop/commit/7ce3fa3767cbc5a3591d80be9aaaa6ca83241590))
+* **render-worker:** run the login service on a node path that survives upgrades ([f804881](https://github.com/MrFruitDude/doop/commit/f804881eaadde77e89ca8d58a6ece44f78ffe5d5))
+* **render-worker:** run the macOS service as Interactive, not Background ([921db00](https://github.com/MrFruitDude/doop/commit/921db00f5845a8c0ae8e8513ed373572e9f1e0f7))
+* **render-workers:** drop a silent worker in 10-15s, sessions included ([b8c3350](https://github.com/MrFruitDude/doop/commit/b8c3350f5a2df830befe364091ef257193d36d59))
+* **render:** read CHROME_NO_SANDBOX as the server does, and state what was measured ([379ee97](https://github.com/MrFruitDude/doop/commit/379ee97e2c30a9a9a0db174bbf0ce0b2762a13c7))
+* **self-host:** bring the previous server back on any failure after the stop ([38826c5](https://github.com/MrFruitDude/doop/commit/38826c5b9344753aa9fb952db2760dcd9bf8d113))
+* **server:** close PGlite on graceful shutdown ([#759](https://github.com/MrFruitDude/doop/issues/759)) ([a5251cf](https://github.com/MrFruitDude/doop/commit/a5251cff5e3b7326ee200a3473bfc2519f085bbe))
+* **server:** name room joins in the slow-operation log and report the block an operation ended on ([#792](https://github.com/MrFruitDude/doop/issues/792)) ([cba79c3](https://github.com/MrFruitDude/doop/commit/cba79c3248b933ff07f0d3842cdab213c3fb9ac7))
+* **shell:** list teams by name alone in the account menu ([0f0a9b3](https://github.com/MrFruitDude/doop/commit/0f0a9b32c0b8710dabc97dd99e9109125d9486e5))
+* show the Pro badge on self-hosted accounts ([#1](https://github.com/MrFruitDude/doop/issues/1)) ([e03b989](https://github.com/MrFruitDude/doop/commit/e03b989ab4514c1c25f9188379a3c0fcd7a9a50e))
+* **uploads:** retry a dropped upload, and connect the Better Auth dashboard ([e0e7fb0](https://github.com/MrFruitDude/doop/commit/e0e7fb020803471fbca6543cf82da0062523f56a))
+
+
+### Performance
+
+* **canvas:** let the browser choose layers for the canvas world ([#803](https://github.com/MrFruitDude/doop/issues/803)) ([ad8bde0](https://github.com/MrFruitDude/doop/commit/ad8bde03065d423ef29362469a7d09f12762cd72))
+* **db:** start PGlite with 16MB shared buffers instead of 128MB ([5f8855c](https://github.com/MrFruitDude/doop/commit/5f8855cfe6c62a99eb0b43c70fc49de1443b2e70))
+* **import:** pull Paper boards with reads side by side ([2111b22](https://github.com/MrFruitDude/doop/commit/2111b229a56467925ea17a04d857d43a624f6756))
+* **render:** own assets from loopback, worker fetch cache, worker login service ([eb03e40](https://github.com/MrFruitDude/doop/commit/eb03e4069e36e75cd9ebe70f64f69c6c5becf0bb))
+
+
+### Documentation
+
+* **env:** document PGLITE_SHARED_BUFFERS in .env.example ([de3e056](https://github.com/MrFruitDude/doop/commit/de3e056dff535ad475016788728385bffd6db87c))
+* **import:** spec the board import and describe tokens to agents ([c141b04](https://github.com/MrFruitDude/doop/commit/c141b040964f0a55bbdc79b8e4296648a3a5c61c))
+* **render-workers:** measured cost over a tailnet and liveness ([8dc39af](https://github.com/MrFruitDude/doop/commit/8dc39af27efb92ba25a8782bd54db860ecf1d088))
+* self-hosting a team instance, with the Paper import scripts ([cb0505e](https://github.com/MrFruitDude/doop/commit/cb0505e8707145beb770ee472448fecb88ca898a))
+* **self-hosting:** name BETTER_AUTH_API_KEY in the settings table ([583220c](https://github.com/MrFruitDude/doop/commit/583220c05c913ba1baa396d5f84c659f5f994950))
+* **self-hosting:** name the tailnet route generically ([b933338](https://github.com/MrFruitDude/doop/commit/b933338f90e3aeea418accfcee1ad7c0f585bce5))
+* **self-host:** run the updater as a user timer where there is no sudo ([0cf9b7e](https://github.com/MrFruitDude/doop/commit/0cf9b7e1c2d54b14ad34c60bf1935b9e6cac1a32))
+
 ## [0.17.0](https://github.com/doop-design/doop/compare/v0.16.0...v0.17.0) (2026-12-02)
 
 
