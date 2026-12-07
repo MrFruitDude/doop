@@ -98,7 +98,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@storybook/addon-a11y": "10.6.9",
-    "@storybook/addon-docs": "10.6.9",
+    "@storybook/addon-docs": "11.0.2",
     "@storybook/react-vite": "10.6.9",
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^5.0.6",
