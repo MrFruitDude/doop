@@ -46,7 +46,9 @@ for (const canvasId of canvases) {
       console.log(`  ${f.id} GET ${got.status}`)
       continue
     }
-    const etag = got.headers.get('etag')
+    /* the version from Doop-Frame, as the CLI reads it: Cloudflare drops the ETag of an HTML answer */
+    const { version } = JSON.parse(decodeURIComponent(got.headers.get('doop-frame') ?? '{}'))
+    const etag = version ? `"${version}"` : got.headers.get('etag')
     const html = await got.text()
     const missing = FAMILIES.filter((fam) => names(html, fam) && !faceFor(html, fam))
     if (!missing.length) {
