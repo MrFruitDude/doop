@@ -1,8 +1,10 @@
 # Self-hosting Doop for a team
 
 This is how Lumo's instance, `https://doop.lumomeals.com`, was set up on 2026-12-07, written so the same steps
-stand up another team's instance (FrontlineIQ, say) in an afternoon. Every command here is the one that ran;
-the values in angle brackets are what changes per team ([the table at the end](#another-team-what-changes)).
+stand up another team's instance (FrontlineIQ, say) in an afternoon. Every command here is the one that ran,
+except steps 1, 3 and 11 (the released image, compose and the updater), which are written but not yet applied
+to Lumo's instance: it still runs a locally built image started with `docker run`. The values in angle brackets
+are what changes per team ([the table at the end](#another-team-what-changes)).
 
 ```mermaid
 flowchart LR
@@ -42,7 +44,8 @@ git archive --format=tar HEAD | ssh <host> "rm -rf ~/Projects/Doop/src && mkdir 
   && tar -x -C ~/Projects/Doop/src && cd ~/Projects/Doop/src && docker build -q -t doop:local ."
 ```
 
-The updater (step 11) leaves a local image alone: it only follows a registry tag.
+The updater (step 11) only follows a registry tag: on a local build it cannot pull, changes nothing and fails each
+check, so leave its timer off while you run one.
 
 ## 2. The environment file
 
@@ -251,8 +254,9 @@ the hub, so an agent can read a Lumo canvas and write a FrontlineIQ one in the s
 
 ## 11. Updates
 
-A release of the fork reaches every server that runs the updater, within about 20 minutes and with no one logged
-in. Cutting a release is merging release-please's "chore(main): release x.y.z" PR on the fork's `main`. That
+A release of the fork reaches every server that runs the updater, within about half an hour (the image build, then
+the next check) and with no one logged in. Following `:latest` means trusting the fork's release pipeline with
+root on the host: the updater uses the Docker socket, and the image runs whatever a release contains. Cutting a release is merging release-please's "chore(main): release x.y.z" PR on the fork's `main`. That
 tags `vX.Y.Z`, `server-image.yml` builds the image and moves `latest`, and each server's timer picks it up.
 
 ```mermaid

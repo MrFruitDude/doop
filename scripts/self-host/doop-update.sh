@@ -87,6 +87,35 @@ running_image() {
 }
 version_of() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null || true; }
 
+# the server's state as one word: running/healthy, running/starting, running/none (no health check), exited/…
+state() {
+  local id
+  id="$(container_id)"
+  if [ -z "$id" ]; then echo missing; return; fi
+  docker inspect --format '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id" 2>/dev/null || echo missing
+}
+serving() { case "$(state)" in running/healthy | running/none) return 0 ;; *) return 1 ;; esac; }
+# healthy, or running when the image has no health check; anything that stops or turns unhealthy fails at once
+wait_healthy() {
+  local deadline=$((SECONDS + health_timeout))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    case "$(state)" in
+      running/healthy | running/none) return 0 ;;
+      running/starting) ;;
+      *) return 1 ;;
+    esac
+    sleep 3
+  done
+  return 1
+}
+# with nothing to do, the run still fails while the server is down, so the timer shows it rather than staying green
+nothing_to_do() {
+  log "$1"
+  serving && exit 0
+  log "but the server is not serving (state: $(state)); start it with: docker compose -f $compose up -d"
+  exit 1
+}
+
 previous="$(running_image)"
 # the way back. With Docker's containerd image store, moving a tag deletes the image it pointed at, even one a
 # container still runs, and an image id alone then names nothing: so the running image keeps a tag of the updater's
@@ -98,18 +127,29 @@ if [ -n "$previous" ] && ! docker tag "$previous" "$keep_tag" 2>/dev/null; then
     previous=''
   fi
 fi
+
+# everything that can be checked is checked before the server stops
+for volume in "${volumes[@]}"; do
+  docker volume inspect "$volume" >/dev/null 2>&1 || { log "no volume named '$volume' (--backup-volume); nothing was changed"; exit 2; }
+done
+probe="$backup_dir/.doop-update-probe.$$"
+if ! { : >"$probe"; } 2>/dev/null; then
+  log "cannot write snapshots to $backup_dir; nothing was changed"
+  exit 1
+fi
+rm -f "$probe"
+
 log "pulling $image_ref"
-dc pull --quiet "$service"
+if ! dc pull --quiet "$service"; then
+  log "could not pull $image_ref; nothing was changed (the updater follows a registry tag, not a local build)"
+  exit 1
+fi
 candidate="$(docker image inspect --format '{{.Id}}' "$image_ref")"
 
 if [ "$force" -eq 0 ]; then
-  if [ "$candidate" = "$previous" ]; then
-    log "up to date ($(version_of "$candidate"), $candidate)"
-    exit 0
-  fi
+  [ "$candidate" != "$previous" ] || nothing_to_do "up to date ($(version_of "$candidate"), $candidate)"
   if grep -qxF "$candidate" "$state_dir/skipped" 2>/dev/null; then
-    log "skipping $candidate: an earlier update to it failed its health check and was rolled back"
-    exit 0
+    nothing_to_do "skipping $candidate: an earlier update to it failed its health check and was rolled back"
   fi
 fi
 
@@ -117,39 +157,49 @@ from='nothing'
 if [ -n "$previous" ]; then from="$(version_of "$keep_tag") ($previous)"; fi
 log "updating $from -> $(version_of "$candidate") ($candidate)"
 
+# the compose file names the release tag, which may by now point at another image: start the service on the kept one
+start_previous() {
+  dc -f - up -d --no-build <<YAML
+services:
+  $service:
+    image: $keep_tag
+YAML
+}
+# a failure after the stop and before the new image touched the data: the previous server comes back as it was
+recover() {
+  log "$1"
+  if [ -z "$previous" ]; then
+    log "there was no earlier server to go back to; left stopped"
+    exit 1
+  fi
+  log "starting the previous server again ($(version_of "$keep_tag"))"
+  if start_previous && wait_healthy; then
+    log "the previous server is serving again"
+  else
+    log "COULD NOT RESTART the previous server (state: $(state)); start it with: docker compose -f $compose up -d"
+  fi
+  exit 1
+}
+
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 log "stopping the project"
 dc stop
 
 snapshots=()
 for volume in "${volumes[@]}"; do
-  docker volume inspect "$volume" >/dev/null
   file="$stamp-$volume.tar.gz"
   log "snapshot of volume $volume -> $backup_dir/$file"
   # the candidate image has tar, so nothing else is pulled
-  docker run --rm --entrypoint tar -v "$volume:/data:ro" -v "$backup_dir:/backup" "$candidate" \
-    -czf "/backup/$file" -C /data .
+  if ! docker run --rm --entrypoint tar -v "$volume:/data:ro" -v "$backup_dir:/backup" "$candidate" \
+    -czf "/backup/$file" -C /data .; then
+    rm -f "${backup_dir:?}/$file"
+    recover "the snapshot of $volume failed (is the disk full?); the update is called off"
+  fi
   snapshots+=("$volume=$file")
   # the newest --keep snapshots of each volume stay (names start with a UTC time, so they sort by age)
   find "$backup_dir" -maxdepth 1 -name "*-$volume.tar.gz" -print | sort -r | tail -n "+$((keep + 1))" |
-    while read -r old; do rm -f "$old"; done
+    while read -r old; do rm -f "$old"; done || true
 done
-
-# healthy, or running when the image has no health check; anything that stops or turns unhealthy fails at once
-wait_healthy() {
-  local deadline=$((SECONDS + health_timeout)) id status
-  while [ "$SECONDS" -lt "$deadline" ]; do
-    id="$(container_id)"
-    status="$(docker inspect --format '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id" 2>/dev/null || echo missing)"
-    case "$status" in
-      running/healthy | running/none) return 0 ;;
-      running/starting) ;;
-      *) return 1 ;;
-    esac
-    sleep 3
-  done
-  return 1
-}
 
 log "starting $image_ref"
 if dc up -d --no-build && wait_healthy; then
@@ -158,34 +208,31 @@ if dc up -d --no-build && wait_healthy; then
   exit 0
 fi
 
-log "the new server did not become healthy within ${health_timeout}s; its last log lines:"
+log "the new server did not become healthy within ${health_timeout}s (state: $(state)); its last log lines:"
 docker logs --tail 40 "$(container_id)" 2>&1 | sed 's/^/  | /' || true
 echo "$candidate" >>"$state_dir/skipped"
+dc stop || true
 
 if [ -z "$previous" ]; then
   log "there was no earlier server to go back to; left stopped"
-  dc stop || true
   exit 1
 fi
 
 log "rolling back to $(version_of "$keep_tag") ($previous)"
-dc stop
 for entry in "${snapshots[@]}"; do
   volume="${entry%%=*}"
   file="${entry#*=}"
   log "restoring volume $volume from $file"
-  docker run --rm --entrypoint sh -v "$volume:/data" -v "$backup_dir:/backup:ro" "$candidate" \
-    -c "find /data -mindepth 1 -delete && tar -xzf \"/backup/$file\" -C /data"
+  # with the previous image, known to work; a half-restored volume is never started on
+  if ! docker run --rm --entrypoint sh -v "$volume:/data" -v "$backup_dir:/backup:ro" "$keep_tag" \
+    -c "find /data -mindepth 1 -delete && tar -xzf \"/backup/$file\" -C /data"; then
+    log "ROLLBACK FAILED: restoring $volume did not finish; left stopped. The snapshot is $backup_dir/$file"
+    exit 1
+  fi
 done
-# the compose file names the release tag, which now points at the failed image: start the service on the kept one
-dc -f - up -d --no-build <<EOF
-services:
-  $service:
-    image: $keep_tag
-EOF
-if wait_healthy; then
+if start_previous && wait_healthy; then
   log "rolled back: the previous server is healthy again; $candidate is skipped until a newer release"
 else
-  log "ROLLBACK FAILED: the previous server is not healthy either; snapshots are in $backup_dir"
+  log "ROLLBACK FAILED: the previous server is not healthy either (state: $(state)); snapshots are in $backup_dir"
 fi
 exit 1
