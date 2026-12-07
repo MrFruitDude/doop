@@ -56,8 +56,8 @@ What it changes against the official app:
 - A real certificate, not ad-hoc signing, keeps the app's designated
   requirement stable across rebuilds, so its own keychain item for Touch ID
   stays readable without a prompt. The script refuses a build whose
-  requirement names no certificate. An Apple Development certificate expires
-  after a year; the build after renewing asks once.
+  requirement names no certificate. The requirement names the certificate by
+  its common name, which a renewal keeps.
 
 ### Touch ID sign-in
 

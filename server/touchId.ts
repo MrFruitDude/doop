@@ -141,7 +141,9 @@ export function mountTouchIdPublicRoutes(app: Express): void {
   })
 
   app.post(TOUCH_ID_TICKET_PATH, async (req: Request, res: Response) => {
-    if (!byAddress.take(clientAddress(req) ?? 'unknown'))
+    /* an address only where one was resolved (AUTH_IP_HEADERS): unresolved callers do not share one bucket */
+    const address = clientAddress(req)
+    if (address && !byAddress.take(address))
       return res.status(429).json({ error: 'too many sign-ins — wait a few minutes' })
     const device = await deviceFor(bearer(req))
     if (!device) return res.status(401).json({ error: 'Touch ID sign-in was turned off for this Mac' })
