@@ -93,6 +93,7 @@ export const plans = {
   /* the ways in */
   upgrade: 'Upgrade',
   upgradeToPro: 'Upgrade to Pro',
+  selfHostedMenu: 'Self Hosted',
   freePlan: 'Free plan',
   proPlan: 'Pro plan',
   prioritySupport: 'Priority support',
