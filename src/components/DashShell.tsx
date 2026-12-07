@@ -132,19 +132,19 @@ export function AccountMenu({
             detail={me?.email ?? session?.user.email}
           />
         </DropdownMenuLabel>
-        {/* the plan is a workspace thing; this line says which side of it the
-            account is on — a member of a live paid workspace is on Pro */}
-        <div className="mx-2.5 mb-2 flex items-center gap-[7px] text-caption text-ink-soft">
-          {me?.plan === 'team' ? (
-            <>
-              <Badge tone="accent">pro</Badge> {t('plans.proPlan')}
-            </>
-          ) : (
-            <>
-              <Badge>free</Badge> {t('plans.freePlan')}
-            </>
-          )}
-        </div>
+        {me && (
+          <div className="mx-2.5 mb-2 flex items-center gap-[7px] text-caption text-ink-soft">
+            {!me.billing || me.plan === 'team' ? (
+              <>
+                <Badge tone="accent">pro</Badge> {t(me.billing ? 'plans.proPlan' : 'plans.selfHostedMenu')}
+              </>
+            ) : (
+              <>
+                <Badge>free</Badge> {t('plans.freePlan')}
+              </>
+            )}
+          </div>
+        )}
         {offersUpgrade(me) && (
           <DropdownMenuItem onSelect={() => openUpgrade({ source: 'account-menu' })}>
             <RocketIcon size="rail" /> {t('plans.upgradeToPro')}
