@@ -126,6 +126,9 @@ const schema = {
     devDefault: 'http://localhost:4300',
     desc: 'The public origin, e.g. https://doop.app; must be set in production',
   }),
+  /* connects the instance to the Better Auth dashboard (dash.better-auth.com): users, sessions and sign-in
+     events there; unset = not connected */
+  BETTER_AUTH_API_KEY: str({ default: undefined }),
   /* unset in production = user credentials stored unencrypted (boot warns) */
   SECRETS_ENCRYPTION_KEYS: secretKeys({ default: [], devDefault: DEV_SECRET_KEYS }),
   TRUSTED_ORIGINS: list({ default: [] }),

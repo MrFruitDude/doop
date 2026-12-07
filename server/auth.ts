@@ -7,6 +7,7 @@ import type { GithubProfile } from 'better-auth/social-providers'
 import { eq, inArray, or, isNull, ne, and, sql } from 'drizzle-orm'
 import { admin, genericOAuth, oneTimeToken } from 'better-auth/plugins'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { dash } from '@better-auth/infra'
 import { db } from './db/index.ts'
 import * as authSchema from './db/auth-schema.ts'
 import { store } from './store.ts'
@@ -728,6 +729,9 @@ function buildAuth() {
          session's cookie. Single use, hashed at rest, two minutes to live —
          it travels through a doop:// URL that lands in browser history. */
       oneTimeToken({ storeToken: 'hashed', expiresIn: 2 }),
+      /* the Better Auth dashboard (dash.better-auth.com), only with its key; no schema change while
+         activity tracking stays off */
+      ...(env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : []),
       ...(oidc
         ? [
             genericOAuth({

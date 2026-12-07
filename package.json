@@ -44,6 +44,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
     "@aws-sdk/client-s3": "^3.1184.0",
+    "@better-auth/infra": "0.4.31",
     "@better-auth/oauth-provider": "1.7.29",
     "@electric-sql/pglite": "^0.6.1",
     "@electric-sql/pglite-pg18": "npm:@electric-sql/pglite@0.5.17",

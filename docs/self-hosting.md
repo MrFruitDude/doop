@@ -111,9 +111,13 @@ docker run -d --name doop-tunnel --restart unless-stopped --network host \
   --env-file ~/Projects/Doop/cloudflared.env cloudflare/cloudflared:2025.11.1 tunnel --no-autoupdate run
 ```
 
-Two things Cloudflare adds that you should know about: its Web Analytics beacon is injected into pages (switch
-it off under the zone's Web Analytics if unwanted), and its proxy dropped a 21 MB upload. Large imports should
-go through the tailnet route below.
+Two things to know about Cloudflare. Its Web Analytics beacon is injected into pages (switch it off under the
+zone's Web Analytics if unwanted). And a large upload can drop partway: measured on 7 Dec, uploads of 5 to 60 MB went
+through, but a 21 MB and a 60 MB upload broke mid-way, and the same 60 MB file went through on three more tries. Doop
+retries for you: the browser sends an image again when the connection breaks, and the `curl` commands agents
+get for upload tickets carry `--retry 3 --retry-all-errors` (a failed upload frees its ticket). Cloudflare's
+free plan refuses any single request over 100 MB, so a Pro-sized 100 MB image will not pass; Paper and Figma
+imports are capped at 64 MB.
 
 **Tailnet route.** Agents and the render worker on your own machines can skip Cloudflare:
 

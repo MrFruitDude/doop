@@ -505,6 +505,25 @@ export function errorMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
+/** Waits before sending an upload again: one try, then two more after these pauses. */
+const UPLOAD_RETRY_MS = [1000, 3000]
+
+/** Sends an upload again when the connection breaks before an answer comes back. A large upload can
+ *  drop partway through a proxy (seen through Cloudflare at 21 and 60 MB, both fine on the next
+ *  try). Only a failed fetch is retried, never an answer: a refusal says why, and a second send would
+ *  only repeat it. */
+export async function sendWithRetry(send: () => Promise<Response>, pauses = UPLOAD_RETRY_MS): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send()
+    } catch (err) {
+      const pause = pauses[attempt]
+      if (pause === undefined || (err instanceof DOMException && err.name === 'AbortError')) throw err
+      await new Promise((resolve) => setTimeout(resolve, pause))
+    }
+  }
+}
+
 export async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     /* this client composes frames itself, so answers carry their source */
@@ -713,11 +732,13 @@ export const api = {
     req(`/api/canvases/${canvasId}/proposals/${proposalId}`, { method: 'POST', body: JSON.stringify({ accept }) }),
   /* raw image bytes -> permanent /a/ URL (5 MB on Free, 100 MB on Pro; type sniffed server-side) */
   uploadAsset: async (canvasId: string, blob: Blob) => {
-    const res = await fetch(`/api/canvases/${canvasId}/assets`, {
-      method: 'POST',
-      headers: { 'Content-Type': blob.type || 'application/octet-stream' },
-      body: blob,
-    })
+    const res = await sendWithRetry(() =>
+      fetch(`/api/canvases/${canvasId}/assets`, {
+        method: 'POST',
+        headers: { 'Content-Type': blob.type || 'application/octet-stream' },
+        body: blob,
+      }),
+    )
     if (!res.ok) {
       if (res.status === 413) throw new Error('image exceeds the 100 MB limit')
       const text = await res.text()

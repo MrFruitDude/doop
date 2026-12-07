@@ -153,6 +153,12 @@ import { registerWebhookTools } from './mcpWebhooks.ts'
 import { rateLimiter } from './rateLimit.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
+/** How an agent sends a file to a one-time upload URL. A large upload can drop partway (seen through
+ *  Cloudflare at 21 and 60 MB, while the same files went through on the next try); a failed upload frees
+ *  its ticket (`endTicketUpload`), so curl sends it again. Without `-f` an HTTP refusal is no curl error,
+ *  so only a broken connection is retried. */
+const CURL_UPLOAD = 'curl -sS --retry 3 --retry-all-errors -T'
+
 /** Reaches agents whose session predates set_status (or who skipped the guide). */
 type ToolContent = { content: { type: 'text' | 'image'; [k: string]: unknown }[] }
 
@@ -1522,7 +1528,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
           text({
             ok: true,
             upload_url,
-            command: `curl -sS -T "<path-to-your-file>" ${upload_url}`,
+            command: `${CURL_UPLOAD} "<path-to-your-file>" ${upload_url}`,
             expires_at: new Date(expiresAt).toISOString(),
             note: 'One-time upload URL (single use, 15 min). Run the curl command in your shell with your real file path — its JSON response contains the permanent public url to use in frame HTML. Request a fresh ticket for each file.',
           }),
@@ -1603,7 +1609,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
           text({
             ok: true,
             upload_url,
-            command: `curl -sS -T "<path-to-board.json>" ${upload_url}`,
+            command: `${CURL_UPLOAD} "<path-to-board.json>" ${upload_url}`,
             expires_at: new Date(expiresAt).toISOString(),
             note: 'One-time upload URL (single use, 15 min). Run the curl command with the board document; its JSON response lists the frames created, any links left out and the canvas URL.',
           }),
@@ -1654,7 +1660,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         return text({
           ok: true,
           upload_url,
-          command: `curl -sS -T "<path-to-your-font-file>" ${upload_url}`,
+          command: `${CURL_UPLOAD} "<path-to-your-font-file>" ${upload_url}`,
           expires_at: new Date(expiresAt).toISOString(),
           note: 'One-time upload URL (single use, 15 min). Run the curl command with your real file path; its JSON response names the family to use in CSS. Request a fresh ticket for each file.',
         })
