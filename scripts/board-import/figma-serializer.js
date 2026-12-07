@@ -192,6 +192,7 @@ function textOf(node) {
     autoResize:
       { WIDTH_AND_HEIGHT: 'width', HEIGHT: 'height', NONE: 'fixed', TRUNCATE: 'truncate' }[node.textAutoResize] ||
       'fixed',
+    trim: node.leadingTrim === 'CAP_HEIGHT' ? 'cap' : undefined,
   }
 }
 

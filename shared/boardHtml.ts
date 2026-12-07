@@ -191,6 +191,7 @@ function textBoxStyles(node: BoardNode, ctx: BoardHtmlContext): Record<string, s
   const style: Record<string, string> = {}
   if (text.align !== 'left') style['text-align'] = text.align
   if (text.autoResize === 'width') style['white-space'] = 'pre'
+  if (text.trim === 'cap') style['text-box'] = 'trim-both cap alphabetic'
   if (text.autoResize === 'truncate') {
     style.overflow = 'hidden'
     style['text-overflow'] = 'ellipsis'
@@ -256,6 +257,8 @@ function runStyles(run: TextRun, ctx: BoardHtmlContext): Record<string, string> 
   return style
 }
 
+/** An alias names the family the canvas actually has (an uploaded font), so it goes first: everyone renders
+ *  the same face, and the Design panel shows the family it can edit. The source family stays as a fallback. */
 function fontStack(family: string, alias?: string): string {
   const quoted = (name: string) => `'${name.replace(/'/g, '')}'`
   const generic = /mono/i.test(family)
@@ -263,7 +266,7 @@ function fontStack(family: string, alias?: string): string {
     : /serif/i.test(family) && !/sans/i.test(family)
       ? 'serif'
       : 'sans-serif'
-  return [quoted(family), ...(alias && alias !== family ? [quoted(alias)] : []), generic].join(', ')
+  return [...(alias && alias !== family ? [quoted(alias)] : []), quoted(family), generic].join(', ')
 }
 
 /* ------------------------------------------------------------------ */

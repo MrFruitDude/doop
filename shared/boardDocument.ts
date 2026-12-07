@@ -92,6 +92,8 @@ const text = z.object({
   verticalAlign: z.enum(['top', 'center', 'bottom']).default('top'),
   /** how the box follows its text: `width` grows on one line, `height` wraps at its width, `fixed` neither */
   autoResize: z.enum(['width', 'height', 'fixed', 'truncate']).default('fixed'),
+  /** `cap`: the box starts at the cap height and ends at the baseline (Figma's leading trim, CSS `text-box`) */
+  trim: z.enum(['cap']).optional(),
 })
 
 const layout = z.object({

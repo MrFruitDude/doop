@@ -130,6 +130,11 @@ describe('boardFrameHtml', () => {
     expect(style).toContain('letter-spacing:-1.2px')
     expect(style).toContain('color:#310a1e')
     expect(style).toContain('position:absolute;left:288px;top:49px')
+    /* an aliased family names the canvas's font first, the source's after it */
+    const aliased = boardFrameHtml(frame, { assetUrl, fontAliases: { 'Season Sans TRIAL': 'Season VF-TRIAL' } })
+    expect(attrOf(named(aliased.html, 'Good evening Julia'), 'style')).toContain(
+      "font-family:'Season VF-TRIAL', 'Season Sans TRIAL', sans-serif",
+    )
     /* a box that grows with its text sets no width */
     expect(style).not.toMatch(/(^|;)width:/)
   })
