@@ -985,6 +985,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   again from it, or, once it is moved aside, puts the finished `data/pg.upgraded` in place.
   The next PGlite with a new PostgreSQL major needs the same step: `CURRENT_PG_VERSION` there is
   checked against the engine. Tests: `pgliteUpgrade.server.test.ts`.
+  PGlite starts Postgres with `shared_buffers` at `PGLITE_SHARED_BUFFERS` (16MB), not Postgres's 128MB:
+  Postgres zeroes the cache at start, so it was resident from boot and most of the server's memory (a
+  production boot measured 489 MB at 128MB, 364 MB at 16MB, the same latency on every bench operation).
 - Write boundary (`server/journal.ts`): every operation is one transaction over the in-memory
   state. `runOperation` opens it (an MCP tool call, detached from its HTTP request; a resident tool
   call; one frame of the propagation queue; an idle stream's settling), and the HTTP middleware

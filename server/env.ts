@@ -112,6 +112,10 @@ const schema = {
   DEFAULT_LOCALE: str({ choices: LOCALES, default: FALLBACK_LOCALE }),
   /* unset = embedded Postgres (PGlite) under ./data/pg */
   DATABASE_URL: str({ default: undefined }),
+  /* PGlite's buffer cache. Postgres zeroes it at start, so all of it is resident from boot: its
+     default 128MB was most of a small server's memory, and the rows Doop reads stay in memory
+     anyway (server/store.ts) */
+  PGLITE_SHARED_BUFFERS: str({ default: '16MB' }),
 
   /* ---------------------------------------------------------- auth */
   BETTER_AUTH_SECRET: str({

@@ -42,7 +42,9 @@ export async function initDb(): Promise<void> {
     const { upgradePgliteDir } = await import('./pgliteUpgrade.ts')
     await upgradePgliteDir(dir)
     fs.mkdirSync(dir, { recursive: true }) // PGlite's own mkdir isn't recursive
-    pgliteClient = new PGlite(dir)
+    pgliteClient = new PGlite(dir, {
+      startParams: [...PGlite.defaultStartParams, '-c', `shared_buffers=${env.PGLITE_SHARED_BUFFERS}`],
+    })
     const pgliteDb = drizzle(pgliteClient, { schema })
     const { migrate } = await import('drizzle-orm/pglite/migrator')
     await migrate(pgliteDb, { migrationsFolder: MIGRATIONS })
