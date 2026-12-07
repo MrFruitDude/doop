@@ -89,6 +89,7 @@ export const plans: Catalog['plans'] = {
 
   upgrade: 'Upgrade',
   upgradeToPro: 'Fazer upgrade para o Pro',
+  selfHostedMenu: 'Auto-hospedado',
   freePlan: 'Plano Free',
   proPlan: 'Plano Pro',
   prioritySupport: 'Suporte prioritário',
