@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { randomBytes } from 'node:crypto'
 import sharp from 'sharp'
 import WebSocket from 'ws'
-import { startWorker } from '../cli/doop-render-worker.ts'
+import { envFlag, startWorker } from '../cli/doop-render-worker.ts'
 import { findBrowserPath } from '../server/screenshot.ts'
 import type { Canvas, Frame } from '../shared/types'
 import { Client, startServer, type Server } from './harness.ts'
@@ -129,7 +129,7 @@ describe.skipIf(!findBrowserPath())('rendering on a worker', () => {
       name: 'test-worker',
       chrome: findBrowserPath()!,
       maxBrowsers: 1,
-      noSandbox: process.env.CHROME_NO_SANDBOX === '1',
+      noSandbox: envFlag(process.env.CHROME_NO_SANDBOX),
       log: () => {},
     })
     try {

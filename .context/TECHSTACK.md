@@ -989,7 +989,10 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   only, never a worker's name). Doop's image runs one as it is (`CHROME_PATH`, `CHROME_NO_SANDBOX`):
   `node dist/cli/doop-render-worker.mjs --server …`. Cost: the server's CPU per render rises a little
   for answering the page's requests (the dev bench: 35-54 ms against 18-34 ms) and its Chrome CPU
-  and memory go to zero; render time is unchanged on a LAN. Tests: `renderWorker.test.ts`,
+  and memory go to zero; with the worker on the same machine render time was unchanged (a screenshot
+  ~285 ms either way). Across a network every page request and the screenshot itself (base64 in
+  one DevTools message) cross the session socket, so expect it to add that link's latency and
+  bandwidth; not measured yet. Tests: `renderWorker.test.ts`,
   `renderWorker.server.test.ts` (a real worker and Chrome), the worker cases in `publicUrl.test.ts`.
 - `pdf-lib` 1.17.1 - joins the vector PDF export (`server/pdfExport.ts`): headless Chrome prints
   each frame onto a page of its own size (inside an iframe of the frame's size, as the canvas shows

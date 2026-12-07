@@ -44,7 +44,7 @@ Options:
   --name <name>         how the server lists this worker (default: this machine's name)
   --chrome <path>       the Chrome or Chromium to run (default: CHROME_PATH, else an installed Chrome)
   --max-browsers <n>    browsers this worker runs at once (default: 2)
-  --no-sandbox          run Chrome without its sandbox (containers without user namespaces; also CHROME_NO_SANDBOX=1)
+  --no-sandbox          run Chrome without its sandbox (containers without user namespaces; also CHROME_NO_SANDBOX=true)
   -h, --help            this text`
 
 /* puppeteer-core 25's defaultArgs({ headless: true }) and the server's own flags (`launchBrowser` in
@@ -361,6 +361,11 @@ export function startWorker(options: WorkerOptions): { stop: () => Promise<void>
   }
 }
 
+/** A yes/no environment variable, spelled any way the server's own settings accept (envalid's `bool`). */
+export function envFlag(value: string | undefined): boolean {
+  return /^(?:1|true|t|yes|y|on)$/i.test(value?.trim() ?? '')
+}
+
 function lastLine(text: string): string {
   return text.trim().split('\n').at(-1)?.slice(0, 300) ?? ''
 }
@@ -404,7 +409,7 @@ function main(): void {
     chrome,
     maxBrowsers,
     /* CHROME_NO_SANDBOX is what Doop's own image sets, so the image runs a worker as it is */
-    noSandbox: values['no-sandbox'] ?? process.env.CHROME_NO_SANDBOX === '1',
+    noSandbox: values['no-sandbox'] ?? envFlag(process.env.CHROME_NO_SANDBOX),
   })
   const shutdown = () => {
     void worker.stop().then(() => process.exit(0))

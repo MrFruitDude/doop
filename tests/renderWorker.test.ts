@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { messageSplitter, sweepStaleProfiles, workerUrls } from '../cli/doop-render-worker.ts'
+import { envFlag, messageSplitter, sweepStaleProfiles, workerUrls } from '../cli/doop-render-worker.ts'
 
 /* The render worker's pure parts: the addresses it dials, how it reads Chrome's pipe, and which
    profiles it may delete. The worker against a real server is renderWorker.server.test.ts. */
@@ -76,5 +76,12 @@ describe('sweepStaleProfiles', () => {
   it('finds nothing in a directory that is not there', () => {
     dir = join(tmpdir(), 'doop-sweep-missing')
     expect(sweepStaleProfiles(dir)).toEqual([])
+  })
+})
+
+describe('envFlag', () => {
+  it("reads a yes/no setting as the server's settings do", () => {
+    for (const yes of ['1', 'true', 'TRUE', 'yes', 'on', ' t ']) expect(envFlag(yes)).toBe(true)
+    for (const no of [undefined, '', '0', 'false', 'no', 'off', 'maybe']) expect(envFlag(no)).toBe(false)
   })
 })
