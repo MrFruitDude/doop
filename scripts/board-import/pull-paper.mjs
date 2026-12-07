@@ -8,8 +8,12 @@
  *
  * Without --file and --page it reads the page open in Paper; Paper answers get_jsx only for the
  * open file, with its team active. Each artboard lands as one HTML frame where Paper has it, with
- * its layer names, the file's design tokens (so `var(--…)` keeps working), and its images copied
- * into the document. The server defaults to $PAPER_MCP_COMMAND, else paper-local. */
+ * its layer names and its images copied into the document. The file's design tokens come along for
+ * new work on the canvas; the frames themselves carry literal values, since get_jsx resolves each
+ * `var(--…)` to its value. The server defaults to $PAPER_MCP_COMMAND, else paper-local.
+ *
+ * Reads run side by side (READS_AT_ONCE): each Paper call costs its round trip, not its work, so
+ * one after another a page of 46 artboards took minutes, and together it takes about a second. */
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -27,6 +31,11 @@ const { values } = parseArgs({
     server: { type: 'string' },
   },
 })
+/** Paper calls in flight at once: Paper runs reads side by side, and a page's worth fits easily. */
+const READS_AT_ONCE = 8
+/** Artboards per tree summary: one answer stays well under a megabyte. */
+const TREES_PER_CALL = 20
+
 const serverCommand =
   values.server ?? process.env.PAPER_MCP_COMMAND ?? join(homedir(), '.local/share/paper-local/bin/paper-local')
 
@@ -52,22 +61,26 @@ try {
   const tokens = await readTokens(fileId, info)
   log(`  ${tokens.length} token(s)`)
 
-  const frames = []
   const images = new Map()
   const skipped = []
-  for (const board of artboards) {
+  const names = await layerNames(
+    fileId,
+    artboards.map((a) => a.id),
+  )
+  const frames = await mapLimit(artboards, READS_AT_ONCE, async (board) => {
     const jsx = payload(await mcp.texts('get_jsx', { fileId, nodeId: board.id, includeNodeIds: true }))
-    const names = await layerNames(fileId, board.id)
     const { html, urls } = paperJsxToHtml(jsx, { names })
+    const keys = await Promise.all(urls.map((url) => image(url, images, skipped)))
     let body = html
-    for (const url of urls) {
-      const key = await image(url, images, skipped)
+    urls.forEach((url, i) => {
+      const key = keys[i]
       if (key) body = body.split(url).join(`board-asset:${key}`).split(escapeAttr(url)).join(`board-asset:${key}`)
-    }
+    })
     const height = board.height ?? rootPx(body, 'height')
     const width = board.width ?? rootPx(body, 'width')
     if (!width || !height) skipped.push(`${board.name}: its size follows its content; it lands at 1440×1024`)
-    frames.push({
+    log(`  ${board.name}: ${urls.length} image(s)`)
+    return {
       id: board.id,
       name: board.name,
       x: board.worldX ?? 0,
@@ -75,12 +88,13 @@ try {
       width: width || 1440,
       height: height || 1024,
       html: `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}</style></head><body>${body}</body></html>`,
-    })
-    log(`  ${board.name}: ${names.size} named layer(s), ${urls.length} image(s)`)
-  }
+    }
+  })
+  log(`  ${names.size} named layer(s)`)
   for (const line of skipped) log(`  skipped ${line}`)
 
-  const assets = Object.fromEntries([...images.values()].filter(Boolean).map(({ key, asset }) => [key, asset]))
+  const landed = (await Promise.all(images.values())).filter(Boolean)
+  const assets = Object.fromEntries(landed.map(({ key, asset }) => [key, asset]))
   const doc = {
     version: 1,
     source: { app: 'paper', file: fileId, page: info.pageId },
@@ -145,43 +159,38 @@ function tokenType(name, value) {
   return /^(#|rgb|hsl|oklch|oklab|lab|lch|color\()/i.test(value) ? 'color' : undefined
 }
 
-/** Layer names by node id, from Paper's tree summary (best effort: a name is only a label). */
-async function layerNames(fileId, nodeId) {
+/** Layer names by node id, from Paper's tree summaries (best effort: a name is only a label). */
+async function layerNames(fileId, nodeIds) {
   const names = new Map()
-  try {
-    const text = payload(await mcp.texts('get_tree_summary', { fileId, nodeIds: [nodeId], depth: 10 }))
-    let lines = text.split('\n')
+  const chunks = []
+  for (let i = 0; i < nodeIds.length; i += TREES_PER_CALL) chunks.push(nodeIds.slice(i, i + TREES_PER_CALL))
+  await mapLimit(chunks, READS_AT_ONCE, async (chunk) => {
     try {
-      /* the summaries may come as JSON: { summaries: { id: text } } */
-      const json = JSON.parse(text)
-      lines = Object.values(json.summaries ?? {})
+      const text = payload(await mcp.texts('get_tree_summary', { fileId, nodeIds: chunk, depth: 10 }))
+      /* { summaries: [{ summary, nodeId }] }, each summary an indented tree of
+         `Frame "Lid · 1568 × 1046" (1IHU-1) 1568×1046` lines */
+      const lines = JSON.parse(text)
+        .summaries.map((s) => s.summary ?? '')
         .join('\n')
         .split('\n')
-    } catch {
-      /* plain text */
+      for (const line of lines) {
+        const m = /"((?:[^"\\]|\\.)*)"[^(]*\(([0-9A-Za-z]+-\d+)\)/.exec(line)
+        if (m && m[1]) names.set(m[2], m[1].replace(/\\(.)/g, '$1'))
+      }
+    } catch (e) {
+      log(`  get_tree_summary: ${e.message}; those layers stay unnamed`)
     }
-    for (const line of lines) {
-      const id = /\(([0-9A-Z]+-\d+)\)|\bid[=: ]+"?([0-9A-Z]+-\d+)|\b([0-9A-Z]{1,8}-\d+)\b/.exec(line)
-      const quoted = /"([^"]+)"/.exec(line)
-      const nodeId = id?.[1] ?? id?.[2] ?? id?.[3]
-      if (!nodeId) continue
-      const name =
-        quoted?.[1] ??
-        line
-          .slice(0, id.index)
-          .replace(/^[\s│├└─┬·-]*(\w+\s+)?(<\w+>\s*)?/, '')
-          .trim()
-      if (name) names.set(nodeId, name)
-    }
-  } catch (e) {
-    log(`  get_tree_summary: ${e.message}; layers stay unnamed`)
-  }
+  })
   return names
 }
 
-/** One image into the document, by URL, once. */
-async function image(url, images, skipped) {
-  if (images.has(url)) return images.get(url)?.key
+/** One image into the document, by URL, fetched once however many frames name it. */
+function image(url, images, skipped) {
+  if (!images.has(url)) images.set(url, fetchImage(url, skipped))
+  return images.get(url).then((got) => got?.key)
+}
+
+async function fetchImage(url, skipped) {
   try {
     const res = await fetch(url)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -189,13 +198,25 @@ async function image(url, images, skipped) {
     if (!mime.startsWith('image/')) throw new Error(`not an image (${mime})`)
     const bytes = Buffer.from(await res.arrayBuffer())
     const key = `url:${createHash('sha256').update(url).digest('hex').slice(0, 16)}`
-    images.set(url, { key, asset: { mime, data: bytes.toString('base64') } })
-    return key
+    return { key, asset: { mime, data: bytes.toString('base64') } }
   } catch (e) {
-    images.set(url, undefined)
     skipped.push(`image ${url}: ${e.message} (left as a link)`)
     return undefined
   }
+}
+
+/** fn over items with at most `limit` running at once, answers in the items' order. */
+async function mapLimit(items, limit, fn) {
+  const out = Array.from({ length: items.length })
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await fn(items[i], i)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return out
 }
 
 function rootPx(html, prop) {
