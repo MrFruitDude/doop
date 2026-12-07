@@ -19,6 +19,8 @@ if (mailerConfigured) {
     /* 465 = implicit TLS; anything else negotiates STARTTLS */
     secure: env.SMTP_SECURE || env.SMTP_PORT === 465,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+    /* unset, nodemailer sends the machine's hostname (a container id in Docker) */
+    name: env.SMTP_HELO_NAME,
   })
 }
 

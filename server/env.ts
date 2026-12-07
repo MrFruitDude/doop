@@ -157,6 +157,8 @@ const schema = {
   SMTP_USER: str({ default: undefined }),
   SMTP_PASS: str({ default: undefined }),
   SMTP_SECURE: bool({ default: false }),
+  /* the name sent in EHLO; a relay that admits by IP (Google Workspace SMTP relay) wants one of your domains here */
+  SMTP_HELO_NAME: str({ default: undefined }),
   EMAIL_FROM: str({ default: 'doop <no-reply@localhost>' }),
   /** where the app's Feedback button sends a person's note; unset = no button */
   FEEDBACK_EMAIL: str({ default: undefined }),

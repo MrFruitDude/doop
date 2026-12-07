@@ -89,7 +89,7 @@ import {
 } from './access.ts'
 import { isLinkAccess, roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
 import { auth, initAuth, syncAdmins, getUserName, loginProvidersConfig } from './auth.ts'
-import { getInstanceSettings, hydrateInstanceSettings, loginPolicy } from './instanceSettings.ts'
+import { hydrateInstanceSettings, loginPolicy } from './instanceSettings.ts'
 import { adminRouter } from './admin.ts'
 import { communityRouter, parseListing, publishableFrames } from './community.ts'
 import { automationsRouter, startScheduler } from './automations.ts'
@@ -1080,13 +1080,8 @@ app.all('/api/auth/{*splat}', async (req, res, next) => {
   }
   if (UNUSED_AUTH_PATHS.test(req.path)) return res.status(404).json({ error: 'not found' })
   /* Admin → Sign-in turned email/password sign-up off: the form is hidden,
-     and the call it would make is refused too. Sign-in, password resets and
-     provider sign-ups go on as before. */
-  if (req.path === '/api/auth/sign-up/email' && !getInstanceSettings().emailPasswordSignup) {
-    return res
-      .status(403)
-      .json({ code: 'SIGNUP_DISABLED', message: 'Sign-up with email and password is off on this instance.' })
-  }
+     and the call it would make is refused unless the address was invited
+     (server/auth.ts assertEmailSignupOpen, where the email is known). */
   const restricted = MCP_OAUTH_PATHS.test(req.path) || (req.method !== 'GET' && !VIEW_AS_ALLOWED.test(req.path))
   if (restricted) {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)

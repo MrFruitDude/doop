@@ -124,6 +124,34 @@ describe('email/password sign-up off', () => {
     expect((await (await again.get('/api/me')).json()).email).toBe('mallory@test.dev')
   })
 
+  it('still lets an invited address sign up, so the instance is invite-only', async () => {
+    expect((await policy()).emailPasswordSignup).toBe(false)
+    const created = await boss.post('/api/workspaces', { name: 'Invite Only' })
+    expect(created.status).toBe(200)
+    const workspaceId = (await created.json()).id
+    /* typed in another case than the invitee signs up with */
+    const invited = await boss.post(`/api/workspaces/${workspaceId}/members`, { email: 'New.Mate@test.dev' })
+    expect(invited.status, await invited.text()).toBe(200)
+
+    const mate = new Client(server)
+    const signup = await mate.post('/api/auth/sign-up/email', {
+      email: 'new.mate@TEST.dev',
+      password: 'password12345',
+      name: 'New Mate',
+    })
+    expect(signup.status, await signup.text()).toBe(200)
+
+    /* an address nobody invited is still refused */
+    const stranger = new Client(server)
+    const refused = await stranger.post('/api/auth/sign-up/email', {
+      email: 'not-invited@test.dev',
+      password: 'password12345',
+      name: 'Nobody',
+    })
+    expect(refused.status).toBe(403)
+    expect((await refused.json()).code).toBe('SIGNUP_DISABLED')
+  })
+
   it('comes back on', async () => {
     await boss.patch('/api/admin/instance-settings', { emailPasswordSignup: true })
     expect((await policy()).emailPasswordSignup).toBe(true)
