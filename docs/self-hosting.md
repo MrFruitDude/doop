@@ -43,7 +43,7 @@ no comments after a value.
 | `BETTER_AUTH_SECRET`                      | random, 48+ chars                          | signs sessions and OAuth tokens (`openssl rand -base64 48`)                                              |
 | `SECRETS_ENCRYPTION_KEYS`                 | `k1:<base64 32 bytes>`                     | encrypts stored model keys and sign-ins (`openssl rand -base64 32`)                                      |
 | `BETTER_AUTH_URL`                         | `https://doop.lumomeals.com`               | the public address; OAuth, emails and upload tickets use it                                              |
-| `TRUSTED_ORIGINS`                         | `https://agenthub.tail160a73.ts.net:8447`  | other origins allowed to sign in (the tailnet route)                                                     |
+| `TRUSTED_ORIGINS`                         | `https://<host>.<tailnet>.ts.net:8447`     | other origins allowed to sign in (the tailnet route)                                                     |
 | `AUTH_IP_HEADERS`                         | `cf-connecting-ip,x-forwarded-for`         | where rate limits read the client's address behind Cloudflare                                            |
 | `ADMIN_EMAILS`                            | Simon's address                            | who becomes instance admin, once that address is verified                                                |
 | `REQUIRE_EMAIL_VERIFICATION`              | `true`                                     | no sign-in before the emailed link is clicked                                                            |
