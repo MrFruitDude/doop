@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   envFlag,
   launchdPlist,
   messageSplitter,
+  stableNode,
   sweepStaleProfiles,
   systemdUnit,
   workerUrls,
@@ -109,5 +110,23 @@ describe('the login service', () => {
     const unit = systemdUnit(['/usr/bin/node', '/home/a/w.mjs', '--name', 'say "hi" 100%'])
     expect(unit).toContain('ExecStart="/usr/bin/node" "/home/a/w.mjs" "--name" "say \\"hi\\" 100%%"')
     expect(unit).toContain('Restart=always')
+  })
+
+  it('runs node by a link on PATH that outlives an upgrade, passing over a shim', () => {
+    const root = mkdtempSync(join(tmpdir(), 'doop-node-'))
+    try {
+      const cellar = join(root, 'Cellar', 'node', '25.2.1', 'bin')
+      const bin = join(root, 'bin')
+      const shims = join(root, 'shims')
+      for (const dir of [cellar, bin, shims]) mkdirSync(dir, { recursive: true })
+      writeFileSync(join(cellar, 'node'), '')
+      symlinkSync(join(cellar, 'node'), join(bin, 'node'))
+      writeFileSync(join(shims, 'node'), '#!/bin/sh\n')
+      const pathList = [shims, bin].join(':')
+      expect(stableNode(join(cellar, 'node'), pathList)).toBe(join(bin, 'node'))
+      expect(stableNode(join(cellar, 'node'), shims)).toBe(join(cellar, 'node'))
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

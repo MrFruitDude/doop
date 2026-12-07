@@ -452,6 +452,26 @@ function fail(message: string): never {
   process.exit(2)
 }
 
+/** The node the service runs: one on PATH that is this very binary (Homebrew's `/opt/homebrew/bin/node`, a
+ *  version manager's link), since `process.execPath` names the versioned file an upgrade deletes. A wrapper
+ *  script (a shim) is not this binary and is passed over. */
+export function stableNode(execPath: string, pathList = process.env.PATH ?? ''): string {
+  const real = (file: string) => {
+    try {
+      return realpathSync(file)
+    } catch {
+      return undefined
+    }
+  }
+  const self = real(execPath) ?? execPath
+  for (const dir of pathList.split(path.delimiter)) {
+    if (!dir) continue
+    const candidate = path.join(dir, process.platform === 'win32' ? 'node.exe' : 'node')
+    if (candidate !== self && real(candidate) === self) return candidate
+  }
+  return execPath
+}
+
 function install(options: { server: string; token: string; name: string; chrome?: string; maxBrowsers?: string }) {
   const platform = process.platform
   if (platform !== 'darwin' && platform !== 'linux')
@@ -466,7 +486,7 @@ function install(options: { server: string; token: string; name: string; chrome?
   const tokenFile = path.join(home, 'token')
   writeFileSync(tokenFile, `${options.token}\n`, { mode: 0o600 })
   const command = [
-    process.execPath,
+    stableNode(process.execPath),
     script,
     'run',
     '--server',
