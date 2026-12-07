@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.19.0](https://github.com/MrFruitDude/doop/compare/v0.18.0...v0.19.0) (2026-12-07)
+
+
+### Features
+
+* **connect:** add T3 Code to Connect AI, through its MCP gateway ([df6e7af](https://github.com/MrFruitDude/doop/commit/df6e7af6f8240e200850018380c625d3e0c632ce))
+* **connect:** add T3 Code to Connect AI, through its MCP gateway ([705896e](https://github.com/MrFruitDude/doop/commit/705896e9bb6001d37b290290df6c4d3e777f141a))
+* **desktop:** sign in with Touch ID, and an own build that never asks for the keychain ([a8aebc2](https://github.com/MrFruitDude/doop/commit/a8aebc2854fd5e1f0bf46bb1a92f83b06faccbb2))
+* **desktop:** sign in with Touch ID, and an own build that never asks for the keychain ([e808a85](https://github.com/MrFruitDude/doop/commit/e808a85fd9d9f47107751183e8b69f7ad606347e))
+
+
+### Bug Fixes
+
+* **touch-id:** limit by address only where one was resolved ([f2ee245](https://github.com/MrFruitDude/doop/commit/f2ee245c0367781723e9e6eba830887642aa1f78))
+
+
+### Documentation
+
+* **self-host:** note the Lumo move to the released image, and the own desktop build ([9a4d358](https://github.com/MrFruitDude/doop/commit/9a4d358929f83d4713c4fa342b4132c5cee7dfbe))
+
 ## [0.18.0](https://github.com/MrFruitDude/doop/compare/v0.17.0...v0.18.0) (2026-12-07)
 
 
