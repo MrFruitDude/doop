@@ -475,6 +475,43 @@ export function stableNode(execPath: string, pathList = process.env.PATH ?? ''):
   return execPath
 }
 
+const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+/** Loads the agent, unloading one already running first. `bootout` returns before the old agent has gone, and a
+ *  `bootstrap` meanwhile fails with "5: Input/output error", so this waits for it to go (10s at most) and tries
+ *  the load three times. */
+function replaceLaunchAgent(domain: string, plist: string): void {
+  const target = `${domain}/${SERVICE_LABEL}`
+  const loaded = () => {
+    try {
+      execFileSync('launchctl', ['print', target], { stdio: 'ignore' })
+      return true
+    } catch {
+      return false
+    }
+  }
+  if (loaded()) {
+    try {
+      execFileSync('launchctl', ['bootout', target], { stdio: 'ignore' })
+    } catch {
+      /* gone meanwhile */
+    }
+    for (let waited = 0; loaded() && waited < 10_000; waited += 250) sleepSync(250)
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      execFileSync('launchctl', ['bootstrap', domain, plist], { stdio: ['ignore', 'ignore', 'pipe'] })
+      return
+    } catch (error) {
+      if (attempt === 3) {
+        const said = (error as { stderr?: Buffer }).stderr?.toString().trim()
+        fail(`launchctl could not load ${plist}${said ? `: ${said}` : ''}`)
+      }
+      sleepSync(1000)
+    }
+  }
+}
+
 function install(options: { server: string; token: string; name: string; chrome?: string; maxBrowsers?: string }) {
   const platform = process.platform
   if (platform !== 'darwin' && platform !== 'linux')
@@ -508,12 +545,7 @@ function install(options: { server: string; token: string; name: string; chrome?
     const log = path.join(homedir(), 'Library', 'Logs', 'doop-render-worker.log')
     writeFileSync(plist, launchdPlist(command, log))
     const domain = `gui/${process.getuid?.() ?? 0}`
-    try {
-      execFileSync('launchctl', ['bootout', `${domain}/${SERVICE_LABEL}`], { stdio: 'ignore' })
-    } catch {
-      /* not loaded yet */
-    }
-    execFileSync('launchctl', ['bootstrap', domain, plist])
+    replaceLaunchAgent(domain, plist)
     console.log(`Installed: the worker now runs at login (${plist}); its log is ${log}.`)
   } else {
     const units = path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), 'systemd', 'user')
