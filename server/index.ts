@@ -75,6 +75,7 @@ import { MAX_AVATAR_BYTES, avatarUrl } from '../shared/avatar.ts'
 import { fontsForCanvas, hydrateFonts } from './fonts.ts'
 import { addCanvasFont, uploadedFontResult } from './canvasFontUpload.ts'
 import { MAX_FONT_BYTES } from '../shared/fonts.ts'
+import { MAX_BOARD_BYTES } from './limits.ts'
 import { tokensCss, tokensMarkdown, tokensTailwind, type TokenEdit, type TokenResult } from '../shared/designTokens.ts'
 import {
   canEditCanvas,
@@ -979,9 +980,10 @@ app.put<{ token: string; name?: string }>(['/u/:token', '/u/:token/:name'], asyn
     /* on any early rejection, destroy the request stream — otherwise curl
        keeps sending a body nobody reads and the connection deadlocks */
     const font = ticket.kind === 'font'
+    const board = ticket.kind === 'board'
     const imageCap = uploadCap({ canvasId: ticket.canvasId, userId: ticket.ownerId })
-    const cap = font ? MAX_FONT_BYTES : imageCap.bytes
-    const tooBig = font ? `file exceeds the ${cap / 1024 / 1024} MB limit` : imageCap.exceeded
+    const cap = board ? MAX_BOARD_BYTES : font ? MAX_FONT_BYTES : imageCap.bytes
+    const tooBig = font || board ? `file exceeds the ${cap / 1024 / 1024} MB limit` : imageCap.exceeded
     if (Number(req.headers['content-length'] || 0) > cap) {
       res.status(413).json({ error: tooBig })
       req.destroy()
@@ -997,6 +999,19 @@ app.put<{ token: string; name?: string }>(['/u/:token', '/u/:token/:name'], asyn
         return
       }
       chunks.push(chunk as Buffer)
+    }
+    if (board) {
+      const { importBoard, parseBoardDocument } = await import('./boardImport.ts')
+      let doc
+      try {
+        doc = parseBoardDocument(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+      } catch (e) {
+        return res.status(400).json({ error: e instanceof Error ? e.message : 'not a board document' })
+      }
+      const options = ticket.board!
+      const result = await importBoard(ticket.canvasId, doc, { ...options, ownerId: ticket.ownerId })
+      success = true
+      return res.json({ ok: true, canvas_url: `${env.BETTER_AUTH_URL}/c/${ticket.canvasId}`, ...result })
     }
     if (font) {
       if (!ticket.ownerId) return res.status(400).json({ error: 'fonts are added by a signed-in account' })

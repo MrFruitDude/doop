@@ -1560,6 +1560,71 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   }
 
   server.registerTool(
+    'import_board',
+    {
+      title: 'Import a board from another design tool',
+      description:
+        "Bring a board from Figma, Paper or another design tool onto a canvas as editable frames: every layer an element with live text, auto layout as flex, drawings as SVG, images uploaded, prototype links rewired to the new frames and the flow start kept. The input is a board document (version 1: name, frames with a layer tree `root` or a finished `html` document, base64 `assets`, optional `startFrame`); the board-import scripts in the Doop repo write one from Figma (scripts/board-import/pull-figma.mjs) or Paper (pull-paper.mjs). Pick ONE input: (1) local_file=true for a document on your machine, which returns a one-time upload URL and a curl command whose JSON response is the import result; (2) document, the JSON itself, for a small board without images. Frames keep their arrangement and land to the right of what the page holds unless x/y say where the board's top-left goes.",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        local_file: z
+          .boolean()
+          .optional()
+          .describe('true = the document is a file on YOUR machine: returns a curl command'),
+        document: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe('The board document itself (small boards only)'),
+        page_id: z.string().optional().describe('The page to land on; default the first page'),
+        x: z.number().optional().describe("Where the board's top-left lands; default right of the page's frames"),
+        y: z.number().optional(),
+        font_aliases: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe(
+            'Source font family → a family this canvas has (get_canvas fonts), when the canvas has the font under another name. The result lists fontsMissing.',
+          ),
+        agent_name: agentName,
+      },
+    },
+    async ({ canvas_id, local_file, document, page_id, x, y, font_aliases, agent_name }) => {
+      if (!!local_file === !!document) return err('provide exactly one of: local_file=true or document')
+      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
+      const actor = actorFrom(agent_name)
+      const board = { actor, pageId: page_id, x, y, fontAliases: font_aliases }
+      if (local_file) {
+        const { token, expiresAt } = assets.createUploadTicket({
+          canvasId: canvas_id,
+          ownerId,
+          uploadedBy: actor.name,
+          kind: 'board',
+          board,
+        })
+        const upload_url = `${env.BETTER_AUTH_URL}/u/${token}`
+        return withFeedback(
+          text({
+            ok: true,
+            upload_url,
+            command: `curl -sS -T "<path-to-board.json>" ${upload_url}`,
+            expires_at: new Date(expiresAt).toISOString(),
+            note: 'One-time upload URL (single use, 15 min). Run the curl command with the board document; its JSON response lists the frames created, any links left out and the canvas URL.',
+          }),
+          canvas_id,
+          actor,
+        )
+      }
+      try {
+        const { importBoard, parseBoardDocument } = await import('./boardImport.ts')
+        const result = await importBoard(canvas_id, parseBoardDocument(document), { ...board, ownerId })
+        return withFeedback(text({ ok: true, ...result }), canvas_id, actor)
+      } catch (e) {
+        return err(e instanceof Error ? e.message : 'import failed')
+      }
+    },
+  )
+
+  server.registerTool(
     'upload_font',
     {
       title: 'Add a font to the canvas’s library',

@@ -22,3 +22,7 @@ export const MAX_IMPORT_CSS_FETCH_BYTES = 8_000_000
 
 /** Sitemap and HTML bytes read per document while discovering a site's pages. */
 export const MAX_DISCOVERY_BYTES = 2_000_000
+
+/** A board document brought by import_board's upload ticket: its frames' layer trees and the
+ *  images they use, as base64. */
+export const MAX_BOARD_BYTES = 64 * 1024 * 1024
