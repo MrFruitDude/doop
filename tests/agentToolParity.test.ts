@@ -37,6 +37,9 @@ const BY_CONTEXT = [
   'take_repo_cards',
   'read_repo_files',
   'finish_repo_card',
+  /* a board comes from the person's own design tool (Paper, Figma) through their own agent's
+     upload ticket; a resident run has neither the tool nor the machine */
+  'import_board',
   /* outbound webhooks are set up only when the person asks their own agent;
      the resident is started by comments, the very text a hook must not be
      talked into by (server/mcpWebhooks.ts) */

@@ -2,6 +2,7 @@ import { env } from './env.ts'
 import { resolveAgentBrand } from '../shared/agentBrand.ts'
 import { agentKeyOf, isAgentsTask } from '../shared/agentIdentity.ts'
 import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
+import { keyed } from '../shared/schemaFields.ts'
 import packageJson from '../package.json' with { type: 'json' }
 import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
@@ -1572,15 +1573,11 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
           .boolean()
           .optional()
           .describe('true = the document is a file on YOUR machine: returns a curl command'),
-        document: z
-          .record(z.string(), z.unknown())
-          .optional()
-          .describe('The board document itself (small boards only)'),
+        document: keyed(z.unknown()).optional().describe('The board document itself (small boards only)'),
         page_id: z.string().optional().describe('The page to land on; default the first page'),
         x: z.number().optional().describe("Where the board's top-left lands; default right of the page's frames"),
         y: z.number().optional(),
-        font_aliases: z
-          .record(z.string(), z.string())
+        font_aliases: keyed(z.string())
           .optional()
           .describe(
             'Source font family → a family this canvas has (get_canvas fonts), when the canvas has the font under another name. The result lists fontsMissing.',
