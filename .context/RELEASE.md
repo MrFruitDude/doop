@@ -47,7 +47,22 @@ the message and post nothing. To preview a post, or to announce a release by han
 
 ## Self-hosted server (Docker)
 
-No container release pipeline for the server app. Self-hosting is
+Each web release also ships the server as an image: `release-please.yml`'s `image` job calls
+`.github/workflows/server-image.yml` on the new `vX.Y.Z` tag, which builds amd64 and arm64 on GitHub-hosted runners
+(native, no QEMU; Blacksmith is not available to forks) and pushes `ghcr.io/<owner>/<repo>:X.Y.Z`, `:X.Y` and
+`:latest`. A run started by hand builds any existing tag, and leaves `:latest` alone when `latest` is off (a rebuild of
+an older release). The image bakes in no per-instance value: the `VITE_POSTHOG_*` args stay unset. The first push
+creates the package private; make it public once under the package's settings so servers pull without signing in.
+
+Self-hosted servers follow `:latest` with `scripts/self-host/doop-update.sh` on a systemd timer
+(`scripts/self-host/systemd/`, `docs/self-hosting.md` step 11): pull, stop, snapshot the data volume, start, wait
+for the health check, and on failure restore the snapshot, start the previous image and skip the bad one. Our own
+code with the Docker socket, not a third-party updater: Watchtower was archived in December 2025. The client
+reloads a tab once when a lazy chunk of the bundle it was opened with is gone (`src/lib/staleBundle.ts`), which
+updates make common. Tests: `staticCache.test.ts`; the updater was run against a local registry (update, no-op,
+failed health check with rollback and restore, skip, recovery).
+
+From a checkout, self-hosting is still
 `docker compose up` (`docker-compose.yml` + `Dockerfile`) - builds the app image locally, runs it
 on port 4400 alongside a `postgres:16-alpine` container, and applies DB migrations at boot
 (`server/db/index.ts`). CI (`ci.yml`) validates every push/PR to `main` (typecheck, lint,

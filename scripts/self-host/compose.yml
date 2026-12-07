@@ -1,0 +1,33 @@
+# One self-hosted Doop on the released image, kept current by doop-update.sh (docs/self-hosting.md, "Updates").
+# Copy it beside the instance's env file and set the four values below in a `.env` file next to it (compose reads
+# that one for the ${…} here; the server's own settings stay in DOOP_ENV_FILE):
+#
+#   DOOP_IMAGE=ghcr.io/mrfruitdude/doop:latest   the release channel: :latest, :X.Y to stay on one minor, :X.Y.Z to pin
+#   DOOP_CONTAINER=doop                          the container's name
+#   DOOP_PORT=4410                               the loopback port the tunnel and the tailnet route point at
+#   DOOP_VOLUME=doop-data                        the data volume (PGlite and uploaded assets)
+#   DOOP_ENV_FILE=./doop.env                     the server's settings (docs/self-hosting.md, step 2)
+#
+# The volume is external: an existing one is used as it is (a compose-made volume would be named after the project
+# and start empty, booting the server on a blank database). Create it first on a new host: `docker volume create doop-data`.
+# This runs the embedded PGlite. For a real Postgres, the repository's docker-compose.yml works with the updater
+# too, once its `build: .` is swapped for this image.
+name: ${DOOP_CONTAINER:-doop}
+
+services:
+  doop:
+    image: ${DOOP_IMAGE:-ghcr.io/mrfruitdude/doop:latest}
+    container_name: ${DOOP_CONTAINER:-doop}
+    ports:
+      - '127.0.0.1:${DOOP_PORT:-4410}:4400'
+    env_file: ${DOOP_ENV_FILE:-./doop.env}
+    volumes:
+      - data:/app/data
+    restart: unless-stopped
+    # longer than the server's shutdown limit (SHUTDOWN_LIMIT_MS, 15 s), so it can write what it has waiting
+    stop_grace_period: 20s
+
+volumes:
+  data:
+    external: true
+    name: ${DOOP_VOLUME:-doop-data}
