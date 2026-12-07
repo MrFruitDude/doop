@@ -20,18 +20,29 @@ Tunnel that gives it a public address with no open port. Mail goes out through t
 Workspace relay, so invites come from the company domain. Agents reach the instance's MCP server through
 fleet, signed in once.
 
-## 1. Build the image
+## 1. The image
 
-Build from the fork's branch, not from upstream: commit `59f20fa` (invite-only sign-up and `SMTP_HELO_NAME`)
-is only there. From the checkout on your Mac:
+Every release of the fork pushes a ready image to the GitHub Container Registry
+(`.github/workflows/server-image.yml`), for amd64 and arm64:
+
+| Tag                               | What it is                                        |
+| --------------------------------- | ------------------------------------------------- |
+| `ghcr.io/mrfruitdude/doop:latest` | the newest release: what self-hosted servers run  |
+| `ghcr.io/mrfruitdude/doop:X.Y`    | the newest patch of one minor, to hold back there |
+| `ghcr.io/mrfruitdude/doop:X.Y.Z`  | one release, never moved: to pin                  |
+
+Use the fork's image, not upstream's source: invite-only sign-up, `SMTP_HELO_NAME` and the Teams menu are only
+in the fork. The image is about 2.2 GB (it carries Chromium for screenshots and exports).
+
+To run something that is not released yet, build it from a checkout on your Mac instead (on agenthub, one build at
+a time) and set `DOOP_IMAGE=doop:local` in step 3:
 
 ```bash
 git archive --format=tar HEAD | ssh <host> "rm -rf ~/Projects/Doop/src && mkdir -p ~/Projects/Doop/src \
-  && tar -x -C ~/Projects/Doop/src && cd ~/Projects/Doop/src && docker build -q -t doop:optimized ."
+  && tar -x -C ~/Projects/Doop/src && cd ~/Projects/Doop/src && docker build -q -t doop:local ."
 ```
 
-The image is about 2.2 GB (it carries Chromium for screenshots and exports). On agenthub, run one build at a
-time.
+The updater (step 11) leaves a local image alone: it only follows a registry tag.
 
 ## 2. The environment file
 
@@ -60,14 +71,27 @@ for a team of tens. For more, use `docker compose up` (real Postgres) from the r
 
 ## 3. Run it
 
+The instance runs from `scripts/self-host/compose.yml`, copied beside the env file, with a `.env` next to it that
+names this instance:
+
 ```bash
-docker run -d --name doop --restart unless-stopped -p 127.0.0.1:4410:4400 \
-  -v doop-data:/app/data --env-file ~/Projects/Doop/doop.env doop:optimized
+cp scripts/self-host/compose.yml ~/Projects/Doop/compose.yml
+cat > ~/Projects/Doop/.env <<'EOF'
+DOOP_IMAGE=ghcr.io/mrfruitdude/doop:latest
+DOOP_CONTAINER=doop
+DOOP_PORT=4410
+DOOP_VOLUME=doop-data
+DOOP_ENV_FILE=./doop.env
+EOF
+docker volume create doop-data   # a new host only; the volume is external, so an existing one is kept as it is
+docker compose -f ~/Projects/Doop/compose.yml up -d
 ```
 
-Loopback only: nothing on the host's network can reach it except through the tunnel and the tailnet route. To
-update later, build a new image (step 1) and recreate the container with the same command after
-`docker stop doop && docker rm doop`; the volume keeps everything.
+Loopback only: nothing on the host's network can reach it except through the tunnel and the tailnet route. The
+volume keeps everything across updates (step 11).
+
+Moving an instance started with the earlier `docker run` command onto compose: `docker stop doop && docker rm doop`,
+then the `up -d` above. Name the same volume in `DOOP_VOLUME`; a compose-made volume would start empty.
 
 ## 4. A public address: Cloudflare Tunnel
 
@@ -225,20 +249,61 @@ Agents work across all of them at once without switching: each instance is its o
 (`doop-lumo`, `doop-frontlineiq`, [step 8](#8-agents-every-machine-every-agent)), each with its own sign-in on
 the hub, so an agent can read a Lumo canvas and write a FrontlineIQ one in the same session.
 
+## 11. Updates
+
+A release of the fork reaches every server that runs the updater, within about 20 minutes and with no one logged
+in. Cutting a release is merging release-please's "chore(main): release x.y.z" PR on the fork's `main`. That
+tags `vX.Y.Z`, `server-image.yml` builds the image and moves `latest`, and each server's timer picks it up.
+
+```mermaid
+flowchart LR
+  pr[Merge the release PR] --> tag[vX.Y.Z]
+  tag --> img[server-image.yml<br/>ghcr.io/…/doop:latest]
+  img --> t1[Lumo's timer]
+  img --> t2[FrontlineIQ's timer]
+  img --> t3[any server running<br/>doop-update.sh]
+```
+
+Install it once per host (a system timer, as the user that runs Docker):
+
+```bash
+sudo cp scripts/self-host/systemd/doop-update.{service,timer} /etc/systemd/system/
+sudo systemctl edit --full doop-update.service   # User=, and the two paths in ExecStart
+sudo systemctl enable --now doop-update.timer
+journalctl -u doop-update -f                     # what each check did
+```
+
+What one update does (`scripts/self-host/doop-update.sh` has the details):
+
+1. Pulls the image `DOOP_IMAGE` names. If the server already runs it, it stops there.
+2. Stops the server (a clean shutdown) and snapshots the data volume to `~/.local/state/doop-update/…/backups`,
+   keeping the newest three. Doop is down for this, usually under a minute.
+3. Starts the new image and waits for its health check.
+4. If it is not healthy within four minutes, it puts the snapshot back, starts the previous image, and skips that
+   release until a newer one replaces it. The snapshot is the way back: migrations run at boot and only go
+   forward, so the previous image cannot read a database the new one migrated.
+
+To hold a server back, set `DOOP_IMAGE` to `:X.Y` or `:X.Y.Z` and run `docker compose up -d`. To update now
+rather than at the next check: `sudo systemctl start doop-update`.
+
+A server outside this fork's family, built from another fork, follows its own owner's image the same way: the
+workflow names the image after the repository it runs in.
+
 ## Another team: what changes
 
-|                                 | Lumo                                        | Another team                                                            |
-| ------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------- |
-| Domain                          | `doop.lumomeals.com`                        | `doop.<their domain>`, DNS on Cloudflare                                |
-| Cloudflare                      | Lumo's account, tunnel `doop-agenthub`      | that domain's account, a new tunnel                                     |
-| Mail relay                      | Lumo's Workspace, rule "Doop on agenthub"   | their Workspace admin adds a rule for the host's IP                     |
-| `EMAIL_FROM` / `SMTP_HELO_NAME` | `noreply@lumomeals.com` / `lumomeals.com`   | their domain                                                            |
-| Host and port                   | agenthub, `127.0.0.1:4410`, tailnet `:8447` | another free port pair if on the same host                              |
-| Container, volume, env file     | `doop`, `doop-data`, `doop.env`             | `doop-<team>`, `doop-<team>-data`, `doop-<team>.env`                    |
-| Secrets                         | their own                                   | new ones: never share `BETTER_AUTH_SECRET` or `SECRETS_ENCRYPTION_KEYS` |
-| `ADMIN_EMAILS`                  | Simon's Lumo address                        | the admin's address at that company                                     |
-| Fleet                           | `doop-lumo`                                 | `doop-<team>`                                                           |
-| Teams menu                      | `DOOP_TEAM_NAME=Lumo`                       | its own name, and each instance lists the other in `DOOP_TEAM_SERVERS`  |
+|                                 | Lumo                                        | Another team                                                             |
+| ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------ |
+| Domain                          | `doop.lumomeals.com`                        | `doop.<their domain>`, DNS on Cloudflare                                 |
+| Cloudflare                      | Lumo's account, tunnel `doop-agenthub`      | that domain's account, a new tunnel                                      |
+| Mail relay                      | Lumo's Workspace, rule "Doop on agenthub"   | their Workspace admin adds a rule for the host's IP                      |
+| `EMAIL_FROM` / `SMTP_HELO_NAME` | `noreply@lumomeals.com` / `lumomeals.com`   | their domain                                                             |
+| Host and port                   | agenthub, `127.0.0.1:4410`, tailnet `:8447` | another free port pair if on the same host                               |
+| Container, volume, env file     | `doop`, `doop-data`, `doop.env`             | `doop-<team>`, `doop-<team>-data`, `doop-<team>.env`                     |
+| Updater                         | `doop-update.service` on agenthub           | a second unit (`doop-<team>-update`) naming that instance's compose file |
+| Secrets                         | their own                                   | new ones: never share `BETTER_AUTH_SECRET` or `SECRETS_ENCRYPTION_KEYS`  |
+| `ADMIN_EMAILS`                  | Simon's Lumo address                        | the admin's address at that company                                      |
+| Fleet                           | `doop-lumo`                                 | `doop-<team>`                                                            |
+| Teams menu                      | `DOOP_TEAM_NAME=Lumo`                       | its own name, and each instance lists the other in `DOOP_TEAM_SERVERS`   |
 
 Two instances on one host are independent: separate accounts, workspaces and data. Someone in both teams has an
 account on each.

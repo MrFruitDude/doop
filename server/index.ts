@@ -117,6 +117,7 @@ import { createImportedWebpageFrame } from './webpageImport.ts'
 import { refundUnlessDone } from './chargedWork.ts'
 import { RendererBusyError } from './renderBrowser.ts'
 import { getAsset, reconcileAssetRefs, beginTicketUpload, endTicketUpload, createAsset } from './assets.ts'
+import { REVALIDATE, staticCacheControl } from './staticCache.ts'
 import * as ingest from './ingest.ts'
 import * as agentKeys from './agentKeys.ts'
 import * as mcpConnections from './mcpConnections.ts'
@@ -3909,7 +3910,11 @@ app.get('/sitemap.xml', (_req, res) => {
 /* production: serve the built client */
 if (env.isProduction) {
   const dist = path.join(process.cwd(), 'dist')
-  app.use(express.static(dist))
+  app.use(
+    express.static(dist, {
+      setHeaders: (res, filePath) => res.setHeader('Cache-Control', staticCacheControl(path.relative(dist, filePath))),
+    }),
+  )
   /* a missing bundle or source map is a 404, not the app shell: HTML served
      as a .js or .map breaks module loads and source map resolution */
   app.get('/assets/{*splat}', (_req, res) => res.sendStatus(404))
@@ -3919,10 +3924,13 @@ if (env.isProduction) {
   app.get('/c/:canvasId', (req, res) => {
     canvasIndex ??= readFileSync(path.join(dist, 'index.html'), 'utf8')
     const content = canvasAppBanner(req.params.canvasId, new URL(env.BETTER_AUTH_URL).origin)
-    res.type('html').send(canvasIndex.replace('</head>', `<meta name="apple-itunes-app" content="${content}"></head>`))
+    res
+      .set('Cache-Control', REVALIDATE)
+      .type('html')
+      .send(canvasIndex.replace('</head>', `<meta name="apple-itunes-app" content="${content}"></head>`))
   })
   /* `root`: Express 5 refuses a file under a dot folder, and only the part below the root is checked */
-  app.get('/{*splat}', (_req, res) => res.sendFile('index.html', { root: dist }))
+  app.get('/{*splat}', (_req, res) => res.set('Cache-Control', REVALIDATE).sendFile('index.html', { root: dist }))
 }
 
 /* ------------------------------------------------- websocket */

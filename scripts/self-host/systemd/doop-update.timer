@@ -1,0 +1,13 @@
+# Checks for a new Doop release every 15 minutes. With nothing new a check is one registry request.
+[Unit]
+Description=Check for a new Doop release
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+# servers that share a schedule do not all restart in the same second after a release
+RandomizedDelaySec=3min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
