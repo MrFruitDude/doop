@@ -3,6 +3,8 @@
 #   sudo systemctl edit doop-update.service   # set User= and the ExecStart paths for this host (below)
 #   sudo systemctl enable --now doop-update.timer
 # Logs: journalctl -u doop-update. Every value marked <…> is the host's own.
+# Without sudo: the same two files in ~/.config/systemd/user/ with the User= line removed, and
+# `systemctl --user enable --now doop-update.timer` (needs lingering on, so it runs with nobody logged in).
 [Unit]
 Description=Update the self-hosted Doop server to the newest release
 Wants=network-online.target
@@ -12,6 +14,6 @@ After=network-online.target docker.service
 Type=oneshot
 # a user in the docker group; the updater keeps its state and snapshots under that user's ~/.local/state
 User=<user>
-ExecStart=<checkout>/scripts/self-host/doop-update.sh --compose <instance dir>/compose.yml --backup-volume doop-data
+ExecStart=<instance dir>/doop-update.sh --compose <instance dir>/compose.yml --backup-volume doop-data
 # a pull, a snapshot and a boot; longer than that is a hung run
 TimeoutStartSec=30min

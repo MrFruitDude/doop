@@ -268,13 +268,26 @@ flowchart LR
   img --> t3[any server running<br/>doop-update.sh]
 ```
 
-Install it once per host (a system timer, as the user that runs Docker):
+Install it once per host. Copy the script beside the instance (so the unit does not depend on a checkout), then
+either a system timer run as the user that uses Docker:
 
 ```bash
+cp scripts/self-host/doop-update.sh ~/Projects/Doop/doop-update.sh
 sudo cp scripts/self-host/systemd/doop-update.{service,timer} /etc/systemd/system/
 sudo systemctl edit --full doop-update.service   # User=, and the two paths in ExecStart
 sudo systemctl enable --now doop-update.timer
 journalctl -u doop-update -f                     # what each check did
+```
+
+or, with no sudo, a user timer (needs lingering, `loginctl show-user $USER -p Linger` says `yes`, so it runs
+while nobody is logged in). This is how agenthub runs it:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp scripts/self-host/systemd/doop-update.{service,timer} ~/.config/systemd/user/
+# in the service: delete the User= line, set the two paths in ExecStart
+systemctl --user daemon-reload && systemctl --user enable --now doop-update.timer
+journalctl --user -u doop-update -f
 ```
 
 What one update does (`scripts/self-host/doop-update.sh` has the details):
