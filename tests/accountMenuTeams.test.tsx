@@ -72,14 +72,14 @@ it('shows no Teams list in a browser on a server that names no others', async ()
   expect(document.body.textContent).not.toContain('Teams')
 })
 
-it('lists this team and the others in a browser, and goes to the one picked', async () => {
+it('lists this team and the others by name alone in a browser, and goes to the one picked', async () => {
   state.me = { team: lumo }
   const assign = vi.spyOn(location, 'assign').mockImplementation(() => {})
   await openMenu()
   const rows = teamRows()
   expect(rows.map((r) => [r.text, r.checked])).toEqual([
-    [`Lumo${new URL(here).host}`, true],
-    ['FrontlineIQdoop.frontlineiq.com', false],
+    ['Lumo', true],
+    ['FrontlineIQ', false],
   ])
   expect(document.body.textContent).not.toContain('Connect another server')
   await pick(rows[1]!.row)
@@ -91,11 +91,7 @@ it('in the desktop app adds the servers it has used, names this one, and switche
   const invoke = desktop([{ url: 'https://doop.design', name: null }], () => true)
   await openMenu()
   await act(async () => {})
-  expect(teamRows().map((r) => r.text)).toEqual([
-    `Lumo${new URL(here).host}`,
-    'FrontlineIQdoop.frontlineiq.com',
-    'doop.designdoop.design',
-  ])
+  expect(teamRows().map((r) => r.text)).toEqual(['Lumo', 'FrontlineIQ', 'doop.design'])
   expect(invoke).toHaveBeenCalledWith('servers_name', { name: 'Lumo' })
   expect(document.body.textContent).toContain('Connect another server…')
   await pick(teamRows()[1]!.row)

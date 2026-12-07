@@ -36,11 +36,10 @@ import {
   MailIcon,
   MegaphoneIcon,
   RocketIcon,
-  ServerIcon,
   ShieldIcon,
 } from './ui/icons'
 import { ServerModal } from './ServerSettings'
-import { canChooseServer, serverErrorMessage, serverHost } from '../lib/desktopServer'
+import { canChooseServer, serverErrorMessage } from '../lib/desktopServer'
 import { switchTeamServer, useTeamServers } from '../lib/teamServers'
 import { openUpgrade } from '../lib/upgrade'
 import { offersFeedback, openFeedback } from '../lib/feedback'
@@ -175,8 +174,8 @@ export function AccountMenu({
               <DropdownMenuCaption>{t('shell.teams')}</DropdownMenuCaption>
               <DropdownMenuRadioGroup value={teams.current.url} onValueChange={switchTo}>
                 {teams.servers.map((server) => (
-                  <DropdownMenuRadioItem key={server.url} value={server.url} description={serverHost(server.url)}>
-                    <ServerIcon size="rail" /> {server.name}
+                  <DropdownMenuRadioItem key={server.url} value={server.url}>
+                    {server.name}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
