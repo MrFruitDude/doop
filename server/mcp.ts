@@ -2,6 +2,7 @@ import { env } from './env.ts'
 import { resolveAgentBrand } from '../shared/agentBrand.ts'
 import { agentKeyOf, isAgentsTask } from '../shared/agentIdentity.ts'
 import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
+import { keyed } from '../shared/schemaFields.ts'
 import packageJson from '../package.json' with { type: 'json' }
 import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
@@ -151,6 +152,12 @@ import { loadToolTargets } from './toolLoads.ts'
 import { registerWebhookTools } from './mcpWebhooks.ts'
 import { rateLimiter } from './rateLimit.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
+
+/** How an agent sends a file to a one-time upload URL. A large upload can drop partway (seen through
+ *  Cloudflare at 21 and 60 MB, while the same files went through on the next try); a failed upload frees
+ *  its ticket (`endTicketUpload`), so curl sends it again. Without `-f` an HTTP refusal is no curl error,
+ *  so only a broken connection is retried. */
+const CURL_UPLOAD = 'curl -sS --retry 3 --retry-all-errors -T'
 
 /** Reaches agents whose session predates set_status (or who skipped the guide). */
 type ToolContent = { content: { type: 'text' | 'image'; [k: string]: unknown }[] }
@@ -1521,7 +1528,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
           text({
             ok: true,
             upload_url,
-            command: `curl -sS -T "<path-to-your-file>" ${upload_url}`,
+            command: `${CURL_UPLOAD} "<path-to-your-file>" ${upload_url}`,
             expires_at: new Date(expiresAt).toISOString(),
             note: 'One-time upload URL (single use, 15 min). Run the curl command in your shell with your real file path — its JSON response contains the permanent public url to use in frame HTML. Request a fresh ticket for each file.',
           }),
@@ -1560,6 +1567,67 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   }
 
   server.registerTool(
+    'import_board',
+    {
+      title: 'Import a board from another design tool',
+      description:
+        "Bring a board from Figma, Paper or another design tool onto a canvas as editable frames: every layer an element with live text, auto layout as flex, drawings as SVG, images uploaded, prototype links rewired to the new frames and the flow start kept. The input is a board document (version 1: name, frames with a layer tree `root` or a finished `html` document, base64 `assets`, optional `startFrame`, optional design `tokens`, created on the canvas first so `var(--…)` keeps working); the board-import scripts in the Doop repo write one from Figma (scripts/board-import/pull-figma.mjs) or Paper (pull-paper.mjs). The result lists the frames made, fontsMissing (upload those with upload_font, or name a family the canvas has in font_aliases) and tokensKept (names the canvas already had, whose value it kept). Pick ONE input: (1) local_file=true for a document on your machine, which returns a one-time upload URL and a curl command whose JSON response is the import result; (2) document, the JSON itself, for a small board without images. Frames keep their arrangement and land to the right of what the page holds unless x/y say where the board's top-left goes.",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        local_file: z
+          .boolean()
+          .optional()
+          .describe('true = the document is a file on YOUR machine: returns a curl command'),
+        document: keyed(z.unknown()).optional().describe('The board document itself (small boards only)'),
+        page_id: z.string().optional().describe('The page to land on; default the first page'),
+        x: z.number().optional().describe("Where the board's top-left lands; default right of the page's frames"),
+        y: z.number().optional(),
+        font_aliases: keyed(z.string())
+          .optional()
+          .describe(
+            'Source font family → a family this canvas has (get_canvas fonts), when the canvas has the font under another name. The result lists fontsMissing.',
+          ),
+        agent_name: agentName,
+      },
+    },
+    async ({ canvas_id, local_file, document, page_id, x, y, font_aliases, agent_name }) => {
+      if (!!local_file === !!document) return err('provide exactly one of: local_file=true or document')
+      if (!canvasFor(canvas_id, 'edit')) return noCanvas(canvas_id)
+      const actor = actorFrom(agent_name)
+      const board = { actor, pageId: page_id, x, y, fontAliases: font_aliases }
+      if (local_file) {
+        const { token, expiresAt } = assets.createUploadTicket({
+          canvasId: canvas_id,
+          ownerId,
+          uploadedBy: actor.name,
+          kind: 'board',
+          board,
+        })
+        const upload_url = `${env.BETTER_AUTH_URL}/u/${token}`
+        return withFeedback(
+          text({
+            ok: true,
+            upload_url,
+            command: `${CURL_UPLOAD} "<path-to-board.json>" ${upload_url}`,
+            expires_at: new Date(expiresAt).toISOString(),
+            note: 'One-time upload URL (single use, 15 min). Run the curl command with the board document; its JSON response lists the frames created, any links left out and the canvas URL.',
+          }),
+          canvas_id,
+          actor,
+        )
+      }
+      try {
+        const { importBoard, parseBoardDocument } = await import('./boardImport.ts')
+        const result = await importBoard(canvas_id, parseBoardDocument(document), { ...board, ownerId })
+        return withFeedback(text({ ok: true, ...result }), canvas_id, actor)
+      } catch (e) {
+        return err(e instanceof Error ? e.message : 'import failed')
+      }
+    },
+  )
+
+  server.registerTool(
     'upload_font',
     {
       title: 'Add a font to the canvas’s library',
@@ -1592,7 +1660,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         return text({
           ok: true,
           upload_url,
-          command: `curl -sS -T "<path-to-your-font-file>" ${upload_url}`,
+          command: `${CURL_UPLOAD} "<path-to-your-font-file>" ${upload_url}`,
           expires_at: new Date(expiresAt).toISOString(),
           note: 'One-time upload URL (single use, 15 min). Run the curl command with your real file path; its JSON response names the family to use in CSS. Request a fresh ticket for each file.',
         })

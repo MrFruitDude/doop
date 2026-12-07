@@ -52,3 +52,6 @@ lists every file in this folder.
 - [storybook-import.md](storybook-import.md) - Storybook import: a team's real components from its
   published Storybook (or, through the CLI, one on localhost) as Doop components with variants as
   CSS, tokens light and dark and fonts in the library; sync, fidelity check, REST, MCP and CLI.
+- [board-import.md](board-import.md) - Board import: Figma and Paper boards as editable frames
+  through a neutral board document (layer tree or HTML, images, tokens, prototype links), pulled
+  on the person's machine from the tool's MCP server and landed by MCP `import_board`.

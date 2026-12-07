@@ -8,6 +8,7 @@ import type { FrameImage } from '../shared/imageDescriptions.ts'
 import { emitCanvasEvent } from './events.ts'
 import { FREE_UPLOAD_BYTES } from '../shared/billing.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
+import type { Actor } from '../shared/types.ts'
 
 /**
  * Uploaded assets (images, and the files of font libraries): bytes in object storage (server/storage.ts), one
@@ -63,8 +64,11 @@ interface UploadTicket {
   canvasId: string
   ownerId?: string
   uploadedBy: string
-  /** what the curl brings: an image for upload_asset (the default), a font file for upload_font */
-  kind?: 'asset' | 'font'
+  /** what the curl brings: an image for upload_asset (the default), a font file for upload_font,
+   *  a board document for import_board */
+  kind?: 'asset' | 'font' | 'board'
+  /** import_board's options, carried to the upload that brings its document */
+  board?: { actor: Actor; pageId?: string; x?: number; y?: number; fontAliases?: Record<string, string> }
   expiresAt: number
   inFlight: boolean
 }
@@ -74,7 +78,8 @@ export function createUploadTicket(meta: {
   canvasId: string
   ownerId?: string
   uploadedBy: string
-  kind?: 'asset' | 'font'
+  kind?: 'asset' | 'font' | 'board'
+  board?: UploadTicket['board']
 }): {
   token: string
   expiresAt: number

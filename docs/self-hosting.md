@@ -1,0 +1,244 @@
+# Self-hosting Doop for a team
+
+This is how Lumo's instance, `https://doop.lumomeals.com`, was set up on 2026-12-07, written so the same steps
+stand up another team's instance (FrontlineIQ, say) in an afternoon. Every command here is the one that ran;
+the values in angle brackets are what changes per team ([the table at the end](#another-team-what-changes)).
+
+```mermaid
+flowchart LR
+  people[Teammates' browsers and desktop apps] -->|https| cf[Cloudflare edge<br/>doop.example.com]
+  cf -->|tunnel| cfd[cloudflared container]
+  cfd --> doop[doop container<br/>127.0.0.1:4410]
+  agents[Agents on every machine] -->|fleet hub, OAuth| cf
+  worker[A Mac lending its Chrome] -->|tailnet :8447| doop
+  doop -->|SMTP by IP| relay[Google Workspace<br/>smtp-relay.gmail.com]
+  doop --- data[(volume doop-data<br/>PGlite + assets)]
+```
+
+One Linux host with Docker runs two containers: Doop itself, published on loopback only, and a Cloudflare
+Tunnel that gives it a public address with no open port. Mail goes out through the company's own Google
+Workspace relay, so invites come from the company domain. Agents reach the instance's MCP server through
+fleet, signed in once.
+
+## 1. Build the image
+
+Build from the fork's branch, not from upstream: commit `59f20fa` (invite-only sign-up and `SMTP_HELO_NAME`)
+is only there. From the checkout on your Mac:
+
+```bash
+git archive --format=tar HEAD | ssh <host> "rm -rf ~/Projects/Doop/src && mkdir -p ~/Projects/Doop/src \
+  && tar -x -C ~/Projects/Doop/src && cd ~/Projects/Doop/src && docker build -q -t doop:optimized ."
+```
+
+The image is about 2.2 GB (it carries Chromium for screenshots and exports). On agenthub, run one build at a
+time.
+
+## 2. The environment file
+
+`~/Projects/Doop/doop.env`, mode 600. Docker's `--env-file` takes every value literally: no quotes, no `export`,
+no comments after a value.
+
+| Variable                                  | Lumo's value                               | What it does                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                      | random, 48+ chars                          | signs sessions and OAuth tokens (`openssl rand -base64 48`)                                                                                                                                              |
+| `SECRETS_ENCRYPTION_KEYS`                 | `k1:<base64 32 bytes>`                     | encrypts stored model keys and sign-ins (`openssl rand -base64 32`)                                                                                                                                      |
+| `BETTER_AUTH_URL`                         | `https://doop.lumomeals.com`               | the public address; OAuth, emails and upload tickets use it                                                                                                                                              |
+| `TRUSTED_ORIGINS`                         | `https://<host>.<tailnet>.ts.net:8447`     | other origins allowed to sign in (the tailnet route)                                                                                                                                                     |
+| `AUTH_IP_HEADERS`                         | `cf-connecting-ip,x-forwarded-for`         | where rate limits read the client's address behind Cloudflare                                                                                                                                            |
+| `ADMIN_EMAILS`                            | Simon's address                            | who becomes instance admin, once that address is verified                                                                                                                                                |
+| `REQUIRE_EMAIL_VERIFICATION`              | `true`                                     | no sign-in before the emailed link is clicked                                                                                                                                                            |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `smtp-relay.gmail.com` / `587` / `false`   | the Workspace relay (STARTTLS on 587)                                                                                                                                                                    |
+| `SMTP_HELO_NAME`                          | `lumomeals.com`                            | the EHLO name; the relay checks it against your domains, and unset Docker sends the container id                                                                                                         |
+| `EMAIL_FROM`                              | `Doop <noreply@lumomeals.com>`             | any address in your domain; it needs no mailbox                                                                                                                                                          |
+| `RENDER_WORKER_TOKEN`                     | random                                     | lets a trusted Mac lend its Chrome ([step 7](#7-optional-a-render-worker))                                                                                                                               |
+| `DOOP_TEAM_NAME`                          | `Lumo`                                     | this server's name in the account menu's Teams list ([step 10](#10-the-desktop-app-and-switching-teams))                                                                                                 |
+| `DOOP_TEAM_SERVERS`                       | `FrontlineIQ=https://doop.frontlineiq.com` | other teams' servers, listed under Teams for everyone here (comma-separated `Name=https://…`)                                                                                                            |
+| `BETTER_AUTH_API_KEY`                     | optional                                   | connects the server to the Better Auth dashboard (dash.better-auth.com): make a project there with the server's address, and use the key from that same visit, since the form issues a new one each time |
+
+There is no `DATABASE_URL`: the instance runs on the embedded PGlite in the `doop-data` volume, which is enough
+for a team of tens. For more, use `docker compose up` (real Postgres) from the repository instead.
+
+## 3. Run it
+
+```bash
+docker run -d --name doop --restart unless-stopped -p 127.0.0.1:4410:4400 \
+  -v doop-data:/app/data --env-file ~/Projects/Doop/doop.env doop:optimized
+```
+
+Loopback only: nothing on the host's network can reach it except through the tunnel and the tailnet route. To
+update later, build a new image (step 1) and recreate the container with the same command after
+`docker stop doop && docker rm doop`; the volume keeps everything.
+
+## 4. A public address: Cloudflare Tunnel
+
+The domain's DNS must be on Cloudflare. Make a tunnel of its own for this instance (never reuse another
+service's tunnel) with its configuration held by Cloudflare, one ingress rule, and a proxied CNAME. Lumo did it
+through the API (the `cloudflare-api` MCP server):
+
+```js
+const t = await cloudflare.request({
+  method: 'POST',
+  path: `/accounts/${acct}/cfd_tunnel`,
+  body: { name: 'doop-<host>', config_src: 'cloudflare' },
+})
+await cloudflare.request({
+  method: 'PUT',
+  path: `/accounts/${acct}/cfd_tunnel/${t.result.id}/configurations`,
+  body: {
+    config: {
+      ingress: [
+        {
+          hostname: '<doop.example.com>',
+          service: 'http://127.0.0.1:4410',
+          originRequest: { httpHostHeader: '<doop.example.com>' },
+        },
+        { service: 'http_status:404' },
+      ],
+    },
+  },
+})
+await cloudflare.request({
+  method: 'POST',
+  path: `/zones/${zone}/dns_records`,
+  body: { type: 'CNAME', name: 'doop', content: `${t.result.id}.cfargotunnel.com`, proxied: true },
+})
+```
+
+Then fetch the tunnel's token (`GET /accounts/<acct>/cfd_tunnel/<id>/token`), write it into
+`~/Projects/Doop/cloudflared.env` as `TUNNEL_TOKEN=…` (mode 600, never on a command line), and run:
+
+```bash
+docker run -d --name doop-tunnel --restart unless-stopped --network host \
+  --env-file ~/Projects/Doop/cloudflared.env cloudflare/cloudflared:2025.11.1 tunnel --no-autoupdate run
+```
+
+Two things to know about Cloudflare. Its Web Analytics beacon is injected into pages (switch it off under the
+zone's Web Analytics if unwanted). And a large upload can drop partway: measured on 7 Dec, uploads of 5 to 60 MB went
+through, but a 21 MB and a 60 MB upload broke mid-way, and the same 60 MB file went through on three more tries. Doop
+retries for you: the browser sends an image again when the connection breaks, and the `curl` commands agents
+get for upload tickets carry `--retry 3 --retry-all-errors` (a failed upload frees its ticket). Cloudflare's
+free plan refuses any single request over 100 MB, so a Pro-sized 100 MB image will not pass; Paper and Figma
+imports are capped at 64 MB.
+
+**Tailnet route.** Agents and the render worker on your own machines can skip Cloudflare:
+
+```bash
+tailscale serve --bg --https=8447 http://127.0.0.1:4410
+```
+
+That address goes into `TRUSTED_ORIGINS`.
+
+## 5. Email through Google Workspace
+
+Doop sends invites, verification links and password resets. Use the company's Workspace relay, admitted by the
+host's address, so no password is stored anywhere:
+
+1. Google Admin → Apps → Google Workspace → Gmail → Routing → **SMTP relay service** → Add another rule.
+2. Name it after the instance ("Doop on agenthub (doop.lumomeals.com)"). Allowed senders: **Only addresses in
+   my domains**. Authentication: **Only accept mail from the specified IP addresses**, and add the host's
+   public egress address (`curl -s https://api.ipify.org` on the host). **Require SMTP Authentication** off,
+   **Require TLS encryption** on. Save. Leave every other relay rule alone.
+3. Set the `SMTP_*`, `SMTP_HELO_NAME` and `EMAIL_FROM` variables (step 2) and recreate the container.
+
+Test it by inviting an address you own and checking that it lands in the inbox with SPF, DKIM and DMARC passing
+(Show original). If the host's address changes (agenthub's is residential), the relay answers
+`550 5.7.1 Invalid credentials for relay [<ip>]` and no mail goes out: update the IP in the rule.
+
+## 6. Who can sign up: invite-only
+
+1. Sign up first with the address in `ADMIN_EMAILS` and verify it; you become the instance admin.
+2. Admin → Sign-in → Sign-in methods: switch **New accounts may sign up** off. With `59f20fa`, an address that holds a pending
+   workspace invite can still create its account, so the instance is invite-only, not closed.
+3. Create the team's workspace and invite people from Workspace → Members. Each gets an email from your domain
+   with a link that opens sign-up with their address filled in. They verify, sign in, and land in the workspace.
+
+Two behaviours to expect. An uninvited sign-up is refused, but with verification on the auth library answers
+it like a success ("check your inbox") and no account or email is made. And a model account is per person: each
+teammate connects their own in Settings → Doop Agent.
+
+## 7. Optional: a render worker
+
+Screenshots and exports run a headless Chrome. A small host can borrow one from a trusted Mac instead
+(`RENDER_WORKER_TOKEN` set on the server):
+
+```bash
+node doop-render-worker.mjs install --server https://<host>.<tailnet>.ts.net:8447 --token-file <file>
+```
+
+It installs as a login service and reconnects by itself. It sees every frame it renders: only on your own
+machines.
+
+## 8. Agents: every machine, every agent
+
+Doop's MCP server signs in with OAuth. Add each instance to fleet once, under its own name, and every agent on
+every machine gets it:
+
+```bash
+fleet mcp add doop-<team> --url https://<doop.example.com>/mcp --oauth --route doop/<team>
+```
+
+It prints a consent address; open it signed in to that instance and press Connect. Lumo's is `doop-lumo`. A
+second team is a second server (`doop-frontlineiq`), so an agent can work on both at once and the two sign-ins
+never mix. Start new agent sessions afterwards.
+
+Outside fleet: the Doop CLI keeps one key per server (`doop login --server https://<doop.example.com>`), and the
+desktop app's Connect AI writes a `doop` entry for the server it is open on.
+
+## 9. Bring work over from Paper
+
+`scripts/board-import/paper-to-doop/` holds the scripts Lumo's import used. They need Paper Local running on the
+Mac, an agent key for the account that will own the work, and a workspace id. Settings are in `config.mjs`.
+
+```bash
+export DOOP_URL=https://<host>.<tailnet>.ts.net:8447   # the tailnet route: Cloudflare drops big uploads
+export DOOP_KEY_FILE=<file holding the agent key> DOOP_WORKSPACE=<workspace id> IMPORT_DIR=/tmp/doop-import
+node scripts/board-import/paper-to-doop/import.mjs <paperFileId>[,<paperFileId>…]   # resumable via state.json
+```
+
+- One canvas per Paper file, one Doop page per Paper page. Run nothing else against Paper while it runs: it
+  restarts the Paper gateway between files.
+- A page over 64 MB is refused. `fix-big.mjs <pulled.json> <canvasId> <pageName>` uploads its largest images
+  separately until it fits.
+- Fonts: upload the families the work uses to the workspace's font library (`fonts.mjs` takes public font URLs;
+  licensed fonts are your call), then `FONT_FAMILIES="A,B" backfill.mjs <canvasIds> --one --apply` to check one
+  frame, and without `--one` for the rest. Frames get a library font's faces only when they are written.
+- `pagecheck.mjs <canvasId>` lists pages and frame counts to compare against Paper.
+
+## 10. The desktop app, and switching teams
+
+The official app opens doop.design. On the sign-in screen, the cog → server address points it at your instance;
+it asks once, restarts and opens it. Teammates sign in there with the account they verified.
+
+Each instance is a team. The account menu (your face, bottom left) has a **Teams** list for moving between them:
+
+- The server you are on, named by `DOOP_TEAM_NAME` (its host when unset).
+- The servers in `DOOP_TEAM_SERVERS`, so a person in both Lumo and FrontlineIQ sees the other one there.
+- In the desktop app, every server it has opened before (kept in `servers.json` beside `server.json`, at most
+  20), plus **Connect another server…** for a new address. A server it already knows switches with a plain
+  "Switch to …?"; a new one gets the full confirmation.
+
+Picking one in a browser goes to that address; in the app it restarts on that server. Every server keeps its
+own sign-in, so you can use one email address on one server and another address on the other, and each is remembered
+until you sign out there. The app shows one server at a time.
+
+Agents work across all of them at once without switching: each instance is its own fleet MCP server
+(`doop-lumo`, `doop-frontlineiq`, [step 8](#8-agents-every-machine-every-agent)), each with its own sign-in on
+the hub, so an agent can read a Lumo canvas and write a FrontlineIQ one in the same session.
+
+## Another team: what changes
+
+|                                 | Lumo                                        | Another team                                                            |
+| ------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------- |
+| Domain                          | `doop.lumomeals.com`                        | `doop.<their domain>`, DNS on Cloudflare                                |
+| Cloudflare                      | Lumo's account, tunnel `doop-agenthub`      | that domain's account, a new tunnel                                     |
+| Mail relay                      | Lumo's Workspace, rule "Doop on agenthub"   | their Workspace admin adds a rule for the host's IP                     |
+| `EMAIL_FROM` / `SMTP_HELO_NAME` | `noreply@lumomeals.com` / `lumomeals.com`   | their domain                                                            |
+| Host and port                   | agenthub, `127.0.0.1:4410`, tailnet `:8447` | another free port pair if on the same host                              |
+| Container, volume, env file     | `doop`, `doop-data`, `doop.env`             | `doop-<team>`, `doop-<team>-data`, `doop-<team>.env`                    |
+| Secrets                         | their own                                   | new ones: never share `BETTER_AUTH_SECRET` or `SECRETS_ENCRYPTION_KEYS` |
+| `ADMIN_EMAILS`                  | Simon's Lumo address                        | the admin's address at that company                                     |
+| Fleet                           | `doop-lumo`                                 | `doop-<team>`                                                           |
+| Teams menu                      | `DOOP_TEAM_NAME=Lumo`                       | its own name, and each instance lists the other in `DOOP_TEAM_SERVERS`  |
+
+Two instances on one host are independent: separate accounts, workspaces and data. Someone in both teams has an
+account on each.

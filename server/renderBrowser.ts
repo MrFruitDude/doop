@@ -251,6 +251,11 @@ export interface Renderer {
   /** the live browser, launched if need be (tests and one-off callers) */
   browser(): Promise<Browser>
   status(): RendererStatus
+  /** the browser handing out pages now, if it has started and is still connected (null between browsers) */
+  liveBrowser(): Browser | null
+  /** stop handing out the live browser when `which` says so (all of them when not given): it closes
+   *  once its pages are done, and the next page launches a fresh one */
+  recycle(which?: (browser: Browser) => boolean): void
   shutdown(): Promise<void>
 }
 
@@ -559,6 +564,14 @@ export function createRenderer(deps: RendererDeps): Renderer {
       lastOpenedAt,
       failedOpensInARow,
     }),
+    liveBrowser: () => (current?.state === 'live' && current.resolved?.connected ? current.resolved : null),
+    recycle: (which) => {
+      const generation = current
+      if (!generation || generation.state !== 'live' || !generation.resolved) return
+      if (which && !which(generation.resolved)) return
+      recycles++
+      drain(generation)
+    },
     shutdown: async () => {
       const generation = current
       if (!generation) return

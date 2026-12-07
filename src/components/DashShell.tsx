@@ -27,6 +27,7 @@ import {
 } from './ui/dropdown-menu'
 import {
   ChevronsUpDownIcon,
+  CirclePlusIcon,
   DesktopIcon,
   ExportIcon,
   GearIcon,
@@ -37,6 +38,9 @@ import {
   RocketIcon,
   ShieldIcon,
 } from './ui/icons'
+import { ServerModal } from './ServerSettings'
+import { canChooseServer, serverErrorMessage } from '../lib/desktopServer'
+import { switchTeamServer, useTeamServers } from '../lib/teamServers'
 import { openUpgrade } from '../lib/upgrade'
 import { offersFeedback, openFeedback } from '../lib/feedback'
 import { PRIORITY_SUPPORT } from '../../shared/billing'
@@ -65,159 +69,195 @@ export function AccountMenu({
   const t = useT()
   const name = session?.user.name ?? ''
   const image = avatarUrl(session?.user.image)
+  const teams = useTeamServers(me)
+  /* "Connect another server…", or a Teams pick the shell refused, with why */
+  const [serverModal, setServerModal] = React.useState<{ address: string; error: string } | 'new' | null>(null)
+  const switchTo = (url: string) => {
+    if (url === teams.current.url) return
+    switchTeamServer(url).catch((error: unknown) =>
+      setServerModal({ address: url, error: serverErrorMessage(error, t('auth.serverFailed')) }),
+    )
+  }
+  /* one instance and no way to add another: nothing to switch between */
+  const showTeams = teams.servers.length > 1 || canChooseServer()
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {named ? (
-          <Pressable
-            /* the visible name is the label, so a voice command that says it
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          {named ? (
+            <Pressable
+              /* the visible name is the label, so a voice command that says it
                finds the row; "Account" stands in only until the session loads */
-            aria-label={name ? undefined : t('shell.account')}
-            focus="ring"
-            className="group flex items-center gap-2.5 rounded-row p-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
-          >
-            <Avatar
-              name={name}
-              image={image}
-              color={colorFor(session?.user.id ?? name)}
-              size={28}
-              className="shadow-none"
-            />
-            <span className="min-w-0 flex-1 truncate text-body text-ink-soft group-hover:text-ink group-data-[state=open]:text-ink">
-              {name}
-            </span>
-            <ChevronsUpDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
-          </Pressable>
-        ) : face ? (
-          <IconButton
-            aria-label={t('shell.account')}
-            title={name}
-            shape="round"
-            className="size-7 hover:bg-transparent focus-visible:ring-ink-faint data-[state=open]:ring-2 data-[state=open]:ring-ink-faint"
-          >
-            <Avatar
-              name={name}
-              image={image}
-              color={colorFor(session?.user.id ?? name)}
-              size={28}
-              className="shadow-none"
-            />
-          </IconButton>
-        ) : (
-          <Pressable
-            aria-label={t('shell.account')}
-            title={name}
-            layout="inline"
-            focus="ring"
-            className="flex-none rounded-full"
-          >
-            <Avatar tone="ink" name={name} image={image} size={34} />
-          </Pressable>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side={side} align={align} width="lg">
-        <DropdownMenuLabel className="px-2.5 pb-2.5 pt-2">
-          <PersonRow
-            avatar={
+              aria-label={name ? undefined : t('shell.account')}
+              focus="ring"
+              className="group flex items-center gap-2.5 rounded-row p-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+            >
               <Avatar
                 name={name}
                 image={image}
                 color={colorFor(session?.user.id ?? name)}
-                size={32}
+                size={28}
                 className="shadow-none"
               />
-            }
-            name={name}
-            detail={me?.email ?? session?.user.email}
-          />
-        </DropdownMenuLabel>
-        {me && (
-          <div className="mx-2.5 mb-2 flex items-center gap-[7px] text-caption text-ink-soft">
-            {!me.billing || me.plan === 'team' ? (
-              <>
-                <Badge tone="accent">pro</Badge> {t(me.billing ? 'plans.proPlan' : 'plans.selfHostedMenu')}
-              </>
-            ) : (
-              <>
-                <Badge>free</Badge> {t('plans.freePlan')}
-              </>
-            )}
-          </div>
-        )}
-        {offersUpgrade(me) && (
-          <DropdownMenuItem onSelect={() => openUpgrade({ source: 'account-menu' })}>
-            <RocketIcon size="rail" /> {t('plans.upgradeToPro')}
+              <span className="min-w-0 flex-1 truncate text-body text-ink-soft group-hover:text-ink group-data-[state=open]:text-ink">
+                {name}
+              </span>
+              <ChevronsUpDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
+            </Pressable>
+          ) : face ? (
+            <IconButton
+              aria-label={t('shell.account')}
+              title={name}
+              shape="round"
+              className="size-7 hover:bg-transparent focus-visible:ring-ink-faint data-[state=open]:ring-2 data-[state=open]:ring-ink-faint"
+            >
+              <Avatar
+                name={name}
+                image={image}
+                color={colorFor(session?.user.id ?? name)}
+                size={28}
+                className="shadow-none"
+              />
+            </IconButton>
+          ) : (
+            <Pressable
+              aria-label={t('shell.account')}
+              title={name}
+              layout="inline"
+              focus="ring"
+              className="flex-none rounded-full"
+            >
+              <Avatar tone="ink" name={name} image={image} size={34} />
+            </Pressable>
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side={side} align={align} width="lg">
+          <DropdownMenuLabel className="px-2.5 pb-2.5 pt-2">
+            <PersonRow
+              avatar={
+                <Avatar
+                  name={name}
+                  image={image}
+                  color={colorFor(session?.user.id ?? name)}
+                  size={32}
+                  className="shadow-none"
+                />
+              }
+              name={name}
+              detail={me?.email ?? session?.user.email}
+            />
+          </DropdownMenuLabel>
+          {me && (
+            <div className="mx-2.5 mb-2 flex items-center gap-[7px] text-caption text-ink-soft">
+              {!me.billing || me.plan === 'team' ? (
+                <>
+                  <Badge tone="accent">pro</Badge> {t(me.billing ? 'plans.proPlan' : 'plans.selfHostedMenu')}
+                </>
+              ) : (
+                <>
+                  <Badge>free</Badge> {t('plans.freePlan')}
+                </>
+              )}
+            </div>
+          )}
+          {offersUpgrade(me) && (
+            <DropdownMenuItem onSelect={() => openUpgrade({ source: 'account-menu' })}>
+              <RocketIcon size="rail" /> {t('plans.upgradeToPro')}
+            </DropdownMenuItem>
+          )}
+          {showTeams && (
+            <>
+              <DropdownMenuSeparator />
+              {/* each team's own Doop server, with its own sign-in: the
+                desktop app restarts onto a pick, a browser goes there */}
+              <DropdownMenuCaption>{t('shell.teams')}</DropdownMenuCaption>
+              <DropdownMenuRadioGroup value={teams.current.url} onValueChange={switchTo}>
+                {teams.servers.map((server) => (
+                  <DropdownMenuRadioItem key={server.url} value={server.url}>
+                    {server.name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              {canChooseServer() && (
+                <DropdownMenuItem onSelect={() => setServerModal('new')}>
+                  <CirclePlusIcon size="rail" /> {t('shell.teamsConnect')}
+                </DropdownMenuItem>
+              )}
+            </>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => navigate('/settings')}>
+            <GearIcon size="rail" /> {t('shell.settings')}
           </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => navigate('/settings')}>
-          <GearIcon size="rail" /> {t('shell.settings')}
-        </DropdownMenuItem>
-        {me?.admin && (
-          <DropdownMenuItem onSelect={() => navigate('/admin')}>
-            <ShieldIcon size="rail" /> {t('shell.admin')}
-          </DropdownMenuItem>
-        )}
-        {me?.billing && me.plan === 'team' && (
+          {me?.admin && (
+            <DropdownMenuItem onSelect={() => navigate('/admin')}>
+              <ShieldIcon size="rail" /> {t('shell.admin')}
+            </DropdownMenuItem>
+          )}
+          {me?.billing && me.plan === 'team' && (
+            <DropdownMenuItem asChild>
+              <a href={PRIORITY_SUPPORT}>
+                <MailIcon size="rail" /> {t('plans.prioritySupport')}
+              </a>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild>
-            <a href={PRIORITY_SUPPORT}>
-              <MailIcon size="rail" /> {t('plans.prioritySupport')}
+            <a href="/docs" target="_blank" rel="noopener noreferrer">
+              <HelpIcon size="rail" /> {t('shell.helpDocs')}
             </a>
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild>
-          <a href="/docs" target="_blank" rel="noopener noreferrer">
-            <HelpIcon size="rail" /> {t('shell.helpDocs')}
-          </a>
-        </DropdownMenuItem>
-        {offersFeedback(me) && (
-          <DropdownMenuItem onSelect={openFeedback}>
-            <MegaphoneIcon size="rail" /> {t('shell.sendFeedback')}
-          </DropdownMenuItem>
-        )}
-        {/* new tabs, which the desktop shell hands to the system browser
+          {offersFeedback(me) && (
+            <DropdownMenuItem onSelect={openFeedback}>
+              <MegaphoneIcon size="rail" /> {t('shell.sendFeedback')}
+            </DropdownMenuItem>
+          )}
+          {/* new tabs, which the desktop shell hands to the system browser
             (initDesktopShell); the desktop app has nothing to download */}
-        {!isDesktopShell() && (
+          {!isDesktopShell() && (
+            <DropdownMenuItem asChild>
+              <a href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
+                <DesktopIcon size="rail" /> {t('shell.desktopApp')}
+              </a>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild>
-            <a href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
-              <DesktopIcon size="rail" /> {t('shell.desktopApp')}
+            <a href={WEBSITE_URL} target="_blank" rel="noopener noreferrer">
+              <ExportIcon size="rail" /> {t('shell.website')}
             </a>
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild>
-          <a href={WEBSITE_URL} target="_blank" rel="noopener noreferrer">
-            <ExportIcon size="rail" /> {t('shell.website')}
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {/* the theme is one click from every page; picking one keeps the menu
+          <DropdownMenuSeparator />
+          {/* the theme is one click from every page; picking one keeps the menu
             open so the change can be seen, and judged, before it closes */}
-        <DropdownMenuCaption>{t('shell.appearance')}</DropdownMenuCaption>
-        <DropdownMenuRadioGroup value={theme} onValueChange={(next) => isTheme(next) && setTheme(next)}>
-          {themeOptions.map(({ value, label, Icon }) => (
-            <DropdownMenuRadioItem key={value} value={value} onSelect={(e) => e.preventDefault()}>
-              <Icon size="rail" /> {t(label)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          tone="danger"
-          onSelect={() =>
-            authClient.signOut().then(() => {
-              posthog.reset()
-              /* the shell has no marketing site: a signed-out reload of /
+          <DropdownMenuCaption>{t('shell.appearance')}</DropdownMenuCaption>
+          <DropdownMenuRadioGroup value={theme} onValueChange={(next) => isTheme(next) && setTheme(next)}>
+            {themeOptions.map(({ value, label, Icon }) => (
+              <DropdownMenuRadioItem key={value} value={value} onSelect={(e) => e.preventDefault()}>
+                <Icon size="rail" /> {t(label)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            tone="danger"
+            onSelect={() =>
+              authClient.signOut().then(() => {
+                posthog.reset()
+                /* the shell has no marketing site: a signed-out reload of /
                  would show the landing page, so it goes to the sign-in form
                  the shell opens on (main.rs) */
-              if (isDesktopShell()) location.assign('/auth')
-              else location.reload()
-            })
-          }
-        >
-          <LogOutIcon size="rail" /> {t('shell.logOut')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+                if (isDesktopShell()) location.assign('/auth')
+                else location.reload()
+              })
+            }
+          >
+            <LogOutIcon size="rail" /> {t('shell.logOut')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {serverModal && (
+        <ServerModal onClose={() => setServerModal(null)} initial={serverModal === 'new' ? undefined : serverModal} />
+      )}
+    </>
   )
 }

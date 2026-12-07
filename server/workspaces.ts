@@ -574,6 +574,19 @@ async function acceptInvite(
   }
 }
 
+/** Whether someone invited this address to a workspace and has not joined
+ *  yet: with open sign-up off (Admin → Sign-in), such a person may still
+ *  create the account the invite is waiting for (server/auth.ts). */
+export async function hasPendingInvite(email: string): Promise<boolean> {
+  const clean = email.trim().toLowerCase()
+  const [row] = await db
+    .select({ id: t.workspaceInvites.id })
+    .from(t.workspaceInvites)
+    .where(eq(t.workspaceInvites.email, clean))
+    .limit(1)
+  return !!row
+}
+
 /** A new account with an invited email joins its workspaces on arrival.
  *  Called from the auth hooks — after email verification where a mailer
  *  exists, after signup in mailer-less development. An invite whose
@@ -770,7 +783,7 @@ workspacesRouter.post('/:id/members', async (req, res) => {
     sendMail({
       to: email,
       subject: `${req.user!.name} invited you to "${ws.name}" on doop`,
-      text: `${req.user!.name} invited you to the "${ws.name}" workspace on doop.\n\nCreate an account with this email address and you'll be in:\n\n${ORIGIN}/\n`,
+      text: `${req.user!.name} invited you to the "${ws.name}" workspace on doop.\n\nCreate your account with this email address and you'll be in:\n\n${ORIGIN}/?invite=${encodeURIComponent(email)}\n`,
     }).catch((err) => console.error('[workspaces] invite email failed', err))
   }
   const pending: WorkspaceInvite = {

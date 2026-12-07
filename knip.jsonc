@@ -14,6 +14,7 @@
     // bundled by scripts/build-*.mjs
     "cli/doop.ts",
     "cli/doop-storybook.ts",
+    "cli/doop-render-worker.ts",
     "vscode-extension/src/extension.ts",
     "chrome-extension/*.js",
     "scripts/**/*.{ts,mts,mjs}",

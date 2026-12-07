@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-servers-name"
+description = "Enables the servers_name command without any pre-configured scope."
+commands.allow = ["servers_name"]
+
+[[permission]]
+identifier = "deny-servers-name"
+description = "Denies the servers_name command without any pre-configured scope."
+commands.deny = ["servers_name"]

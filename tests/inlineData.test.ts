@@ -698,7 +698,7 @@ describe('over MCP', () => {
 
   it('hands out a font ticket whose URL keeps the file name', async () => {
     const result = await call('upload_font', { canvas_id: canvasId, local_file: true })
-    expect(JSON.parse(result.text).command).toMatch(/curl -sS -T ".+" .+\/u\/[\w-]+\/$/)
+    expect(JSON.parse(result.text).command).toMatch(/curl -sS --retry 3 --retry-all-errors -T ".+" .+\/u\/[\w-]+\/$/)
   })
 
   it('will not add to a workspace library for someone outside it', async () => {

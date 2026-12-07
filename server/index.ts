@@ -31,6 +31,7 @@ import { frameCreateSchema, framePatchSchema } from './frameSchemas.ts'
 import { activeComponents, wireComponent, withWireComponents } from '../shared/components.ts'
 import type { ComponentDef } from '../shared/components.ts'
 import { PRO_UPLOAD_BYTES } from '../shared/billing.ts'
+import { parseTeamServers } from '../shared/teamServers.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { canvasPages, framePageId, openingPageId, pageFrames, samePages } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
@@ -55,6 +56,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { toNodeHandler, fromNodeHeaders } from 'better-auth/node'
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider'
 import { WebSocketServer, WebSocket } from 'ws'
+import { RENDER_WORKER_PATH, closeRenderWorkers, handleRenderWorkerUpgrade } from './renderWorkers.ts'
 import { GuideLimitError, PageLimitError, store, type HoldScope } from './store.ts'
 import { parseGuide } from '../shared/guides.ts'
 import { getImage } from './previews.ts'
@@ -75,6 +77,7 @@ import { MAX_AVATAR_BYTES, avatarUrl } from '../shared/avatar.ts'
 import { fontsForCanvas, hydrateFonts } from './fonts.ts'
 import { addCanvasFont, uploadedFontResult } from './canvasFontUpload.ts'
 import { MAX_FONT_BYTES } from '../shared/fonts.ts'
+import { MAX_BOARD_BYTES } from './limits.ts'
 import { tokensCss, tokensMarkdown, tokensTailwind, type TokenEdit, type TokenResult } from '../shared/designTokens.ts'
 import {
   canEditCanvas,
@@ -87,7 +90,7 @@ import {
 } from './access.ts'
 import { isLinkAccess, roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
 import { auth, initAuth, syncAdmins, getUserName, loginProvidersConfig } from './auth.ts'
-import { getInstanceSettings, hydrateInstanceSettings, loginPolicy } from './instanceSettings.ts'
+import { hydrateInstanceSettings, loginPolicy } from './instanceSettings.ts'
 import { adminRouter } from './admin.ts'
 import { communityRouter, parseListing, publishableFrames } from './community.ts'
 import { automationsRouter, startScheduler } from './automations.ts'
@@ -979,9 +982,10 @@ app.put<{ token: string; name?: string }>(['/u/:token', '/u/:token/:name'], asyn
     /* on any early rejection, destroy the request stream — otherwise curl
        keeps sending a body nobody reads and the connection deadlocks */
     const font = ticket.kind === 'font'
+    const board = ticket.kind === 'board'
     const imageCap = uploadCap({ canvasId: ticket.canvasId, userId: ticket.ownerId })
-    const cap = font ? MAX_FONT_BYTES : imageCap.bytes
-    const tooBig = font ? `file exceeds the ${cap / 1024 / 1024} MB limit` : imageCap.exceeded
+    const cap = board ? MAX_BOARD_BYTES : font ? MAX_FONT_BYTES : imageCap.bytes
+    const tooBig = font || board ? `file exceeds the ${cap / 1024 / 1024} MB limit` : imageCap.exceeded
     if (Number(req.headers['content-length'] || 0) > cap) {
       res.status(413).json({ error: tooBig })
       req.destroy()
@@ -997,6 +1001,19 @@ app.put<{ token: string; name?: string }>(['/u/:token', '/u/:token/:name'], asyn
         return
       }
       chunks.push(chunk as Buffer)
+    }
+    if (board) {
+      const { importBoard, parseBoardDocument } = await import('./boardImport.ts')
+      let doc
+      try {
+        doc = parseBoardDocument(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+      } catch (e) {
+        return res.status(400).json({ error: e instanceof Error ? e.message : 'not a board document' })
+      }
+      const options = ticket.board!
+      const result = await importBoard(ticket.canvasId, doc, { ...options, ownerId: ticket.ownerId })
+      success = true
+      return res.json({ ok: true, canvas_url: `${env.BETTER_AUTH_URL}/c/${ticket.canvasId}`, ...result })
     }
     if (font) {
       if (!ticket.ownerId) return res.status(400).json({ error: 'fonts are added by a signed-in account' })
@@ -1064,13 +1081,8 @@ app.all('/api/auth/{*splat}', async (req, res, next) => {
   }
   if (UNUSED_AUTH_PATHS.test(req.path)) return res.status(404).json({ error: 'not found' })
   /* Admin → Sign-in turned email/password sign-up off: the form is hidden,
-     and the call it would make is refused too. Sign-in, password resets and
-     provider sign-ups go on as before. */
-  if (req.path === '/api/auth/sign-up/email' && !getInstanceSettings().emailPasswordSignup) {
-    return res
-      .status(403)
-      .json({ code: 'SIGNUP_DISABLED', message: 'Sign-up with email and password is off on this instance.' })
-  }
+     and the call it would make is refused unless the address was invited
+     (server/auth.ts assertEmailSignupOpen, where the email is known). */
   const restricted = MCP_OAUTH_PATHS.test(req.path) || (req.method !== 'GET' && !VIEW_AS_ALLOWED.test(req.path))
   if (restricted) {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)
@@ -1400,6 +1412,8 @@ app.get('/api/me', async (req, res) => {
     feedback: productFeedbackEnabled(),
     /* whether the sign-in email can be changed: its links need somewhere to go */
     emailChange: emailChangeAvailable(),
+    /* the account menu's Teams list: this instance's name and the others to switch to */
+    team: { name: env.DOOP_TEAM_NAME ?? null, servers: parseTeamServers(env.DOOP_TEAM_SERVERS) },
     /* the SPA cannot infer this: impersonation swaps the session cookie
        outright, so everything else on this response describes the person
        being viewed, not the admin doing the viewing */
@@ -3921,9 +3935,10 @@ app.use(canvasWriteRefusal)
 app.use(routeErrorAnswer)
 
 const server = http.createServer(app)
+/* Two socket endpoints share the HTTP server, so upgrades are routed here by path: a WebSocketServer
+   given `server` and `path` answers every other path's upgrade with a 400, the other endpoint's too */
 const wss = new WebSocketServer({
-  server,
-  path: '/ws',
+  noServer: true,
   perMessageDeflate: {
     /* Compress canvas HTML and send small cursor and presence messages directly. */
     threshold: 1024,
@@ -3933,6 +3948,13 @@ const wss = new WebSocketServer({
   },
 })
 
+server.on('upgrade', (req, socket, head) => {
+  const pathname = (req.url ?? '/').split('?', 1)[0]
+  if (pathname === '/ws') wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+  else if (pathname === RENDER_WORKER_PATH) handleRenderWorkerUpgrade(req, socket, head)
+  else socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
+})
+
 /* On shutdown: no new connection, and every open socket closed as a restart (1012), so its
    browser stops sending edits here and reconnects to the server taking over */
 stopIntake = () => {
@@ -3940,6 +3962,7 @@ stopIntake = () => {
   server.closeIdleConnections()
   wss.close()
   for (const ws of wss.clients) ws.close(1012, 'server restarting')
+  closeRenderWorkers()
 }
 
 /* A signed-out visitor on a link-shared canvas watches it as a guest

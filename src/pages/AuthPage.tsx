@@ -212,6 +212,14 @@ function useOidcConfig(): OidcClientConfig {
    desktop shell, whose sign-in goes through the system browser and should
    not open one unasked. Read once, at mount: the error code is taken off
    the address bar right after it is shown, and the policy arrives later. */
+/** The address a workspace invite email links with (`/?invite=<email>`):
+ *  the form opens on sign-up with it filled in, which also works while
+ *  open sign-up is off, since the server lets an invited address through. */
+function invitedEmailFromUrl(): string | null {
+  const email = new URLSearchParams(location.search).get('invite')?.trim()
+  return email && email.includes('@') ? email : null
+}
+
 function cardWantedByUrl(): boolean {
   return (
     ssoErrorFromUrl() !== null ||
@@ -257,9 +265,12 @@ export function AuthPage({
   const oidc = useOidcConfig()
   /* better-auth lands password-reset links on /auth/reset?token=… */
   const resetToken = location.pathname === '/auth/reset' ? new URLSearchParams(location.search).get('token') : null
-  const [mode, setMode] = useState<AuthMode>(resetToken ? 'reset' : (initialMode ?? 'signin'))
+  const [invitedEmail] = useState(invitedEmailFromUrl)
+  const [mode, setMode] = useState<AuthMode>(
+    resetToken ? 'reset' : (initialMode ?? (invitedEmail ? 'signup' : 'signin')),
+  )
   const [name, setNameField] = useState('')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(invitedEmail ?? '')
   const [password, setPassword] = useState('')
   const [emailChange] = useState(() => emailChangeLine(t))
   const [error, setError] = useState<string | null>(() => {
@@ -657,7 +668,7 @@ export function AuthPage({
                   ? t('auth.sendResetLink')
                   : t('auth.setNewPassword')}
         </Button>
-        {(oidc.emailPasswordSignup || mode !== 'signin') && (
+        {(oidc.emailPasswordSignup || invitedEmail || mode !== 'signin') && (
           <Button
             variant="link"
             size="sm"

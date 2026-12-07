@@ -950,6 +950,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `GET /healthz/renderer` reports the counters (`kills`, `lastOpenedAt`, `failedOpensInARow`,
   queue depth) for an uptime check. Context: the 2026-11-05 wedge, where one browser stopped
   making pages for two hours. Tests: `renderBrowser.test.ts`.
+  The server's own Chrome loads a frame's `/a/`, `/icons/` and `/photos/` from where the server listens
+  (`redirectAllowed` in `guardPublicPageRequests`: the request's URL is swapped in Chrome, unseen by the
+  page), not from `BETTER_AUTH_URL`, the address people use, which a container or a host behind Tailscale
+  Serve or a proxy may not reach: on a Docker host behind Tailscale Serve every render waited out the 8s
+  navigation timeout (a screenshot 8.4s, `fit_to_content` refused), and 0.5s after. A loopback
+  `BETTER_AUTH_URL` and a remote browser keep the address as it is. Tests: the `redirectAllowed` case in
+  `publicUrl.test.ts`.
   `REMOTE_BROWSER_URL` (+ `REMOTE_BROWSER_TOKEN`, sent as a Bearer header) swaps the local launch
   for `puppeteer.connect` to a remote Chrome over CDP: Cloudflare Browser Run
   (`wss://api.cloudflare.com/client/v4/accounts/<id>/browser-run/devtools/browser`), browserless
@@ -960,6 +967,58 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   browser cannot reach our private network (a hosted provider): it then fetches public URLs itself
   instead of through `guardPublicPageRequests`' DNS-pinned proxy; never set it for a self-hosted
   renderer.
+- Render workers (`server/renderWorkers.ts`, `cli/doop-render-worker.ts`, built to
+  `public/cli/doop-render-worker.mjs` by `bun run build:render-worker` and served at
+  `/cli/doop-render-worker.mjs`): another machine lends the server its Chrome, so a small host renders
+  without running a browser. Only the Chrome process moves; every line of render code stays on the
+  server. With `RENDER_WORKER_TOKEN` set, a worker (`DOOP_RENDER_WORKER_TOKEN`, Node 22+, no
+  dependencies) holds a lobby socket at `/render-worker` (Bearer token, compared in constant time).
+  The renderer's `launch` asks the least busy worker for a browser (`launchOnWorker`): the server
+  sends `{ type: 'launch', session }`, the worker starts headless Chrome on `--remote-debugging-pipe`
+  in a throwaway profile, with the server's own flags, and opens `/render-worker?session=<id>`, which
+  relays the raw DevTools messages (NUL-split from the pipe) both ways; the server drives it with
+  `puppeteer.connect({ transport })`, so everything past the launch is unchanged. Closing the browser
+  closes the socket, and the worker kills that Chrome and deletes its profile. A worker killed
+  outright leaves its profile, and the next worker to start on that machine deletes it
+  (`sweepStaleProfiles`: each profile names its worker's pid). No worker connected, or none able to
+  start one, and `launch` falls back to the server's own browser (or `REMOTE_BROWSER_URL`). A worker that
+  joins while the server's own browser is up recycles it (`whenWorkerJoins`), so the next page goes to
+  the worker and the local one closes once its pages are done. A worker that drops mid-render fails
+  those pages as a crashed browser does, and the renderer's retry relaunches them on another
+  browser (measured: six screenshots in flight at a SIGKILL all succeeded). A worker's Chrome fetches
+  nothing itself (`guardPublicPageRequests` with `onWorker`): every request is answered by the
+  server, the server's own `/a/`, `/icons/` and `/photos/` assets read from the server where it
+  listens (`internalOrigin`, since `BETTER_AUTH_URL` may sit behind a sign-in) and everything else
+  through the DNS-pinned public proxy, so the worker's own network is never reached and private
+  addresses are refused as for the server's Chrome. Trust: a worker sees every frame it renders,
+  on every canvas, so it signs in with the operator's token, never a person's key. What a worker's
+  page fetches through the server is kept (`server/renderFetchCache.ts`): GETs of our own assets and of
+  Google Fonts, by URL and the browser's user agent (Google Fonts answers each browser its own
+  stylesheet), for their `max-age` (`immutable` counts as a day, nothing longer), at most 48 MiB and 8 MiB
+  an entry, never a `no-store`, `no-cache`, `Set-Cookie` or `Vary: *` answer; counts in
+  `/healthz/renderer` as `workerFetchCache`. Without it every render of a frame on Google Fonts fetched the
+  stylesheet and its font files again, Chrome's own cache dying with each browser. `install` runs the
+  worker as a login service (`doop-render-worker.mjs install --server … --token-file …`): it copies itself
+  and the token (0600) to the user's data folder and writes a launchd agent (`design.doop.render-worker`,
+  RunAtLoad, KeepAlive, a log in `~/Library/Logs`) or a systemd user unit, then starts it; `uninstall`
+  stops and removes it. The token comes from `--token-file` / `DOOP_RENDER_WORKER_TOKEN_FILE` or the
+  variable, never an argument a process list would show.
+  `/healthz/renderer` adds `renderingOn` (`worker`, `this server`, `none`) and `workers` (counts
+  only, never a worker's name). Doop's image runs one as it is (`CHROME_PATH`, `CHROME_NO_SANDBOX`):
+  `node dist/cli/doop-render-worker.mjs --server …`. Cost: the server's CPU per render rises a little
+  for answering the page's requests (the dev bench: 35-54 ms against 18-34 ms) and its Chrome CPU
+  and memory go to zero; with the worker on the same machine render time was unchanged (a screenshot
+  ~285 ms either way). Across a network every page request and the screenshot itself (base64 in
+  one DevTools message) cross the session socket. Measured 2026-12-07, Doop in Docker on a 6-core
+  Linux host behind Tailscale Serve, a MacBook lending its Chrome over the tailnet (one run each of 43
+  operations, both machines busy with other work): a screenshot 500 ms median against 550 ms on the
+  server's own Chrome, the host's CPU for the run 2.5 s against 17.6 s, its container's peak memory
+  323 MB against 580 MB (node alone idles near 280 MB). A worker is pinged every 5s on its lobby and
+  each session, and one silent for two intervals is cut (any bytes arriving count as heard): a laptop
+  whose lid closes keeps its sockets open, and a render in flight then took 16s (36s with the earlier
+  20s lobby-only ping), one requested later 1.2s on the server's own Chrome; the worker is back two
+  seconds after it wakes. Tests: `renderWorker.test.ts`,
+  `renderWorker.server.test.ts` (a real worker and Chrome), the worker cases in `publicUrl.test.ts`.
 - `pdf-lib` 1.17.1 - joins the vector PDF export (`server/pdfExport.ts`): headless Chrome prints
   each frame onto a page of its own size (inside an iframe of the frame's size, as the canvas shows
   it, so content taller than the frame is clipped rather than paginated: bare, Chrome moved a block
@@ -985,6 +1044,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   again from it, or, once it is moved aside, puts the finished `data/pg.upgraded` in place.
   The next PGlite with a new PostgreSQL major needs the same step: `CURRENT_PG_VERSION` there is
   checked against the engine. Tests: `pgliteUpgrade.server.test.ts`.
+  PGlite starts Postgres with `shared_buffers` at `PGLITE_SHARED_BUFFERS` (16MB), not Postgres's 128MB:
+  Postgres zeroes the cache at start, so it was resident from boot and most of the server's memory (a
+  production boot measured 489 MB at 128MB, 364 MB at 16MB, the same latency on every bench operation).
 - Write boundary (`server/journal.ts`): every operation is one transaction over the in-memory
   state. `runOperation` opens it (an MCP tool call, detached from its HTTP request; a resident tool
   call; one frame of the propagation queue; an idle stream's settling), and the HTTP middleware

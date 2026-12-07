@@ -7,12 +7,13 @@ import type { GithubProfile } from 'better-auth/social-providers'
 import { eq, inArray, or, isNull, ne, and, sql } from 'drizzle-orm'
 import { admin, genericOAuth, oneTimeToken } from 'better-auth/plugins'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { dash } from '@better-auth/infra'
 import { db } from './db/index.ts'
 import * as authSchema from './db/auth-schema.ts'
 import { store } from './store.ts'
 import * as demo from './demo.ts'
 import { mailerConfigured, sendMail } from './mailer.ts'
-import { acceptInvites, joinDefaultWorkspace } from './workspaces.ts'
+import { acceptInvites, hasPendingInvite, joinDefaultWorkspace } from './workspaces.ts'
 import { getInstanceSettings } from './instanceSettings.ts'
 import { purgeUserData } from './accountDeletion.ts'
 import { mcpOAuthPlugins, ssoRedirectUri } from './mcpOAuth.ts'
@@ -467,6 +468,23 @@ function assertSignupDomainAllowed(email: string): void {
   })
 }
 
+/**
+ * Admin → Sign-in can turn email/password sign-up off, which makes the
+ * instance invite-only rather than closed: an address with a pending
+ * workspace invite may still create its account (the invite email links
+ * to the sign-up form). Checked here, at the user row's creation, because
+ * only here is the email known; provider sign-ups (SSO, Google) are not
+ * covered by the switch and go on as before.
+ */
+async function assertEmailSignupOpen(email: string, path: string | undefined): Promise<void> {
+  if (path !== '/sign-up/email' || getInstanceSettings().emailPasswordSignup) return
+  if (await hasPendingInvite(email)) return
+  throw new APIError('FORBIDDEN', {
+    code: 'SIGNUP_DISABLED',
+    message: 'Sign-up with email and password is off on this instance.',
+  })
+}
+
 /* Which request header holds the client IP, for Better Auth's per-client rate limits.
    Unset, it reads only a single-hop X-Forwarded-For; behind a proxy that adds hops
    (Fly, Cloudflare, Railway) it finds no IP and every visitor shares one bucket.
@@ -648,8 +666,9 @@ function buildAuth() {
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => {
+          before: async (user, context) => {
             assertSignupDomainAllowed(user.email)
+            await assertEmailSignupOpen(user.email, context?.path)
           },
           after: async (user) => {
             const first = (user.name || 'Your').split(/\s+/)[0]
@@ -710,6 +729,9 @@ function buildAuth() {
          session's cookie. Single use, hashed at rest, two minutes to live —
          it travels through a doop:// URL that lands in browser history. */
       oneTimeToken({ storeToken: 'hashed', expiresIn: 2 }),
+      /* the Better Auth dashboard (dash.better-auth.com), only with its key; no schema change while
+         activity tracking stays off */
+      ...(env.BETTER_AUTH_API_KEY ? [dash({ apiKey: env.BETTER_AUTH_API_KEY })] : []),
       ...(oidc
         ? [
             genericOAuth({

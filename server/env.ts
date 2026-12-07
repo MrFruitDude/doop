@@ -112,6 +112,10 @@ const schema = {
   DEFAULT_LOCALE: str({ choices: LOCALES, default: FALLBACK_LOCALE }),
   /* unset = embedded Postgres (PGlite) under ./data/pg */
   DATABASE_URL: str({ default: undefined }),
+  /* PGlite's buffer cache. Postgres zeroes it at start, so all of it is resident from boot: its
+     default 128MB was most of a small server's memory, and the rows Doop reads stay in memory
+     anyway (server/store.ts) */
+  PGLITE_SHARED_BUFFERS: str({ default: '16MB' }),
 
   /* ---------------------------------------------------------- auth */
   BETTER_AUTH_SECRET: str({
@@ -122,6 +126,9 @@ const schema = {
     devDefault: 'http://localhost:4300',
     desc: 'The public origin, e.g. https://doop.app; must be set in production',
   }),
+  /* connects the instance to the Better Auth dashboard (dash.better-auth.com): users, sessions and sign-in
+     events there; unset = not connected */
+  BETTER_AUTH_API_KEY: str({ default: undefined }),
   /* unset in production = user credentials stored unencrypted (boot warns) */
   SECRETS_ENCRYPTION_KEYS: secretKeys({ default: [], devDefault: DEV_SECRET_KEYS }),
   TRUSTED_ORIGINS: list({ default: [] }),
@@ -153,9 +160,17 @@ const schema = {
   SMTP_USER: str({ default: undefined }),
   SMTP_PASS: str({ default: undefined }),
   SMTP_SECURE: bool({ default: false }),
+  /* the name sent in EHLO; a relay that admits by IP (Google Workspace SMTP relay) wants one of your domains here */
+  SMTP_HELO_NAME: str({ default: undefined }),
   EMAIL_FROM: str({ default: 'doop <no-reply@localhost>' }),
   /** where the app's Feedback button sends a person's note; unset = no button */
   FEEDBACK_EMAIL: str({ default: undefined }),
+
+  /* -------------------------------------------------- team servers */
+  /** this instance's team, as the account menu's Teams list names it; unset = its host */
+  DOOP_TEAM_NAME: str({ default: undefined }),
+  /** other instances to offer there: `Name=https://address`, comma-separated (shared/teamServers.ts) */
+  DOOP_TEAM_SERVERS: str({ default: undefined }),
 
   /* ------------------------------------------------------ webhooks */
   WEBHOOK_ALLOW_PRIVATE_URLS: bool({ default: false }),
@@ -340,6 +355,9 @@ const schema = {
      provider such as Cloudflare): it may fetch public URLs itself instead of
      through the DNS-pinned proxy. Never set it for a self-hosted renderer */
   REMOTE_BROWSER_ISOLATED: bool({ default: false }),
+  /* lets render workers (cli/doop-render-worker.ts) lend this server their Chrome, signed in with
+     this secret; unset, no worker can connect (server/renderWorkers.ts) */
+  RENDER_WORKER_TOKEN: str({ default: undefined }),
 
   /* ------------------------------------------------------ analytics */
   POSTHOG_KEY: str({ default: undefined }),
