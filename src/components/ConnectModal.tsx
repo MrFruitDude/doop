@@ -12,6 +12,7 @@ import { canAddToClaudeDesktop, claudeConnectorInstallUrl } from '../lib/claudeC
 import { CursorInstall } from './CursorInstall'
 import { CodexInstall } from './CodexInstall'
 import { VibeInstall } from './VibeInstall'
+import { T3Install } from './T3Install'
 import { AppIcon, type AppIconBrand } from './ui/brand-mark'
 import { Button } from './ui/button'
 import { ChoiceList, ChoiceRow } from './ui/choice-list'
@@ -31,7 +32,7 @@ import { isDesktopShell } from '../lib/shell'
  * the prompt bar's allowance meter — not here.
  */
 
-type AgentId = 'claude-code' | 'claude' | 'chatgpt' | 'codex' | 'vibe' | 'cursor' | 'mcp' | 'headless'
+type AgentId = 'claude-code' | 'claude' | 'chatgpt' | 'codex' | 'vibe' | 'cursor' | 't3' | 'mcp' | 'headless'
 type View = 'agents' | AgentId
 type ClaudeConnection = 'desktop' | 'web'
 /** how a generic MCP client signs in: a person approves it in a browser, or it sends an agent key */
@@ -52,6 +53,7 @@ const AGENTS: AgentOption[] = [
   { id: 'codex', name: 'Codex', blurb: 'connect.blurbCodex', icon: 'codex' },
   { id: 'vibe', name: 'Mistral Vibe', blurb: 'connect.blurbVibe', icon: 'mistral' },
   { id: 'cursor', name: 'Cursor', blurb: 'connect.blurbCursor', icon: 'cursor' },
+  { id: 't3', name: 'T3 Code', blurb: 'connect.blurbT3', icon: 't3' },
   { id: 'mcp', nameKey: 'connect.otherClientName', blurb: 'connect.blurbOtherClient', icon: 'mcp' },
   { id: 'headless', nameKey: 'connect.headlessName', blurb: 'connect.blurbHeadless', icon: 'headless' },
 ]
@@ -386,6 +388,25 @@ function agentSteps(
           {
             ...pointAt,
             body: prompt ? t('connect.cursorPointWithPrompt') : t('connect.cursorPointNoPrompt'),
+          },
+        ],
+      }
+    case 't3':
+      return {
+        lede: t('connect.t3Lede'),
+        steps: [
+          {
+            title: t('connect.t3AddTitle'),
+            body: t('connect.t3AddBody'),
+            action: <T3Install mcpUrl={mcpUrl} />,
+          },
+          {
+            title: t('connect.t3SignInTitle'),
+            body: t('connect.t3SignInBody'),
+          },
+          {
+            ...pointAt,
+            body: prompt ? t('connect.t3PointWithPrompt') : t('connect.t3PointNoPrompt'),
           },
         ],
       }

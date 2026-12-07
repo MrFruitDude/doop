@@ -255,6 +255,21 @@ the separate OAuth approval. Config preservation, conflict handling and handoff 
 are covered by Rust/frontend tests; desktop CI now runs the Rust tests on macOS, Windows and Linux.
 See [`desktop/README.md`](../desktop/README.md#add-to-codex) for release smoke checks.
 
+## T3 Code
+
+Connect AI → T3 Code (`src/lib/t3Connection.ts`, `src/components/T3Install.tsx`) needs no build or release.
+T3 Code keeps one MCP list per machine and gives it to every agent it runs there; with its MCP gateway
+(Settings → Labs) on, T3 itself signs in to an HTTP server and keeps the token, so no agent's config holds a Doop
+key. T3 has no link that adds a server, so **Open in T3 Code** is a `t3code://new?prompt=` link (spaces as `%20`):
+it opens a new thread holding a prompt that asks T3's own agent to add Doop with `t3_mcp_server_update` on this
+machine and on every linked one (`t3_environment_links`; a link without full access refuses settings writes), by
+URL and with no header, since a header entry is never routed through the gateway. Nothing changes until the person
+presses Send. The server is named `doop` for doop.design and `doop-<host>` elsewhere (`t3ServerName`), so a team
+server sits beside doop.design. Sign-in stays per machine: T3 syncs neither the list nor its gateway sign-ins.
+Doop's OAuth lets a native client's loopback redirect vary its port (RFC 8252), which T3's sign-in needs. A plain
+link: the browser and the desktop shell's navigation handler hand `t3code:` to the OS. Tests:
+`t3Connection.test.ts`, the T3 case in `connectModal.test.tsx`.
+
 ## Cursor marketplace plugin
 
 `cursor-plugin/` is a standalone Cursor plugin directory; `.cursor-plugin/marketplace.json` at
