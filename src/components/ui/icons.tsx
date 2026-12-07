@@ -71,6 +71,7 @@ import {
   FolderPlus,
   File,
   FileText,
+  FingerprintPattern,
   Frame,
   Globe,
   Hand,
@@ -337,6 +338,8 @@ export const BrainIcon = icon(Brain)
 export const BuildingIcon = icon(Building2)
 export const CreditCardIcon = icon(CreditCard)
 export const LockIcon = icon(Lock)
+/** signing in with Touch ID */
+export const FingerprintIcon = icon(FingerprintPattern)
 export const LockOpenIcon = icon(LockOpen)
 export const DesktopIcon = icon(Monitor)
 export const DownloadIcon = icon(Download)

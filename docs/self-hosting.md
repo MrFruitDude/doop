@@ -1,9 +1,9 @@
 # Self-hosting Doop for a team
 
 This is how Lumo's instance, `https://doop.lumomeals.com`, was set up on 2026-12-07, written so the same steps
-stand up another team's instance (FrontlineIQ, say) in an afternoon. Every command here is the one that ran,
-except steps 1, 3 and 11 (the released image, compose and the updater), which are written but not yet applied
-to Lumo's instance: it still runs a locally built image started with `docker run`. The values in angle brackets
+stand up another team's instance (FrontlineIQ, say) in an afternoon. Every command here is the one that ran;
+steps 1, 3 and 11 (the released image, compose and the updater) were applied the same evening, when Lumo's
+instance moved from a locally built image started with `docker run` onto them. The values in angle brackets
 are what changes per team ([the table at the end](#another-team-what-changes)).
 
 ```mermaid
@@ -93,8 +93,12 @@ docker compose -f ~/Projects/Doop/compose.yml up -d
 Loopback only: nothing on the host's network can reach it except through the tunnel and the tailnet route. The
 volume keeps everything across updates (step 11).
 
-Moving an instance started with the earlier `docker run` command onto compose: `docker stop doop && docker rm doop`,
-then the `up -d` above. Name the same volume in `DOOP_VOLUME`; a compose-made volume would start empty.
+Moving an instance started with the earlier `docker run` command onto compose, as Lumo's moved: pull the image
+first, so the server is down only for the switch; stop the old container and rename it (`docker rename doop doop-old`)
+rather than remove it, so `docker start doop-old` brings it back if the new one never turns healthy; copy the volume
+while nothing writes to it (`docker run --rm -v doop-data:/data:ro -v "$PWD/backups":/b alpine tar czf
+/b/doop-data.tgz -C /data .`); then the `up -d` above, and `docker rm doop-old` once it is healthy. Name the same
+volume in `DOOP_VOLUME`; a compose-made volume would start empty. Lumo's was down 53 seconds (396 MB of data).
 
 ## 4. A public address: Cloudflare Tunnel
 
@@ -247,6 +251,14 @@ Each instance is a team. The account menu (your face, bottom left) has a **Teams
 Picking one in a browser goes to that address; in the app it restarts on that server. Every server keeps its
 own sign-in, so you can use one email address on one server and another address on the other, and each is remembered
 until you sign out there. The app shows one server at a time.
+
+The official macOS app keeps its cookies under a key in the login keychain that every Chromium app shares. On a
+Mac where another one made it first (Chrome for Testing, which agent-browser and Playwright run), each launch asks
+for the login password, and cancelling signs you out. Your own build of the app avoids that, opens your instance
+by default and adds Touch ID sign-in, which also needs this server to run v0.19 or later:
+`desktop/scripts/macos-own-build.sh --server https://<doop.example.com> --identity "<codesigning identity>"
+--install` ([desktop/README.md](../desktop/README.md#your-own-build-macos) has what it changes). Then Settings →
+Your account → Touch ID turns it on for that Mac.
 
 Agents work across all of them at once without switching: each instance is its own fleet MCP server
 (`doop-lumo`, `doop-frontlineiq`, [step 8](#8-agents-every-machine-every-agent)), each with its own sign-in on

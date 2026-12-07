@@ -54,6 +54,9 @@ objc2-foundation = { version = "0.3", features = ["NSArray", "NSDate", "NSError"
 # the migrated cookies go straight to Chromium's cookie manager, with their
 # expiry; pinned to the version tauri-runtime-cef uses
 cef = "=154.5.0"
+# Touch ID sign-in (src/touch_id.rs)
+objc2-local-authentication = { version = "0.3", features = ["LAContext", "LAError", "block2"] }
+security-framework = "3"
 objc2-web-kit = { version = "0.3", features = ["WKHTTPCookieStore", "WKNavigation", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataStore", "block2", "objc2-app-kit"] }
 
 [profile.release]

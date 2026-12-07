@@ -1940,6 +1940,16 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   plain try-again rather than being shown. Tests: `authError.test.ts`,
   `authFormBrowser.test.ts` (the real form in Chromium, against that exact edge body).
 
+- Touch ID sign-in on the desktop app (`shared/touchId.ts`, `server/touchId.ts`, `src/lib/touchId.ts`,
+  `src/components/TouchIdCard.tsx`, `desktop/src-tauri/src/touch_id.rs`): Settings → Your account turns it on per
+  Mac; the shell checks Touch ID (LocalAuthentication) and trades a one-minute enrollment ticket for a device key
+  (`dts_…`, only its sha256 in `touch_id_devices`, migration 0069) it keeps in its own keychain item, one per server.
+  Signing in, the shell trades the key for a one-minute ticket and the page opens `/desktop/touch-id/sign-in`,
+  which sets the session cookie only for a same-origin navigation. The key never reaches the page; tickets are in
+  memory; sign-in tickets are rate limited per address and per device; Settings lists and removes Macs, account
+  deletion drops them. Shells advertise it with `__DOOP_TOUCH_ID__`. Desktop details in `desktop/README.md`.
+  Tests: `touchId.server.test.ts`.
+
 - Email change (`server/emailChange.ts`, `shared/emailChange.ts`, `src/components/ChangeEmail.tsx`): Settings →
   Your account → Email offers Change email… to an account with a password and a verified address. It is
   better-auth's `user.changeEmail` behind before hooks: `POST /api/auth/change-email` also takes the `password` and

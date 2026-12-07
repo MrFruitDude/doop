@@ -65,6 +65,7 @@ mod external;
 mod fonts;
 mod host_env;
 mod server;
+mod touch_id;
 mod updates;
 mod view_menu;
 mod vibe;
@@ -104,6 +105,14 @@ fn focus_main_window(app: &AppHandle) {
 const APP_URL: &str = match option_env!("DOOP_APP_URL") {
     Some(url) => url,
     None => "https://doop.design",
+};
+
+/// Whether the Chromium shell encrypts cookies with Chromium's mock key
+/// instead of the keychain (`chromium_runtime`).
+#[cfg(chromium)]
+const MOCK_COOKIE_KEY: bool = match option_env!("DOOP_COOKIE_STORE") {
+    Some(store) => store.eq_ignore_ascii_case("mock"),
+    None => false,
 };
 
 /// The server this launch opens (src/server.rs), without a trailing slash.
@@ -278,9 +287,21 @@ impl MenuEntries {
 /// debugging on the port named by DOOP_CEF_DEBUG_PORT (chrome://inspect, or a
 /// CDP client), which is how the frames' renderer processes are inspected;
 /// release builds never listen.
+///
+/// A build made with `DOOP_COOKIE_STORE=mock` never touches the keychain:
+/// Chromium's cookie key lives in a login-keychain item every Chromium app
+/// shares ("Chromium Safe Storage"), so on a machine where another one made
+/// it first (Chrome for Testing, Playwright) every launch asks for the login
+/// password, and cancelling that prompt signs the person out. The mock key is
+/// a constant compiled into Chromium, so the profile's cookies are then no
+/// better protected at rest than Firefox's; it gets a profile of its own,
+/// since cookies under one key cannot be read with the other.
 #[cfg(chromium)]
 fn chromium_runtime() -> tauri_runtime_cef::Cef {
     let mut cef = tauri_runtime_cef::Cef::default().persist_session_cookies(true);
+    if MOCK_COOKIE_KEY {
+        cef = cef.secret_storage(tauri_runtime_cef::SecretStorage::Mock);
+    }
     if let Some(profile) = chromium_profile_dir() {
         cef = cef.root_cache_path(profile);
     }
@@ -306,6 +327,8 @@ fn chromium_profile_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
     let profile = if cfg!(debug_assertions) {
         "cef-dev"
+    } else if MOCK_COOKIE_KEY {
+        "cef-mock"
     } else {
         "cef"
     };
@@ -353,6 +376,10 @@ fn main() {
             fonts::fonts_choose_local,
             fonts::fonts_read_local,
             server::server_status,
+            touch_id::touch_id_status,
+            touch_id::touch_id_enable,
+            touch_id::touch_id_sign_in,
+            touch_id::touch_id_disable,
             server::server_choose,
             server::servers_list,
             server::servers_name,
@@ -453,14 +480,16 @@ fn main() {
             // (traffic-light inset arrived with the overlay title bar, 0.1.2)
             // and the platform tells it which window framing it lives under.
             let desktop_marker = format!(
-                "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_SERVERS__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {};",
+                "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_SERVERS__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {}; window.__DOOP_TOUCH_ID__ = {};",
                 app.package_info().version,
                 std::env::consts::OS,
                 cfg!(any(target_os = "macos", target_os = "windows")),
                 // only macOS has a menu bar for the page to build (app_menu.rs)
                 cfg!(target_os = "macos"),
                 // the CLIs this shell can run tasks on over ACP (cli_agents.rs)
-                serde_json::json!(cli_agents::ids())
+                serde_json::json!(cli_agents::ids()),
+                // Touch ID sign-in is macOS only (touch_id.rs)
+                cfg!(target_os = "macos")
             );
             // macOS never reports the saved path on `Finished`, so remember
             // the destinations chosen on `Requested`, keyed by URL. The same

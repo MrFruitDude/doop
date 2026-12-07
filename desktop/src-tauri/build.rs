@@ -38,6 +38,10 @@ fn main() {
             "app_menu_state",
             "update_card_ready",
             "update_restart",
+            "touch_id_status",
+            "touch_id_enable",
+            "touch_id_sign_in",
+            "touch_id_disable",
         ]));
     let attributes = if chromium {
         // tauri-build watches only its default capabilities path, so a

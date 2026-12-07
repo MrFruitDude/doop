@@ -89,4 +89,14 @@ export const account = {
   deleting: 'Deleting…',
   deleteFailed: 'Your account could not be deleted',
   deleteNeedsFreshSession: 'Log out, sign in again, and then delete your account.',
+  touchIdTitle: 'Touch ID',
+  touchIdDescription:
+    'Sign in to the Doop desktop app with your fingerprint instead of your password. Each Mac keeps its own key in its keychain.',
+  touchIdThisMac: 'Sign in with Touch ID on this Mac',
+  touchIdOnHint: 'On. When you are signed out, the sign-in screen asks for Touch ID.',
+  touchIdOffHint: 'Turning it on asks for Touch ID once.',
+  touchIdFailed: 'Touch ID could not be changed. Try again.',
+  touchIdRemove: 'Remove',
+  touchIdLastUsed: 'Last used {date}',
+  touchIdNeverUsed: 'Turned on {date}, not used yet',
 } as const

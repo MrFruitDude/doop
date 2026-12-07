@@ -92,4 +92,14 @@ export const account: Catalog['account'] = {
   deleting: 'Excluindo…',
   deleteFailed: 'Não foi possível excluir sua conta',
   deleteNeedsFreshSession: 'Saia, entre novamente e então exclua sua conta.',
+  touchIdTitle: 'Touch ID',
+  touchIdDescription:
+    'Entre no app de desktop do Doop com a sua digital em vez da senha. Cada Mac guarda a própria chave no seu chaveiro.',
+  touchIdThisMac: 'Entrar com Touch ID neste Mac',
+  touchIdOnHint: 'Ligado. Quando você sair, a tela de acesso pede o Touch ID.',
+  touchIdOffHint: 'Para ligar, o Touch ID é pedido uma vez.',
+  touchIdFailed: 'Não foi possível alterar o Touch ID. Tente de novo.',
+  touchIdRemove: 'Remover',
+  touchIdLastUsed: 'Usado pela última vez em {date}',
+  touchIdNeverUsed: 'Ligado em {date}, ainda não usado',
 }

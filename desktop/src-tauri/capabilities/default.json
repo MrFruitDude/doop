@@ -52,6 +52,10 @@
     "allow-app-menu-set",
     "allow-app-menu-state",
     "allow-update-card-ready",
-    "allow-update-restart"
+    "allow-update-restart",
+    "allow-touch-id-status",
+    "allow-touch-id-enable",
+    "allow-touch-id-sign-in",
+    "allow-touch-id-disable"
   ]
 }

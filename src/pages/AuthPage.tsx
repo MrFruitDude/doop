@@ -13,9 +13,16 @@ import { signupLanding } from '../../shared/firstCanvas'
 import { isDesktopShell } from '../lib/shell'
 import { posthog } from '../lib/posthog'
 import { AuthCard, AuthCardText, AuthScreen } from '../components/ui/screen'
+import {
+  shellHasTouchId,
+  signInWithTouchId,
+  touchIdCancelled,
+  touchIdErrorMessage,
+  touchIdStatus,
+} from '../lib/touchId'
 import { ServerSettings } from '../components/ServerSettings'
 import { Button } from '../components/ui/button'
-import { ArrowRightIcon } from '../components/ui/icons'
+import { ArrowRightIcon, FingerprintIcon } from '../components/ui/icons'
 import { Input } from '../components/ui/input'
 import { Field } from '../components/ui/field'
 import { Callout } from '../components/ui/callout'
@@ -289,6 +296,18 @@ export function AuthPage({
      email, or signup with an existing one */
   const [suggestMode, setSuggestMode] = useState<'signin' | 'signup' | null>(null)
   const [busy, setBusy] = useState(false)
+  /* the desktop app on a Mac where Touch ID sign-in is on for this server (src/lib/touchId.ts) */
+  const [touchId, setTouchId] = useState(false)
+  useEffect(() => {
+    if (inSheet || !shellHasTouchId()) return
+    let live = true
+    void touchIdStatus().then((status) => {
+      if (live) setTouchId(status.available && status.enabled)
+    })
+    return () => {
+      live = false
+    }
+  }, [inSheet])
 
   function switchMode(next: AuthMode) {
     setMode(next)
@@ -350,6 +369,19 @@ export function AuthPage({
     } catch {
       setError(t(NETWORK_ERROR))
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function touchIdSignIn() {
+    setError(null)
+    setNotice(null)
+    setBusy(true)
+    try {
+      /* back to where the person was: an interrupted MCP connect or a canvas link resumes */
+      await signInWithTouchId(location.pathname + location.search)
+    } catch (e) {
+      if (!touchIdCancelled(e)) setError(touchIdErrorMessage(e, t('auth.touchIdFailed')))
       setBusy(false)
     }
   }
@@ -500,6 +532,29 @@ export function AuthPage({
               </>
             )}
           </AuthCardText>
+        )}
+        {touchId && mode === 'signin' && (
+          <>
+            <Button
+              variant="default"
+              size="lg"
+              block
+              className="border-line"
+              type="button"
+              onClick={() => void touchIdSignIn()}
+              disabled={busy}
+            >
+              <FingerprintIcon />
+              {t('auth.touchIdSignIn')}
+            </Button>
+            {!(oidc.enabled || oidc.google || oidc.microsoft || oidc.github || oidc.apple) && (
+              <div className="flex items-center gap-3 text-caption uppercase tracking-wide text-ink-faint">
+                <span className="h-px flex-1 bg-line" />
+                {t('auth.or')}
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            )}
+          </>
         )}
         {(oidc.enabled || oidc.google || oidc.microsoft || oidc.github || oidc.apple) &&
           (mode === 'signin' || mode === 'signup') && (

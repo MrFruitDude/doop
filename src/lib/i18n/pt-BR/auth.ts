@@ -50,6 +50,8 @@ export const auth: Catalog['auth'] = {
   ssoFailed: 'Não foi possível entrar — tente de novo ou use e-mail e senha.',
   startFailed: 'Não foi possível iniciar o acesso — tente de novo ou use e-mail e senha.',
   redirectingTo: 'Levando você para {provider}…',
+  touchIdSignIn: 'Continuar com Touch ID',
+  touchIdFailed: 'Não foi possível entrar com Touch ID. Entre com a sua senha.',
   signInAnotherWay: 'Entrar de outra forma',
   signupDisabled: 'O cadastro com e-mail e senha está desligado nesta instância.',
   browserSignInNotice: 'Conclua o acesso no navegador — o doop conecta você aqui assim que você voltar.',

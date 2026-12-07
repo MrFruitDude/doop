@@ -14,6 +14,7 @@ import { Note } from './ui/note'
 import { Checkbox } from './ui/checkbox'
 import { CardDescription, CardHeader, CardRow, CardTitle, SettingsCard } from './ui/card'
 import { DeleteAccountCard } from './DeleteAccount'
+import { TouchIdCard } from './TouchIdCard'
 import { ChangeEmailDialog } from './ChangeEmail'
 import { accountHasPassword } from '../lib/accountPassword'
 import { useMe } from '../lib/me'
@@ -423,6 +424,8 @@ export function AccountSettings() {
           )}
         </CardRow>
       </SettingsCard>
+
+      <TouchIdCard />
 
       <DeleteAccountCard />
     </>

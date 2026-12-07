@@ -122,6 +122,7 @@ import * as ingest from './ingest.ts'
 import * as agentKeys from './agentKeys.ts'
 import * as mcpConnections from './mcpConnections.ts'
 import { mountEditorPublicRoutes, mountEditorSessionRoutes } from './editorConnect.ts'
+import { mountTouchIdPublicRoutes, mountTouchIdSessionRoutes } from './touchId.ts'
 import { mountCliPublicRoutes, mountCliSessionRoutes } from './cliConnect.ts'
 import * as backgrounds from './backgrounds.ts'
 import { serveIcon } from './iconProxy.ts'
@@ -1112,6 +1113,7 @@ app.use(express.json({ limit: '10mb' }))
 app.use(emptyBodyByDefault)
 mountEditorPublicRoutes(app)
 mountCliPublicRoutes(app)
+mountTouchIdPublicRoutes(app)
 /* agent keys, not browser sessions: ahead of the session gate on /api */
 mountAgentApi(app)
 app.all('/gemini-cloud/mcp/:id', (req, res, next) => {
@@ -1255,6 +1257,7 @@ app.use('/api', async (req, res, next) => {
 
 mountEditorSessionRoutes(app)
 mountCliSessionRoutes(app)
+mountTouchIdSessionRoutes(app)
 
 /* Frames in REST answers. A client that composes frames itself says so with a header
    (shared/frameCompose.ts) and is answered with their source. Every other one (the
