@@ -354,6 +354,8 @@ fn main() {
             fonts::fonts_read_local,
             server::server_status,
             server::server_choose,
+            server::servers_list,
+            server::servers_name,
             view_menu::view_menu_state,
             app_menu::app_menu_set,
             app_menu::app_menu_state,
@@ -416,6 +418,7 @@ fn main() {
             app.deep_link().on_open_url(move |_event| focus_main_window(&focus_handle));
             updates::start(app.handle());
             server::grant(app.handle())?;
+            server::remember_active(app.handle());
 
             let handle = app.handle().clone();
             let entry = format!("{}/auth", server::active(app.handle()));
@@ -450,7 +453,7 @@ fn main() {
             // (traffic-light inset arrived with the overlay title bar, 0.1.2)
             // and the platform tells it which window framing it lives under.
             let desktop_marker = format!(
-                "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {};",
+                "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_SERVERS__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {};",
                 app.package_info().version,
                 std::env::consts::OS,
                 cfg!(any(target_os = "macos", target_os = "windows")),

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { TeamServer } from '../../shared/teamServers'
 
 /** /api/me — the session as the server sees it. */
 export interface Me {
@@ -18,6 +19,9 @@ export interface Me {
   /** whether the sign-in email can be changed here (server/emailChange.ts):
    *  false on a production server with no SMTP, where its links reach nobody */
   emailChange?: boolean
+  /** this instance's team name (null: unnamed) and the other teams' servers to
+   *  offer in the account menu (DOOP_TEAM_NAME, DOOP_TEAM_SERVERS) */
+  team?: { name: string | null; servers: TeamServer[] }
   /** set when this session is an admin viewing as someone else. The rest of
    *  this object then describes the person being viewed, not the admin —
    *  impersonation replaces the session cookie outright — so this flag is the

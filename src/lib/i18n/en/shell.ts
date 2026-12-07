@@ -18,6 +18,9 @@ export const shell = {
   feedbackDone: 'Done',
   desktopApp: 'Get desktop app',
   website: 'Doop website',
+  /* the account menu's Teams list (src/lib/teamServers.ts) */
+  teams: 'Teams',
+  teamsConnect: 'Connect another server…',
   appearance: 'Appearance',
   logOut: 'Log out',
   windowMinimize: 'Minimize',

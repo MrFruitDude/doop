@@ -22,6 +22,13 @@
 //! native dialog whether to try again or go back to doop.design (every
 //! platform: Windows and Linux have no menu bar), and on macOS the app menu
 //! also has "Use doop.design…" while another server is chosen.
+//!
+//! Every server the app opens is remembered in `servers.json` beside it
+//! (`servers-dev.json` for debug builds), newest first, with the team name its
+//! page reports (`servers_name`). The account menu lists them (`servers_list`,
+//! src/lib/teamServers.ts), and switching back to one asks a plain "Switch to
+//! …?" instead of the trust warning, which the person already answered for it.
+//! Shells advertise this with `__DOOP_SERVERS__`.
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -102,6 +109,121 @@ fn save(app: &AppHandle, url: Option<&str>) -> Result<(), String> {
                 .map_err(|_| "Could not save the server setting.".into())
         }
     }
+}
+
+/// How many servers the list keeps; the oldest drop off.
+const MAX_SAVED: usize = 20;
+/// The longest team name a page may give its server.
+const MAX_NAME: usize = 60;
+
+/// A server this app has opened, as `servers.json` keeps it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SavedServer {
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+fn servers_file(app: &AppHandle) -> Option<PathBuf> {
+    let name = if cfg!(debug_assertions) {
+        "servers-dev.json"
+    } else {
+        "servers.json"
+    };
+    app.path().app_data_dir().ok().map(|dir| dir.join(name))
+}
+
+/// The saved list; a missing or unreadable file is an empty one, and entries
+/// that are no longer acceptable origins are dropped.
+fn read_saved(app: &AppHandle) -> Vec<SavedServer> {
+    let Some(text) = servers_file(app).and_then(|file| std::fs::read_to_string(file).ok()) else {
+        return Vec::new();
+    };
+    parse_saved(&text)
+}
+
+fn parse_saved(text: &str) -> Vec<SavedServer> {
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    // Entry by entry, so one entry that is not a server never loses the rest.
+    let list: Vec<SavedServer> = value
+        .get("servers")
+        .and_then(Value::as_array)
+        .map(|servers| {
+            servers
+                .iter()
+                .filter_map(|server| serde_json::from_value(server.clone()).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut kept: Vec<SavedServer> = Vec::new();
+    for server in list {
+        if let Ok(url) = normalize(&server.url) {
+            if !kept.iter().any(|k| same_server(&k.url, &url)) {
+                kept.push(SavedServer {
+                    url,
+                    name: server.name.as_deref().and_then(clean_name),
+                });
+            }
+        }
+    }
+    kept.truncate(MAX_SAVED);
+    kept
+}
+
+fn write_saved(app: &AppHandle, servers: &[SavedServer]) -> Result<(), String> {
+    let file = servers_file(app).ok_or("Could not find the app's data folder.")?;
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|_| "Could not create the app's data folder.")?;
+    }
+    std::fs::write(&file, json!({ "servers": servers }).to_string())
+        .map_err(|_| "Could not save the list of servers.".into())
+}
+
+/// `server` moved to the front of `list`, keeping the name it had.
+fn with_front(mut list: Vec<SavedServer>, server: &str) -> Vec<SavedServer> {
+    let name = list
+        .iter()
+        .find(|s| same_server(&s.url, server))
+        .and_then(|s| s.name.clone());
+    list.retain(|s| !same_server(&s.url, server));
+    list.insert(
+        0,
+        SavedServer {
+            url: server.to_string(),
+            name,
+        },
+    );
+    list.truncate(MAX_SAVED);
+    list
+}
+
+/// A team name as a page gave it: trimmed, one line, at most `MAX_NAME`
+/// characters; None for nothing left.
+fn clean_name(name: &str) -> Option<String> {
+    let line: String = name
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let line: String = line.chars().take(MAX_NAME).collect();
+    (!line.is_empty()).then_some(line)
+}
+
+/// Puts the server this launch opens at the front of the list. Called once at
+/// launch, so a server chosen by an older version is listed too.
+pub fn remember_active(app: &AppHandle) {
+    let list = with_front(read_saved(app), active(app));
+    if let Err(error) = write_saved(app, &list) {
+        eprintln!("{error}");
+    }
+}
+
+fn is_saved(app: &AppHandle, server: &str) -> bool {
+    read_saved(app).iter().any(|s| same_server(&s.url, server))
 }
 
 /// A typed address as the origin it names: `doop.example.com`,
@@ -263,10 +385,13 @@ fn display(server: &str) -> String {
 }
 
 /// Asks, saves and restarts; false when the person said no. Going back to
-/// the default needs no warning, since the bundled grant already covers it.
+/// the default needs no warning, since the bundled grant already covers it,
+/// and nor does a server this app has opened before: the person answered the
+/// warning for it then.
 async fn switch(app: &AppHandle, server: String) -> Result<bool, String> {
     let to_default = same_server(&server, &default_url());
-    let choice = if to_default {
+    let known = to_default || is_saved(app, &server);
+    let choice = if known {
         dialog(
             app,
             &format!("Switch back to {}?", display(&server)),
@@ -288,7 +413,7 @@ async fn switch(app: &AppHandle, server: String) -> Result<bool, String> {
         .show()
         .await
     };
-    if !accepted(&choice, if to_default { SWITCH } else { CONNECT }) {
+    if !accepted(&choice, if known { SWITCH } else { CONNECT }) {
         return Ok(false);
     }
     save(app, if to_default { None } else { Some(&server) })?;
@@ -366,6 +491,28 @@ pub fn server_status(app: AppHandle) -> Value {
         "defaultUrl": default_url(),
         "custom": is_custom(&app),
     })
+}
+
+/// The servers this app has opened, newest first, the one open now included.
+#[tauri::command]
+pub fn servers_list(app: AppHandle) -> Vec<SavedServer> {
+    read_saved(&app)
+}
+
+/// The open server's page names its team, so the list can show it. A page
+/// can only name its own server.
+#[tauri::command]
+pub fn servers_name(app: AppHandle, name: String) -> Result<(), String> {
+    let name = clean_name(&name).ok_or("Give the team a name.")?;
+    let server = active(&app);
+    let mut list = with_front(read_saved(&app), server);
+    if let Some(entry) = list.iter_mut().find(|s| same_server(&s.url, server)) {
+        if entry.name.as_deref() == Some(name.as_str()) {
+            return Ok(());
+        }
+        entry.name = Some(name);
+    }
+    write_saved(&app, &list)
 }
 
 /// Point the app at `url` (the default server's address resets the choice).
@@ -562,6 +709,70 @@ mod tests {
         assert_eq!(
             launch_choice(&MessageDialogResult::Cancel, back),
             LaunchChoice::Dismissed
+        );
+    }
+
+    #[test]
+    fn reads_the_saved_list_forgivingly() {
+        let text = r#"{"servers":[
+            {"url":"https://doop.lumomeals.com","name":"  Lumo\n team "},
+            {"url":"HTTPS://Doop.LumoMeals.com/c/1"},
+            {"url":"http://doop.example.com"},
+            {"url":"https://doop.frontlineiq.com","name":""},
+            {"nope":1}
+        ]}"#;
+        assert_eq!(
+            parse_saved(text),
+            vec![
+                SavedServer {
+                    url: "https://doop.lumomeals.com".into(),
+                    name: Some("Lumo team".into())
+                },
+                SavedServer {
+                    url: "https://doop.frontlineiq.com".into(),
+                    name: None
+                },
+            ]
+        );
+        assert!(parse_saved("not json").is_empty());
+        assert!(parse_saved("{}").is_empty());
+    }
+
+    #[test]
+    fn moves_the_open_server_to_the_front_with_its_name() {
+        let lumo = SavedServer {
+            url: "https://doop.lumomeals.com".into(),
+            name: Some("Lumo".into()),
+        };
+        let fiq = SavedServer {
+            url: "https://doop.frontlineiq.com".into(),
+            name: None,
+        };
+        let list = with_front(
+            vec![fiq.clone(), lumo.clone()],
+            "https://doop.lumomeals.com",
+        );
+        assert_eq!(list, vec![lumo.clone(), fiq.clone()]);
+        let list = with_front(list, "https://doop.design");
+        assert_eq!(list[0].url, "https://doop.design");
+        assert_eq!(list.len(), 3);
+        let many = (0..30).fold(Vec::new(), |list, i| {
+            with_front(list, &format!("https://s{i}.example.com"))
+        });
+        assert_eq!(many.len(), MAX_SAVED);
+        assert_eq!(many[0].url, "https://s29.example.com");
+    }
+
+    #[test]
+    fn keeps_team_names_to_one_short_line() {
+        assert_eq!(
+            clean_name(" Lumo\u{0007}\tDesign "),
+            Some("Lumo Design".into())
+        );
+        assert_eq!(clean_name(" \n "), None);
+        assert_eq!(
+            clean_name(&"x".repeat(200)).unwrap().chars().count(),
+            MAX_NAME
         );
     }
 

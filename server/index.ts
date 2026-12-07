@@ -31,6 +31,7 @@ import { frameCreateSchema, framePatchSchema } from './frameSchemas.ts'
 import { activeComponents, wireComponent, withWireComponents } from '../shared/components.ts'
 import type { ComponentDef } from '../shared/components.ts'
 import { PRO_UPLOAD_BYTES } from '../shared/billing.ts'
+import { parseTeamServers } from '../shared/teamServers.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { canvasPages, framePageId, openingPageId, pageFrames, samePages } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
@@ -1411,6 +1412,8 @@ app.get('/api/me', async (req, res) => {
     feedback: productFeedbackEnabled(),
     /* whether the sign-in email can be changed: its links need somewhere to go */
     emailChange: emailChangeAvailable(),
+    /* the account menu's Teams list: this instance's name and the others to switch to */
+    team: { name: env.DOOP_TEAM_NAME ?? null, servers: parseTeamServers(env.DOOP_TEAM_SERVERS) },
     /* the SPA cannot infer this: impersonation swaps the session cookie
        outright, so everything else on this response describes the person
        being viewed, not the admin doing the viewing */

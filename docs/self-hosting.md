@@ -38,19 +38,21 @@ time.
 `~/Projects/Doop/doop.env`, mode 600. Docker's `--env-file` takes every value literally: no quotes, no `export`,
 no comments after a value.
 
-| Variable                                  | Lumo's value                              | What it does                                                                                     |
-| ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `BETTER_AUTH_SECRET`                      | random, 48+ chars                         | signs sessions and OAuth tokens (`openssl rand -base64 48`)                                      |
-| `SECRETS_ENCRYPTION_KEYS`                 | `k1:<base64 32 bytes>`                    | encrypts stored model keys and sign-ins (`openssl rand -base64 32`)                              |
-| `BETTER_AUTH_URL`                         | `https://doop.lumomeals.com`              | the public address; OAuth, emails and upload tickets use it                                      |
-| `TRUSTED_ORIGINS`                         | `https://agenthub.tail160a73.ts.net:8447` | other origins allowed to sign in (the tailnet route)                                             |
-| `AUTH_IP_HEADERS`                         | `cf-connecting-ip,x-forwarded-for`        | where rate limits read the client's address behind Cloudflare                                    |
-| `ADMIN_EMAILS`                            | Simon's address                           | who becomes instance admin, once that address is verified                                        |
-| `REQUIRE_EMAIL_VERIFICATION`              | `true`                                    | no sign-in before the emailed link is clicked                                                    |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `smtp-relay.gmail.com` / `587` / `false`  | the Workspace relay (STARTTLS on 587)                                                            |
-| `SMTP_HELO_NAME`                          | `lumomeals.com`                           | the EHLO name; the relay checks it against your domains, and unset Docker sends the container id |
-| `EMAIL_FROM`                              | `Doop <noreply@lumomeals.com>`            | any address in your domain; it needs no mailbox                                                  |
-| `RENDER_WORKER_TOKEN`                     | random                                    | lets a trusted Mac lend its Chrome ([step 7](#7-optional-a-render-worker))                       |
+| Variable                                  | Lumo's value                               | What it does                                                                                             |
+| ----------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                      | random, 48+ chars                          | signs sessions and OAuth tokens (`openssl rand -base64 48`)                                              |
+| `SECRETS_ENCRYPTION_KEYS`                 | `k1:<base64 32 bytes>`                     | encrypts stored model keys and sign-ins (`openssl rand -base64 32`)                                      |
+| `BETTER_AUTH_URL`                         | `https://doop.lumomeals.com`               | the public address; OAuth, emails and upload tickets use it                                              |
+| `TRUSTED_ORIGINS`                         | `https://agenthub.tail160a73.ts.net:8447`  | other origins allowed to sign in (the tailnet route)                                                     |
+| `AUTH_IP_HEADERS`                         | `cf-connecting-ip,x-forwarded-for`         | where rate limits read the client's address behind Cloudflare                                            |
+| `ADMIN_EMAILS`                            | Simon's address                            | who becomes instance admin, once that address is verified                                                |
+| `REQUIRE_EMAIL_VERIFICATION`              | `true`                                     | no sign-in before the emailed link is clicked                                                            |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `smtp-relay.gmail.com` / `587` / `false`   | the Workspace relay (STARTTLS on 587)                                                                    |
+| `SMTP_HELO_NAME`                          | `lumomeals.com`                            | the EHLO name; the relay checks it against your domains, and unset Docker sends the container id         |
+| `EMAIL_FROM`                              | `Doop <noreply@lumomeals.com>`             | any address in your domain; it needs no mailbox                                                          |
+| `RENDER_WORKER_TOKEN`                     | random                                     | lets a trusted Mac lend its Chrome ([step 7](#7-optional-a-render-worker))                               |
+| `DOOP_TEAM_NAME`                          | `Lumo`                                     | this server's name in the account menu's Teams list ([step 10](#10-the-desktop-app-and-switching-teams)) |
+| `DOOP_TEAM_SERVERS`                       | `FrontlineIQ=https://doop.frontlineiq.com` | other teams' servers, listed under Teams for everyone here (comma-separated `Name=https://…`)            |
 
 There is no `DATABASE_URL`: the instance runs on the embedded PGlite in the `doop-data` volume, which is enough
 for a team of tens. For more, use `docker compose up` (real Postgres) from the repository instead.
@@ -197,10 +199,26 @@ node scripts/board-import/paper-to-doop/import.mjs <paperFileId>[,<paperFileId>�
   frame, and without `--one` for the rest. Frames get a library font's faces only when they are written.
 - `pagecheck.mjs <canvasId>` lists pages and frame counts to compare against Paper.
 
-## 10. The desktop app
+## 10. The desktop app, and switching teams
 
 The official app opens doop.design. On the sign-in screen, the cog → server address points it at your instance;
 it asks once, restarts and opens it. Teammates sign in there with the account they verified.
+
+Each instance is a team. The account menu (your face, bottom left) has a **Teams** list for moving between them:
+
+- The server you are on, named by `DOOP_TEAM_NAME` (its host when unset).
+- The servers in `DOOP_TEAM_SERVERS`, so a person in both Lumo and FrontlineIQ sees the other one there.
+- In the desktop app, every server it has opened before (kept in `servers.json` beside `server.json`, at most
+  20), plus **Connect another server…** for a new address. A server it already knows switches with a plain
+  "Switch to …?"; a new one gets the full confirmation.
+
+Picking one in a browser goes to that address; in the app it restarts on that server. Every server keeps its
+own sign-in, so you can use one email address on one server and another address on the other, and each is remembered
+until you sign out there. The app shows one server at a time.
+
+Agents work across all of them at once without switching: each instance is its own fleet MCP server
+(`doop-lumo`, `doop-frontlineiq`, [step 8](#8-agents-every-machine-every-agent)), each with its own sign-in on
+the hub, so an agent can read a Lumo canvas and write a FrontlineIQ one in the same session.
 
 ## Another team: what changes
 
@@ -215,6 +233,7 @@ it asks once, restarts and opens it. Teammates sign in there with the account th
 | Secrets                         | their own                                   | new ones: never share `BETTER_AUTH_SECRET` or `SECRETS_ENCRYPTION_KEYS` |
 | `ADMIN_EMAILS`                  | Simon's Lumo address                        | the admin's address at that company                                     |
 | Fleet                           | `doop-lumo`                                 | `doop-<team>`                                                           |
+| Teams menu                      | `DOOP_TEAM_NAME=Lumo`                       | its own name, and each instance lists the other in `DOOP_TEAM_SERVERS`  |
 
 Two instances on one host are independent: separate accounts, workspaces and data. Someone in both teams has an
 account on each.

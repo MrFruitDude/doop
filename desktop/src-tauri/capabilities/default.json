@@ -46,6 +46,8 @@
     "allow-fonts-read-local",
     "allow-server-status",
     "allow-server-choose",
+    "allow-servers-list",
+    "allow-servers-name",
     "allow-view-menu-state",
     "allow-app-menu-set",
     "allow-app-menu-state",

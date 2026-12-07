@@ -31,6 +31,8 @@ fn main() {
             "fonts_read_local",
             "server_status",
             "server_choose",
+            "servers_list",
+            "servers_name",
             "view_menu_state",
             "app_menu_set",
             "app_menu_state",

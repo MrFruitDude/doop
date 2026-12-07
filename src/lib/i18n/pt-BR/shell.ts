@@ -19,6 +19,9 @@ export const shell: Catalog['shell'] = {
   feedbackDone: 'Concluir',
   desktopApp: 'Baixar o app para desktop',
   website: 'Site do Doop',
+  /* the account menu's Teams list (src/lib/teamServers.ts) */
+  teams: 'Equipes',
+  teamsConnect: 'Conectar outro servidor…',
   appearance: 'Aparência',
   logOut: 'Sair',
   windowMinimize: 'Minimizar',

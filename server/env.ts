@@ -163,6 +163,12 @@ const schema = {
   /** where the app's Feedback button sends a person's note; unset = no button */
   FEEDBACK_EMAIL: str({ default: undefined }),
 
+  /* -------------------------------------------------- team servers */
+  /** this instance's team, as the account menu's Teams list names it; unset = its host */
+  DOOP_TEAM_NAME: str({ default: undefined }),
+  /** other instances to offer there: `Name=https://address`, comma-separated (shared/teamServers.ts) */
+  DOOP_TEAM_SERVERS: str({ default: undefined }),
+
   /* ------------------------------------------------------ webhooks */
   WEBHOOK_ALLOW_PRIVATE_URLS: bool({ default: false }),
 
