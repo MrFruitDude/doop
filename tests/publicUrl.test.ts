@@ -212,6 +212,29 @@ describe('public Chromium request guard', () => {
     expect(request.respond).not.toHaveBeenCalled()
   })
 
+  it("sends this server's own browser to where redirectAllowed says, unseen by the page", async () => {
+    const fetchUrl = vi.fn()
+    const harness = pageHarness()
+    await guardPublicPageRequests(harness.page, {
+      fetchUrl,
+      onWorker: false,
+      allowUrl: (url) => url.origin === 'https://doop.example' || url.origin === 'https://fonts.gstatic.com',
+      redirectAllowed: (url) =>
+        url.origin === 'https://doop.example' ? `http://127.0.0.1:4400${url.pathname}${url.search}` : undefined,
+    })
+    const asset = requestStub('https://doop.example/a/saved-image.png?w=2', 'image')
+    const font = requestStub('https://fonts.gstatic.com/s/inter.woff2', 'font')
+
+    harness.dispatch(asset)
+    harness.dispatch(font)
+    await vi.waitFor(() => expect(asset.continue).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(font.continue).toHaveBeenCalledOnce())
+
+    expect(asset.continue).toHaveBeenCalledWith({ url: 'http://127.0.0.1:4400/a/saved-image.png?w=2' })
+    expect(font.continue).toHaveBeenCalledWith(undefined)
+    expect(fetchUrl).not.toHaveBeenCalled()
+  })
+
   it('answers every request of a render worker page itself, trusted assets through fetchAllowed', async () => {
     vi.stubEnv('REMOTE_BROWSER_URL', 'wss://renderer.internal/devtools/browser')
     vi.stubEnv('REMOTE_BROWSER_ISOLATED', '1')

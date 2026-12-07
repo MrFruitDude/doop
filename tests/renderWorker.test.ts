@@ -3,7 +3,14 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { envFlag, messageSplitter, sweepStaleProfiles, workerUrls } from '../cli/doop-render-worker.ts'
+import {
+  envFlag,
+  launchdPlist,
+  messageSplitter,
+  sweepStaleProfiles,
+  systemdUnit,
+  workerUrls,
+} from '../cli/doop-render-worker.ts'
 
 /* The render worker's pure parts: the addresses it dials, how it reads Chrome's pipe, and which
    profiles it may delete. The worker against a real server is renderWorker.server.test.ts. */
@@ -83,5 +90,24 @@ describe('envFlag', () => {
   it("reads a yes/no setting as the server's settings do", () => {
     for (const yes of ['1', 'true', 'TRUE', 'yes', 'on', ' t ']) expect(envFlag(yes)).toBe(true)
     for (const no of [undefined, '', '0', 'false', 'no', 'off', 'maybe']) expect(envFlag(no)).toBe(false)
+  })
+})
+
+describe('the login service', () => {
+  const command = ['/opt/homebrew/bin/node', '/Users/a b/doop-render-worker.mjs', 'run', '--name', 'R&D <mac>']
+
+  it('keeps the worker running from login on macOS, every argument its own string', () => {
+    const plist = launchdPlist(command, '/Users/a b/Library/Logs/doop-render-worker.log')
+    expect(plist).toContain('<string>design.doop.render-worker</string>')
+    expect(plist).toContain('<string>/Users/a b/doop-render-worker.mjs</string>')
+    expect(plist).toContain('<string>R&amp;D &lt;mac&gt;</string>')
+    expect(plist).toMatch(/<key>KeepAlive<\/key>\s*<true\/>/)
+    expect(plist).toMatch(/<key>RunAtLoad<\/key>\s*<true\/>/)
+  })
+
+  it('quotes each argument for systemd, and its specifiers', () => {
+    const unit = systemdUnit(['/usr/bin/node', '/home/a/w.mjs', '--name', 'say "hi" 100%'])
+    expect(unit).toContain('ExecStart="/usr/bin/node" "/home/a/w.mjs" "--name" "say \\"hi\\" 100%%"')
+    expect(unit).toContain('Restart=always')
   })
 })

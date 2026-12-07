@@ -3,6 +3,10 @@
  * `/i/` images, thumbnails, inspection, fitting, PDF export, imports) without running a browser itself.
  *
  *   DOOP_RENDER_WORKER_TOKEN=… node doop-render-worker.mjs --server https://doop.example.com
+ *   DOOP_RENDER_WORKER_TOKEN=… node doop-render-worker.mjs install --server https://doop.example.com
+ *
+ * `install` keeps it running as a login service (launchd on macOS, a systemd user unit on Linux), with
+ * the token in a file only this user can read; `uninstall` removes it again.
  *
  * The server keeps every piece of render code; only the Chrome process runs here. The worker holds one
  * control socket (the lobby) to the server's `/render-worker`. When the server needs a browser it sends
@@ -18,9 +22,11 @@
  * One file with no dependencies (Node 22 or newer for its WebSocket), served by Doop at
  * `/cli/doop-render-worker.mjs`.
  */
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import {
+  copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -29,7 +35,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { hostname, tmpdir } from 'node:os'
+import { homedir, hostname, tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -37,10 +43,16 @@ import type { Readable, Writable } from 'node:stream'
 
 const USAGE = `doop-render-worker: lend a Doop server this machine's Chrome
 
-  DOOP_RENDER_WORKER_TOKEN=<the server's RENDER_WORKER_TOKEN> node doop-render-worker.mjs [options]
+  DOOP_RENDER_WORKER_TOKEN=<the server's RENDER_WORKER_TOKEN> node doop-render-worker.mjs [command] [options]
+
+Commands:
+  run                   lend the Chrome until stopped (the default)
+  install               run it as a login service from now on (macOS launchd, Linux systemd --user)
+  uninstall             stop and remove that service
 
 Options:
   --server <url>        the Doop server (default: DOOP_SERVER, else http://localhost:4400)
+  --token-file <path>   read the token from this file (also DOOP_RENDER_WORKER_TOKEN_FILE)
   --name <name>         how the server lists this worker (default: this machine's name)
   --chrome <path>       the Chrome or Chromium to run (default: CHROME_PATH, else an installed Chrome)
   --max-browsers <n>    browsers this worker runs at once (default: 2)
@@ -370,10 +382,156 @@ function lastLine(text: string): string {
   return text.trim().split('\n').at(-1)?.slice(0, 300) ?? ''
 }
 
+const SERVICE_LABEL = 'design.doop.render-worker'
+
+/** Where an installed worker keeps its copy of this file and its token. */
+function serviceHome(platform: NodeJS.Platform = process.platform, home = homedir()): string {
+  return platform === 'darwin'
+    ? path.join(home, 'Library', 'Application Support', 'doop-render-worker')
+    : path.join(process.env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'doop-render-worker')
+}
+
+function xmlEscape(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/** The launchd agent that keeps `command` running from login on, restarting it when it exits. */
+export function launchdPlist(command: string[], log: string): string {
+  const args = command.map((arg) => `    <string>${xmlEscape(arg)}</string>`).join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>${SERVICE_LABEL}</string>
+  <key>ProgramArguments</key>
+  <array>
+${args}
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>${xmlEscape(log)}</string>
+  <key>StandardErrorPath</key>
+  <string>${xmlEscape(log)}</string>
+</dict>
+</plist>
+`
+}
+
+/** The systemd user unit that does the same on Linux. */
+export function systemdUnit(command: string[]): string {
+  const quoted = command.map((arg) => `"${arg.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`)
+  return `[Unit]
+Description=Doop render worker: lends a Doop server this machine's Chrome
+After=network-online.target
+
+[Service]
+ExecStart=${quoted.join(' ')}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+`
+}
+
+function readToken(file: string | undefined): string | undefined {
+  if (file) return readFileSync(file, 'utf8').trim() || undefined
+  return process.env.DOOP_RENDER_WORKER_TOKEN?.trim() || undefined
+}
+
+function fail(message: string): never {
+  console.error(message)
+  process.exit(2)
+}
+
+function install(options: { server: string; token: string; name: string; chrome?: string; maxBrowsers?: string }) {
+  const platform = process.platform
+  if (platform !== 'darwin' && platform !== 'linux')
+    fail(`install knows macOS and Linux, not ${platform}: run the worker yourself.`)
+  const self = realpathSync(process.argv[1] ?? '')
+  if (!self.endsWith('.mjs'))
+    fail('Install from the built worker, doop-render-worker.mjs (the server serves it at /cli/doop-render-worker.mjs).')
+  const home = serviceHome()
+  mkdirSync(home, { recursive: true, mode: 0o700 })
+  const script = path.join(home, 'doop-render-worker.mjs')
+  if (self !== script) copyFileSync(self, script)
+  const tokenFile = path.join(home, 'token')
+  writeFileSync(tokenFile, `${options.token}\n`, { mode: 0o600 })
+  const command = [
+    process.execPath,
+    script,
+    'run',
+    '--server',
+    options.server,
+    '--token-file',
+    tokenFile,
+    '--name',
+    options.name,
+    ...(options.chrome ? ['--chrome', options.chrome] : []),
+    ...(options.maxBrowsers ? ['--max-browsers', options.maxBrowsers] : []),
+  ]
+  if (platform === 'darwin') {
+    const agents = path.join(homedir(), 'Library', 'LaunchAgents')
+    mkdirSync(agents, { recursive: true })
+    const plist = path.join(agents, `${SERVICE_LABEL}.plist`)
+    const log = path.join(homedir(), 'Library', 'Logs', 'doop-render-worker.log')
+    writeFileSync(plist, launchdPlist(command, log))
+    const domain = `gui/${process.getuid?.() ?? 0}`
+    try {
+      execFileSync('launchctl', ['bootout', `${domain}/${SERVICE_LABEL}`], { stdio: 'ignore' })
+    } catch {
+      /* not loaded yet */
+    }
+    execFileSync('launchctl', ['bootstrap', domain, plist])
+    console.log(`Installed: the worker now runs at login (${plist}); its log is ${log}.`)
+  } else {
+    const units = path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), 'systemd', 'user')
+    mkdirSync(units, { recursive: true })
+    writeFileSync(path.join(units, 'doop-render-worker.service'), systemdUnit(command))
+    execFileSync('systemctl', ['--user', 'daemon-reload'])
+    execFileSync('systemctl', ['--user', 'enable', '--now', 'doop-render-worker.service'])
+    console.log(
+      'Installed: systemctl --user status doop-render-worker shows it; journalctl --user -u doop-render-worker its log.',
+    )
+  }
+}
+
+function uninstall() {
+  if (process.platform === 'darwin') {
+    const plist = path.join(homedir(), 'Library', 'LaunchAgents', `${SERVICE_LABEL}.plist`)
+    try {
+      execFileSync('launchctl', ['bootout', `gui/${process.getuid?.() ?? 0}/${SERVICE_LABEL}`], { stdio: 'ignore' })
+    } catch {
+      /* not loaded */
+    }
+    rmSync(plist, { force: true })
+  } else if (process.platform === 'linux') {
+    try {
+      execFileSync('systemctl', ['--user', 'disable', '--now', 'doop-render-worker.service'], { stdio: 'ignore' })
+    } catch {
+      /* not installed */
+    }
+    const units = path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), 'systemd', 'user')
+    rmSync(path.join(units, 'doop-render-worker.service'), { force: true })
+  }
+  rmSync(serviceHome(), { recursive: true, force: true })
+  console.log('Uninstalled the render worker service.')
+}
+
 function main(): void {
-  const { values } = parseArgs({
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
     options: {
       server: { type: 'string' },
+      'token-file': { type: 'string' },
       name: { type: 'string' },
       chrome: { type: 'string' },
       'max-browsers': { type: 'string' },
@@ -381,31 +539,37 @@ function main(): void {
       help: { type: 'boolean', short: 'h' },
     },
   })
-  if (values.help) {
+  const command = positionals[0] ?? 'run'
+  if (values.help || !['run', 'install', 'uninstall'].includes(command) || positionals.length > 1) {
     console.log(USAGE)
-    return
+    process.exit(values.help ? 0 : 2)
   }
-  const token = process.env.DOOP_RENDER_WORKER_TOKEN
-  if (!token) {
-    console.error(`DOOP_RENDER_WORKER_TOKEN is not set: it is the server's RENDER_WORKER_TOKEN.\n\n${USAGE}`)
-    process.exit(2)
+  if (command === 'uninstall') return uninstall()
+  const token = readToken(values['token-file'] ?? process.env.DOOP_RENDER_WORKER_TOKEN_FILE)
+  if (!token)
+    fail(
+      `No token: set DOOP_RENDER_WORKER_TOKEN, or pass --token-file. It is the server's RENDER_WORKER_TOKEN.\n\n${USAGE}`,
+    )
+  const server = values.server ?? process.env.DOOP_SERVER ?? 'http://localhost:4400'
+  try {
+    workerUrls(server)
+  } catch (error) {
+    fail((error as Error).message)
   }
-  const chrome = values.chrome ?? findChrome()
-  if (!chrome) {
-    console.error('No Chrome found: install Google Chrome or Chromium, or pass --chrome <path> (or set CHROME_PATH).')
-    process.exit(2)
-  }
+  const name = (values.name ?? hostname()).slice(0, 64)
   const maxBrowsers = Number(values['max-browsers'] ?? 2)
-  if (!Number.isInteger(maxBrowsers) || maxBrowsers < 1) {
-    console.error('--max-browsers takes a whole number of at least 1')
-    process.exit(2)
+  if (!Number.isInteger(maxBrowsers) || maxBrowsers < 1) fail('--max-browsers takes a whole number of at least 1')
+  const chrome = values.chrome ?? findChrome()
+  if (!chrome) fail('No Chrome found: install Google Chrome or Chromium, or pass --chrome <path> (or set CHROME_PATH).')
+  if (command === 'install') {
+    return install({ server, token, name, chrome: values.chrome, maxBrowsers: values['max-browsers'] })
   }
   const swept = sweepStaleProfiles()
   if (swept.length) console.log(`[doop-render-worker] removed ${swept.length} profile(s) a stopped worker left behind`)
   const worker = startWorker({
-    server: values.server ?? process.env.DOOP_SERVER ?? 'http://localhost:4400',
+    server,
     token,
-    name: (values.name ?? hostname()).slice(0, 64),
+    name,
     chrome,
     maxBrowsers,
     /* CHROME_NO_SANDBOX is what Doop's own image sets, so the image runs a worker as it is */

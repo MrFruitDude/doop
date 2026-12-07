@@ -251,6 +251,9 @@ export async function guardPublicPageRequests(
     allowUrl?: (url: URL) => boolean
     /** answers an allowed request in place of the browser fetching it (a render worker's page) */
     fetchAllowed?: (url: URL, init: Omit<UndiciRequestInit, 'dispatcher'>) => Promise<Response>
+    /** where a browser of this server's own fetches an allowed request instead, unseen by the page (our own
+     *  assets from where we listen, since BETTER_AUTH_URL may not route back to this host); undefined keeps it */
+    redirectAllowed?: (url: URL) => string | undefined
     fetchUrl?: typeof fetchPinnedPublicUrl
     offNetwork?: boolean
     /** the page is on a render worker (default: asked of the page's browser) */
@@ -278,7 +281,8 @@ export async function guardPublicPageRequests(
         const requested = new URL(raw)
         const allowed = options.allowUrl?.(requested) ?? false
         if (allowed && !onWorker) {
-          await request.continue()
+          const instead = options.redirectAllowed?.(requested)
+          await request.continue(instead ? { url: instead } : undefined)
           return
         }
         if (allowed && !options.fetchAllowed) throw new Error('nothing answers this request for a render worker')

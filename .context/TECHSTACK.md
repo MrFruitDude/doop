@@ -950,6 +950,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `GET /healthz/renderer` reports the counters (`kills`, `lastOpenedAt`, `failedOpensInARow`,
   queue depth) for an uptime check. Context: the 2026-11-05 wedge, where one browser stopped
   making pages for two hours. Tests: `renderBrowser.test.ts`.
+  The server's own Chrome loads a frame's `/a/`, `/icons/` and `/photos/` from where the server listens
+  (`redirectAllowed` in `guardPublicPageRequests`: the request's URL is swapped in Chrome, unseen by the
+  page), not from `BETTER_AUTH_URL`, the address people use, which a container or a host behind Tailscale
+  Serve or a proxy may not reach: on a Docker host behind Tailscale Serve every render waited out the 8s
+  navigation timeout (a screenshot 8.4s, `fit_to_content` refused), and 0.5s after. A loopback
+  `BETTER_AUTH_URL` and a remote browser keep the address as it is. Tests: the `redirectAllowed` case in
+  `publicUrl.test.ts`.
   `REMOTE_BROWSER_URL` (+ `REMOTE_BROWSER_TOKEN`, sent as a Bearer header) swaps the local launch
   for `puppeteer.connect` to a remote Chrome over CDP: Cloudflare Browser Run
   (`wss://api.cloudflare.com/client/v4/accounts/<id>/browser-run/devtools/browser`), browserless
@@ -984,7 +991,18 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   listens (`internalOrigin`, since `BETTER_AUTH_URL` may sit behind a sign-in) and everything else
   through the DNS-pinned public proxy, so the worker's own network is never reached and private
   addresses are refused as for the server's Chrome. Trust: a worker sees every frame it renders,
-  on every canvas, so it signs in with the operator's token, never a person's key.
+  on every canvas, so it signs in with the operator's token, never a person's key. What a worker's
+  page fetches through the server is kept (`server/renderFetchCache.ts`): GETs of our own assets and of
+  Google Fonts, by URL and the browser's user agent (Google Fonts answers each browser its own
+  stylesheet), for their `max-age` (`immutable` counts as a day, nothing longer), at most 48 MiB and 8 MiB
+  an entry, never a `no-store`, `no-cache`, `Set-Cookie` or `Vary: *` answer; counts in
+  `/healthz/renderer` as `workerFetchCache`. Without it every render of a frame on Google Fonts fetched the
+  stylesheet and its font files again, Chrome's own cache dying with each browser. `install` runs the
+  worker as a login service (`doop-render-worker.mjs install --server … --token-file …`): it copies itself
+  and the token (0600) to the user's data folder and writes a launchd agent (`design.doop.render-worker`,
+  RunAtLoad, KeepAlive, a log in `~/Library/Logs`) or a systemd user unit, then starts it; `uninstall`
+  stops and removes it. The token comes from `--token-file` / `DOOP_RENDER_WORKER_TOKEN_FILE` or the
+  variable, never an argument a process list would show.
   `/healthz/renderer` adds `renderingOn` (`worker`, `this server`, `none`) and `workers` (counts
   only, never a worker's name). Doop's image runs one as it is (`CHROME_PATH`, `CHROME_NO_SANDBOX`):
   `node dist/cli/doop-render-worker.mjs --server …`. Cost: the server's CPU per render rises a little

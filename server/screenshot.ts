@@ -12,6 +12,7 @@ import { withHostedPhotos } from './photoProxy.ts'
 import { designPx, renderedHeight } from './renderLimits.ts'
 import { LayerNotFoundError } from './layerExport.ts'
 import { settleFonts } from './renderFonts.ts'
+import { cachedFetch, renderFetchCacheStatus, type RenderFetchCacheStatus } from './renderFetchCache.ts'
 import {
   connectedWorkers,
   launchOnWorker,
@@ -171,12 +172,14 @@ export function getBrowser(): Promise<Browser> {
 export function rendererStatus(): RendererStatus & {
   renderingOn: 'worker' | 'this server' | 'none'
   workers: RenderWorkersStatus
+  workerFetchCache: RenderFetchCacheStatus
 } {
   const live = renderer.liveBrowser()
   return {
     ...renderer.status(),
     renderingOn: live ? (onWorker(live) ? 'worker' : 'this server') : 'none',
     workers: renderWorkersStatus(),
+    workerFetchCache: renderFetchCacheStatus(),
   }
 }
 
@@ -216,6 +219,12 @@ function internalOrigin(): string {
   return `http://${host.includes(':') ? `[${host}]` : host}:${env.PORT}`
 }
 
+/** A name for this machine itself, which reaches whatever listens here. */
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')
+}
+
 /** A viewport of the frame's design px, whole and at least 1 each way. */
 export function frameViewport(width: number, height: number, deviceScaleFactor = 1) {
   return { width: designPx(width), height: designPx(height), deviceScaleFactor }
@@ -224,7 +233,16 @@ export function frameViewport(width: number, height: number, deviceScaleFactor =
 async function loadFrameInto(page: Page, frame: Frame, fitting = false): Promise<void> {
   const assetOrigin = new URL(env.BETTER_AUTH_URL).origin
   const ownAsset = (url: URL) => url.origin === assetOrigin && /^\/(?:a|icons|photos)\//.test(url.pathname)
+  const internal = (url: URL) => new URL(url.pathname + url.search, internalOrigin())
   await guardPublicPageRequests(page, {
+    /* this server's own Chrome reads our assets where we listen too: BETTER_AUTH_URL is the address people use,
+       which a container or a host behind Tailscale Serve or a proxy may not reach (measured on a Docker host
+       behind Tailscale Serve: every render waited out the 8s navigation timeout). A loopback BETTER_AUTH_URL
+       already reaches this host, and a remote browser keeps the public address: loopback is not ours there. */
+    redirectAllowed:
+      env.REMOTE_BROWSER_URL || isLoopbackHost(new URL(assetOrigin).hostname)
+        ? undefined
+        : (url) => (ownAsset(url) ? internal(url).href : undefined),
     allowUrl: (url) =>
       ownAsset(url) ||
       /* webfonts referenced by imported frames (imports request the
@@ -235,10 +253,19 @@ async function loadFrameInto(page: Page, frame: Frame, fitting = false): Promise
        directly (BETTER_AUTH_URL may sit behind a sign-in the worker does not have), and the
        Google Fonts files through the public-URL proxy like any other request */
     fetchAllowed: pageOnWorker(page)
-      ? (url, init) =>
-          ownAsset(url)
-            ? (undiciFetch(new URL(url.pathname + url.search, internalOrigin()), init) as unknown as Promise<Response>)
-            : fetchPinnedPublicUrl(url.href, init)
+      ? (url, init) => {
+          const fetchIt = () =>
+            ownAsset(url)
+              ? (undiciFetch(internal(url), init) as unknown as Promise<Response>)
+              : fetchPinnedPublicUrl(url.href, init)
+          /* the same fonts and images on every render: kept in memory (server/renderFetchCache.ts), keyed
+             by the browser too, since Google Fonts answers each browser its own stylesheet */
+          if ((init.method ?? 'GET') !== 'GET') return fetchIt()
+          const agent = Object.entries((init.headers ?? {}) as Record<string, string>).find(
+            ([name]) => name.toLowerCase() === 'user-agent',
+          )?.[1]
+          return cachedFetch(`${url.href}\n${agent ?? ''}`, fetchIt)
+        }
       : undefined,
   })
   /* A viewport does not need to span an entire imported landing page for

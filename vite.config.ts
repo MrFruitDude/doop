@@ -107,6 +107,10 @@ export default defineConfig({
       /* frame images only — a bare '/i' prefix would swallow /integrations */
       '/i/': { target: api },
       '/a/': { target: api },
+      /* hosted icon and photo copies (server/iconProxy.ts, server/photoProxy.ts): without these the
+         dev server answers the app's HTML, and frames and their renders show them broken */
+      '/icons/': { target: api },
+      '/photos/': { target: api },
       '/u/': { target: api },
       '/ingest': { target: api },
       /* the editor extension's server routes; /editor/connect is the app's page */
