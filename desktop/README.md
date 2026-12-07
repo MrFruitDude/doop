@@ -28,7 +28,52 @@ DOOP_APP_URL=https://doop.example.com bun run build:chromium   # macOS
 ```
 
 The URL is baked in at compile time (`src-tauri/src/main.rs`); the in-shell
-navigation allowlist follows it automatically.
+navigation allowlist and the IPC grant follow it automatically.
+
+### Your own build (macOS)
+
+`scripts/macos-own-build.sh` builds the Chromium app for one server and this
+Mac's architecture, signs it with a certificate from this Mac's keychain (an
+Apple Development one is enough for your own Mac) and with `--install` puts it
+in `/Applications`:
+
+```sh
+bash scripts/macos-own-build.sh --server https://doop.example.com \
+  --identity "Apple Development: Jane Doe (ABCDE12345)" --install
+```
+
+What it changes against the official app:
+
+- It opens your server and never updates from doop.design (see Updates).
+- It never reads the keychain for its cookies (`DOOP_COOKIE_STORE=mock`).
+  Chromium keeps its cookie key in a login-keychain item every Chromium app
+  shares, "Chromium Safe Storage". Where another one made it first (Chrome for
+  Testing, Playwright, Brave), every launch asks for the login password, and
+  cancelling that prompt signs you out. The cost: the key is a constant
+  compiled into Chromium, so the profile's cookies are protected at rest no
+  better than Firefox's. The profile is `cef-mock`, apart from the official
+  app's `cef`, so the first launch asks you to sign in once.
+- A real certificate, not ad-hoc signing, keeps the app's designated
+  requirement stable across rebuilds, so its own keychain item for Touch ID
+  stays readable without a prompt. The script refuses a build whose
+  requirement names no certificate. An Apple Development certificate expires
+  after a year; the build after renewing asks once.
+
+### Touch ID sign-in
+
+On a Mac with Touch ID, Settings → Your account → Touch ID turns on "Sign in
+with Touch ID on this Mac", and the sign-in screen then offers **Continue with
+Touch ID** (`src-tauri/src/touch_id.rs`, `server/touchId.ts`,
+`shared/touchId.ts`). Turning it on, the page asks the server for a one-minute
+ticket and the shell, after Touch ID, trades it for a device key it keeps in
+its own keychain item (`design.doop.desktop.touch-id`, one per server). Signing
+in, the shell checks Touch ID, trades the key for a one-minute sign-in ticket,
+and the page opens `/desktop/touch-id/sign-in` with it, which sets the session
+cookie. The key never reaches the page. Touch ID is the app's check before it
+uses the item, not a lock the keychain enforces (that needs the
+data-protection keychain and a provisioning profile). Settings lists every Mac
+it is on and removes any of them. Shells advertise it with `__DOOP_TOUCH_ID__`;
+it needs this shell, so official builds get it with their next release.
 
 Links outside doop.design open in the system browser (`src-tauri/src/main.rs`).
 Google / Microsoft / SSO sign-in runs there too: identity providers refuse

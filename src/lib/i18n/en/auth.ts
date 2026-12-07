@@ -52,6 +52,8 @@ export const auth = {
   ssoFailed: 'Sign-in failed — try again or use email/password.',
   startFailed: 'Could not start sign-in — try again or use email/password.',
   redirectingTo: 'Taking you to {provider}…',
+  touchIdSignIn: 'Continue with Touch ID',
+  touchIdFailed: 'Touch ID sign-in failed. Sign in with your password.',
   signInAnotherWay: 'Sign in another way',
   signupDisabled: 'Sign-up with email and password is off on this instance.',
   browserSignInNotice: 'Finish signing in in your browser — doop signs you in here the moment you come back.',

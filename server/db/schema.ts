@@ -333,6 +333,24 @@ export const agentKeys = pgTable(
   (t) => [index('agent_keys_user_idx').on(t.userId), uniqueIndex('agent_keys_hash_idx').on(t.secretHash)],
 )
 
+/** Macs that sign in with Touch ID (server/touchId.ts). The desktop app keeps the device
+ *  secret in its own keychain item and trades it for a sign-in ticket after Touch ID; only
+ *  the secret's sha256 lives here. Removing the row ends that Mac's Touch ID sign-in. */
+export const touchIdDevices = pgTable(
+  'touch_id_devices',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    /** the Mac's name, as its app reported it */
+    name: text('name').notNull(),
+    /** sha256 hex of the device secret */
+    secretHash: text('secret_hash').notNull(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    lastUsedAt: bigint('last_used_at', { mode: 'number' }),
+  },
+  (t) => [index('touch_id_devices_user_idx').on(t.userId), uniqueIndex('touch_id_devices_hash_idx').on(t.secretHash)],
+)
+
 /** A GitHub repo connected to a canvas as an import source. Two credential
  *  modes: a GitHub App installation (`installationId` set, short-lived
  *  tokens minted per call — the preferred flow) or a fine-grained PAT

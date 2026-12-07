@@ -314,13 +314,27 @@ fn capability_for(server: &str) -> Result<String, String> {
     Ok(capability.to_string())
 }
 
-/// Lets a chosen server's pages use the shell's IPC. The bundled capability
-/// already covers the default server (and dev builds' local pages).
+/// Whether capabilities/default.json already lists `server` as a remote URL.
+fn bundled_covers(server: &str) -> bool {
+    let Ok(capability) = serde_json::from_str::<Value>(CAPABILITY) else {
+        return false;
+    };
+    capability["remote"]["urls"].as_array().is_some_and(|urls| {
+        urls.iter()
+            .filter_map(Value::as_str)
+            .any(|url| same_server(url, server))
+    })
+}
+
+/// Lets the active server's pages use the shell's IPC. The bundled capability
+/// covers doop.design and dev builds' local pages; anything else, a server
+/// picked in the app or a build's own `DOOP_APP_URL`, gets it here.
 pub fn grant(app: &AppHandle) -> Result<(), String> {
-    if !is_custom(app) {
+    let server = active(app);
+    if bundled_covers(server) || (cfg!(debug_assertions) && !is_custom(app)) {
         return Ok(());
     }
-    let capability = capability_for(active(app))?;
+    let capability = capability_for(server)?;
     app.add_capability(capability)
         .map_err(|error| error.to_string())
 }
@@ -566,6 +580,14 @@ pub mod menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bundled_capability_covers_doop_design_alone() {
+        assert!(bundled_covers("https://doop.design"));
+        assert!(bundled_covers("https://www.doop.design/"));
+        assert!(!bundled_covers("https://doop.example.com"));
+        assert!(!bundled_covers("http://localhost:4300"));
+    }
 
     #[test]
     fn normalizes_typed_addresses_to_origins() {

@@ -39,5 +39,8 @@ export async function purgeUserData(userId: string): Promise<{ deletedCanvases: 
   await db.delete(liveActivityStarters).where(eq(liveActivityStarters.userId, userId))
   await dropPersonalAgents(userId)
   await dropPersonalSkills(userId)
+  /* touchId.ts imports auth.ts, which imports this module */
+  const { dropTouchIdDevices } = await import('./touchId.ts')
+  await dropTouchIdDevices(userId)
   return { deletedCanvases }
 }
