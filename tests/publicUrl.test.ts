@@ -74,7 +74,9 @@ describe('public webpage URL validation', () => {
 function pageHarness() {
   let onRequest: ((request: ReturnType<typeof requestStub>) => void) | undefined
   const client = { send: vi.fn().mockResolvedValue(undefined) }
+  const browser = {}
   const page = {
+    browser: () => browser,
     setBypassServiceWorker: vi.fn().mockResolvedValue(undefined),
     createCDPSession: vi.fn().mockResolvedValue(client),
     setRequestInterception: vi.fn().mockResolvedValue(undefined),
@@ -208,5 +210,54 @@ describe('public Chromium request guard', () => {
 
     expect(fetchUrl).not.toHaveBeenCalled()
     expect(request.respond).not.toHaveBeenCalled()
+  })
+
+  it('answers every request of a render worker page itself, trusted assets through fetchAllowed', async () => {
+    vi.stubEnv('REMOTE_BROWSER_URL', 'wss://renderer.internal/devtools/browser')
+    vi.stubEnv('REMOTE_BROWSER_ISOLATED', '1')
+    reloadEnv()
+    try {
+      const fetchUrl = vi.fn(async () => new Response('public', { status: 200 }))
+      const fetchAllowed = vi.fn(async () => new Response('asset', { status: 200 }))
+      const harness = pageHarness()
+      /* a worker sits on somebody's own network: never off ours, whatever the remote browser is declared */
+      await guardPublicPageRequests(harness.page, {
+        fetchUrl,
+        fetchAllowed,
+        onWorker: true,
+        allowUrl: (url) => url.origin === 'http://localhost:4400' && url.pathname.startsWith('/a/'),
+      })
+      const asset = requestStub('http://localhost:4400/a/saved-image.png', 'image')
+      const font = requestStub('https://example.com/font.woff2', 'font')
+      const internal = requestStub('http://169.254.169.254/latest/meta-data/')
+
+      harness.dispatch(asset)
+      harness.dispatch(font)
+      harness.dispatch(internal)
+      await vi.waitFor(() => expect(asset.respond).toHaveBeenCalledOnce())
+      await vi.waitFor(() => expect(font.respond).toHaveBeenCalledOnce())
+      await vi.waitFor(() => expect(internal.abort).toHaveBeenCalledOnce())
+
+      expect(fetchAllowed).toHaveBeenCalledOnce()
+      expect(fetchUrl).toHaveBeenCalledOnce()
+      for (const request of [asset, font, internal]) expect(request.continue).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllEnvs()
+      reloadEnv()
+    }
+  })
+
+  it('refuses a trusted asset on a render worker page when nothing answers it', async () => {
+    const harness = pageHarness()
+    await guardPublicPageRequests(harness.page, {
+      fetchUrl: vi.fn(),
+      onWorker: true,
+      allowUrl: (url) => url.pathname.startsWith('/a/'),
+    })
+    const asset = requestStub('http://localhost:4400/a/saved-image.png', 'image')
+
+    harness.dispatch(asset)
+    await vi.waitFor(() => expect(asset.abort).toHaveBeenCalledOnce())
+    expect(asset.continue).not.toHaveBeenCalled()
   })
 })

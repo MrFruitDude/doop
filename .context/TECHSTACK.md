@@ -960,6 +960,37 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   browser cannot reach our private network (a hosted provider): it then fetches public URLs itself
   instead of through `guardPublicPageRequests`' DNS-pinned proxy; never set it for a self-hosted
   renderer.
+- Render workers (`server/renderWorkers.ts`, `cli/doop-render-worker.ts`, built to
+  `public/cli/doop-render-worker.mjs` by `bun run build:render-worker` and served at
+  `/cli/doop-render-worker.mjs`): another machine lends the server its Chrome, so a small host renders
+  without running a browser. Only the Chrome process moves; every line of render code stays on the
+  server. With `RENDER_WORKER_TOKEN` set, a worker (`DOOP_RENDER_WORKER_TOKEN`, Node 22+, no
+  dependencies) holds a lobby socket at `/render-worker` (Bearer token, compared in constant time).
+  The renderer's `launch` asks the least busy worker for a browser (`launchOnWorker`): the server
+  sends `{ type: 'launch', session }`, the worker starts headless Chrome on `--remote-debugging-pipe`
+  in a throwaway profile, with the server's own flags, and opens `/render-worker?session=<id>`, which
+  relays the raw DevTools messages (NUL-split from the pipe) both ways; the server drives it with
+  `puppeteer.connect({ transport })`, so everything past the launch is unchanged. Closing the browser
+  closes the socket, and the worker kills that Chrome and deletes its profile. A worker killed
+  outright leaves its profile, and the next worker to start on that machine deletes it
+  (`sweepStaleProfiles`: each profile names its worker's pid). No worker connected, or none able to
+  start one, and `launch` falls back to the server's own browser (or `REMOTE_BROWSER_URL`). A worker that
+  joins while the server's own browser is up recycles it (`whenWorkerJoins`), so the next page goes to
+  the worker and the local one closes once its pages are done. A worker that drops mid-render fails
+  those pages as a crashed browser does, and the renderer's retry relaunches them on another
+  browser (measured: six screenshots in flight at a SIGKILL all succeeded). A worker's Chrome fetches
+  nothing itself (`guardPublicPageRequests` with `onWorker`): every request is answered by the
+  server, the server's own `/a/`, `/icons/` and `/photos/` assets read from the server where it
+  listens (`internalOrigin`, since `BETTER_AUTH_URL` may sit behind a sign-in) and everything else
+  through the DNS-pinned public proxy, so the worker's own network is never reached and private
+  addresses are refused as for the server's Chrome. Trust: a worker sees every frame it renders,
+  on every canvas, so it signs in with the operator's token, never a person's key.
+  `/healthz/renderer` adds `renderingOn` (`worker`, `this server`, `none`) and `workers` (counts
+  only, never a worker's name). Doop's image runs one as it is (`CHROME_PATH`, `CHROME_NO_SANDBOX`):
+  `node dist/cli/doop-render-worker.mjs --server …`. Cost: the server's CPU per render rises a little
+  for answering the page's requests (the dev bench: 35-54 ms against 18-34 ms) and its Chrome CPU
+  and memory go to zero; render time is unchanged on a LAN. Tests: `renderWorker.test.ts`,
+  `renderWorker.server.test.ts` (a real worker and Chrome), the worker cases in `publicUrl.test.ts`.
 - `pdf-lib` 1.17.1 - joins the vector PDF export (`server/pdfExport.ts`): headless Chrome prints
   each frame onto a page of its own size (inside an iframe of the frame's size, as the canvas shows
   it, so content taller than the frame is clipped rather than paginated: bare, Chrome moved a block

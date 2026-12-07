@@ -4,6 +4,7 @@ import type { LookupFunction } from 'node:net'
 import type { Page } from 'puppeteer-core'
 import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici'
 import { env } from './env.ts'
+import { pageOnWorker } from './renderWorkers.ts'
 
 export interface PublicAddress {
   address: string
@@ -239,17 +240,26 @@ function browserResponseHeaders(response: Response, document: boolean): Record<s
  * response body back to it over the DevTools socket made heavy pages time
  * out. Its public http(s) requests continue in the browser; other schemes are
  * still refused. Being remote is not enough: a self-hosted renderer may sit on
- * the same private network, so this is an explicit declaration. */
+ * the same private network, so this is an explicit declaration.
+ *
+ * A page on a render worker (`server/renderWorkers.ts`) is never off the network, since a worker
+ * sits on somebody's own network, and fetches nothing itself: every request it makes is answered
+ * here, an allowed one through `fetchAllowed` (refused when none is given). */
 export async function guardPublicPageRequests(
   page: Page,
   options: {
     allowUrl?: (url: URL) => boolean
+    /** answers an allowed request in place of the browser fetching it (a render worker's page) */
+    fetchAllowed?: (url: URL, init: Omit<UndiciRequestInit, 'dispatcher'>) => Promise<Response>
     fetchUrl?: typeof fetchPinnedPublicUrl
     offNetwork?: boolean
+    /** the page is on a render worker (default: asked of the page's browser) */
+    onWorker?: boolean
   } = {},
 ): Promise<void> {
   const fetchUrl = options.fetchUrl ?? fetchPinnedPublicUrl
-  const offNetwork = options.offNetwork ?? (!!env.REMOTE_BROWSER_URL && env.REMOTE_BROWSER_ISOLATED)
+  const onWorker = options.onWorker ?? pageOnWorker(page)
+  const offNetwork = options.offNetwork ?? (!onWorker && !!env.REMOTE_BROWSER_URL && env.REMOTE_BROWSER_ISOLATED)
   let pageBytes = 0
   await page.setBypassServiceWorker(true)
   const client = await page.createCDPSession()
@@ -266,11 +276,13 @@ export async function guardPublicPageRequests(
       }
       try {
         const requested = new URL(raw)
-        if (options.allowUrl?.(requested)) {
+        const allowed = options.allowUrl?.(requested) ?? false
+        if (allowed && !onWorker) {
           await request.continue()
           return
         }
-        parsePublicHttpUrl(raw)
+        if (allowed && !options.fetchAllowed) throw new Error('nothing answers this request for a render worker')
+        if (!allowed) parsePublicHttpUrl(raw)
         if (offNetwork) {
           await request.continue()
           return
@@ -281,13 +293,15 @@ export async function guardPublicPageRequests(
         }
         const postData = request.hasPostData() ? await request.fetchPostData() : undefined
         if (postData && Buffer.byteLength(postData) > 1_000_000) throw new Error('browser request body is too large')
-        const response = await fetchUrl(raw, {
+        const init = {
           method,
           headers: forwardedRequestHeaders(request.headers()),
           ...(postData !== undefined ? { body: postData } : {}),
-          redirect: 'manual',
+          redirect: 'manual' as const,
           signal: AbortSignal.timeout(20_000),
-        })
+        }
+        const response =
+          allowed && options.fetchAllowed ? await options.fetchAllowed(requested, init) : await fetchUrl(raw, init)
         const body =
           method === 'HEAD' || response.status === 204 || response.status === 304
             ? Buffer.alloc(0)

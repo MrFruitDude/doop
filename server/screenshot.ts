@@ -2,15 +2,25 @@ import { env, windowsBrowserDirectories } from './env.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
+import { fetch as undiciFetch } from 'undici'
 import type { Frame } from '../shared/types.ts'
 import { placeInHead } from '../shared/htmlSlots.ts'
 import { composedHtml, isWholeDocument } from './frameCompose.ts'
-import { guardPublicPageRequests } from './publicUrl.ts'
+import { fetchPinnedPublicUrl, guardPublicPageRequests } from './publicUrl.ts'
 import { withHostedIcons } from './iconProxy.ts'
 import { withHostedPhotos } from './photoProxy.ts'
 import { designPx, renderedHeight } from './renderLimits.ts'
 import { LayerNotFoundError } from './layerExport.ts'
 import { settleFonts } from './renderFonts.ts'
+import {
+  connectedWorkers,
+  launchOnWorker,
+  pageOnWorker,
+  renderWorkersStatus,
+  whenWorkerJoins,
+  onWorker,
+  type RenderWorkersStatus,
+} from './renderWorkers.ts'
 import {
   createRenderer,
   remoteConnectFailure,
@@ -57,7 +67,7 @@ export function findBrowserPath(): string | null {
 /** Whether the server has a browser to render with: a remote one
  *  (REMOTE_BROWSER_URL) or a local executable. */
 export function rendererAvailable(): boolean {
-  return !!env.REMOTE_BROWSER_URL || findBrowserPath() !== null
+  return !!env.REMOTE_BROWSER_URL || connectedWorkers() > 0 || findBrowserPath() !== null
 }
 
 function findBrowser(): string {
@@ -133,25 +143,41 @@ function idleTuning(): { idleCloseMs?: number; closeTimeoutMs?: number } {
   return env.RENDER_IDLE_CLOSE_MS > 0 ? { idleCloseMs: env.RENDER_IDLE_CLOSE_MS } : {}
 }
 
+/** The browser this server renders with when no render worker lends one: a remote provider's, else its own. */
+function launchOwnBrowser(): Promise<Browser> {
+  return remoteBrowserUrl
+    ? connectRemoteBrowser(remoteBrowserUrl, env.REMOTE_BROWSER_TOKEN)
+    : launchBrowser(undefined, PROTOCOL_TIMEOUT_MS)
+}
+
 const renderer = createRenderer({
-  launch: () =>
-    remoteBrowserUrl
-      ? connectRemoteBrowser(remoteBrowserUrl, env.REMOTE_BROWSER_TOKEN)
-      : launchBrowser(undefined, PROTOCOL_TIMEOUT_MS),
+  /* a connected render worker's Chrome first (server/renderWorkers.ts), else our own */
+  launch: async () => (await launchOnWorker(PROTOCOL_TIMEOUT_MS)) ?? launchOwnBrowser(),
   tuning: {
     maxConcurrent: Math.max(1, env.RENDER_CONCURRENCY),
     ...idleTuning(),
   },
 })
 
+/* a worker that joins while our own browser is up takes the next page: ours closes once its pages are done */
+whenWorkerJoins(() => renderer.recycle((browser) => !onWorker(browser)))
+
 /** The live shared browser, launched if need be. */
 export function getBrowser(): Promise<Browser> {
   return renderer.browser()
 }
 
-/** Counters for logs and health checks. */
-export function rendererStatus(): RendererStatus {
-  return renderer.status()
+/** Counters for logs and health checks, and where the live browser runs: on a render worker or here. */
+export function rendererStatus(): RendererStatus & {
+  renderingOn: 'worker' | 'this server' | 'none'
+  workers: RenderWorkersStatus
+} {
+  const live = renderer.liveBrowser()
+  return {
+    ...renderer.status(),
+    renderingOn: live ? (onWorker(live) ? 'worker' : 'this server') : 'none',
+    workers: renderWorkersStatus(),
+  }
 }
 
 export type IsolatedPage = Pick<RenderPage, 'page' | 'close'>
@@ -183,6 +209,13 @@ function renderDocument(frame: Frame): string {
   return isWholeDocument(frame) ? frame.html : composedHtml(frame.canvasId, frame.html)
 }
 
+/** This server as it reaches itself, for its own assets: the address it listens on, loopback when that is every
+ *  interface. */
+function internalOrigin(): string {
+  const host = !env.HOST || env.HOST === '0.0.0.0' || env.HOST === '::' ? '127.0.0.1' : env.HOST
+  return `http://${host.includes(':') ? `[${host}]` : host}:${env.PORT}`
+}
+
 /** A viewport of the frame's design px, whole and at least 1 each way. */
 export function frameViewport(width: number, height: number, deviceScaleFactor = 1) {
   return { width: designPx(width), height: designPx(height), deviceScaleFactor }
@@ -190,13 +223,23 @@ export function frameViewport(width: number, height: number, deviceScaleFactor =
 
 async function loadFrameInto(page: Page, frame: Frame, fitting = false): Promise<void> {
   const assetOrigin = new URL(env.BETTER_AUTH_URL).origin
+  const ownAsset = (url: URL) => url.origin === assetOrigin && /^\/(?:a|icons|photos)\//.test(url.pathname)
   await guardPublicPageRequests(page, {
     allowUrl: (url) =>
-      (url.origin === assetOrigin && /^\/(?:a|icons|photos)\//.test(url.pathname)) ||
+      ownAsset(url) ||
       /* webfonts referenced by imported frames (imports request the
          source design's families from Google Fonts) */
       url.origin === 'https://fonts.googleapis.com' ||
       url.origin === 'https://fonts.gstatic.com',
+    /* a render worker's Chrome fetches nothing itself: our own assets are read from this server
+       directly (BETTER_AUTH_URL may sit behind a sign-in the worker does not have), and the
+       Google Fonts files through the public-URL proxy like any other request */
+    fetchAllowed: pageOnWorker(page)
+      ? (url, init) =>
+          ownAsset(url)
+            ? (undiciFetch(new URL(url.pathname + url.search, internalOrigin()), init) as unknown as Promise<Response>)
+            : fetchPinnedPublicUrl(url.href, init)
+      : undefined,
   })
   /* A viewport does not need to span an entire imported landing page for
      layout/computed-style inspection; full-page content remains in the DOM. */

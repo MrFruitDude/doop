@@ -344,6 +344,9 @@ const schema = {
      provider such as Cloudflare): it may fetch public URLs itself instead of
      through the DNS-pinned proxy. Never set it for a self-hosted renderer */
   REMOTE_BROWSER_ISOLATED: bool({ default: false }),
+  /* lets render workers (cli/doop-render-worker.ts) lend this server their Chrome, signed in with
+     this secret; unset, no worker can connect (server/renderWorkers.ts) */
+  RENDER_WORKER_TOKEN: str({ default: undefined }),
 
   /* ------------------------------------------------------ analytics */
   POSTHOG_KEY: str({ default: undefined }),

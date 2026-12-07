@@ -55,6 +55,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { toNodeHandler, fromNodeHeaders } from 'better-auth/node'
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider'
 import { WebSocketServer, WebSocket } from 'ws'
+import { RENDER_WORKER_PATH, closeRenderWorkers, handleRenderWorkerUpgrade } from './renderWorkers.ts'
 import { GuideLimitError, PageLimitError, store, type HoldScope } from './store.ts'
 import { parseGuide } from '../shared/guides.ts'
 import { getImage } from './previews.ts'
@@ -3936,9 +3937,10 @@ app.use(canvasWriteRefusal)
 app.use(routeErrorAnswer)
 
 const server = http.createServer(app)
+/* Two socket endpoints share the HTTP server, so upgrades are routed here by path: a WebSocketServer
+   given `server` and `path` answers every other path's upgrade with a 400, the other endpoint's too */
 const wss = new WebSocketServer({
-  server,
-  path: '/ws',
+  noServer: true,
   perMessageDeflate: {
     /* Compress canvas HTML and send small cursor and presence messages directly. */
     threshold: 1024,
@@ -3948,6 +3950,13 @@ const wss = new WebSocketServer({
   },
 })
 
+server.on('upgrade', (req, socket, head) => {
+  const pathname = (req.url ?? '/').split('?', 1)[0]
+  if (pathname === '/ws') wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+  else if (pathname === RENDER_WORKER_PATH) handleRenderWorkerUpgrade(req, socket, head)
+  else socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
+})
+
 /* On shutdown: no new connection, and every open socket closed as a restart (1012), so its
    browser stops sending edits here and reconnects to the server taking over */
 stopIntake = () => {
@@ -3955,6 +3964,7 @@ stopIntake = () => {
   server.closeIdleConnections()
   wss.close()
   for (const ws of wss.clients) ws.close(1012, 'server restarting')
+  closeRenderWorkers()
 }
 
 /* A signed-out visitor on a link-shared canvas watches it as a guest
