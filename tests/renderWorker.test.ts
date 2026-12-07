@@ -104,6 +104,7 @@ describe('the login service', () => {
     expect(plist).toContain('<string>R&amp;D &lt;mac&gt;</string>')
     expect(plist).toMatch(/<key>KeepAlive<\/key>\s*<true\/>/)
     expect(plist).toMatch(/<key>RunAtLoad<\/key>\s*<true\/>/)
+    expect(plist).toMatch(/<key>ProcessType<\/key>\s*<string>Interactive<\/string>/)
   })
 
   it('quotes each argument for systemd, and its specifiers', () => {
