@@ -13,7 +13,7 @@ import {
   type TouchIdStatus,
 } from '../lib/touchId'
 import { Button } from './ui/button'
-import { CardDescription, CardHeader, CardRow, CardTitle, SettingsCard } from './ui/card'
+import { CardHeader, CardRow, CardTitle, SettingsCard } from './ui/card'
 import { Note } from './ui/note'
 import { Switch } from './ui/switch'
 
@@ -80,7 +80,6 @@ export function TouchIdCard() {
     <SettingsCard>
       <CardHeader>
         <CardTitle>{t('account.touchIdTitle')}</CardTitle>
-        <CardDescription>{t('account.touchIdDescription')}</CardDescription>
       </CardHeader>
       {thisMac && (
         <CardRow
@@ -94,11 +93,7 @@ export function TouchIdCard() {
             />
           }
         >
-          {error ? (
-            <Note tone="error">{error}</Note>
-          ) : (
-            <Note>{t(status.enabled ? 'account.touchIdOnHint' : 'account.touchIdOffHint')}</Note>
-          )}
+          {error && <Note tone="error">{error}</Note>}
         </CardRow>
       )}
       {devices.map((device) => (
