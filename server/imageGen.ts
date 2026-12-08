@@ -7,7 +7,9 @@ import { getImagePref } from './imagePrefs.ts'
 import { customProviderFetch, reachableUrl } from './customProviderFetch.ts'
 import { ACCOUNT_KIND_LABELS, IMAGE_MODELS } from '../shared/modelMenu.ts'
 import { drawsOnly } from '../shared/customProvider.ts'
-import type { AccountKindName, ImageModelOption } from '../shared/modelMenu.ts'
+import type { AccountKindName, ImageCapabilities, ImageModelOption } from '../shared/modelMenu.ts'
+import { interact, serverVertexTarget } from './geminiImages.ts'
+import type { GeminiImageAnswer, GeminiImageCall, GeminiTarget } from './geminiImages.ts'
 import {
   CHATGPT_URL,
   DEFAULT_OPENAI_MODEL,
@@ -36,8 +38,11 @@ import {
  *    (`/v1/images/generations`) on an OpenAI key only — the user's, else the
  *    server's — where those models are documented and the model id is
  *    honoured;
- *  - `gemini` (Nano Banana) calls generateContent with image output — a
- *    connected Gemini key, else the server's GEMINI_API_KEY;
+ *  - `gemini` (Nano Banana) calls the Interactions API (server/geminiImages.ts) —
+ *    a connected Gemini key, else the server's GEMINI_API_KEY, else the
+ *    server's Google Cloud project (GOOGLE_CLOUD_PROJECT and a service
+ *    account), billed to that project. The same client runs the image
+ *    operations beyond drawing (server/imageOps.ts);
  *  - `ark` (Seedream, BytePlus ModelArk) — server-only via ARK_API_KEY; there
  *    is no ByteDance BYO account.
  *
@@ -93,6 +98,9 @@ export interface GeneratedImage {
   billedTo: string
 }
 
+/** An Interactions call without its model: the generator knows which one it draws with. */
+export type ImageModelCall = Omit<GeminiImageCall, 'model'>
+
 /** Something that can generate an image for a given payer, or the reason it cannot. */
 export type Generator =
   | {
@@ -102,12 +110,25 @@ export type Generator =
       authHint?: string
       /** set when a custom provider draws a catalogue model: its name */
       via?: string
+      /** the registry entry it draws with */
+      option?: ImageModelOption
+      /** what it can do on this route: a custom provider's gateway only draws */
+      capabilities?: ImageCapabilities
       run: (req: ImageRequest) => Promise<Buffer>
+      /** the Interactions call, for a model that takes images, masks and tasks (Gemini) */
+      call?: (call: ImageModelCall) => Promise<GeminiImageAnswer>
     }
   | { ok: false; reason: string }
 
+/** The server's Gemini image credentials: its API key, else its Google Cloud project. */
+function serverGeminiTarget(): { target: GeminiTarget; hint: string } | undefined {
+  if (env.GEMINI_API_KEY) return { target: { kind: 'developer', apiKey: env.GEMINI_API_KEY }, hint: 'GEMINI_API_KEY' }
+  const vertex = serverVertexTarget()
+  return vertex ? { target: vertex, hint: 'Google Cloud service account (GOOGLE_CLOUD_PROJECT)' } : undefined
+}
+
 export function serverImageGenEnabled(): boolean {
-  return Boolean(env.OPENAI_API_KEY || env.GEMINI_API_KEY || env.ARK_API_KEY)
+  return Boolean(env.OPENAI_API_KEY || env.GEMINI_API_KEY || env.ARK_API_KEY || serverVertexTarget())
 }
 
 /* ---------------------------------------------------------------- */
@@ -249,10 +270,8 @@ function imageApiGenerator(apiKey: string, label: string, model: string): Genera
 }
 
 /* ---------------------------------------------------------------- */
-/* Gemini (Nano Banana): generateContent with image output          */
+/* Gemini (Nano Banana): the Interactions API                       */
 /* ---------------------------------------------------------------- */
-
-const GEMINI_MODELS_URL = env.GEMINI_MODELS_URL
 
 const GEMINI_ASPECTS: Record<ImageAspect, string> = {
   square: '1:1',
@@ -260,49 +279,25 @@ const GEMINI_ASPECTS: Record<ImageAspect, string> = {
   portrait: '2:3',
 }
 
-interface GeminiImageResponse {
-  candidates?: { content?: { parts?: { text?: string; inlineData?: { data?: string } }[] } }[]
-}
+/** A drawing from a prompt: two minutes is three times the slowest the spike saw. */
+const GENERATE_TIMEOUT_MS = 120_000
 
-function geminiGenerator(apiKey: string, label: string, model: string): Generator {
+function geminiGenerator(target: GeminiTarget, label: string, option: ImageModelOption, authHint?: string): Generator {
+  const call = (request: ImageModelCall) => interact(target, { ...request, model: option.id })
   return {
     ok: true,
     label,
-    ...(label === 'server' ? { authHint: 'GEMINI_API_KEY' } : {}),
+    ...(authHint ? { authHint } : {}),
+    option,
+    capabilities: option.capabilities,
+    call,
     run: async (req) => {
-      const res = await fetch(`${GEMINI_MODELS_URL}/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: req.prompt }] }],
-          generationConfig: {
-            responseModalities: ['TEXT', 'IMAGE'],
-            imageConfig: { aspectRatio: GEMINI_ASPECTS[req.aspect ?? 'square'] },
-          },
-        }),
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      const answer = await call({
+        prompt: req.prompt,
+        aspect: GEMINI_ASPECTS[req.aspect ?? 'square'],
+        timeoutMs: GENERATE_TIMEOUT_MS,
       })
-      if (!res.ok) {
-        const err = await responseError(res, 'Gemini')
-        /* Gemini reports a bad key as a 400, which responseError reads as
-           generic — rewrite it to the auth class so the fix is "reconnect" */
-        if (/api key not valid/i.test(err.message))
-          throw new ModelAuthError('Gemini rejected the API key', { cause: err })
-        throw err
-      }
-      const body = (await res.json()) as GeminiImageResponse
-      const parts = body.candidates?.[0]?.content?.parts ?? []
-      const inline = parts.find((part) => part.inlineData?.data)?.inlineData?.data
-      if (!inline) {
-        /* the model answered in prose instead of drawing — typically a policy
-           refusal, and the text says why */
-        const text = parts
-          .map((part) => part.text || '')
-          .join(' ')
-          .trim()
-        throw new Error(text ? `Gemini did not generate an image: ${text.slice(0, 300)}` : 'Gemini returned no image')
-      }
-      return Buffer.from(inline, 'base64')
+      return answer.images[0]!.bytes
     },
   }
 }
@@ -389,6 +384,19 @@ interface ImagesApiResponse {
 
 const DATA_URL = /^data:image\/[\w.+-]+;base64,/
 
+/** What a gateway can do with a catalogue model: draw from a prompt, through its /images/generations. */
+const GATEWAY_CAPABILITIES: ImageCapabilities = {
+  edit: false,
+  references: 0,
+  mask: false,
+  background: false,
+  layers: false,
+  design: false,
+  upscale: [],
+  sizes: ['1K'],
+  aspects: ['1:1', '3:2', '2:3'],
+}
+
 /* Compatible servers differ on what they accept, so the request carries only
    what the OpenAI Images API documents for every model: no output format or
    response format (gpt-image refuses `response_format`; a gateway answers
@@ -404,6 +412,8 @@ function customImageGenerator(route: CustomImageRoute, option: ImageModelOption)
     ok: true,
     label,
     via: label,
+    option,
+    capabilities: GATEWAY_CAPABILITIES,
     run: async (req) => {
       const res = await customProviderFetch(reachableUrl(`${account.custom.baseUrl}/images/generations`), {
         method: 'POST',
@@ -506,7 +516,7 @@ function noImageProviderReason(accounts: PayerAccounts): string {
     const names = listed([...new Set(agents.map(accountName))])
     return `image generation is not available: ${connect}. The person’s ${names} connection cannot draw images, and this server’s own image keys only cover people who have connected no model account. ${DRAW_INSTEAD}`
   }
-  return `image generation is not available: ${connect} (this server’s operator has not set OPENAI_API_KEY, GEMINI_API_KEY or ARK_API_KEY). ${DRAW_INSTEAD}`
+  return `image generation is not available: ${connect} (this server’s operator has not set OPENAI_API_KEY, GEMINI_API_KEY, GOOGLE_CLOUD_PROJECT or ARK_API_KEY). ${DRAW_INSTEAD}`
 }
 
 function openAiAccount(accounts: readonly ModelAccount[]): ModelAccount | undefined {
@@ -539,7 +549,9 @@ function nativeGenerator(option: ImageModelOption, accounts: readonly ModelAccou
     }
     case 'gemini': {
       const account = geminiAccount(accounts)
-      return account?.apiKey ? geminiGenerator(account.apiKey, 'Gemini', option.id) : undefined
+      return account?.apiKey
+        ? geminiGenerator({ kind: 'developer', apiKey: account.apiKey }, 'Gemini', option)
+        : undefined
     }
     case 'ark':
       return undefined
@@ -556,8 +568,10 @@ function serverGenerator(option: ImageModelOption, own: boolean): Generator | un
       return apiKeyGenerator(env.OPENAI_API_KEY, 'server', ROUTER_MODEL || DEFAULT_OPENAI_MODEL, option.id)
     case 'openai-api':
       return own || !env.OPENAI_API_KEY ? undefined : imageApiGenerator(env.OPENAI_API_KEY, 'server', option.id)
-    case 'gemini':
-      return own || !env.GEMINI_API_KEY ? undefined : geminiGenerator(env.GEMINI_API_KEY, 'server', option.id)
+    case 'gemini': {
+      const server = own ? undefined : serverGeminiTarget()
+      return server ? geminiGenerator(server.target, 'server', option, server.hint) : undefined
+    }
     case 'ark':
       return env.ARK_API_KEY ? arkGenerator(env.ARK_API_KEY, 'server', option.id) : undefined
   }
@@ -583,11 +597,12 @@ function unavailableReason(option: ImageModelOption): string {
 /** What would draw this model for this payer: their own account of its
  *  provider, else a custom provider serving it, else a server key. */
 function imageGenerator(option: ImageModelOption, accounts: PayerAccounts): Generator | undefined {
-  const native = nativeGenerator(option, accounts.on)
-  if (native) return native
   const route = customImageRoute(option, accounts.on)
-  if (route) return customImageGenerator(route, option)
-  return serverGenerator(option, accounts.own)
+  const generator =
+    nativeGenerator(option, accounts.on) ??
+    (route ? customImageGenerator(route, option) : undefined) ??
+    serverGenerator(option, accounts.own)
+  return generator?.ok && !generator.option ? { ...generator, option, capabilities: option.capabilities } : generator
 }
 
 function available(option: ImageModelOption, accounts: PayerAccounts): boolean {

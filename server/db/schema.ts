@@ -1158,6 +1158,28 @@ export const imagePrefs = pgTable('image_prefs', {
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
 })
 
+/** Where an AI-made picture came from (server/imageOps.ts): the operation, the model, the prompt and the
+ *  pictures it worked on. Doop re-encodes results to WebP, which drops Google's Content Credentials, so this row
+ *  is the record. `interaction_id` lets the next edit of the picture continue Google's conversation instead of
+ *  sending the picture again. */
+export const imageGenerations = pgTable(
+  'image_generations',
+  {
+    assetId: text('asset_id').primaryKey(),
+    parentAssetIds: jsonb('parent_asset_ids').$type<string[]>().notNull().default([]),
+    kind: text('kind').notNull(),
+    model: text('model').notNull(),
+    prompt: text('prompt'),
+    interactionId: text('interaction_id'),
+    /** whoever's credentials paid; null for an anonymous call on the server's key */
+    payerId: text('payer_id'),
+    billedTo: text('billed_to').notNull(),
+    usage: jsonb('usage').$type<{ input?: number; output?: number }>(),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [index('image_generations_payer_idx').on(t.payerId)],
+)
+
 /** One app-actor installation per Linear workspace, billed to its installer. */
 export const linearInstallations = pgTable('linear_installations', {
   organizationId: text('organization_id').primaryKey(),

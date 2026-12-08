@@ -176,7 +176,13 @@ describe('who pays', () => {
 describe('the image-model registry', () => {
   async function geminiResponse(): Promise<Response> {
     return new Response(
-      JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: await tinyPng() } }] } }] }),
+      JSON.stringify({
+        id: 'int_1',
+        steps: [
+          { type: 'thought', signature: 'x'.repeat(64) },
+          { type: 'model_output', content: [{ type: 'image', mime_type: 'image/png', data: await tinyPng() }] },
+        ],
+      }),
       { status: 200, headers: { 'content-type': 'application/json' } },
     )
   }
@@ -193,14 +199,19 @@ describe('the image-model registry', () => {
     expect(image.billedTo).toBe('Gemini')
     expect(image.mime).toBe('image/webp')
     const [url, init] = fetchSpy.mock.calls[0]!
-    expect(String(url)).toContain('generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image')
+    /* every Gemini image model is on the Interactions API, Nano Banana 2 included */
+    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/interactions')
     const headers = init!.headers as Record<string, string>
     expect(headers['x-goog-api-key']).toBe('AIzaTestKey123')
+    expect(headers['Api-Revision']).toBe('2026-05-20')
     const body = JSON.parse(String(init!.body)) as {
-      generationConfig: { imageConfig: { aspectRatio: string }; responseModalities: string[] }
+      model: string
+      input: string
+      response_format: { type: string; aspect_ratio: string }
     }
-    expect(body.generationConfig.imageConfig.aspectRatio).toBe('3:2')
-    expect(body.generationConfig.responseModalities).toContain('IMAGE')
+    expect(body.model).toBe('gemini-3.1-flash-image')
+    expect(body.input).toBe('a red circle')
+    expect(body.response_format).toMatchObject({ type: 'image', aspect_ratio: '3:2' })
   })
 
   it('draws Seedream on the server ARK key with an explicit size', async () => {

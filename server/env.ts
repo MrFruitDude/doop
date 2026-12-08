@@ -305,6 +305,20 @@ const schema = {
   ARK_API_KEY: str({ default: undefined }),
   ARK_IMAGES_URL: str({ default: 'https://ark.ap-southeast.bytepluses.com/api/v3/images/generations' }),
   GEMINI_MODELS_URL: str({ default: 'https://generativelanguage.googleapis.com/v1beta/models' }),
+  /* every Gemini image model runs on the Interactions API (server/geminiImages.ts); the revision is pinned so a
+     change of Google's is a commit here */
+  GEMINI_INTERACTIONS_URL: str({ default: 'https://generativelanguage.googleapis.com/v1beta/interactions' }),
+  GEMINI_API_REVISION: str({ default: '2026-05-20' }),
+  /* Google Cloud (Vertex AI) as the server's image key, billed to the project: the project, and a service
+     account as a key file path or its JSON. v1beta1 is needed for masks and the upscale and SVG tasks */
+  GOOGLE_CLOUD_PROJECT: str({ default: undefined }),
+  GOOGLE_APPLICATION_CREDENTIALS: str({ default: undefined }),
+  GOOGLE_SERVICE_ACCOUNT_JSON: str({ default: undefined }),
+  VERTEX_AI_URL: str({ default: 'https://aiplatform.googleapis.com/v1beta1' }),
+  /* the cap on one stored result of an image operation (an 8K upscale), above the 5 MB upload default */
+  GENERATED_IMAGE_BYTES: positiveInt({ default: 40 * 1024 * 1024 }),
+  /* image operations from the editor, per person per minute */
+  IMAGE_OPS_PER_MIN: perMinute({ default: 10 }),
   DOOP_IMAGE_MODEL: str({ default: 'gpt-image-2' }),
   DOOP_IMAGE_ROUTER_MODEL: str({ default: undefined }),
 
