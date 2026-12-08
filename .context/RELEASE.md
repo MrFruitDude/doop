@@ -62,6 +62,14 @@ reloads a tab once when a lazy chunk of the bundle it was opened with is gone (`
 updates make common. Tests: `staticCache.test.ts`; the updater was run against a local registry (update, no-op,
 failed health check with rollback and restore, skip, recovery).
 
+Nightly backups and monitoring sit beside the updater (`docs/self-hosting.md` steps 12 and 13):
+`scripts/self-host/doop-backup.sh` (timer `doop-backup.timer`) shares the updater's lock, stops the server only for a
+volume copy, compresses afterwards, opens the database in each archive with the server's own image to prove it
+restores, and copies archives and the instance's env and compose files to another machine over ssh;
+`scripts/self-host/doop-backup-check.sh` runs there and opens an `ops-alert` issue when the newest copy is stale.
+`.github/workflows/uptime.yml` (on with the `UPTIME_URL` variable) checks `/healthz` every 10 minutes from GitHub,
+including that the version it answers (`server/health.ts`) has caught up with the newest release.
+
 From a checkout, self-hosting is still
 `docker compose up` (`docker-compose.yml` + `Dockerfile`) - builds the app image locally, runs it
 on port 4400 alongside a `postgres:16-alpine` container, and applies DB migrations at boot

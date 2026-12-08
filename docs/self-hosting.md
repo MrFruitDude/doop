@@ -151,6 +151,13 @@ get for upload tickets carry `--retry 3 --retry-all-errors` (a failed upload fre
 free plan refuses any single request over 100 MB, so a Pro-sized 100 MB image will not pass; Paper and Figma
 imports are capped at 64 MB.
 
+**HTTPS only.** Two zone rules keep browsers on HTTPS, scoped to Doop's hostname so other sites on the zone are
+untouched: a redirect rule (`http_request_dynamic_redirect` phase) sending `http.host eq "<doop.example.com>" and
+not ssl` to the same path over https with a 301, and a response header rule (`http_response_headers_transform`)
+setting `Strict-Transport-Security: max-age=31536000` on that host. Lumo has both (named "doop: http to https" and
+"doop: HSTS"). The zone's own SSL mode and minimum TLS version cover every site on it, so they are the zone owner's
+call; the tunnel does not depend on them.
+
 **Tailnet route.** Agents and the render worker on your own machines can skip Cloudflare:
 
 ```bash
@@ -318,21 +325,102 @@ rather than at the next check: `sudo systemctl start doop-update`.
 A server outside this fork's family, built from another fork, follows its own owner's image the same way: the
 workflow names the image after the repository it runs in.
 
+## 12. Backups
+
+The updater's snapshots are taken only when a release arrives. `scripts/self-host/doop-backup.sh` backs up every
+night and keeps copies on another machine:
+
+1. It takes the updater's lock for the same compose file, so an update never starts while a backup has the server
+   stopped (and waits for one in progress).
+2. It stops the server, copies the data volume as it is to a staging volume, and starts the server again. Doop is
+   down for the copy plus its boot: 38 seconds on Lumo (396 MB).
+3. With the server back up, it compresses the copy to `<time>-doop-data.tar.gz`, and the files it cannot be rebuilt
+   without (`doop.env`, `.env`, `compose.yml`, `cloudflared.env`) to `<time>-files.tar.gz`, both owner-only.
+   `doop.env` holds `SECRETS_ENCRYPTION_KEYS`: without it, every credential sealed in the database is unreadable.
+4. It proves the archive restores: it unpacks it and opens the database in it with the server's own image (no server
+   starts, so no mail, automation or webhook can fire), and logs how many accounts and canvases it holds.
+5. It keeps the newest 7 on the host and copies each to the backup machine over ssh, keeping 14 there.
+
+However the run ends, a server it stopped is started again. Install it beside the updater, as the same user (user
+units shown; `scripts/self-host/systemd/doop-backup.service` has the system-unit form):
+
+```bash
+cp scripts/self-host/doop-backup.sh ~/Projects/Doop/doop-backup.sh
+cp scripts/self-host/systemd/doop-backup.{service,timer} ~/.config/systemd/user/
+# in the service: delete the User= line, set the paths, the --file list and --remote (host:dir, a machine that
+# accepts this user's ssh key)
+systemctl --user daemon-reload && systemctl --user enable --now doop-backup.timer
+systemctl --user start doop-backup     # once now, to see it work
+journalctl --user -u doop-backup       # every run says what it kept and what the database held
+```
+
+Lumo's runs at 04:00 on agenthub and copies to the Mac mini (`~/Backups/doop-lumo`). On the mini,
+`scripts/self-host/doop-backup-check.sh` runs every two hours from a LaunchAgent (`design.doop.backup-check`, log
+`~/Library/Logs/doop-backup-check.log`): when the newest copy there is 30 hours old, or there is none, it opens a
+GitHub issue labelled `ops-alert` assigned to the repository owner, and closes it once a fresh one arrives. It
+watches from the destination, so a failed run, a copy that never arrived and a server host that is down all look the
+same.
+
+**Restoring.** On the server host (or a new one with Docker and the same image), from the newest pair of archives:
+
+```bash
+cd ~/Projects/Doop
+docker compose stop                                   # never restore under a running server
+tar -xzf <time>-files.tar.gz -C /                     # doop.env, .env, compose.yml, cloudflared.env, mode kept
+docker volume create doop-data                        # on a new host
+docker run --rm -v doop-data:/data -v "$PWD":/b --entrypoint sh ghcr.io/<owner>/doop:latest \
+  -c 'find /data -mindepth 1 -delete && tar -xzf /b/<time>-doop-data.tar.gz -C /data'
+docker compose up -d && docker compose ps             # healthy within a minute
+```
+
+Use the image the backup was taken with or a newer one (migrations only go forward). A restore loses what was
+written after that night's backup.
+
+**A drill**, without touching the live server: unpack the archive into a scratch volume and boot the image on it with
+no network, so nothing it does can leave the container, then wait for `healthy` and remove both. Lumo's first
+backup came up healthy in 30 seconds this way (7 Dec).
+
+```bash
+docker volume create doop-drill
+docker run --rm -v doop-drill:/data -v "$PWD":/b --entrypoint sh ghcr.io/<owner>/doop:latest \
+  -c 'tar -xzf /b/<time>-doop-data.tar.gz -C /data'
+docker run -d --name doop-drill --network none --env-file doop.env -v doop-drill:/app/data ghcr.io/<owner>/doop:latest
+docker inspect -f '{{.State.Health.Status}}' doop-drill   # healthy, after about 30 s
+docker rm -f doop-drill && docker volume rm doop-drill
+```
+
+**The desktop release keys.** The updater key that signs desktop updates and the code-signing certificate live in
+the release owner's `~/.config/doop-release/` and as repository secrets, where they cannot be read back. Lumo's are
+copied to the Mac mini (`~/Backups/doop-release-keys`, owner-only); keep a third copy in a password manager. With
+the updater key lost, every installed app stays on its version until people reinstall.
+
+## 13. Monitoring
+
+`.github/workflows/uptime.yml` checks the server from GitHub's runners every 10 minutes, so it still reports when
+the server's host is down. Set the repository variable `UPTIME_URL` to the server's address to switch it on. It
+asks `/healthz`, which answers the server's version, and compares that version with the newest release published
+more than 90 minutes ago; a server down three times in a row, or behind, opens an `ops-alert` issue assigned to the
+repository owner (GitHub emails them), closed with a comment once the server is well again. Behind usually means the
+updater stopped or skipped a release it rolled back from: `journalctl --user -u doop-update` says which. GitHub
+pauses scheduled workflows in a repository with no commits for 60 days; a commit or a manual run turns it back on.
+
 ## Another team: what changes
 
-|                                 | Lumo                                        | Another team                                                             |
-| ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------ |
-| Domain                          | `doop.lumomeals.com`                        | `doop.<their domain>`, DNS on Cloudflare                                 |
-| Cloudflare                      | Lumo's account, tunnel `doop-agenthub`      | that domain's account, a new tunnel                                      |
-| Mail relay                      | Lumo's Workspace, rule "Doop on agenthub"   | their Workspace admin adds a rule for the host's IP                      |
-| `EMAIL_FROM` / `SMTP_HELO_NAME` | `noreply@lumomeals.com` / `lumomeals.com`   | their domain                                                             |
-| Host and port                   | agenthub, `127.0.0.1:4410`, tailnet `:8447` | another free port pair if on the same host                               |
-| Container, volume, env file     | `doop`, `doop-data`, `doop.env`             | `doop-<team>`, `doop-<team>-data`, `doop-<team>.env`                     |
-| Updater                         | `doop-update.service` on agenthub           | a second unit (`doop-<team>-update`) naming that instance's compose file |
-| Secrets                         | their own                                   | new ones: never share `BETTER_AUTH_SECRET` or `SECRETS_ENCRYPTION_KEYS`  |
-| `ADMIN_EMAILS`                  | Simon's Lumo address                        | the admin's address at that company                                      |
-| Fleet                           | `doop-lumo`                                 | `doop-<team>`                                                            |
-| Teams menu                      | `DOOP_TEAM_NAME=Lumo`                       | its own name, and each instance lists the other in `DOOP_TEAM_SERVERS`   |
+|                                 | Lumo                                        | Another team                                                                                |
+| ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Domain                          | `doop.lumomeals.com`                        | `doop.<their domain>`, DNS on Cloudflare                                                    |
+| Cloudflare                      | Lumo's account, tunnel `doop-agenthub`      | that domain's account, a new tunnel                                                         |
+| Mail relay                      | Lumo's Workspace, rule "Doop on agenthub"   | their Workspace admin adds a rule for the host's IP                                         |
+| `EMAIL_FROM` / `SMTP_HELO_NAME` | `noreply@lumomeals.com` / `lumomeals.com`   | their domain                                                                                |
+| Host and port                   | agenthub, `127.0.0.1:4410`, tailnet `:8447` | another free port pair if on the same host                                                  |
+| Container, volume, env file     | `doop`, `doop-data`, `doop.env`             | `doop-<team>`, `doop-<team>-data`, `doop-<team>.env`                                        |
+| Updater                         | `doop-update.service` on agenthub           | a second unit (`doop-<team>-update`) naming that instance's compose file                    |
+| Backups                         | `doop-backup.service`, copies on the mini   | a second unit naming that instance's compose file, volume and env file                      |
+| Uptime                          | `UPTIME_URL` on the fork                    | the workflow watches one server per repository: a second repository, or a check on the mini |
+| Secrets                         | their own                                   | new ones: never share `BETTER_AUTH_SECRET` or `SECRETS_ENCRYPTION_KEYS`                     |
+| `ADMIN_EMAILS`                  | Simon's Lumo address                        | the admin's address at that company                                                         |
+| Fleet                           | `doop-lumo`                                 | `doop-<team>`                                                                               |
+| Teams menu                      | `DOOP_TEAM_NAME=Lumo`                       | its own name, and each instance lists the other in `DOOP_TEAM_SERVERS`                      |
 
 Two instances on one host are independent: separate accounts, workspaces and data. Someone in both teams has an
 account on each.

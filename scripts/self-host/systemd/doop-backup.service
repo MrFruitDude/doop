@@ -1,0 +1,22 @@
+# Runs doop-backup.sh once (doop-backup.timer starts it). Install beside doop-update.service, as the same user:
+#   sudo cp doop-backup.service doop-backup.timer /etc/systemd/system/
+#   sudo systemctl edit --full doop-backup.service   # User=, the paths and the remote below are this host's own
+#   sudo systemctl enable --now doop-backup.timer
+# Logs: journalctl -u doop-backup. Every value marked <…> is the host's own.
+# Without sudo: the same two files in ~/.config/systemd/user/ with the User= line removed, and
+# `systemctl --user enable --now doop-backup.timer` (needs lingering on, so it runs with nobody logged in).
+[Unit]
+Description=Back up the self-hosted Doop server
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# the user doop-update.service runs as: the two share a lock, so an update and a backup never overlap
+User=<user>
+# --remote is another machine that accepts this user's ssh key; leave it out to keep copies on this host only
+ExecStart=<instance dir>/doop-backup.sh --compose <instance dir>/compose.yml --volume doop-data \
+  --file <instance dir>/doop.env --file <instance dir>/.env --file <instance dir>/compose.yml \
+  --keep 7 --remote <user>@<backup host>:Backups/doop --remote-keep 14
+# up to 30 minutes waiting for an update to finish, then a copy, a boot and a compress
+TimeoutStartSec=50min
