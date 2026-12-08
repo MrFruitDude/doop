@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.16.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.15.2...desktop-v0.16.0) (2026-12-08)
+
+
+### Features
+
+* **agent:** Mistral integration — Le Chat subscription, API key, server free tier, Vibe in Connect AI ([#761](https://github.com/MrFruitDude/doop/issues/761)) ([f2dfee0](https://github.com/MrFruitDude/doop/commit/f2dfee079634b19773ddf2d06b5e607d66d67c87))
+* bring the live Lumo branch to main ([3478540](https://github.com/MrFruitDude/doop/commit/34785408f16b8621376ffb638afada8ec8dc712d))
+* **desktop:** run canvas tasks on OpenCode over ACP ([#779](https://github.com/MrFruitDude/doop/issues/779)) ([18049d3](https://github.com/MrFruitDude/doop/commit/18049d3cfc66d8e932463210f6d2dc24b75039d8))
+* **desktop:** sign in with Touch ID, and an own build that never asks for the keychain ([a8aebc2](https://github.com/MrFruitDude/doop/commit/a8aebc2854fd5e1f0bf46bb1a92f83b06faccbb2))
+* **desktop:** sign in with Touch ID, and an own build that never asks for the keychain ([e808a85](https://github.com/MrFruitDude/doop/commit/e808a85fd9d9f47107751183e8b69f7ad606347e))
+* switch between teams on different servers from the account menu ([c0889bc](https://github.com/MrFruitDude/doop/commit/c0889bc2b5eee8acf7c08f8e08761c081d95cbda))
+
+
+### Bug Fixes
+
+* **touch-id:** limit by address only where one was resolved ([f2ee245](https://github.com/MrFruitDude/doop/commit/f2ee245c0367781723e9e6eba830887642aa1f78))
+
 ## [0.15.2](https://github.com/doop-design/doop/compare/desktop-v0.15.1...desktop-v0.15.2) (2026-12-02)
 
 
