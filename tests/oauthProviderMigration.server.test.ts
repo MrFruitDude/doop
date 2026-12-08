@@ -30,7 +30,7 @@ const NEW_TABLES = [
    applies every migration newer than the journal's last row), so each must be undone here:
    a migration added after 0067 that creates a table lists it, and any other statement of one
    is taken back by `LATER_UNDO`. */
-const LATER_TABLES = ['cli_agent_preferences']
+const LATER_TABLES = ['cli_agent_preferences', 'touch_id_devices']
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */
 const LATER_UNDO = [

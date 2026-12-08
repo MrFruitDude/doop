@@ -75,10 +75,10 @@ describe.skipIf(!findBrowserPath())('shared canvas guest authentication', () => 
     const page = await pages.open()
     await page.goto(`${url}/proto`)
     await page.waitForSelector('[data-prototype-player]', { visible: true })
-    expect(await page.$('input[autocomplete="email"]')).toBeNull()
+    expect(await page.$('input[autocomplete="username"]')).toBeNull()
 
     await page.goto(`${privateUrl}/proto`)
-    await page.waitForSelector('input[autocomplete="email"]', { visible: true })
+    await page.waitForSelector('input[autocomplete="username"]', { visible: true })
     expect(await page.$('[data-prototype-player]')).toBeNull()
   }, 30_000)
 
