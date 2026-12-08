@@ -219,7 +219,7 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     await page.click('[data-page-id] button[aria-current="page"]', { button: 'right' })
     await page.waitForSelector('[role="menuitem"]')
     expect(await page.$eval('[role="menuitem"]:last-child', (item) => item.getAttribute('aria-disabled'))).toBe('true')
-    await page.click('[role="menuitem"]:first-child')
+    await page.locator('::-p-aria(Rename[role="menuitem"])').click()
     await page.waitForSelector('input[aria-label="Page name"]')
     await page.type('input[aria-label="Page name"]', 'Main')
     await page.keyboard.press('Enter')
