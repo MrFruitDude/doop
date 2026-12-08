@@ -16,7 +16,6 @@ import {
   maskOfBox,
   resolveImageInput,
   runImageOp,
-  sanitizeSvg,
 } from '../server/imageOps.ts'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
 import { env } from '../server/env.ts'
@@ -311,6 +310,80 @@ describe('each kind', () => {
   })
 })
 
+describe('the server’s budget and exact pixels', () => {
+  it('records each call’s cost and refuses a server-paid call past the month’s limit, before any model call', async () => {
+    mocks.generator.mockReturnValue({ ...gemini(), label: 'server' })
+    mocks.call.mockResolvedValue({
+      ...reply([{ bytes: await solid(8, 8, '#123456') }]),
+      usage: { input: 0, output: 1120 },
+    })
+    const made = await runImageOp({ kind: 'generate', prompt: 'a dot' }, context)
+    expect((await provenance(made.assets[0]!.assetId))!.costUsd).toBeCloseTo(0.0336, 4)
+    stubEnv('IMAGE_SERVER_BUDGET_USD', '0.05')
+    mocks.call.mockClear()
+    await expect(runImageOp({ kind: 'generate', prompt: 'another' }, context)).rejects.toThrow(/image budget/)
+    expect(mocks.call).not.toHaveBeenCalled()
+    /* a person's own key is never limited by it */
+    mocks.generator.mockReturnValue(gemini())
+    await runImageOp({ kind: 'generate', prompt: 'mine' }, context)
+    expect(mocks.call).toHaveBeenCalledTimes(1)
+  })
+
+  it('stores a masked edit losslessly: every pixel outside the region is the original’s', async () => {
+    const { createAsset } = await import('../server/assets.ts')
+    const noise = Buffer.alloc(40 * 30 * 3)
+    for (let i = 0; i < noise.length; i++) noise[i] = (i * 37) % 251
+    const patterned = await sharp(noise, { raw: { width: 40, height: 30, channels: 3 } })
+      .png()
+      .toBuffer()
+    const asset = await createAsset(patterned, { canvasId, uploadedBy: 'alice' })
+    mocks.call.mockResolvedValue(reply([{ bytes: await solid(40, 30, '#ff0000') }]))
+    const result = await runImageOp(
+      {
+        kind: 'edit',
+        source: { url: `/a/${asset.id}.${asset.ext}` },
+        prompt: 'red',
+        region: { x: 5, y: 5, width: 10, height: 10 },
+      },
+      context,
+    )
+    const stored = (await resolveImageInput({ url: result.assets[0]!.url }, canvasId)).bytes
+    const out = await sharp(stored).removeAlpha().raw().toBuffer()
+    let changed = 0
+    for (let y = 0; y < 30; y++)
+      for (let x = 0; x < 40; x++) {
+        if (x >= 5 && x < 15 && y >= 5 && y < 15) continue
+        const i = (y * 40 + x) * 3
+        if (out[i] !== noise[i] || out[i + 1] !== noise[i + 1] || out[i + 2] !== noise[i + 2]) changed++
+      }
+    expect(changed).toBe(0)
+  })
+
+  it('refuses an empty region before any call', async () => {
+    const { createAsset } = await import('../server/assets.ts')
+    const mask = await createAsset(await solid(64, 48, '#000000'), { canvasId, uploadedBy: 'alice' })
+    await expect(
+      runImageOp(
+        { kind: 'edit', source: { url: sourceUrl }, prompt: 'x', mask: { url: `/a/${mask.id}.${mask.ext}` } },
+        context,
+      ),
+    ).rejects.toThrow(/region is empty/)
+    expect(mocks.call).not.toHaveBeenCalled()
+  })
+
+  it('continues a conversation only for the same payer on the same credentials', async () => {
+    mocks.call.mockResolvedValueOnce(reply([{ bytes: await solid(64, 48, '#ffffff') }], 'int_x'))
+    const first = await runImageOp({ kind: 'edit', source: { url: sourceUrl }, prompt: 'white' }, context)
+    mocks.call.mockResolvedValue(reply([{ bytes: await solid(64, 48, '#000000') }], 'int_y'))
+    await runImageOp(
+      { kind: 'edit', source: { url: first.assets[0]!.url }, prompt: 'black' },
+      { ...context, payerId: 'bob' },
+    )
+    expect((mocks.call.mock.calls[1]![0] as ImageModelCall).previousInteractionId).toBeUndefined()
+    expect((mocks.call.mock.calls[1]![0] as ImageModelCall).images).toHaveLength(1)
+  })
+})
+
 describe('pieces', () => {
   it('draws a box mask white on black at the picture size', async () => {
     const mask = await maskOfBox({ x: 2, y: 2, width: 4, height: 4 }, { width: 10, height: 10 })
@@ -326,13 +399,6 @@ describe('pieces', () => {
     expect([...data.subarray(9 * 4, 9 * 4 + 4)]).toEqual([0, 0, 255, 255])
   })
 
-  it('strips scripts, handlers, foreign content and javascript: links from an SVG', () => {
-    const clean = sanitizeSvg(
-      '<svg><script>x()</script><a href="javascript:x()"><rect onload="x()"/></a><foreignObject><div/></foreignObject></svg>',
-    )
-    expect(clean).toBe('<svg><a href="#"><rect/></a></svg>')
-  })
-
   it('reuses one asset for a picture embedded twice', async () => {
     const data = Buffer.from('x').toString('base64')
     const store = vi.fn(async () => '/a/one.webp')
@@ -341,6 +407,8 @@ describe('pieces', () => {
       store,
     )
     expect(store).toHaveBeenCalledTimes(1)
-    expect(svg).toBe(`<svg><image href="/a/one.webp"/><image xlink:href='/a/one.webp'/></svg>`)
+    expect(svg).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="/a/one.webp"></image><image xlink:href="/a/one.webp"></image></svg>',
+    )
   })
 })

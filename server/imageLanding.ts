@@ -1,16 +1,21 @@
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 import { backgroundUrlOf, ImageOpError, type ImageOpResult } from './imageOps.ts'
+import { sanitizeSvgDocument } from './svgSanitize.ts'
+import { env } from './env.ts'
 
 /**
- * An image operation's result landed where the picture was, as one rewrite of the frame's HTML: the element keeps
- * its id, its alt, its class and style, so its comments, links and crop stay. Only the element's own markup is
- * rewritten, by source offset, so nothing else in the document is re-serialized.
+ * An image operation's result landed where the picture was, as one rewrite of the frame's HTML. The element keeps
+ * every attribute it had (its id, alt, class, style, prototype wiring and the rest), so its comments, links,
+ * interactions and crop stay; only the element's own markup is rewritten, by source offset, so nothing else in the
+ * document is re-serialized. A result lands only on the picture it was made from: when the element shows another
+ * picture by now (someone replaced it while the model worked), it is refused and the result stays an asset.
  *
  *  - edit, cutout, upscale: an <img> gets the new src (its srcset dropped: it named the old picture); a CSS
  *    background gets the new url(…). An upscale keeps the picture's display size.
  *  - layers: an <img> becomes a group in the same place, each layer an <img> placed by percentages of the picture.
- *  - design: an <img> becomes the cleaned SVG inline, so its text is live text in the frame.
+ *  - design: an <img> becomes the design's SVG inline, so its text is live text in the frame; its <style> is
+ *    scoped to it, so its rules reach nothing else in the frame.
  */
 
 type Element = Tree.Element
@@ -26,9 +31,13 @@ function findById(node: Tree.ParentNode, id: string): Element | undefined {
   return undefined
 }
 
+type Attr = { name: string; value: string }
+
 const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
-function startTag(tag: string, attrs: readonly { name: string; value: string }[]): string {
+const attrName = (attr: Tree.Element['attrs'][number]) => (attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name)
+
+function startTag(tag: string, attrs: readonly Attr[]): string {
   return `<${tag}${attrs.map((attr) => ` ${attr.name}="${escapeAttr(attr.value)}"`).join('')}>`
 }
 
@@ -44,6 +53,73 @@ function pathOf(url: string): string {
   }
 }
 
+/** Two ways of writing the same picture's address are the same picture. */
+const samePicture = (a: string, b: string) => pathOf(a.trim()) === pathOf(b.trim())
+
+/** The element's attributes, minus what names the old picture, ready to be carried onto what replaces it. */
+function carried(el: Element, drop: readonly string[]): Attr[] {
+  return el.attrs
+    .map((attr) => ({ name: attrName(attr), value: attr.value }))
+    .filter((attr) => !drop.includes(attr.name))
+}
+
+const withStyle = (attrs: Attr[], extra: string): Attr[] => {
+  const style = attrs.find((attr) => attr.name === 'style')
+  const rest = attrs.filter((attr) => attr.name !== 'style')
+  return [...rest, { name: 'style', value: style ? `${style.value.replace(/;?\s*$/, '; ')}${extra}` : extra }]
+}
+
+/** Each rule of an SVG's <style> prefixed with the element's own selector, so it styles nothing outside it. */
+function scopeCss(css: string, scope: string): string {
+  return css.replace(/(^|\})\s*([^{}@]+)\{/g, (_all, close: string, selectors: string) => {
+    const scoped = selectors
+      .split(',')
+      .map((selector) => selector.trim())
+      .filter(Boolean)
+      .map((selector) => (/^(svg|:root)$/i.test(selector) ? scope : `${scope} ${selector}`))
+      .join(', ')
+    return `${close} ${scoped} {`
+  })
+}
+
+/** The design's SVG in place of the <img>: every attribute of the picture kept, its alt read as the label. */
+function landDesign(html: string, el: Element, elementId: string, svg: string): string {
+  const location = el.sourceCodeLocation
+  if (!location?.startTag) throw new ImageOpError(`no element ${elementId} in this frame`)
+  /* the asset is sanitised when stored; once more here, since this is the markup that goes into the frame, and its
+     picture links root-relative like every other in a frame */
+  const origin = new URL(env.BETTER_AUTH_URL).origin
+  const sanitized = sanitizeSvgDocument(svg, origin)
+  if (!sanitized) throw new ImageOpError('the design is not an SVG')
+  const clean = sanitized.replaceAll(`href="${origin}/a/`, 'href="/a/')
+  const open = /^<svg\b([^>]*)>/.exec(clean)!
+  const own = open[1]!
+  const width = /\swidth="([\d.]+)"/.exec(own)?.[1]
+  const height = /\sheight="([\d.]+)"/.exec(own)?.[1]
+  let kept = own.replace(/\s(width|height|class|style|data-doop-id)="[^"]*"/g, '')
+  /* without a viewBox, dropping the size would leave the browser's 300×150 */
+  if (!/\sviewBox="/.test(kept) && width && height) kept += ` viewBox="0 0 ${width} ${height}"`
+  const scope = `[${DOOP_ATTR.id}="${elementId.replace(/"/g, '\\"')}"]`
+  const inner = clean
+    .slice(open[0].length)
+    .replace(/<style>([\s\S]*?)<\/style>/g, (_all, css: string) => `<style>${scopeCss(css, scope)}</style>`)
+  const alt = el.attrs.find((attr) => attr.name === 'alt')?.value
+  const attrs = withStyle(
+    carried(el, ['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'decoding']),
+    'display: block; width: 100%; height: auto',
+  )
+  const extra = [
+    ...attrs.map((attr) => ` ${attr.name}="${escapeAttr(attr.value)}"`),
+    ` role="img"`,
+    alt ? ` aria-label="${escapeAttr(alt)}"` : '',
+  ].join('')
+  return (
+    html.slice(0, location.startOffset) +
+    `<svg${kept}${extra}>${inner}` +
+    html.slice(location.endOffset ?? location.startTag.endOffset)
+  )
+}
+
 /** The frame's HTML with the result landed at the element, or an ImageOpError saying why it cannot be. A design
  *  lands its SVG's markup, which the caller reads from the stored asset. */
 export function landImageResult(html: string, elementId: string, result: ImageOpResult, designSvg?: string): string {
@@ -55,12 +131,11 @@ export function landImageResult(html: string, elementId: string, result: ImageOp
   if (!tag) throw new ImageOpError(`element ${elementId} has no start tag`)
   const first = result.assets[0]
   if (!first) throw new ImageOpError('the operation returned no picture')
-  const attrs = el.attrs.map((attr) => ({ ...attr }))
-  const set = (name: string, value: string) => {
-    const found = attrs.find((attr) => attr.name === name)
-    if (found) found.value = value
-    else attrs.push({ name, value })
-  }
+  const own = (name: string) => el.attrs.find((attr) => attr.name === name)?.value
+  const style = own('style') ?? ''
+  const shownNow = el.tagName === 'img' ? own('src') : backgroundUrlOf(style)
+  if (result.sourceShown && (!shownNow || !samePicture(shownNow, result.sourceShown)))
+    throw new ImageOpError(`element ${elementId} shows another picture now, so the result was not placed over it`)
   const replaceStart = (markup: string) => html.slice(0, tag.startOffset) + markup + html.slice(tag.endOffset)
   const replaceWhole = (markup: string) =>
     html.slice(0, location.startOffset) + markup + html.slice(location.endOffset ?? tag.endOffset)
@@ -71,21 +146,22 @@ export function landImageResult(html: string, elementId: string, result: ImageOp
     case 'cutout':
     case 'upscale': {
       if (el.tagName === 'img') {
-        const keep = attrs.filter((attr) => attr.name !== 'srcset' && attr.name !== 'sizes')
-        attrs.length = 0
-        attrs.push(...keep)
-        set('src', pathOf(first.url))
+        const attrs = carried(el, ['srcset', 'sizes']).map((attr) =>
+          attr.name === 'src' ? { ...attr, value: pathOf(first.url) } : attr,
+        )
+        if (!attrs.some((attr) => attr.name === 'src')) attrs.push({ name: 'src', value: pathOf(first.url) })
         /* an upscale is the same picture at more pixels: it keeps the size it was shown at */
-        if (result.kind === 'upscale' && result.sourceSize && !attrs.some((attr) => attr.name === 'width')) {
-          set('width', String(result.sourceSize.width))
-          set('height', String(result.sourceSize.height))
+        if (result.kind === 'upscale' && result.sourceSize && !own('width')) {
+          attrs.push({ name: 'width', value: String(result.sourceSize.width) })
+          attrs.push({ name: 'height', value: String(result.sourceSize.height) })
         }
         return replaceStart(startTag('img', attrs))
       }
-      const style = attrs.find((attr) => attr.name === 'style')
-      const old = style ? backgroundUrlOf(style.value) : undefined
-      if (!style || !old) throw new ImageOpError(`element ${elementId} shows no picture to replace`)
-      style.value = style.value.replace(old, pathOf(first.url))
+      const old = backgroundUrlOf(style)
+      if (!old) throw new ImageOpError(`element ${elementId} shows no picture to replace`)
+      const attrs = carried(el, []).map((attr) =>
+        attr.name === 'style' ? { ...attr, value: attr.value.replace(old, pathOf(first.url)) } : attr,
+      )
       return replaceStart(startTag(el.tagName, attrs))
     }
 
@@ -93,56 +169,32 @@ export function landImageResult(html: string, elementId: string, result: ImageOp
       if (el.tagName !== 'img') throw new ImageOpError('layers land on an <img>; for a CSS background use the URLs')
       const size = result.sourceSize
       if (!size?.width || !size.height) throw new ImageOpError('the picture’s size is unknown')
-      const own = (name: string) => attrs.find((attr) => attr.name === name)?.value
-      const group: { name: string; value: string }[] = [
-        { name: DOOP_ATTR.id, value: elementId },
-        { name: DOOP_ATTR.drawing, value: 'group' },
-        ...(own('class') ? [{ name: 'class', value: own('class')! }] : []),
-        {
-          name: 'style',
-          value: `${own('style') ? `${own('style')!.replace(/;?\s*$/, '; ')}` : ''}position: relative; aspect-ratio: ${size.width} / ${size.height}`,
-        },
-      ]
+      const group = withStyle(
+        [
+          ...carried(el, ['src', 'srcset', 'sizes', 'alt', 'loading', 'decoding', DOOP_ATTR.drawing]),
+          { name: DOOP_ATTR.drawing, value: 'group' },
+        ],
+        `position: relative; aspect-ratio: ${size.width} / ${size.height}`,
+      )
+      const alt = own('alt')
       const layers = result.assets.map((asset, index) => {
         const offset = asset.offset ?? { x: 0, y: 0 }
-        const style = `position: absolute; left: ${pct(offset.x / size.width)}; top: ${pct(offset.y / size.height)}; width: ${pct(asset.width / size.width)}; height: ${pct(asset.height / size.height)}`
+        const place = `position: absolute; left: ${pct(offset.x / size.width)}; top: ${pct(offset.y / size.height)}; width: ${pct(asset.width / size.width)}; height: ${pct(asset.height / size.height)}`
         return startTag('img', [
           { name: DOOP_ATTR.drawing, value: 'image' },
           { name: 'src', value: pathOf(asset.url) },
-          { name: 'alt', value: index === 0 ? (own('alt') ?? '') : '' },
+          { name: 'alt', value: index === 0 ? (alt ?? '') : '' },
           { name: 'data-doop-name', value: asset.label ?? `Layer ${index}` },
-          { name: 'style', value: style },
+          { name: 'style', value: place },
         ])
       })
       return replaceWhole(`${startTag('div', group)}${layers.join('')}</div>`)
     }
 
     case 'design': {
+      if (el.tagName !== 'img') throw new ImageOpError('a design lands on an <img>; for a CSS background use the URL')
       if (!designSvg) throw new ImageOpError('the design’s SVG is missing')
-      return landDesign(html, elementId, designSvg)
+      return landDesign(html, el, elementId, designSvg)
     }
   }
-}
-
-/** The design's SVG inline in place of the <img>, keeping its id, class and style; the alt becomes its title. */
-function landDesign(html: string, elementId: string, svg: string): string {
-  const document = parse(html, { sourceCodeLocationInfo: true })
-  const el = findById(document, elementId)
-  const location = el?.sourceCodeLocation
-  if (!el || !location?.startTag) throw new ImageOpError(`no element ${elementId} in this frame`)
-  if (el.tagName !== 'img') throw new ImageOpError('a design lands on an <img>; for a CSS background use the URL')
-  const own = (name: string) => el.attrs.find((attr) => attr.name === name)?.value
-  const body = svg.replace(/^\s*<\?xml[^>]*>\s*/, '').replace(/<!DOCTYPE[^>]*>/i, '')
-  const open = /^<svg\b([^>]*)>/i.exec(body.trim())
-  if (!open) throw new ImageOpError('the design is not an SVG')
-  const kept = open[1]!.replace(/\s(width|height|class|style|data-doop-id)\s*=\s*("[^"]*"|'[^']*')/gi, '')
-  const extra = [
-    ` ${DOOP_ATTR.id}="${escapeAttr(elementId)}"`,
-    own('class') ? ` class="${escapeAttr(own('class')!)}"` : '',
-    ` style="${escapeAttr(`${own('style') ? own('style')!.replace(/;?\s*$/, '; ') : ''}display: block; width: 100%; height: auto`)}"`,
-    ` role="img"`,
-    own('alt') ? ` aria-label="${escapeAttr(own('alt')!)}"` : '',
-  ].join('')
-  const markup = `<svg${kept}${extra}>${body.trim().slice(open[0].length)}`
-  return html.slice(0, location.startOffset) + markup + html.slice(location.endOffset ?? location.startTag.endOffset)
 }

@@ -556,10 +556,10 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   as canvas tasks. `server/imageLanding.ts` lands a result in place of the picture; `server/imageTools.ts` is
   `generate_image` and `edit_image` for MCP and the resident; `server/imageOpsRoutes.ts` is
   `POST /api/canvases/:id/image-ops` and `GET`/`DELETE /api/canvases/:id/image-jobs/:jobId` for the editor
-  (`IMAGE_OPS_PER_MIN`). Editor: the image actions in the object menu and layer menu
+  (`IMAGE_OPS_PER_MIN`). `IMAGE_SERVER_KEY_WORKSPACES` scopes the server's image key to a team and `IMAGE_SERVER_BUDGET_USD` caps its monthly spend (`server/imageBudget.ts`, cost from token counts, shown in Admin); design SVGs are rebuilt from an allowlist (`server/svgSanitize.ts`). Editor: the image actions in the object menu and layer menu
   (`src/lib/imageAi.ts`, `ImageEditDialog.tsx`), undoable through `recordUpdate`. Tests: `geminiImages.test.ts`,
   `imageOps.test.ts`, `imageLanding.test.ts`, `imageTools.test.ts`, `imageOpsRoutes.test.ts`, `imageAi.test.ts`,
-  `imageEditDialog.test.tsx`, `actionRegistry.test.ts`; `scripts/measure-image-ops.ts` runs each operation on a
+  `imageEditDialog.test.tsx`, `actionRegistry.test.ts`, `imageJobs.test.ts`, `imageBudget.test.ts`, `svgSanitize.test.ts`; `scripts/measure-image-ops.ts` runs each operation on a
   real key.
 - Connections and the default (`server/agentDefaults.ts`, `server/modelAccounts.ts`): a person can
   connect every provider at once, one `model_accounts` row per user and kind (composite key and an

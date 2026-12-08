@@ -471,7 +471,8 @@ interface ImageOpResult {
 }
 
 /** 200: the result, and the frame as written when a target was given; 202: a job to poll. */
-export type ImageOpAnswer = { result: ImageOpResult; frame?: Frame } | { jobId: string }
+/** `before`: the frame's HTML the result was landed onto, for the editor's undo */
+export type ImageOpAnswer = { result: ImageOpResult; frame?: Frame; before?: string } | { jobId: string }
 
 export interface ImageJob {
   id: string
@@ -480,6 +481,10 @@ export interface ImageJob {
   result?: ImageOpResult
   /** set once the server landed the result, before `state` becomes done */
   frame?: Frame
+  /** the HTML the job's result was landed onto */
+  before?: string
+  /** why the result could not be placed (it is kept as an asset) */
+  landError?: string
   error?: string
 }
 
@@ -1347,6 +1352,8 @@ export interface AdminStats {
   canvases: number
   frames: number
   agentFeedback: number
+  /** the server's own image keys this month: spent, and the limit (null = none) */
+  imageBudget?: { month: string; spentUsd: number; limitUsd: number | null }
 }
 
 /** Admin → Sign-in: the policy, and what it depends on. */

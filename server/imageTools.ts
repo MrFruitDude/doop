@@ -3,7 +3,9 @@ import { store } from './store.ts'
 import { runCanvasWrite } from './canvasWrites.ts'
 import type { Surface } from './inlineData.ts'
 import { captureFeature, type FeatureVia } from './featureEvents.ts'
+import { capture } from './analytics.ts'
 import {
+  backgroundUrlOf,
   ImageOpError,
   isLongImageOp,
   runImageOp,
@@ -13,6 +15,9 @@ import {
   type ImageOpResult,
 } from './imageOps.ts'
 import { landImageResult } from './imageLanding.ts'
+import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5'
+import { landableOps, type PictureKind } from '../shared/imageTargets.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 import {
   cancelImageJob,
   imageJobById,
@@ -47,8 +52,10 @@ export interface ImageToolAnswer {
   preview?: { data: string; mime: 'image/jpeg' }
   /** set when the answer is an error the caller should surface as one */
   error?: string
-  /** a picture was made: the resident counts these against its run's limit */
+  /** a new operation was started: the resident counts these against its run's limit */
   made?: boolean
+  /** the frame the result was written into, for the resident's change tracking */
+  appliedFrameId?: string
 }
 
 export interface GenerateImageInput {
@@ -90,14 +97,19 @@ const urlInputs = (urls: readonly string[] | undefined): ImageInput[] | undefine
 
 const usage = (url: string) => `<img src="${url}" alt="" style="object-fit: cover">`
 
-function analytics(context: ImageToolContext, result: ImageOpResult, size?: string) {
-  captureFeature(context.payerId, result.kind === 'generate' ? 'image_generated' : 'image_edited', context.via, {
+/** `image_generated` keeps the properties it always had (aspect, quality); both events carry kind and model. */
+function analytics(context: ImageToolContext, result: ImageOpResult, extra: Record<string, unknown> = {}) {
+  const properties = {
     canvas_id: context.canvasId,
     kind: result.kind,
     model: result.model,
     billed_to: result.billedTo,
-    ...(size ? { size } : {}),
-  })
+    ...Object.fromEntries(Object.entries(extra).filter(([, value]) => value !== undefined)),
+  }
+  const event = result.kind === 'generate' ? 'image_generated' : 'image_edited'
+  /* an agent with no signed-in owner was counted by its name before; it still is */
+  if (context.payerId) captureFeature(context.payerId, event, context.via, properties)
+  else capture(context.actor.name, event, { ...properties, via: context.via })
 }
 
 /* ---------------------------------------------------------------- */
@@ -123,7 +135,7 @@ export async function generateImageTool(
       canvasId: context.canvasId,
       uploadedBy: context.actor.name,
     })
-    analytics(context, result, input.size)
+    analytics(context, result, { aspect: input.aspect, quality: input.quality, size: input.size })
     const asset = result.assets[0]!
     return {
       made: true,
@@ -187,7 +199,7 @@ export function editOp(input: EditImageInput): ImageOp | string {
 }
 
 /** The result as the answer says it: each picture's URL and size, a layer's place, and what to do next. */
-function resultJson(result: ImageOpResult, landed: Frame | undefined): Record<string, unknown> {
+function resultJson(result: ImageOpResult, landing?: { frame?: Frame; error?: string }): Record<string, unknown> {
   const view = resultView(result)
   const pictures = view.assets.map((asset) => ({
     url: asset.url,
@@ -211,7 +223,10 @@ function resultJson(result: ImageOpResult, landed: Frame | undefined): Record<st
     ...(result.sourceSize ? { source_size: result.sourceSize } : {}),
     billed_to: result.billedTo,
     model: result.model,
-    ...(landed ? { applied: { frame_id: landed.id, updated_at: landed.updatedAt } } : {}),
+    ...(landing?.frame ? { applied: { frame_id: landing.frame.id, updated_at: landing.frame.updatedAt } } : {}),
+    ...(landing?.error
+      ? { applied: false, apply_error: `${landing.error}. The result is stored; embed its URL yourself.` }
+      : {}),
     ...(result.notes.length ? { notes: result.notes } : {}),
     next,
   }
@@ -223,13 +238,14 @@ export interface ImageTarget {
   elementId: string
 }
 
-/** The result written into the frame in place of the picture, as one write at the version read. An agent's write
- *  is held to its surface's inline-data rule; a person's is not. */
+/** The result written into the frame in place of the picture, as one write at the version read, and only when the
+ *  element still shows the picture the operation read (someone may have replaced it meanwhile). An agent's write is
+ *  held to its surface's inline-data rule; a person's is not. Returns the frame written and the HTML it replaced. */
 async function applyImageResult(
   target: ImageTarget,
   result: ImageOpResult,
   write: { canvasId: string; actor: Actor; inline?: Surface },
-): Promise<Frame> {
+): Promise<{ frame: Frame; before: string }> {
   await store.loadForFrames(write.canvasId, [target.frameId])
   const frame = store.getFrame(target.frameId)
   if (!frame || frame.canvasId !== write.canvasId)
@@ -250,39 +266,56 @@ async function applyImageResult(
   })
   if (!written) throw new ImageOpError(`frame ${frame.id} is gone`)
   if ('inline' in written) throw new ImageOpError(written.inline)
-  return written
+  return { frame: written, before: frame.html }
 }
 
-async function apply(input: EditImageInput, result: ImageOpResult, context: ImageToolContext): Promise<Frame> {
-  if (!input.frame_id || !input.element_id) throw new ImageOpError('apply needs frame_id and element_id')
-  return applyImageResult({ frameId: input.frame_id, elementId: input.element_id }, result, {
-    canvasId: context.canvasId,
-    actor: context.actor,
-    inline: context.surface,
-  })
-}
-
-async function answerFor(
-  input: EditImageInput,
-  result: ImageOpResult,
-  context: ImageToolContext,
-): Promise<ImageToolAnswer> {
-  analytics(context, result, input.size)
-  let landed: Frame | undefined
-  const json = resultJson(result, undefined)
-  if (input.apply) {
-    try {
-      landed = await apply(input, result, context)
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err)
-      return {
-        made: true,
-        preview: result.preview,
-        json: { ...json, applied: false, apply_error: `${reason}. The result is stored; embed its URL yourself.` },
-      }
-    }
+function elementById(node: Tree.ParentNode, id: string): Tree.Element | undefined {
+  for (const child of node.childNodes) {
+    if (!('tagName' in child)) continue
+    if (child.attrs.some((attr) => attr.name === DOOP_ATTR.id && attr.value === id)) return child
+    const inner = elementById(child.tagName === 'template' ? (child as Tree.Template).content : child, id)
+    if (inner) return inner
   }
-  return { made: true, preview: result.preview, json: resultJson(result, landed) }
+  return undefined
+}
+
+/** What kind of picture the target element shows, read from its frame now. */
+async function pictureKindAt(canvasId: string, target: ImageTarget): Promise<PictureKind | undefined> {
+  await store.loadForFrames(canvasId, [target.frameId])
+  const frame = store.getFrame(target.frameId)
+  if (!frame || frame.canvasId !== canvasId) return undefined
+  const el = elementById(parse(frame.html), target.elementId)
+  if (!el) return undefined
+  if (el.tagName === 'img') return 'img'
+  if (el.tagName === 'svg') return 'svg'
+  const style = el.attrs.find((attr) => attr.name === 'style')?.value ?? ''
+  return backgroundUrlOf(style) ? 'background' : undefined
+}
+
+/** Refused before any model call when the result could not be placed on the target. */
+async function assertLandable(canvasId: string, target: ImageTarget, kind: ImageOp['kind']): Promise<void> {
+  const picture = await pictureKindAt(canvasId, target)
+  if (landableOps(picture).has(kind)) return
+  throw new ImageOpError(
+    picture === 'svg'
+      ? 'an inline SVG cannot be replaced by a picture: edit its markup, or work on an <img>'
+      : picture === 'background'
+        ? `${kind} needs an <img>: a CSS background takes edit, cutout and upscale`
+        : `element ${target.elementId} in frame ${target.frameId} is not a picture`,
+  )
+}
+
+/** The landing a request asks for, if any: the result to its own frame element. */
+function landerFor(input: EditImageInput, context: ImageToolContext) {
+  if (!input.apply) return undefined
+  return async (result: ImageOpResult) => {
+    if (!input.frame_id || !input.element_id) throw new ImageOpError('apply needs frame_id and element_id')
+    return applyImageResult({ frameId: input.frame_id, elementId: input.element_id }, result, {
+      canvasId: context.canvasId,
+      actor: context.actor,
+      inline: context.surface,
+    })
+  }
 }
 
 /** How long a call waits for a long operation before answering with its job id. */
@@ -292,62 +325,96 @@ export async function editImageTool(
   input: EditImageInput,
   context: ImageToolContext,
   waitMs = JOB_WAIT_MS,
+  signal?: AbortSignal,
 ): Promise<ImageToolAnswer> {
   if (input.job_id) {
+    /* a poll: it starts nothing, lands nothing and counts nothing; the job did what it was asked */
     const job = imageJobById(context.canvasId, input.job_id)
     if (!job) return fail(`no image job ${input.job_id} on this canvas (finished jobs are kept 30 minutes)`)
-    return waitAndAnswer(job, input, context, waitMs)
+    return waitAndAnswer(job, waitMs)
   }
   const op = editOp(input)
   if (typeof op === 'string') return fail(op)
   const opContext = { payerId: context.payerId, canvasId: context.canvasId, uploadedBy: context.actor.name }
+  const land = landerFor(input, context)
   try {
+    if (input.apply && input.frame_id && input.element_id)
+      await assertLandable(context.canvasId, { frameId: input.frame_id, elementId: input.element_id }, op.kind)
     if (isLongImageOp(op.kind)) {
-      const job = await startImageJob(op, opContext, { name: context.actor.name, owner: context.actor.owner })
-      return await waitAndAnswer(job, input, context, waitMs)
+      const job = await startImageJob(
+        op,
+        opContext,
+        { owner: context.actor.owner ?? context.actor.name },
+        {
+          land: async (result) => {
+            analytics(context, result, { size: input.size })
+            return land ? land(result) : undefined
+          },
+        },
+      )
+      /* stopping the run stops the job */
+      signal?.addEventListener('abort', () => void cancelImageJob(job), { once: true })
+      return { ...(await waitAndAnswer(job, waitMs)), made: true }
     }
-    return await answerFor(input, await runImageOp(op, opContext), context)
+    const result = await runImageOp(op, { ...opContext, ...(signal ? { signal } : {}) })
+    analytics(context, result, { size: input.size })
+    if (signal?.aborted) return fail('the run was stopped before the result was placed')
+    let landing: { frame?: Frame; error?: string } | undefined
+    if (land) {
+      try {
+        landing = { frame: (await land(result))?.frame }
+      } catch (err) {
+        landing = { error: err instanceof Error ? err.message : String(err) }
+      }
+    }
+    return {
+      made: true,
+      preview: result.preview,
+      json: resultJson(result, landing),
+      ...(landing?.frame ? { appliedFrameId: landing.frame.id } : {}),
+    }
   } catch (err) {
     return fail(err instanceof Error ? err.message : 'image edit failed')
   }
 }
 
-async function waitAndAnswer(
-  job: ImageJob,
-  input: EditImageInput,
-  context: ImageToolContext,
-  waitMs: number,
-): Promise<ImageToolAnswer> {
+async function waitAndAnswer(job: ImageJob, waitMs: number): Promise<ImageToolAnswer> {
   if (!(await waitForImageJob(job, waitMs))) {
     return {
       json: {
         ok: true,
         job_id: job.id,
         state: 'running',
-        note: `Still running (it takes one to three minutes). Call edit_image with job_id "${job.id}" to wait for it again; the canvas shows it as a task meanwhile.`,
+        note: `Still running (it takes one to three minutes). Call edit_image with only job_id "${job.id}" to wait for it again; the result is placed as asked when it finishes, and the canvas shows it as a task meanwhile.`,
       },
     }
   }
   if (job.state !== 'done' || !job.result) return fail(job.error ?? `the job ended ${job.state}`)
-  return answerFor(input, job.result, context)
+  const landing = job.landed ? { frame: job.landed.frame } : job.landError ? { error: job.landError } : undefined
+  return {
+    preview: job.result.preview,
+    json: resultJson(job.result, landing),
+    ...(job.landed ? { appliedFrameId: job.landed.frame.id } : {}),
+  }
 }
 
 /** The editor's route: the same operation, landed where the picture was when a target is named; a long one
- *  answers its job at once and lands when it finishes. */
+ *  answers its job at once and lands when it finishes. The HTML it replaced comes back, for the editor's undo. */
 export async function runEditorImageOp(
   op: ImageOp,
   context: Omit<ImageToolContext, 'surface'>,
   target?: ImageTarget,
-): Promise<{ result?: ReturnType<typeof resultView>; frame?: Frame; jobId?: string }> {
+): Promise<{ result?: ReturnType<typeof resultView>; frame?: Frame; before?: string; jobId?: string }> {
   const opContext = { payerId: context.payerId, canvasId: context.canvasId, uploadedBy: context.actor.name }
   const land = (result: ImageOpResult) =>
     target ? applyImageResult(target, result, { canvasId: context.canvasId, actor: context.actor }) : undefined
   const editor = { ...context, surface: 'mcp' as const }
+  if (target) await assertLandable(context.canvasId, target, op.kind)
   if (isLongImageOp(op.kind)) {
     const job = await startImageJob(
       op,
       opContext,
-      { name: context.actor.name, owner: context.actor.owner },
+      { owner: context.actor.name },
       {
         land: async (result) => {
           analytics(editor, result)
@@ -359,8 +426,8 @@ export async function runEditorImageOp(
   }
   const result = await runImageOp(op, opContext)
   analytics(editor, result)
-  const frame = await land(result)
-  return { result: resultView(result), ...(frame ? { frame } : {}) }
+  const landed = await land(result)
+  return { result: resultView(result), ...(landed ? { frame: landed.frame, before: landed.before } : {}) }
 }
 
 export { cancelImageJob, imageJobById, imageJobView }

@@ -4,9 +4,11 @@ import sharp from 'sharp'
 import { getAccounts, withFreshToken } from './modelAccounts.ts'
 import type { ModelAccount } from './modelAccounts.ts'
 import { getImagePref } from './imagePrefs.ts'
+import { getWorkspace, workspaceIdsFor } from './workspaces.ts'
 import { customProviderFetch, reachableUrl } from './customProviderFetch.ts'
 import { ACCOUNT_KIND_LABELS, IMAGE_MODELS } from '../shared/modelMenu.ts'
 import { drawsOnly } from '../shared/customProvider.ts'
+import { GATEWAY_CAPABILITIES } from '../shared/modelMenu.ts'
 import type { AccountKindName, ImageCapabilities, ImageModelOption } from '../shared/modelMenu.ts'
 import { interact, serverVertexTarget } from './geminiImages.ts'
 import type { GeminiImageAnswer, GeminiImageCall, GeminiTarget } from './geminiImages.ts'
@@ -384,19 +386,6 @@ interface ImagesApiResponse {
 
 const DATA_URL = /^data:image\/[\w.+-]+;base64,/
 
-/** What a gateway can do with a catalogue model: draw from a prompt, through its /images/generations. */
-const GATEWAY_CAPABILITIES: ImageCapabilities = {
-  edit: false,
-  references: 0,
-  mask: false,
-  background: false,
-  layers: false,
-  design: false,
-  upscale: [],
-  sizes: ['1K'],
-  aspects: ['1:1', '3:2', '2:3'],
-}
-
 /* Compatible servers differ on what they accept, so the request carries only
    what the OpenAI Images API documents for every model: no output format or
    response format (gpt-image refuses `response_format`; a gateway answers
@@ -475,8 +464,32 @@ interface PayerAccounts {
    *  for them. An image-only custom provider doesn't count: it pays for the
    *  models it lists, and the server keys still cover the rest. */
   own: boolean
+  /** whether the server's image keys may pay for this person (`serverCovers`) */
+  serverPays: boolean
 }
-const NO_ACCOUNTS: PayerAccounts = { all: [], on: [], own: false }
+
+/** The team the server's image keys pay for, when the operator names one (IMAGE_SERVER_KEY_WORKSPACES): its
+ *  members, whatever else they connected, unless they connected an image account of their own (on, it pays first;
+ *  off, they chose not to draw, and the server does not draw for them either). Nobody outside it. Unset: whoever
+ *  connected no model account at all, as always. */
+function serverCovers(payerId: string | undefined, all: readonly ModelAccount[], own: boolean): boolean {
+  const listed = env.IMAGE_SERVER_KEY_WORKSPACES
+  if (!listed.length) return !own
+  if (!payerId || all.some(drawsImages)) return false
+  const wanted = new Set(listed.map((entry) => entry.trim().toLowerCase()))
+  return workspaceIdsFor(payerId).some((id) => {
+    const name = getWorkspace(id)?.name
+    return wanted.has(id.toLowerCase()) || (name !== undefined && wanted.has(name.trim().toLowerCase()))
+  })
+}
+
+/** Nobody signed in: the server's keys pay only when no team is named for them. */
+const noAccounts = (): PayerAccounts => ({
+  all: [],
+  on: [],
+  own: false,
+  serverPays: env.IMAGE_SERVER_KEY_WORKSPACES.length === 0,
+})
 
 /** Said to the agent once nothing can draw, in the generate_image descriptions
  *  too, so it stops retrying a call that cannot succeed. */
@@ -510,6 +523,9 @@ function noImageProviderReason(accounts: PayerAccounts): string {
   const switchedOff = accounts.all.filter((account) => !account.enabled && drawsImages(account))
   if (switchedOff.length > 0) {
     return `image generation is not available: the person’s ${listed(switchedOff.map(accountName))} connection is switched off. Switch it on in Settings → Doop Agent, or ${connect}. ${DRAW_INSTEAD}`
+  }
+  if (env.IMAGE_SERVER_KEY_WORKSPACES.length && !accounts.serverPays && serverImageGenEnabled()) {
+    return `image generation is not available: ${connect}. This server’s image key pays only for the members of its team workspace. ${DRAW_INSTEAD}`
   }
   if (accounts.own) {
     const agents = accounts.all.filter((account) => !account.custom || !drawsOnly(account.custom))
@@ -601,7 +617,7 @@ function imageGenerator(option: ImageModelOption, accounts: PayerAccounts): Gene
   const generator =
     nativeGenerator(option, accounts.on) ??
     (route ? customImageGenerator(route, option) : undefined) ??
-    serverGenerator(option, accounts.own)
+    serverGenerator(option, !accounts.serverPays)
   return generator?.ok && !generator.option ? { ...generator, option, capabilities: option.capabilities } : generator
 }
 
@@ -613,7 +629,7 @@ function available(option: ImageModelOption, accounts: PayerAccounts): boolean {
 export async function imageModelAvailability(
   payerId?: string,
 ): Promise<{ id: string; available: boolean; selected: boolean; via?: string }[]> {
-  const accounts = payerId ? await payerAccounts(payerId).catch(() => NO_ACCOUNTS) : NO_ACCOUNTS
+  const accounts = payerId ? await payerAccounts(payerId).catch(() => noAccounts()) : noAccounts()
   const chosen = await chosenImageModel(payerId, accounts)
   return IMAGE_MODELS.map((option) => {
     const generator = imageGenerator(option, accounts)
@@ -632,7 +648,7 @@ let warnedDefault = false
 async function payerAccounts(payerId: string): Promise<PayerAccounts> {
   const all = await getAccounts(payerId)
   const own = all.some((account) => !account.custom || !drawsOnly(account.custom))
-  return { all, on: all.filter((account) => account.enabled), own }
+  return { all, on: all.filter((account) => account.enabled), own, serverPays: serverCovers(payerId, all, own) }
 }
 
 /** The model a run will draw with: the user's pick, else the server default,
@@ -672,7 +688,7 @@ export async function generatorFor(payerId?: string): Promise<Generator> {
         console.error('[image-gen] could not read the connected model accounts', err)
         throw new Error('could not read your connected model accounts — try again in a moment')
       })
-    : NO_ACCOUNTS
+    : noAccounts()
   /* nothing at all can draw: say what the person can connect, not why the
      default model in particular cannot run (they never picked it) */
   if (!IMAGE_MODELS.some((entry) => available(entry, accounts))) {

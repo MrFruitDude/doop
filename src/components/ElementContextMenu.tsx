@@ -21,7 +21,7 @@ import { canEditOpenCanvas, pickedSelectors, useStore } from '../lib/store'
 import { useT } from '../lib/i18n'
 import { changeInstance, componentContextOf, goToMain, restoreDeletedComponent } from '../lib/components'
 import { isDeleted } from '../../shared/components'
-import { pictureAt } from '../lib/imageAi'
+import { imageMenuNote, pictureAt } from '../lib/imageAi'
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -264,6 +264,7 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
                 <ActionMenuItem id="image-upscale-2k" />
                 <ActionMenuItem id="image-upscale-4k" />
                 <ActionMenuItem id="image-upscale-8k" />
+                <ImageMenuNote />
               </ContextMenuSubContent>
             </ContextMenuSub>
           )}
@@ -365,6 +366,21 @@ function ShapeVisibilityItems({ frames }: { frames: Frame[] }) {
         {allLocked ? t('stage.unlock') : t('stage.lock')}
         <ActionHint id="toggle-locked" />
       </ContextMenuItem>
+    </>
+  )
+}
+
+/** Why some image actions are greyed, said once under them as the fix (the rows themselves take no hover while
+ *  disabled, so a tooltip there would never show). Read only while the submenu is open. */
+function ImageMenuNote() {
+  const note = imageMenuNote()
+  if (!note) return null
+  return (
+    <>
+      <ContextMenuSeparator />
+      <p className="max-w-[260px] px-2 py-1.5 text-label text-ink-faint" data-testid="image-menu-note">
+        {note}
+      </p>
     </>
   )
 }

@@ -2,188 +2,32 @@
   "version": "7",
   "dialect": "postgresql",
   "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1787419244554,
-      "tag": "0000_init",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1787617484118,
-      "tag": "0001_previous_master_mold",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1787630801452,
-      "tag": "0002_model_accounts",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1787637526171,
-      "tag": "0003_motionless_colossus",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1787764855067,
-      "tag": "0004_design_sync_keys",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1787770420646,
-      "tag": "0005_sync_flow",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1788136083709,
-      "tag": "0006_known_nightshade",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1788139127832,
-      "tag": "0007_colorful_firedrake",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1788474703764,
-      "tag": "0008_comment_replies",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1788474725138,
-      "tag": "0009_repo_cards",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1788992898395,
-      "tag": "0010_community",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1788994279174,
-      "tag": "0011_backgrounds",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1789160600561,
-      "tag": "0012_automations",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "7",
-      "when": 1789165950163,
-      "tag": "0013_integrations_unique",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "7",
-      "when": 1789193130109,
-      "tag": "0014_workspaces",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "7",
-      "when": 1789280000000,
-      "tag": "0015_card_scope",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "7",
-      "when": 1789783411083,
-      "tag": "0016_task_frames",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "7",
-      "when": 1789786843578,
-      "tag": "0017_local_agent",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1789789243227,
-      "tag": "0018_chat",
-      "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "7",
-      "when": 1790153504847,
-      "tag": "0020_image_prefs",
-      "breakpoints": true
-    },
-    {
-      "idx": 20,
-      "version": "7",
-      "when": 1790243905493,
-      "tag": "0021_agent_keys",
-      "breakpoints": true
-    },
-    {
-      "idx": 21,
-      "version": "7",
-      "when": 1790243905494,
-      "tag": "0022_linear_agent",
-      "breakpoints": true
-    },
-    {
-      "idx": 23,
-      "version": "7",
-      "when": 1791215906582,
-      "tag": "0023_notification_prefs",
-      "breakpoints": true
-    },
-    {
-      "idx": 24,
-      "version": "7",
-      "when": 1791216598941,
-      "tag": "0024_webhooks",
-      "breakpoints": true
-    },
-    {
-      "idx": 25,
-      "version": "7",
-      "when": 1791371888951,
-      "tag": "0025_live_activities",
-      "breakpoints": true
-    },
-    {
-      "idx": 26,
-      "version": "7",
-      "when": 1791388595515,
-      "tag": "0026_canvas_pages",
-      "breakpoints": true
-    },
+    { "idx": 0, "version": "7", "when": 1787419244554, "tag": "0000_init", "breakpoints": true },
+    { "idx": 1, "version": "7", "when": 1787617484118, "tag": "0001_previous_master_mold", "breakpoints": true },
+    { "idx": 2, "version": "7", "when": 1787630801452, "tag": "0002_model_accounts", "breakpoints": true },
+    { "idx": 3, "version": "7", "when": 1787637526171, "tag": "0003_motionless_colossus", "breakpoints": true },
+    { "idx": 4, "version": "7", "when": 1787764855067, "tag": "0004_design_sync_keys", "breakpoints": true },
+    { "idx": 5, "version": "7", "when": 1787770420646, "tag": "0005_sync_flow", "breakpoints": true },
+    { "idx": 6, "version": "7", "when": 1788136083709, "tag": "0006_known_nightshade", "breakpoints": true },
+    { "idx": 7, "version": "7", "when": 1788139127832, "tag": "0007_colorful_firedrake", "breakpoints": true },
+    { "idx": 8, "version": "7", "when": 1788474703764, "tag": "0008_comment_replies", "breakpoints": true },
+    { "idx": 9, "version": "7", "when": 1788474725138, "tag": "0009_repo_cards", "breakpoints": true },
+    { "idx": 10, "version": "7", "when": 1788992898395, "tag": "0010_community", "breakpoints": true },
+    { "idx": 11, "version": "7", "when": 1788994279174, "tag": "0011_backgrounds", "breakpoints": true },
+    { "idx": 12, "version": "7", "when": 1789160600561, "tag": "0012_automations", "breakpoints": true },
+    { "idx": 13, "version": "7", "when": 1789165950163, "tag": "0013_integrations_unique", "breakpoints": true },
+    { "idx": 14, "version": "7", "when": 1789193130109, "tag": "0014_workspaces", "breakpoints": true },
+    { "idx": 15, "version": "7", "when": 1789280000000, "tag": "0015_card_scope", "breakpoints": true },
+    { "idx": 16, "version": "7", "when": 1789783411083, "tag": "0016_task_frames", "breakpoints": true },
+    { "idx": 17, "version": "7", "when": 1789786843578, "tag": "0017_local_agent", "breakpoints": true },
+    { "idx": 18, "version": "7", "when": 1789789243227, "tag": "0018_chat", "breakpoints": true },
+    { "idx": 19, "version": "7", "when": 1790153504847, "tag": "0020_image_prefs", "breakpoints": true },
+    { "idx": 20, "version": "7", "when": 1790243905493, "tag": "0021_agent_keys", "breakpoints": true },
+    { "idx": 21, "version": "7", "when": 1790243905494, "tag": "0022_linear_agent", "breakpoints": true },
+    { "idx": 23, "version": "7", "when": 1791215906582, "tag": "0023_notification_prefs", "breakpoints": true },
+    { "idx": 24, "version": "7", "when": 1791216598941, "tag": "0024_webhooks", "breakpoints": true },
+    { "idx": 25, "version": "7", "when": 1791371888951, "tag": "0025_live_activities", "breakpoints": true },
+    { "idx": 26, "version": "7", "when": 1791388595515, "tag": "0026_canvas_pages", "breakpoints": true },
     {
       "idx": 27,
       "version": "7",
@@ -191,334 +35,52 @@
       "tag": "0027_persist_legacy_page_membership",
       "breakpoints": true
     },
-    {
-      "idx": 28,
-      "version": "7",
-      "when": 1791579850954,
-      "tag": "0028_slack_agent",
-      "breakpoints": true
-    },
-    {
-      "idx": 29,
-      "version": "7",
-      "when": 1792114589970,
-      "tag": "0029_frame_hidden",
-      "breakpoints": true
-    },
-    {
-      "idx": 30,
-      "version": "7",
-      "when": 1792195710192,
-      "tag": "0030_drop_chat_messages",
-      "breakpoints": true
-    },
-    {
-      "idx": 31,
-      "version": "7",
-      "when": 1792196134568,
-      "tag": "0031_frame_locked",
-      "breakpoints": true
-    },
-    {
-      "idx": 32,
-      "version": "7",
-      "when": 1792196538603,
-      "tag": "0032_frame_versions",
-      "breakpoints": true
-    },
-    {
-      "idx": 33,
-      "version": "7",
-      "when": 1792198605115,
-      "tag": "0033_canvas_comments",
-      "breakpoints": true
-    },
-    {
-      "idx": 34,
-      "version": "7",
-      "when": 1792719758584,
-      "tag": "0034_frame_approval",
-      "breakpoints": true
-    },
-    {
-      "idx": 35,
-      "version": "7",
-      "when": 1792742861394,
-      "tag": "0035_approval_automations",
-      "breakpoints": true
-    },
-    {
-      "idx": 36,
-      "version": "7",
-      "when": 1792917173712,
-      "tag": "0036_canvas_guides",
-      "breakpoints": true
-    },
-    {
-      "idx": 37,
-      "version": "7",
-      "when": 1793060896296,
-      "tag": "0037_local_agent_effort",
-      "breakpoints": true
-    },
-    {
-      "idx": 38,
-      "version": "7",
-      "when": 1793062237684,
-      "tag": "0038_reasoning_effort",
-      "breakpoints": true
-    },
-    {
-      "idx": 39,
-      "version": "7",
-      "when": 1793303436354,
-      "tag": "0039_comment_element_ids",
-      "breakpoints": true
-    },
-    {
-      "idx": 40,
-      "version": "7",
-      "when": 1793499824743,
-      "tag": "0040_agent_feedback",
-      "breakpoints": true
-    },
-    {
-      "idx": 41,
-      "version": "7",
-      "when": 1793521728824,
-      "tag": "0041_custom_fonts",
-      "breakpoints": true
-    },
-    {
-      "idx": 42,
-      "version": "7",
-      "when": 1793692495440,
-      "tag": "0042_comment_element_origin",
-      "breakpoints": true
-    },
-    {
-      "idx": 43,
-      "version": "7",
-      "when": 1793693135674,
-      "tag": "0043_frame_stack",
-      "breakpoints": true
-    },
-    {
-      "idx": 44,
-      "version": "7",
-      "when": 1793762567006,
-      "tag": "0044_design_tokens",
-      "breakpoints": true
-    },
-    {
-      "idx": 45,
-      "version": "7",
-      "when": 1793826097552,
-      "tag": "0045_agent_runner_pick",
-      "breakpoints": true
-    },
-    {
-      "idx": 46,
-      "version": "7",
-      "when": 1793924448927,
-      "tag": "0046_multiple_model_accounts",
-      "breakpoints": true
-    },
-    {
-      "idx": 47,
-      "version": "7",
-      "when": 1793932055532,
-      "tag": "0047_feedback_runner",
-      "breakpoints": true
-    },
-    {
-      "idx": 48,
-      "version": "7",
-      "when": 1794104742941,
-      "tag": "0048_frame_rotation",
-      "breakpoints": true
-    },
-    {
-      "idx": 49,
-      "version": "7",
-      "when": 1794106479747,
-      "tag": "0049_image_descriptions",
-      "breakpoints": true
-    },
-    {
-      "idx": 50,
-      "version": "7",
-      "when": 1794299332162,
-      "tag": "0050_instance_settings",
-      "breakpoints": true
-    },
-    {
-      "idx": 51,
-      "version": "7",
-      "when": 1794347436684,
-      "tag": "0051_custom_providers",
-      "breakpoints": true
-    },
-    {
-      "idx": 52,
-      "version": "7",
-      "when": 1794352711304,
-      "tag": "0052_components",
-      "breakpoints": true
-    },
-    {
-      "idx": 53,
-      "version": "7",
-      "when": 1794364584915,
-      "tag": "0053_library_components",
-      "breakpoints": true
-    },
-    {
-      "idx": 54,
-      "version": "7",
-      "when": 1794369628411,
-      "tag": "0054_library_publish_policy",
-      "breakpoints": true
-    },
-    {
-      "idx": 55,
-      "version": "7",
-      "when": 1794371994196,
-      "tag": "0055_library_nested_sources",
-      "breakpoints": true
-    },
-    {
-      "idx": 56,
-      "version": "7",
-      "when": 1794387792095,
-      "tag": "0056_work_replies",
-      "breakpoints": true
-    },
-    {
-      "idx": 57,
-      "version": "7",
-      "when": 1794391031591,
-      "tag": "0057_custom_agents",
-      "breakpoints": true
-    },
-    {
-      "idx": 58,
-      "version": "7",
-      "when": 1794449184067,
-      "tag": "0058_component_soft_delete",
-      "breakpoints": true
-    },
-    {
-      "idx": 59,
-      "version": "7",
-      "when": 1794783638191,
-      "tag": "0059_workspace_seats_bought",
-      "breakpoints": true
-    },
-    {
-      "idx": 60,
-      "version": "7",
-      "when": 1794975071415,
-      "tag": "0060_skills",
-      "breakpoints": true
-    },
-    {
-      "idx": 61,
-      "version": "7",
-      "when": 1795256823668,
-      "tag": "0061_agent_key",
-      "breakpoints": true
-    },
-    {
-      "idx": 62,
-      "version": "7",
-      "when": 1795256824668,
-      "tag": "0062_component_revisions",
-      "breakpoints": true
-    },
-    {
-      "idx": 63,
-      "version": "7",
-      "when": 1795256825668,
-      "tag": "0063_component_render_rev",
-      "breakpoints": true
-    },
-    {
-      "idx": 64,
-      "version": "7",
-      "when": 1795256826668,
-      "tag": "0064_workspace_link_sharing",
-      "breakpoints": true
-    },
-    {
-      "idx": 65,
-      "version": "7",
-      "when": 1795256886668,
-      "tag": "0065_storybook_sources",
-      "breakpoints": true
-    },
-    {
-      "idx": 66,
-      "version": "7",
-      "when": 1796164926336,
-      "tag": "0066_agent_webhooks",
-      "breakpoints": true
-    },
-    {
-      "idx": 67,
-      "version": "7",
-      "when": 1796250113560,
-      "tag": "0067_oauth_provider",
-      "breakpoints": true
-    },
-    {
-      "idx": 68,
-      "version": "7",
-      "when": 1796293126019,
-      "tag": "0068_cli_agent_preferences",
-      "breakpoints": true
-    },
-    {
-      "idx": 69,
-      "version": "7",
-      "when": 1796683437399,
-      "tag": "0069_touch_id_devices",
-      "breakpoints": true
-    },
-    {
-      "idx": 70,
-      "version": "7",
-      "when": 1796683437400,
-      "tag": "0069_activity_canvas_at",
-      "breakpoints": true
-    },
-    {
-      "idx": 71,
-      "version": "7",
-      "when": 1796683437401,
-      "tag": "0070_tasks_by_canvas",
-      "breakpoints": true
-    },
-    {
-      "idx": 72,
-      "version": "7",
-      "when": 1796690490081,
-      "tag": "0071_folders_and_groups",
-      "breakpoints": true
-    },
-    {
-      "idx": 73,
-      "version": "7",
-      "when": 1796704104695,
-      "tag": "0073_workspace_image",
-      "breakpoints": true
-    },
-    {
-      "idx": 74,
-      "version": "7",
-      "when": 1796760284616,
-      "tag": "0074_image_generations",
-      "breakpoints": true
-    }
+    { "idx": 28, "version": "7", "when": 1791579850954, "tag": "0028_slack_agent", "breakpoints": true },
+    { "idx": 29, "version": "7", "when": 1792114589970, "tag": "0029_frame_hidden", "breakpoints": true },
+    { "idx": 30, "version": "7", "when": 1792195710192, "tag": "0030_drop_chat_messages", "breakpoints": true },
+    { "idx": 31, "version": "7", "when": 1792196134568, "tag": "0031_frame_locked", "breakpoints": true },
+    { "idx": 32, "version": "7", "when": 1792196538603, "tag": "0032_frame_versions", "breakpoints": true },
+    { "idx": 33, "version": "7", "when": 1792198605115, "tag": "0033_canvas_comments", "breakpoints": true },
+    { "idx": 34, "version": "7", "when": 1792719758584, "tag": "0034_frame_approval", "breakpoints": true },
+    { "idx": 35, "version": "7", "when": 1792742861394, "tag": "0035_approval_automations", "breakpoints": true },
+    { "idx": 36, "version": "7", "when": 1792917173712, "tag": "0036_canvas_guides", "breakpoints": true },
+    { "idx": 37, "version": "7", "when": 1793060896296, "tag": "0037_local_agent_effort", "breakpoints": true },
+    { "idx": 38, "version": "7", "when": 1793062237684, "tag": "0038_reasoning_effort", "breakpoints": true },
+    { "idx": 39, "version": "7", "when": 1793303436354, "tag": "0039_comment_element_ids", "breakpoints": true },
+    { "idx": 40, "version": "7", "when": 1793499824743, "tag": "0040_agent_feedback", "breakpoints": true },
+    { "idx": 41, "version": "7", "when": 1793521728824, "tag": "0041_custom_fonts", "breakpoints": true },
+    { "idx": 42, "version": "7", "when": 1793692495440, "tag": "0042_comment_element_origin", "breakpoints": true },
+    { "idx": 43, "version": "7", "when": 1793693135674, "tag": "0043_frame_stack", "breakpoints": true },
+    { "idx": 44, "version": "7", "when": 1793762567006, "tag": "0044_design_tokens", "breakpoints": true },
+    { "idx": 45, "version": "7", "when": 1793826097552, "tag": "0045_agent_runner_pick", "breakpoints": true },
+    { "idx": 46, "version": "7", "when": 1793924448927, "tag": "0046_multiple_model_accounts", "breakpoints": true },
+    { "idx": 47, "version": "7", "when": 1793932055532, "tag": "0047_feedback_runner", "breakpoints": true },
+    { "idx": 48, "version": "7", "when": 1794104742941, "tag": "0048_frame_rotation", "breakpoints": true },
+    { "idx": 49, "version": "7", "when": 1794106479747, "tag": "0049_image_descriptions", "breakpoints": true },
+    { "idx": 50, "version": "7", "when": 1794299332162, "tag": "0050_instance_settings", "breakpoints": true },
+    { "idx": 51, "version": "7", "when": 1794347436684, "tag": "0051_custom_providers", "breakpoints": true },
+    { "idx": 52, "version": "7", "when": 1794352711304, "tag": "0052_components", "breakpoints": true },
+    { "idx": 53, "version": "7", "when": 1794364584915, "tag": "0053_library_components", "breakpoints": true },
+    { "idx": 54, "version": "7", "when": 1794369628411, "tag": "0054_library_publish_policy", "breakpoints": true },
+    { "idx": 55, "version": "7", "when": 1794371994196, "tag": "0055_library_nested_sources", "breakpoints": true },
+    { "idx": 56, "version": "7", "when": 1794387792095, "tag": "0056_work_replies", "breakpoints": true },
+    { "idx": 57, "version": "7", "when": 1794391031591, "tag": "0057_custom_agents", "breakpoints": true },
+    { "idx": 58, "version": "7", "when": 1794449184067, "tag": "0058_component_soft_delete", "breakpoints": true },
+    { "idx": 59, "version": "7", "when": 1794783638191, "tag": "0059_workspace_seats_bought", "breakpoints": true },
+    { "idx": 60, "version": "7", "when": 1794975071415, "tag": "0060_skills", "breakpoints": true },
+    { "idx": 61, "version": "7", "when": 1795256823668, "tag": "0061_agent_key", "breakpoints": true },
+    { "idx": 62, "version": "7", "when": 1795256824668, "tag": "0062_component_revisions", "breakpoints": true },
+    { "idx": 63, "version": "7", "when": 1795256825668, "tag": "0063_component_render_rev", "breakpoints": true },
+    { "idx": 64, "version": "7", "when": 1795256826668, "tag": "0064_workspace_link_sharing", "breakpoints": true },
+    { "idx": 65, "version": "7", "when": 1795256886668, "tag": "0065_storybook_sources", "breakpoints": true },
+    { "idx": 66, "version": "7", "when": 1796164926336, "tag": "0066_agent_webhooks", "breakpoints": true },
+    { "idx": 67, "version": "7", "when": 1796250113560, "tag": "0067_oauth_provider", "breakpoints": true },
+    { "idx": 68, "version": "7", "when": 1796293126019, "tag": "0068_cli_agent_preferences", "breakpoints": true },
+    { "idx": 69, "version": "7", "when": 1796683437399, "tag": "0069_touch_id_devices", "breakpoints": true },
+    { "idx": 70, "version": "7", "when": 1796683437400, "tag": "0069_activity_canvas_at", "breakpoints": true },
+    { "idx": 71, "version": "7", "when": 1796683437401, "tag": "0070_tasks_by_canvas", "breakpoints": true },
+    { "idx": 72, "version": "7", "when": 1796690490081, "tag": "0071_folders_and_groups", "breakpoints": true },
+    { "idx": 73, "version": "7", "when": 1796704104695, "tag": "0073_workspace_image", "breakpoints": true },
+    { "idx": 74, "version": "7", "when": 1796766952214, "tag": "0074_image_generations", "breakpoints": true }
   ]
 }

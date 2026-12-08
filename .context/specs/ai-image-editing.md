@@ -214,7 +214,7 @@ type ImageOp =
   (`MAX_EXPORT_SIDE` is 16,384; 8K is 9,216 on its long side).
 - **Size cap**: generated assets keep `createAsset`'s 5 MB default today. Results of an image operation get
   `GENERATED_IMAGE_BYTES` (default 40 MB) until a photo at 8K is measured.
-- **Provenance**: a row in `image_generations` (migration 0072): `asset_id`, `parent_asset_ids`, `kind`, `model`,
+- **Provenance**: a row in `image_generations` (migration 0074): `asset_id`, `parent_asset_ids`, `kind`, `model`,
   `prompt` (capped at 4,000 characters, as today), `interaction_id`, `payer_id`, `billed_to`, `usage` (the token
   counts), `created_at`. `interaction_id` lets the next edit of that picture pass `previous_interaction_id` instead of
   sending it again; when Google refuses the id the picture is sent. The re-encode drops Google's C2PA manifest, so
@@ -282,6 +282,20 @@ spike, 8K included).
   move, design for a pasted flat design or screenshot whose text should be editable, upscale only for export or a
   large hero. A logo wanted as vectors is still drawn as SVG by hand.
 - `agentToolParity.test.ts` holds the two surfaces to the same shapes.
+
+## Who the server's image key pays for, and how much
+
+- `IMAGE_SERVER_KEY_WORKSPACES` (workspace ids or names): when set, the server's image keys pay for the members
+  of these workspaces, whatever text model they connected, unless they connected an image account of their own
+  (on, it pays first; off, nothing draws for them), and for nobody else. Unset, the rule stays: people who
+  connected no model account at all.
+- `IMAGE_SERVER_BUDGET_USD`: the most the server's image keys may spend in a calendar month (UTC). Each result's
+  cost is worked out from the call's token counts at `IMAGE_PRICE_INPUT_PER_M` / `_OUTPUT_PER_M` /
+  `_THINKING_PER_M` (Google's Nano Banana prices: $1.50, $30, $7.50 per million; a 1K picture is about $0.034, an
+  8K one about $0.34) and stored in `image_generations.cost_usd`. Before a server-paid call, room for the most it
+  may cost is held; a call that would pass the limit is refused with the month, the spend and the fix (connect a
+  Gemini key, or the admin raises the limit). People's own accounts are never counted. Admin shows the month's
+  spend against the limit.
 
 ## Analytics
 

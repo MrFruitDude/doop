@@ -1,7 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import type { Frame } from '../../shared/types'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
-import { canRunImageOp, IMAGE_MODELS, type ImageCapabilities, type UpscaleSize } from '../../shared/modelMenu'
+import {
+  canRunImageOp,
+  GATEWAY_CAPABILITIES,
+  IMAGE_MODELS,
+  type ImageCapabilities,
+  type UpscaleSize,
+} from '../../shared/modelMenu'
+import { landableOps } from '../../shared/imageTargets'
 import { api, errorMessage, type ImageJob, type ImageModelStatus, type ImageOpRequest } from './api'
 import { pickedLayers, selectedFrames } from './actions/edits'
 import { recordUpdate } from './history'
@@ -82,19 +89,6 @@ function pickedPicture(): PickedPicture | null {
 
 /* ---- the chosen model's capabilities ---- */
 
-/** What a model reached through a custom gateway can do: draw from a prompt, nothing else. */
-const GENERATE_ONLY: ImageCapabilities = {
-  edit: false,
-  references: 0,
-  mask: false,
-  background: false,
-  layers: false,
-  design: false,
-  upscale: [],
-  sizes: ['1K'],
-  aspects: ['1:1'],
-}
-
 let models: ImageModelStatus[] | null = null
 /** the allowance version the list was read at; -1 for never or dropped */
 let modelsVersion = -1
@@ -129,7 +123,7 @@ function chosenCapabilities(): ImageCapabilities | null {
   loadModels()
   const chosen = models?.find((model) => model.selected && model.available)
   if (!chosen) return null
-  if (chosen.via) return GENERATE_ONLY
+  if (chosen.via) return GATEWAY_CAPABILITIES
   return IMAGE_MODELS.find((option) => option.id === chosen.id)?.capabilities ?? null
 }
 
@@ -163,7 +157,11 @@ export interface ImageActionState {
 /** Whether an image action can run on the pick now, and why not. A model list not read yet counts as able: the
  *  server refuses anyway, with the same fix. */
 export function imageActionState(kind: EditorImageKind, size?: UpscaleSize): ImageActionState {
-  if (!pickedPicture()) return { enabled: false, reason: t('actions.imageNotPicture') }
+  const picture = pickedPicture()
+  if (!picture) return { enabled: false, reason: t('actions.imageNotPicture') }
+  /* the result must be able to take the picture's place: an inline SVG takes none, a CSS background no layers or
+     design (the server refuses the same before any model call) */
+  if (!landableOps(picture.kind).has(kind)) return { enabled: false, reason: t('actions.imageNotLandable') }
   const capabilities = chosenCapabilities()
   if (!capabilities || canRun(capabilities, kind, size)) return { enabled: true }
   const capable = IMAGE_MODELS.filter((option) => canRun(option.capabilities, kind, size)).map((o) => o.name)
@@ -171,6 +169,12 @@ export function imageActionState(kind: EditorImageKind, size?: UpscaleSize): Ima
   if (!capable.length) return { enabled: false, reason: t('actions.imageUnavailable', { action }) }
   const names = new Intl.ListFormat(getLocale(), { type: 'disjunction' }).format(capable)
   return { enabled: false, reason: t('actions.imageNeeds', { action, models: names }) }
+}
+
+/** One line for the image menu saying why some of its actions are greyed, or undefined when none is. */
+export function imageMenuNote(): string | undefined {
+  const states = (['edit', 'cutout', 'layers', 'design', 'upscale'] as const).map((kind) => imageActionState(kind))
+  return states.find((state) => !state.enabled && state.reason)?.reason
 }
 
 /* ---- running one ---- */
@@ -234,11 +238,13 @@ const notice = (text: string, busy = false) => useStore.getState().pushNotice(te
 
 /** The frame the server wrote, taken in as one undo step: ⌘Z brings the original picture back
  *  (components.ts's `adopt`). Only into the canvas it belongs to. */
-function adopt(before: Frame, after: Frame) {
+function adopt(beforeHtml: string, after: Frame) {
   const s = useStore.getState()
   if (s.canvas?.id !== after.canvasId) return
   s.upsertFrame(after)
-  if (before.html !== after.html) recordUpdate(after.id, { html: before.html }, { html: after.html }, true)
+  /* the HTML the server landed onto, not the frame as it was when the action started: ⌘Z takes back the picture
+     and nothing a teammate wrote meanwhile */
+  if (beforeHtml !== after.html) recordUpdate(after.id, { html: beforeHtml }, { html: after.html }, true)
 }
 
 /** How often a running job is read. */
@@ -250,7 +256,6 @@ interface RunningJob {
   canvasId: string
   kind: EditorImageKind
   extras: ImageActionExtras
-  before: Frame
   failures: number
 }
 
@@ -260,8 +265,10 @@ const jobs = new Map<string, RunningJob>()
 function finishJob(jobId: string, job: RunningJob, answer: ImageJob) {
   jobs.delete(jobId)
   if (answer.state === 'done') {
-    if (answer.frame) adopt(job.before, answer.frame)
-    notice(doneText(job.kind, job.extras))
+    if (answer.frame && answer.before !== undefined) adopt(answer.before, answer.frame)
+    notice(
+      answer.landError ? t('actions.imageNotPlaced', { reason: answer.landError }) : doneText(job.kind, job.extras),
+    )
   } else if (answer.state === 'cancelled') {
     notice(t('actions.imageCancelled'))
   } else {
@@ -312,11 +319,11 @@ export async function runImageAction(kind: EditorImageKind, extras: ImageActionE
     const target = { frameId: frame.id, elementId }
     const answer = await api.runImageOp(frame.canvasId, opFor(kind, target, extras), target)
     if ('jobId' in answer) {
-      jobs.set(answer.jobId, { canvasId: frame.canvasId, kind, extras, before: frame, failures: 0 })
+      jobs.set(answer.jobId, { canvasId: frame.canvasId, kind, extras, failures: 0 })
       pollJob(answer.jobId)
       return true
     }
-    if (answer.frame) adopt(frame, answer.frame)
+    if (answer.frame && answer.before !== undefined) adopt(answer.before, answer.frame)
     notice(doneText(kind, extras))
   } catch (error) {
     dropModels()

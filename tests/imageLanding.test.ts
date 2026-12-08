@@ -83,7 +83,7 @@ describe('landing a result', () => {
       }),
     )
     expect(landed).toContain(
-      '<div data-doop-id="photo" data-doop-drawing="group" class="w-full" style="position: relative; aspect-ratio: 1000 / 500">',
+      '<div data-doop-id="photo" class="w-full" data-doop-drawing="group" style="position: relative; aspect-ratio: 1000 / 500">',
     )
     expect(landed).toContain(
       'src="/a/cup.webp" alt="" data-doop-name="Layer 1" style="position: absolute; left: 50%; top: 50%; width: 20%; height: 20%"',
@@ -109,5 +109,70 @@ describe('landing a result', () => {
   it('refuses an element that is not there or shows no picture', () => {
     expect(() => landImageResult(frame('<p data-doop-id="x">hi</p>'), 'y', result({}))).toThrow(/no element y/)
     expect(() => landImageResult(frame('<p data-doop-id="x">hi</p>'), 'x', result({}))).toThrow(/no picture/)
+  })
+
+  it('carries every attribute of the picture onto the layers group and the design, prototype wiring included', () => {
+    const img =
+      '<img data-doop-id="hero" id="hero" class="cover" title="Hero" data-doop-on="click:go" data-doop-action="next" width="800" height="400" alt="A vase" src="/a/old.webp">'
+    const layers = landImageResult(
+      frame(img),
+      'hero',
+      result({
+        kind: 'layers',
+        sourceSize: { width: 800, height: 400 },
+        assets: [
+          {
+            url: '/a/bg.webp',
+            assetId: 'bg',
+            width: 800,
+            height: 400,
+            mime: 'image/webp',
+            size: 1,
+            offset: { x: 0, y: 0 },
+          },
+        ],
+      }),
+    )
+    for (const kept of [
+      'id="hero"',
+      'title="Hero"',
+      'data-doop-on="click:go"',
+      'data-doop-action="next"',
+      'width="800"',
+    ])
+      expect(layers).toContain(kept)
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><text>OPEN</text></svg>'
+    const design = landImageResult(frame(img), 'hero', result({ kind: 'design' }), svg)
+    for (const kept of [
+      'id="hero"',
+      'title="Hero"',
+      'data-doop-on="click:go"',
+      'data-doop-action="next"',
+      'aria-label="A vase"',
+    ])
+      expect(design).toContain(kept)
+    /* the size became a viewBox, so the inline SVG keeps its proportions at 100% width */
+    expect(design).toContain('viewBox="0 0 800 400"')
+  })
+
+  it('scopes a design’s style rules to it, so they reach nothing else in the frame', () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 5"><style>p { color: red } .t, text { fill: #222 }</style><text class="t">OPEN</text></svg>'
+    const landed = landImageResult(
+      frame('<img data-doop-id="poster" src="/a/old.webp">'),
+      'poster',
+      result({ kind: 'design' }),
+      svg,
+    )
+    expect(landed).toContain('[data-doop-id="poster"] p {')
+    expect(landed).toContain('[data-doop-id="poster"] .t, [data-doop-id="poster"] text {')
+  })
+
+  it('places a result only on the picture it was made from', () => {
+    const html = frame('<img data-doop-id="hero" src="/a/replaced.webp">')
+    expect(() => landImageResult(html, 'hero', result({ sourceShown: '/a/old.webp' }))).toThrow(/another picture now/)
+    expect(landImageResult(html, 'hero', result({ sourceShown: 'https://doop.example/a/replaced.webp' }))).toContain(
+      'src="/a/new1.webp"',
+    )
   })
 })

@@ -8,19 +8,33 @@ minor). The phases are commits on that branch, each green on its own. Nothing ne
 is gated on the chosen model's capabilities, so an instance without a Gemini key ships it dark: the actions are
 greyed with the reason and the tools refuse with the fix.
 
-Status (2026-12-08): built on `feat/ai-image-editing`. Done: tasks 3-17, 20-23, and 18 without the mask editor.
+Status (2026-12-08): built on `feat/ai-image-editing`, then revised after two reviews (correctness and security;
+behaviour and design). Done: tasks 3-9, 10 (`tests/imageJobs.test.ts`), 11-12 (`tests/imageTools.test.ts`,
+not the MCP describe block), 16-17, 20-23, 13-14 in code without their own test files, 15 as
+`tests/imageOpsRoutes.test.ts` (a unit route test, not a `*.server.test.ts`), and 18 without the mask editor.
 Deviations and what is left:
 
-- The GPT Image and Seedream rows are generate-only (no keys to test their edit paths); `generateImage` still
-  serves its own callers beside `runImageOp`.
+- The GPT Image and Seedream rows are generate-only (no keys to test their edit paths). `generateImage` in
+  `server/imageGen.ts` has no production caller left (both tools go through `runImageOp`); its tests still pin
+  the generators, so it stays until those move.
 - Google Cloud is the server's key only (`GOOGLE_CLOUD_PROJECT` with a service account or application-default
   credentials); a per-person `vertex` connection in Settings is not built.
-- Agents' and the editor's results are landed by the server (`server/imageLanding.ts`), the editor adopting the
-  written frame with an undo record. A design lands as inline SVG with live text, not through
-  `importSvgInBrowser`.
-- Not built: the brush/box mask editor (task 18; agents have `region` and `mask`), the shimmer and before/after
-  toggle (task 19), editor-side Generate, Cancel for a running job in the editor, failing jobs left at a restart,
-  layer labels from the model.
+- Added beyond the spec: who the server's image key pays for can be one team (`IMAGE_SERVER_KEY_WORKSPACES`), and
+  what it may spend a month is capped (`IMAGE_SERVER_BUDGET_USD`, `server/imageBudget.ts`, cost from the token
+  counts at Google's prices, recorded per result in `image_generations.cost_usd`, shown in Admin).
+- Agents' and the editor's results are landed by the server (`server/imageLanding.ts`), only on the picture the
+  operation read, carrying every attribute of the element; the editor adopts the written frame with an undo record
+  of the HTML the server landed onto. A design lands as inline SVG (rebuilt from an allowlist,
+  `server/svgSanitize.ts`, its style scoped to it), not through `importSvgInBrowser`, and "Make editable" on an
+  already-landed SVG is not offered.
+- A greyed image action says why once, under the layer menu's image submenu; the registry has no per-row reason.
+- `image_generations` rows go with `purgeUserData` (by payer), not with `deleteWorkspace`: they key on assets and
+  payers, not workspaces.
+- Server refusals are English, also for pt-BR readers.
+- Not built: the brush/box mask editor (task 18; agents have `region` and `mask`), the dialog's references picker
+  and Region toggle, the shimmer and before/after toggle (task 19), editor-side Generate, Cancel for a running job
+  in the editor, the asset menu's "made with AI" label, failing jobs left at a restart, layer labels from the model,
+  a resident-level billing test.
 - Measured (step 23) with `scripts/measure-image-ops.ts`, every operation on the Gemini key and on Google Cloud
   (`lumo-476523`): generate 13-15s, edit 14s, region edit 20-22s, cutout 17s, upscale 2K 17-18s, layers 97-120s,
   design 76-157s; tokens in `image_generations.usage`.
@@ -81,8 +95,8 @@ Deviations and what is left:
    `runImageOp`). Implement `server/imageOps.ts`; `generateImage` becomes a wrapper.
 8. **Provenance.** Same file: a result writes an `image_generations` row with its parents, model, prompt, payer and
    interaction id; editing that asset again passes `previous_interaction_id`, and when Google answers it unknown the
-   picture is sent instead. Schema in `server/db/schema.ts`, `npx drizzle-kit generate` → `0072_image_generations`,
-   and the table added to `purgeUserData` and `deleteWorkspace` (`accountDeletion.test.ts` counts it).
+   picture is sent instead. Schema in `server/db/schema.ts`, `npx drizzle-kit generate` → `0074_image_generations`,
+   and the table added to `purgeUserData` (`accountDeletion.test.ts` counts it).
 9. **Size cap.** `tests/assets.test.ts` (or the nearest): `createAsset` with the generated limit takes a 30 MB
    picture; the default stays 5 MB. Add `GENERATED_IMAGE_BYTES` to `server/env.ts`.
 

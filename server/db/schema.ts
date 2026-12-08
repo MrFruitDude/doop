@@ -1174,10 +1174,15 @@ export const imageGenerations = pgTable(
     /** whoever's credentials paid; null for an anonymous call on the server's key */
     payerId: text('payer_id'),
     billedTo: text('billed_to').notNull(),
-    usage: jsonb('usage').$type<{ input?: number; output?: number }>(),
+    usage: jsonb('usage').$type<{ input?: number; output?: number; thought?: number }>(),
+    /** this picture's share of what the call cost, worked out from `usage` (server/imageBudget.ts) */
+    costUsd: doublePrecision('cost_usd').notNull().default(0),
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   },
-  (t) => [index('image_generations_payer_idx').on(t.payerId)],
+  (t) => [
+    index('image_generations_payer_idx').on(t.payerId),
+    index('image_generations_billed_idx').on(t.billedTo, t.createdAt),
+  ],
 )
 
 /** One app-actor installation per Linear workspace, billed to its installer. */

@@ -132,6 +132,16 @@ describe('imageActionState', () => {
     expect(imageActionState('upscale', '4K').enabled).toBe(false)
   })
 
+  it('offers only what can take the picture’s place: none on an inline SVG, no layers on a CSS background', async () => {
+    await chooseModel('gemini-nano-banana-3')
+    pick(frameWith(page('<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')), 'body > svg')
+    expect(imageActionState('cutout')).toEqual({ enabled: false, reason: expect.stringMatching(/image layer/) })
+    pick(frameWith(page('<div style="background-image: url(/a/x.png)"></div>')), 'body > div')
+    expect(imageActionState('cutout').enabled).toBe(true)
+    expect(imageActionState('layers').enabled).toBe(false)
+    expect(imageActionState('design').enabled).toBe(false)
+  })
+
   it('takes a model reached through a custom gateway as generate-only', async () => {
     await chooseModel('gemini-nano-banana-3', 'My gateway')
     const state = imageActionState('edit')
@@ -150,7 +160,8 @@ describe('runImageAction', () => {
     pick(before, IMG)
     const after = frameWith(page('<img src="/a/new.png" alt="Shoe" data-doop-id="e7">'), { updatedAt: 2 })
     api.ensureElementId.mockResolvedValue({ elementId: 'e7' })
-    api.runImageOp.mockResolvedValue({ result: { kind: 'edit', assets: [] }, frame: after })
+    /* the server answers with the HTML it landed onto, which is what undo restores */
+    api.runImageOp.mockResolvedValue({ result: { kind: 'edit', assets: [] }, frame: after, before: before.html })
 
     expect(await runImageAction('edit', { prompt: 'Make it red' })).toBe(true)
 
@@ -195,7 +206,7 @@ describe('runImageAction', () => {
     api.runImageOp.mockResolvedValue({ jobId: 'j1' })
     api.imageJob
       .mockResolvedValueOnce({ job: { id: 'j1', kind: 'layers', state: 'running' } })
-      .mockResolvedValueOnce({ job: { id: 'j1', kind: 'layers', state: 'done', frame: after } })
+      .mockResolvedValueOnce({ job: { id: 'j1', kind: 'layers', state: 'done', frame: after, before: before.html } })
 
     await runImageAction('layers')
     expect(useStore.getState().notice?.busy).toBe(true)

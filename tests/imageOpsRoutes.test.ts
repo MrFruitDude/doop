@@ -153,6 +153,19 @@ describe('parseImageOp', () => {
       region: { x: 1, y: 2, width: 3, height: 4 },
     })
     expect(parseImageOp({ kind: 'edit', source: { url: '/a/x.png' } })).toBe('prompt is required')
+    /* a restriction sent but unreadable is refused, never taken as the whole picture */
+    expect(
+      parseImageOp({
+        kind: 'edit',
+        source: { url: '/a/x.png' },
+        prompt: 'p',
+        region: { x: 1, y: 2, width: 0, height: 4 },
+      }),
+    ).toMatch(/region must be/)
+    expect(parseImageOp({ kind: 'edit', source: { url: '/a/x.png' }, prompt: 'p', region: 'top left' })).toMatch(
+      /region must be/,
+    )
+    expect(parseImageOp({ kind: 'edit', source: { url: '/a/x.png' }, prompt: 'p', mask: 42 })).toMatch(/mask must be/)
     expect(parseImageOp({ kind: 'upscale', source: { url: '/a/x.png' }, size: '16K' })).toMatch(/2K, 4K or 8K/)
     expect(parseImageOp({ kind: 'layers' })).toMatch(/name the picture/)
     expect(parseImageOp({ kind: 'generate', prompt: 'x', background: 'transparent', size: '4K' })).toEqual({

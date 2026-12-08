@@ -1537,7 +1537,9 @@ function loadFirst(
 const HTML_FREE_CANVAS_ROUTES: readonly [method: string, path: RegExp][] = [
   ['GET', /^\/(activity|agents|fonts|members|component-libraries|components\/[^/]+\/revisions)$/],
   ['PUT', /^\/(thumbnail|page-dividers|guides\/[^/]+|pages\/[^/]+\/(background|flow-start|icon))$/],
-  ['DELETE', /^\/guides\/[^/]+$/],
+  ['DELETE', /^\/(guides|image-jobs)\/[^/]+$/],
+  /* an image job is read and cancelled from memory; the frame it lands in is loaded when it lands */
+  ['GET', /^\/image-jobs\/[^/]+$/],
   /* a canvas comment is pinned to a page point; a copy reads its own page (store.duplicatePage) */
   ['POST', /^\/(comments|pages\/[^/]+\/duplicate)$/],
 ]
@@ -1562,6 +1564,21 @@ function canvasRouteTarget(req: express.Request): LoadTarget | undefined {
     const named = (body as { pageId?: unknown } | undefined)?.pageId
     const pageId = typeof named === 'string' ? named : canvasPages(canvas)[0]!.id
     return { canvasId, load: () => store.loadForPage(canvasId, pageId), scope: store.pageScope(canvasId, pageId) }
+  }
+  if (req.method === 'POST' && req.path === '/image-ops') {
+    /* the frames an image operation reads and lands in: its source, mask and references, and its target */
+    const named = req.body as { op?: Record<string, unknown>; target?: unknown } | undefined
+    const inputs = [
+      named?.op?.source,
+      named?.op?.mask,
+      named?.target,
+      ...(Array.isArray(named?.op?.references) ? named.op.references : []),
+    ]
+    const ids = inputs.flatMap((input) => {
+      const frameId = (input as { frameId?: unknown } | undefined)?.frameId
+      return typeof frameId === 'string' && store.getFrame(frameId)?.canvasId === canvasId ? [frameId] : []
+    })
+    return ids.length ? framesOfCanvas(canvasId, [...new Set(ids)]) : contentOf(canvasId)
   }
   if (req.method === 'PUT' && req.path === '/stack') {
     const writes = (body as { frames?: unknown } | undefined)?.frames

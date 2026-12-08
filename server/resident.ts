@@ -339,8 +339,10 @@ interface RunState extends CheckState {
   /** the person whose work this run claims, whoever pays for the model
    *  (unset for pre-attribution work) */
   requesterId?: string
-  /** images actually produced in this run — capped, since each one spends the payer's quota or money */
+  /** image operations started in this run — capped, since each one spends the payer's quota or money */
   imagesGenerated: number
+  /** the run's stop: a stopped card's image work is abandoned, not placed */
+  signal?: AbortSignal
   /** where a new frame goes unless the model says otherwise: the page (and,
    *  for a canvas comment, the point) of the comment this run is about */
   placement?: FramePlacement
@@ -804,6 +806,7 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
       /* a run about a comment delivers on that comment's page */
       ...(comments[0] ? { placement: placementFor(comments[0], canvas) } : {}),
       automated: cards.some(isAutomationCard),
+      signal: abort.signal,
     })
     let refused = false
     let crashed = false
@@ -2360,19 +2363,24 @@ async function runResidentTool(
         }
         const imageContext = {
           canvasId,
-          payerId: runState.payerId,
+          /* the run's payer pays for its images; a run on the server's text model has none, and then the person
+             who asked is the payer, so their own accounts (or their switched-off ones) decide, never the server's
+             image key by default */
+          payerId: runState.payerId ?? runState.requesterId,
           actor,
           surface: 'resident' as const,
           via: 'resident' as const,
         }
         /* a long operation waits inside the run, up to its own time limit */
         const answer = editing
-          ? await imageTools.editImageTool(input, imageContext, RESIDENT_IMAGE_JOB_WAIT_MS)
+          ? await imageTools.editImageTool(input, imageContext, RESIDENT_IMAGE_JOB_WAIT_MS, runState.signal)
           : await imageTools.generateImageTool({ ...input, prompt: String(input.prompt ?? '') }, imageContext)
         if (answer.error) return fail(answer.error)
         /* counted once a picture actually exists: a refusal or a transient failure spent nothing and must not
            lock the tool for the run */
         if (answer.made) runState.imagesGenerated++
+        /* an image placed in a frame is a change the run delivered and must look at */
+        if (answer.appliedFrameId) noteFrameChange(runState, answer.appliedFrameId)
         return ok([
           ...(answer.preview
             ? [

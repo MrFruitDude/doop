@@ -29,6 +29,8 @@ vi.mock('../server/store.ts', () => ({
 vi.mock('../server/actions.ts', () => ({
   resolveActor: (raw: { name: string }) => ({ name: raw.name, kind: 'agent', color: '#000' }),
   startProgressTask: async () => ({ id: 'task-1' }),
+  advanceProgressTask: async () => undefined,
+  heartbeatAgent: () => undefined,
   finishProgressTask: async () => undefined,
 }))
 vi.mock('../server/featureEvents.ts', () => ({
@@ -126,13 +128,55 @@ describe('edit_image', () => {
     mocks.run.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
     const first = await editImageTool({ image: '/a/x.png', mode: 'layers' }, context, 10)
     expect(first.json).toMatchObject({ ok: true, state: 'running', job_id: expect.any(String) })
-    expect(first.made).toBeUndefined()
+    /* starting the job is the one new operation the resident counts */
+    expect(first.made).toBe(true)
     finish(result({ kind: 'layers' }))
     const second = await editImageTool({ job_id: String(first.json.job_id) }, context, 1000)
     expect(second.json).toMatchObject({ ok: true, kind: 'layers' })
+    /* a poll counts nothing */
+    expect(second.made).toBeUndefined()
     expect(await editImageTool({ job_id: 'nope' }, context)).toMatchObject({
       error: expect.stringMatching(/no image job/),
     })
+  })
+
+  it('lands a long job’s result once, as the starting call asked, and a poll only reads it', async () => {
+    mocks.frames.set('f1', {
+      id: 'f1',
+      canvasId: 'c1',
+      updatedAt: 42,
+      html: '<html><body><img data-doop-id="hero" src="/a/old.webp"></body></html>',
+    })
+    let finish!: (value: ImageOpResult) => void
+    mocks.run.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+    mocks.write.mockImplementation(async (_canvas: string, command: { patch: { html: string } }) => ({
+      id: 'f1',
+      updatedAt: 43,
+      html: command.patch.html,
+    }))
+    const first = await editImageTool({ frame_id: 'f1', element_id: 'hero', mode: 'layers', apply: true }, context, 10)
+    expect(first.json).toMatchObject({ state: 'running' })
+    finish(result({ kind: 'layers', sourceSize: { width: 10, height: 10 } }))
+    await vi.waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1))
+    const poll = await editImageTool({ job_id: String(first.json.job_id) }, context, 1000)
+    const again = await editImageTool({ job_id: String(first.json.job_id) }, context, 1000)
+    expect(poll.json).toEqual(again.json)
+    expect(poll.json).toMatchObject({ applied: { frame_id: 'f1', updated_at: 43 } })
+    expect(mocks.write).toHaveBeenCalledTimes(1)
+    expect(poll.made).toBeUndefined()
+    expect(mocks.captured.filter((entry) => entry.event === 'image_edited')).toHaveLength(1)
+  })
+
+  it('refuses before any model call what cannot take the picture’s place', async () => {
+    mocks.frames.set('f2', {
+      id: 'f2',
+      canvasId: 'c1',
+      updatedAt: 1,
+      html: '<html><body><svg data-doop-id="logo"></svg></body></html>',
+    })
+    const answer = await editImageTool({ frame_id: 'f2', element_id: 'logo', mode: 'cutout', apply: true }, context)
+    expect(answer.error).toMatch(/inline SVG cannot be replaced/)
+    expect(mocks.run).not.toHaveBeenCalled()
   })
 
   it('passes a refusal through as an error', async () => {

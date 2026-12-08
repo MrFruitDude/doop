@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { env } from './env.ts'
 import { ModelAuthError, responseError } from './openaiAgent.ts'
 import type { ImageSize } from '../shared/modelMenu.ts'
@@ -73,7 +73,7 @@ export interface GeminiImageAnswer {
   /** every image block of every model_output step, in order */
   images: { bytes: Buffer; mime: string }[]
   texts: string[]
-  usage?: { input?: number; output?: number }
+  usage?: { input?: number; output?: number; thought?: number }
 }
 
 /** Google answered that the interaction a follow-up named is gone: send the picture instead. */
@@ -116,7 +116,7 @@ export function interactionBody(call: GeminiImageCall): Record<string, unknown> 
 interface InteractionAnswer {
   id?: string
   steps?: { type?: string; content?: { type?: string; data?: string; mime_type?: string; text?: string }[] }[]
-  usage?: { total_input_tokens?: number; total_output_tokens?: number }
+  usage?: { total_input_tokens?: number; total_output_tokens?: number; total_thought_tokens?: number }
 }
 
 /** The pictures and words of an answer; the thought steps (and their signatures) are skipped. */
@@ -135,7 +135,15 @@ export function readAnswer(body: InteractionAnswer): GeminiImageAnswer {
     ...(body.id ? { id: body.id } : {}),
     images,
     texts,
-    ...(body.usage ? { usage: { input: body.usage.total_input_tokens, output: body.usage.total_output_tokens } } : {}),
+    ...(body.usage
+      ? {
+          usage: {
+            input: body.usage.total_input_tokens,
+            output: body.usage.total_output_tokens,
+            thought: body.usage.total_thought_tokens,
+          },
+        }
+      : {}),
   }
 }
 
@@ -234,18 +242,22 @@ export function serverVertexTarget(): Extract<GeminiTarget, { kind: 'vertex' }> 
   return credentials ? { kind: 'vertex', project, credentials } : undefined
 }
 
-let credentialsFile: { path: string; text: string | undefined } | undefined
+let credentialsFile: { path: string; mtimeMs: number; text: string } | undefined
+/** The key file, read again whenever it changes on disk (a rotated key), and retried after a failed read. */
 function readCredentialsFile(path: string): string | undefined {
-  if (credentialsFile?.path !== path) {
-    let text: string | undefined
-    try {
-      text = readFileSync(path, 'utf8')
-    } catch (err) {
-      console.error(`[gemini-images] could not read GOOGLE_APPLICATION_CREDENTIALS (${path})`, err)
+  try {
+    const { mtimeMs } = statSync(path)
+    if (credentialsFile?.path !== path || credentialsFile.mtimeMs !== mtimeMs) {
+      credentialsFile = { path, mtimeMs, text: readFileSync(path, 'utf8') }
+      /* tokens minted from the old key are dropped with it */
+      tokens.clear()
     }
-    credentialsFile = { path, text }
+    return credentialsFile.text
+  } catch (err) {
+    console.error(`[gemini-images] could not read GOOGLE_APPLICATION_CREDENTIALS (${path})`, err)
+    credentialsFile = undefined
+    return undefined
   }
-  return credentialsFile.text
 }
 
 /** Credentials from a key file's JSON: a service account's key, or a person's application-default credentials;

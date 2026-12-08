@@ -1,5 +1,5 @@
 {
-  "id": "7e7b5586-e1d0-4769-8156-cfda1852476e",
+  "id": "7063d0fc-2c97-4514-9502-0c473dac50f6",
   "prevId": "694a86e2-2f7b-4535-ab9a-6937ca6496c6",
   "version": "7",
   "dialect": "postgresql",
@@ -2725,6 +2725,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cost_usd": {
+          "name": "cost_usd",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "bigint",
@@ -2738,6 +2745,27 @@
           "columns": [
             {
               "expression": "payer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "image_generations_billed_idx": {
+          "name": "image_generations_billed_idx",
+          "columns": [
+            {
+              "expression": "billed_to",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

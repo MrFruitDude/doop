@@ -1,3 +1,4 @@
+import { imageBudgetStatus } from './imageBudget.ts'
 import express from 'express'
 import { eq, inArray, count } from 'drizzle-orm'
 import { store } from './store.ts'
@@ -58,6 +59,8 @@ adminRouter.get('/stats', async (req, res) => {
     canvases: canvases.length,
     frames: canvases.reduce((n, c) => n + c.frames.length, 0),
     agentFeedback: reports?.n ?? 0,
+    /* what the server's own image keys spent this month, against IMAGE_SERVER_BUDGET_USD */
+    imageBudget: await imageBudgetStatus(),
   })
 })
 

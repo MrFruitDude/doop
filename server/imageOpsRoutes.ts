@@ -41,6 +41,7 @@ function boxOf(raw: unknown): Box | undefined {
   const { x, y, width, height } = raw as Record<string, unknown>
   const numbers = [x, y, width, height]
   if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) return undefined
+  if ((width as number) <= 0 || (height as number) <= 0) return undefined
   return { x: x as number, y: y as number, width: width as number, height: height as number }
 }
 
@@ -77,6 +78,9 @@ export function parseImageOp(raw: unknown): ImageOp | string {
       if (!prompt) return 'prompt is required'
       const mask = inputOf(body.mask)
       const region = boxOf(body.region)
+      /* a restriction sent but unreadable is refused, never read as "the whole picture" */
+      if (body.mask !== undefined && !mask) return 'mask must be a picture: { url } or { frameId, elementId }'
+      if (body.region !== undefined && !region) return 'region must be { x, y, width, height } in the picture’s pixels'
       return {
         kind,
         source,
@@ -131,7 +135,10 @@ export function imageOpsRouter(
           targetOf(req.body?.target),
         )
         if (answer.jobId) return res.status(202).json({ jobId: answer.jobId })
-        res.json({ result: answer.result, ...(answer.frame ? { frame: answer.frame } : {}) })
+        res.json({
+          result: answer.result,
+          ...(answer.frame ? { frame: answer.frame, before: answer.before } : {}),
+        })
       } catch (error) {
         if (error instanceof ImageJobBusyError) return res.status(409).json({ error: error.message })
         const message = error instanceof Error ? error.message : 'the image operation failed'
@@ -154,8 +161,9 @@ export function imageOpsRouter(
     if (!canvas) return
     const job = imageJobById(canvas.id, req.params.jobId)
     if (!job) return res.status(404).json({ error: 'no such job' })
-    await cancelImageJob(job)
-    res.json({ job: imageJobView(job) })
+    const cancelled = await cancelImageJob(job)
+    /* a job already placing its result is past stopping: it answers with how that went */
+    res.status(cancelled ? 200 : 409).json({ job: imageJobView(job) })
   })
 
   return router

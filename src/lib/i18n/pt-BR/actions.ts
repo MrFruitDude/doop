@@ -205,6 +205,8 @@ export const actions: Catalog['actions'] = {
   imageDoneDesign: 'Agora é editável',
   imageDoneUpscale: 'Ampliada para {size}',
   imageFailed: 'Não foi possível alterar a imagem. Tente de novo.',
+  imageNotLandable: 'Isto não substitui este tipo de imagem: use uma camada de imagem',
+  imageNotPlaced: 'Pronto, mas não foi possível colocar no lugar: {reason}. A nova imagem está nos recursos do canvas.',
   imageCancelled: 'Tarefa de imagem cancelada',
   imageEditTitle: 'Editar com IA',
   imageEditLede: 'Diga o que deve mudar. O resto da imagem fica como está.',

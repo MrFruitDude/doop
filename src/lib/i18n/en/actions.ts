@@ -205,6 +205,8 @@ export const actions = {
   imageDoneDesign: 'Made editable',
   imageDoneUpscale: 'Upscaled to {size}',
   imageFailed: 'The picture couldn’t be changed. Please try again.',
+  imageNotLandable: 'This can’t replace this kind of picture: use an image layer',
+  imageNotPlaced: 'Done, but it couldn’t be placed: {reason}. The new picture is in the canvas’s assets.',
   imageCancelled: 'Image job cancelled',
   imageEditTitle: 'Edit with AI',
   imageEditLede: 'Say what should change. The rest of the picture stays as it is.',

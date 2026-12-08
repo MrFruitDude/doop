@@ -102,6 +102,13 @@ const int = (minimum: number) =>
     return n
   })
 
+/** A non-negative decimal: a price or a budget in dollars. */
+const dollars = makeExactValidator<number>((input) => {
+  const n = Number(input)
+  if (!Number.isFinite(n) || n < 0) throw new TypeError(`Invalid amount (expected a number >= 0): "${input}"`)
+  return n
+})
+
 /** A per-minute cap: 0 would refuse every call, so the floor is 1. */
 const perMinute = int(1)
 const nonNegativeInt = int(0)
@@ -320,6 +327,16 @@ const schema = {
   GENERATED_IMAGE_BYTES: positiveInt({ default: 40 * 1024 * 1024 }),
   /* image operations from the editor, per person per minute */
   IMAGE_OPS_PER_MIN: perMinute({ default: 10 }),
+  /* who the server's image keys pay for: unset, people who connected no model account; set, the members of
+     these workspaces (ids or names), whatever else they connected, and nobody else */
+  IMAGE_SERVER_KEY_WORKSPACES: list({ default: [] }),
+  /* the most the server's image keys may spend in a calendar month (UTC), in dollars; unset = no limit
+     (server/imageBudget.ts) */
+  IMAGE_SERVER_BUDGET_USD: dollars({ default: undefined }),
+  /* what the budget counts, in dollars per million tokens: Google's Nano Banana prices */
+  IMAGE_PRICE_INPUT_PER_M: dollars({ default: 1.5 }),
+  IMAGE_PRICE_OUTPUT_PER_M: dollars({ default: 30 }),
+  IMAGE_PRICE_THINKING_PER_M: dollars({ default: 7.5 }),
   DOOP_IMAGE_MODEL: str({ default: 'gpt-image-2' }),
   DOOP_IMAGE_ROUTER_MODEL: str({ default: undefined }),
 

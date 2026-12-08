@@ -22,6 +22,8 @@ import {
   type UpscaleSize,
 } from '../shared/modelMenu.ts'
 import { webFontByFamily } from '../shared/webFonts.ts'
+import { sanitizeSvgDocument } from './svgSanitize.ts'
+import { costOf, holdFor, reserveServerImageSpend } from './imageBudget.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /**
@@ -110,6 +112,8 @@ export interface ImageOpResult {
   assets: ImageOpAsset[]
   /** the source picture's size, for placing layers */
   sourceSize?: { width: number; height: number }
+  /** what the source element showed when the operation read it (its src or url()) */
+  sourceShown?: string
   billedTo: string
   model: string
   /** a small JPEG the agent can judge the result by */
@@ -162,6 +166,8 @@ export interface ResolvedImage {
   height: number
   /** set when the picture is an /a/ asset: provenance and follow-ups key on it */
   assetId?: string
+  /** for a frame element: the src or url() it showed when read, so a result lands only on that same picture */
+  shown?: string
 }
 
 const OUTSIDE = 'only pictures on this canvas can be edited: upload it with upload_asset first'
@@ -228,7 +234,7 @@ async function bytesOfElement(
   input: { frameId: string; elementId: string },
   canvasId: string,
   signal?: AbortSignal,
-): Promise<{ bytes: Buffer; assetId?: string }> {
+): Promise<{ bytes: Buffer; assetId?: string; shown?: string }> {
   await store.loadForFrames(canvasId, [input.frameId])
   const frame = store.getFrame(input.frameId)
   if (!frame || frame.canvasId !== canvasId) throw new ImageOpError(`frame ${input.frameId} is not on this canvas`)
@@ -237,14 +243,14 @@ async function bytesOfElement(
   if (el.tagName === 'img') {
     const src = attrOf(el, 'src')
     if (!src) throw new ImageOpError(`element ${input.elementId} has no src`)
-    return bytesOfUrl(src, signal)
+    return { ...(await bytesOfUrl(src, signal)), shown: src }
   }
   if (el.tagName === 'svg') {
     const holder = { nodeName: '#document-fragment', childNodes: [el] } as unknown as Tree.DocumentFragment
     return { bytes: Buffer.from(serialize(holder)) }
   }
   const background = backgroundUrlOf(attrOf(el, 'style') ?? '')
-  if (background) return bytesOfUrl(background, signal)
+  if (background) return { ...(await bytesOfUrl(background, signal)), shown: background }
   throw new ImageOpError(
     `element ${input.elementId} is not a picture: point at an <img>, an inline <svg> or an element with a background image`,
   )
@@ -256,8 +262,9 @@ export async function resolveImageInput(
   canvasId: string,
   signal?: AbortSignal,
 ): Promise<ResolvedImage> {
-  const { bytes, assetId } =
+  const read: { bytes: Buffer; assetId?: string; shown?: string } =
     'url' in input ? await bytesOfUrl(input.url, signal) : await bytesOfElement(input, canvasId, signal)
+  const { bytes, assetId, shown } = read
   const sniffed = assets.sniffMime(bytes)
   if (!sniffed) throw new ImageOpError('that file is not a picture')
   const keep = sniffed === 'image/png' || sniffed === 'image/jpeg' || sniffed === 'image/webp'
@@ -270,6 +277,7 @@ export async function resolveImageInput(
     width: meta.width ?? 0,
     height: meta.height ?? 0,
     ...(assetId ? { assetId } : {}),
+    ...(shown ? { shown } : {}),
   }
 }
 
@@ -449,15 +457,34 @@ function limitFor(): { bytes: number; message: (bytes: number) => string } {
   }
 }
 
+/** The most pixels a result may decode to: an 8K upscale is 63.7 million, so this leaves room and no more. */
+const MAX_RESULT_PIXELS = 80_000_000
+/** WebP's own limit on a side */
+const MAX_RESULT_SIDE = 16_383
+
+/** A picture from the provider, refused before it is decoded when it is larger than any result can be. */
+async function checkedImage(bytes: Buffer) {
+  const meta = await sharp(bytes, { limitInputPixels: MAX_RESULT_PIXELS }).metadata()
+  const width = meta.width ?? 0
+  const height = meta.height ?? 0
+  if (width > MAX_RESULT_SIDE || height > MAX_RESULT_SIDE || width * height > MAX_RESULT_PIXELS)
+    throw new Error(`the image provider returned a ${width}×${height} picture, larger than Doop stores`)
+  return { width, height }
+}
+
 async function storeRaster(
   bytes: Buffer,
   context: ImageOpContext,
   extra: Pick<ImageOpAsset, 'offset' | 'label'> = {},
+  options: { lossless?: boolean } = {},
 ): Promise<ImageOpAsset> {
-  const image = sharp(bytes, { limitInputPixels: false })
-  const meta = await image.metadata()
-  /* WebP, with alpha where the picture has any, as every generated image is stored */
-  const webp = await image.webp({ quality: 88, alphaQuality: 100 }).toBuffer()
+  const meta = await checkedImage(bytes)
+  const image = sharp(bytes, { limitInputPixels: MAX_RESULT_PIXELS })
+  /* WebP, with alpha where the picture has any, as every generated image is stored; lossless where the pixels
+     outside an edit must stay the original's exactly */
+  const webp = await (
+    options.lossless ? image.webp({ lossless: true }) : image.webp({ quality: 88, alphaQuality: 100 })
+  ).toBuffer()
   const asset = await assets.createAsset(
     webp,
     { canvasId: context.canvasId, ownerId: context.payerId, uploadedBy: context.uploadedBy },
@@ -475,7 +502,7 @@ async function storeRaster(
 }
 
 async function previewOf(bytes: Buffer): Promise<ImageOpResult['preview']> {
-  const preview = await sharp(bytes, { limitInputPixels: false, density: 72 })
+  const preview = await sharp(bytes, { limitInputPixels: MAX_RESULT_PIXELS, density: 72 })
     .resize({ width: PREVIEW_PX, height: PREVIEW_PX, fit: 'inside' })
     .flatten({ background: '#ffffff' })
     .jpeg({ quality: 70 })
@@ -520,16 +547,6 @@ function fontFamilies(svg: string): string[] {
   return [...families]
 }
 
-/** No scripts, handlers, foreign content or javascript: links: nothing in the file runs where it lands. */
-export function sanitizeSvg(svg: string): string {
-  return svg
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
-    .replace(/<script\b[^>]*\/>/gi, '')
-    .replace(/<foreignObject\b[\s\S]*?<\/foreignObject\s*>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(\s(?:xlink:)?href\s*=\s*)(["'])\s*javascript:[^"']*\2/gi, '$1$2#$2')
-}
-
 /**
  * A design's SVG made fit for a frame: each embedded picture stored as an /a/ asset (frames refuse inline data:
  * URIs), scripts and handlers removed, and Google Fonts imports dropped. A roster family then loads as on any frame
@@ -549,7 +566,9 @@ export async function cleanDesignSvg(
     (_all, attr: string, quote: string, _mime: string, data: string) =>
       `${attr}${quote}${urls.get(data.replace(/\s+/g, '')) ?? ''}${quote}`,
   )
-  cleaned = sanitizeSvg(cleaned.replace(FONT_IMPORT, ''))
+  const rebuilt = sanitizeSvgDocument(cleaned.replace(FONT_IMPORT, ''), new URL(env.BETTER_AUTH_URL).origin)
+  if (!rebuilt) throw new Error('the design came back without an SVG')
+  cleaned = rebuilt
   const off = fontFamilies(cleaned).filter((family) => !webFontByFamily(family))
   if (off.length)
     notes.push(
@@ -573,6 +592,9 @@ interface Provenance {
   usage?: GeminiImageAnswer['usage']
 }
 
+/** The call's cost, split over the pictures it made. */
+const costShare = (provenance: Provenance, count: number) => costOf(provenance.usage) / Math.max(1, count)
+
 async function record(assetIds: readonly string[], provenance: Provenance): Promise<void> {
   if (!assetIds.length) return
   const now = Date.now()
@@ -588,6 +610,7 @@ async function record(assetIds: readonly string[], provenance: Provenance): Prom
         /* a follow-up continues from one picture: only a single result can be continued from */
         interactionId: assetIds.length === 1 ? (provenance.interactionId ?? null) : null,
         payerId: provenance.payerId ?? null,
+        costUsd: costShare(provenance, assetIds.length),
         billedTo: provenance.billedTo,
         usage: provenance.usage ?? null,
         createdAt: now,
@@ -596,13 +619,27 @@ async function record(assetIds: readonly string[], provenance: Provenance): Prom
     .onConflictDoNothing()
 }
 
-/** The interaction a picture came out of, when the same model made it and it can be continued. */
-async function interactionOf(assetId: string, model: string): Promise<string | undefined> {
+/** The interaction a picture came out of, when it can be continued for this caller: the same model, paid by the same
+ *  person on the same credentials. A picture's URL is readable by anyone holding it, so a stranger's edit of a shared
+ *  result is sent the visible picture, never the earlier conversation (its prompts and references). */
+async function interactionOf(
+  assetId: string,
+  model: string,
+  caller: { payerId?: string; billedTo: string },
+): Promise<string | undefined> {
+  if (!caller.payerId) return undefined
   const [row] = await db
-    .select({ interactionId: t.imageGenerations.interactionId, model: t.imageGenerations.model })
+    .select({
+      interactionId: t.imageGenerations.interactionId,
+      model: t.imageGenerations.model,
+      payerId: t.imageGenerations.payerId,
+      billedTo: t.imageGenerations.billedTo,
+    })
     .from(t.imageGenerations)
     .where(eq(t.imageGenerations.assetId, assetId))
-  return row?.interactionId && row.model === model ? row.interactionId : undefined
+  return row?.interactionId && row.model === model && row.payerId === caller.payerId && row.billedTo === caller.billedTo
+    ? row.interactionId
+    : undefined
 }
 
 /* ---------------------------------------------------------------- */
@@ -646,6 +683,13 @@ export async function runImageOp(op: ImageOp, context: ImageOpContext): Promise<
   if (!generator.ok) throw new ImageOpError(generator.reason)
   const refusal = refusalFor(op, generator)
   if (refusal) throw new ImageOpError(refusal)
+  /* the server's own keys spend the operator's budget: room for the call is held before it starts */
+  const release =
+    generator.label === 'server'
+      ? await reserveServerImageSpend(holdFor(op.kind, 'size' in op ? op.size : undefined)).catch((err: unknown) => {
+          throw new ImageOpError(err instanceof Error ? err.message : String(err))
+        })
+      : () => {}
   try {
     return await perform(op, context, generator)
   } catch (err) {
@@ -655,6 +699,8 @@ export async function runImageOp(op: ImageOp, context: ImageOpContext): Promise<
       throw new Error(`the image provider rejected this server’s ${generator.authHint}`, { cause: err })
     }
     throw err
+  } finally {
+    release()
   }
 }
 
@@ -670,9 +716,14 @@ async function perform(
     billedTo: generator.label,
     model,
     notes: [] as string[],
+    sourceShown: undefined as string | undefined,
   }
-  const finishOne = async (bytes: Buffer, provenance: Omit<Provenance, 'billedTo' | 'model' | 'payerId'>) => {
-    const asset = await storeRaster(bytes, context)
+  const finishOne = async (
+    bytes: Buffer,
+    provenance: Omit<Provenance, 'billedTo' | 'model' | 'payerId'>,
+    options: { lossless?: boolean } = {},
+  ) => {
+    const asset = await storeRaster(bytes, context, {}, options)
     await record([asset.assetId], { ...provenance, model, billedTo: generator.label, payerId: context.payerId })
     return { asset, preview: await previewOf(bytes) }
   }
@@ -711,6 +762,7 @@ async function perform(
   const call = generator.call!
   const source = await resolveImageInput(op.source, context.canvasId, context.signal)
   const sourceSize = { width: source.width, height: source.height }
+  if (source.shown) base.sourceShown = source.shown
   const parents = source.assetId ? [source.assetId] : []
 
   switch (op.kind) {
@@ -727,11 +779,14 @@ async function perform(
       let bytes: Buffer
       if (maskBytes) {
         const mask = await normalisedMask(maskBytes, sourceSize)
+        /* checked before any call: an empty region would bill an edit that may change nothing, or everything */
+        const box = await maskBounds(mask)
+        if (!box) throw new ImageOpError('the region is empty: paint or draw the part to change')
         if (capabilities?.mask) {
           const callSize = scaledFor(sourceSize, MASK_BASE_MAX)
-          const scaled = callSize.width === sourceSize.width
-          const baseBytes = scaled ? source.bytes : await sharp(source.bytes).resize(callSize).png().toBuffer()
-          const maskForCall = scaled
+          const fullSize = callSize.width === sourceSize.width
+          const baseBytes = fullSize ? source.bytes : await sharp(source.bytes).resize(callSize).png().toBuffer()
+          const maskForCall = fullSize
             ? mask
             : await sharp(mask)
                 .resize({ ...callSize, fit: 'fill' })
@@ -740,7 +795,7 @@ async function perform(
           answer = await call({
             prompt,
             images: [
-              { bytes: baseBytes, mime: scaled ? source.mime : 'image/png', role: 'base_image' },
+              { bytes: baseBytes, mime: fullSize ? source.mime : 'image/png', role: 'base_image' },
               { bytes: maskForCall, mime: 'image/png', role: 'mask' },
               ...refs.map((image) => part(image)),
             ],
@@ -748,8 +803,6 @@ async function perform(
             signal: context.signal,
           })
         } else {
-          const box = await maskBounds(mask)
-          if (!box) throw new ImageOpError('the region is empty: paint or draw the part to change')
           answer = await call({
             prompt: `${MARKED_REGION} ${prompt}`,
             images: [{ bytes: await markedCopy(source, box), mime: 'image/png' }, ...refs.map((image) => part(image))],
@@ -760,7 +813,10 @@ async function perform(
         /* outside the region, the original's pixels exactly: the model moves about half a percent of them */
         bytes = await compositeThroughMask(source.bytes, answer.images[0]!.bytes, mask, sourceSize)
       } else {
-        const previous = refs.length === 0 && source.assetId ? await interactionOf(source.assetId, model) : undefined
+        const previous =
+          refs.length === 0 && source.assetId
+            ? await interactionOf(source.assetId, model, { payerId: context.payerId, billedTo: generator.label })
+            : undefined
         const sendPicture = () =>
           call({
             prompt,
@@ -784,13 +840,17 @@ async function perform(
         } else answer = await sendPicture()
         bytes = answer.images[0]!.bytes
       }
-      const { asset, preview } = await finishOne(bytes, {
-        kind: 'edit',
-        prompt,
-        interactionId: maskBytes ? undefined : answer.id,
-        parents,
-        usage: answer.usage,
-      })
+      const { asset, preview } = await finishOne(
+        bytes,
+        {
+          kind: 'edit',
+          prompt,
+          interactionId: maskBytes ? undefined : answer.id,
+          parents,
+          usage: answer.usage,
+        },
+        { lossless: Boolean(maskBytes) },
+      )
       return { ...base, assets: [asset], sourceSize, preview }
     }
 
@@ -823,7 +883,6 @@ async function perform(
       })
       const { asset, preview } = await finishOne(answer.images[0]!.bytes, {
         kind: 'upscale',
-        prompt: op.size,
         parents,
         usage: answer.usage,
       })

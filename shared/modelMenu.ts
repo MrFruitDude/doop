@@ -359,6 +359,10 @@ const DRAWS_ONLY: ImageCapabilities = {
   aspects: ['1:1', '3:2', '2:3'],
 }
 
+/** What a custom provider's gateway can do with a catalogue model: draw from a prompt, through its
+ *  /images/generations, and nothing more (server/imageGen.ts; the editor greys the rest). */
+export const GATEWAY_CAPABILITIES: ImageCapabilities = { ...DRAWS_ONLY }
+
 const NANO_BANANA_3: ImageCapabilities = {
   edit: true,
   references: MAX_IMAGE_REFERENCES,
