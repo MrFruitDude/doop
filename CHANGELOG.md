@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.2](https://github.com/MrFruitDude/doop/compare/v0.24.1...v0.24.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **pages:** delete a populated page after confirming its frames ([2e75d7b](https://github.com/MrFruitDude/doop/commit/2e75d7bf76eb1ea45f900d9cf7be666f58fbcc59))
+
 ## [0.24.1](https://github.com/MrFruitDude/doop/compare/v0.24.0...v0.24.1) (2026-12-08)
 
 
