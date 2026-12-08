@@ -53,7 +53,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import { emptyBodyByDefault, routeErrorAnswer } from './http.ts'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { toNodeHandler, fromNodeHeaders } from 'better-auth/node'
 import { oauthProviderAuthServerMetadata, oauthProviderOpenIdConfigMetadata } from '@better-auth/oauth-provider'
 import { WebSocketServer, WebSocket } from 'ws'
@@ -117,6 +117,7 @@ import { mountAgentApi } from './agentApi.ts'
 import { createImportedWebpageFrame } from './webpageImport.ts'
 import { refundUnlessDone } from './chargedWork.ts'
 import { RendererBusyError } from './renderBrowser.ts'
+import { reportError } from './errorReports.ts'
 import { getAsset, reconcileAssetRefs, beginTicketUpload, endTicketUpload, createAsset } from './assets.ts'
 import { REVALIDATE, staticCacheControl } from './staticCache.ts'
 import * as ingest from './ingest.ts'
@@ -156,7 +157,7 @@ import type { AgentScope } from '../shared/customAgents.ts'
 import type { CanvasSkills } from '../shared/skills.ts'
 import { skillsRouter } from './skillRoutes.ts'
 import { activeAgentTasks } from '../shared/agentActivity.ts'
-import { colorFor, type GithubImportRunner } from '../shared/types.ts'
+import { ACTIVITY_SHOWN, colorFor, type GithubImportRunner } from '../shared/types.ts'
 import { agentKeyOf } from '../shared/agentIdentity.ts'
 import { readConnections } from './agentDefaults.ts'
 import { localAgentRuns } from './localAgentRuns.ts'
@@ -180,6 +181,7 @@ import type {
   Actor,
   Canvas,
   ClientMessage,
+  ElementComment,
   Frame,
   Presence,
   ServerMessage,
@@ -238,16 +240,18 @@ await webhooks.hydrateWebhooks()
 await hydrateFonts() // before the first request: frame writes add the faces they use
 await hydrateLibraries() // and the workspace library components they name
 billing.reportBillingConfig()
+/* before any canvas's tasks are read: what the last process left half done ends visibly */
+await persist.settleInterruptedWork()
 actions.hydrateLogs(data)
+/* a canvas's tasks and feedback are read when it opens, and let go when it is left alone */
+store.keepPerCanvas(actions.tasksKeeper)
 seed()
 
-/* Never-attempted queued cards get their first pickup after boot. Hydration
-   marks interrupted claimed cards as failed, so they are excluded until a
-   human explicitly retries them. */
+/* Never-attempted queued cards get their first pickup after boot. Interrupted
+   claimed cards were failed above, so they are excluded until a human
+   explicitly retries them. */
 {
-  const pending = [...data.tasks.entries()]
-    .filter(([, list]) => list.some((t) => t.queuedBy && !t.agentName && !t.endedAt && !actions.isOutsideCard(t)))
-    .map(([canvasId]) => canvasId)
+  const pending = [...(await persist.canvasesWithWaitingCards())]
   pending.forEach((canvasId, i) => {
     setTimeout(
       () => {
@@ -275,7 +279,7 @@ void imageDescriptions.startImageDescriptions(broadcast)
    sitewide 502s (2026-08-20). Log loudly instead — a real bug shows up here
    as a stack trace, not an outage. */
 process.on('unhandledRejection', (reason) => {
-  console.error('[unhandled-rejection]', reason)
+  reportError(reason, { where: 'process.unhandled_rejection', handled: false })
 })
 
 /* Shutdown (a deploy's SIGTERM): stop taking connections and requests, let the requests already
@@ -292,10 +296,25 @@ const requestsInFlight = new Set<http.ServerResponse>()
 const openRequests = () =>
   [...requestsInFlight].filter(
     (res) => !(res.req.method === 'GET' && String(res.getHeader('content-type') ?? '').includes('text/event-stream')),
-  ).length
+  )
+/* what each open request is, for the log line when the limit runs out: its method and the route it
+   matched, as written (`/api/live-activities/push-to-start/:token`), never the path it was sent to,
+   which can carry a token. One that matched no route yet is named by its first path segment. */
+const nameRequests = (open: http.ServerResponse[]) =>
+  open
+    .map((res) => {
+      const req = res.req as express.Request
+      const route: unknown = req.route?.path
+      const where =
+        typeof route === 'string'
+          ? `${req.baseUrl ?? ''}${route}`
+          : `/${(req.originalUrl ?? '').split(/[/?]/)[1] ?? ''}…`
+      return `${req.method} ${where}`
+    })
+    .join(', ')
 const requestsFinished = () =>
   new Promise<void>((resolve) => {
-    const check = () => (openRequests() ? setTimeout(check, 50) : resolve())
+    const check = () => (openRequests().length ? setTimeout(check, 50) : resolve())
     check()
   })
 const describeWrites = (w: ReturnType<typeof persist.pendingWrites>) =>
@@ -305,8 +324,9 @@ function shutDown(): void {
   shuttingDown = true
   const started = Date.now()
   setTimeout(() => {
+    const open = openRequests()
     console.log(
-      `[shutdown] the ${env.SHUTDOWN_LIMIT_MS} ms limit ran out; ${openRequests()} requests open, not stored: ${describeWrites(persist.pendingWrites())}`,
+      `[shutdown] the ${env.SHUTDOWN_LIMIT_MS} ms limit ran out; ${open.length} requests open${open.length ? ` (${nameRequests(open)})` : ''}, not stored: ${describeWrites(persist.pendingWrites())}`,
     )
     process.exit(0)
   }, env.SHUTDOWN_LIMIT_MS)
@@ -670,7 +690,7 @@ setInterval(() => {
       if (now - p.lastSeen > (p.status ? 60_000 : 20_000)) {
         byKey.delete(key)
         broadcast(canvasId, { type: 'presence:leave', clientId: p.clientId })
-        actions.endAgentTasks(canvasId, p) // an agent that went silent is no longer "working on" anything
+        void actions.endAgentTasks(canvasId, p) // an agent that went silent is no longer "working on" anything
       }
     }
   }
@@ -729,9 +749,16 @@ app.use((_req, res, next) => {
 
 app.get('/healthz', (_req, res) => res.json(health()))
 
-/* how many canvases have their frame HTML in memory (store.load / evictIdle) */
+/* how many canvases have their frame HTML in memory (store.load / evictIdle), and the database
+   writes that failed since boot, by table (persist.writeFailureCounts) */
 app.get('/healthz/store', (_req, res) => {
-  res.json(store.stats())
+  res.json({
+    ...store.stats(),
+    /* canvases with their comments in memory (actions.comments), and with their tasks */
+    comments: actions.commentsInMemory(),
+    tasks: actions.tasksInMemory(),
+    writeFailures: persist.writeFailureCounts(),
+  })
 })
 
 /* every request is one operation: the component engine's work budget is counted against
@@ -780,6 +807,13 @@ if (env.DOOP_TEST_HOOKS) {
   if (!env.isProduction)
     app.get('/test/mail', (req, res) => {
       res.json(mailSentTo(String(req.query.to ?? '')))
+    })
+  /* one SQL statement on the server's own database, answered with its rows: a test stands in for
+     someone changing the database by hand (an embedded PGlite has one writer, the server) */
+  if (!env.isProduction)
+    app.post('/test/sql', express.json(), async (req, res) => {
+      const result = await db.execute(sql.raw(String(req.body?.sql ?? '')))
+      res.json({ rows: result.rows })
     })
 }
 
@@ -855,6 +889,7 @@ function sendRenderFailure(res: express.Response, error: unknown, fallback = 're
     res.set('Retry-After', '10')
     return res.status(503).json({ error: error.message })
   }
+  reportError(error, { where: 'render', req: res.req })
   return res.status(500).json({ error: error instanceof Error ? error.message : fallback })
 }
 
@@ -936,6 +971,7 @@ app.get('/a/:id.:ext', async (req, res) => {
     if (req.query.download !== undefined) res.set('Content-Disposition', `attachment; filename="${id}.${ext}"`)
     res.send(found.buf)
   } catch (e) {
+    reportError(e, { where: 'assets.read', req })
     res.status(500).json({ error: e instanceof Error ? e.message : 'asset fetch failed' })
   }
 })
@@ -955,6 +991,7 @@ app.get('/bg/:file', async (req, res) => {
     res.set('X-Content-Type-Options', 'nosniff')
     res.send(buf)
   } catch (e) {
+    reportError(e, { where: 'backgrounds.read', req })
     res.status(500).json({ error: e instanceof Error ? e.message : 'background fetch failed' })
   }
 })
@@ -1103,7 +1140,7 @@ app.all('/api/auth/{*splat}', async (req, res, next) => {
    caller. Everything it does is in server/workspaces.ts. */
 app.post('/stripe/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) => {
   workspaces.handleStripeWebhook(req, res).catch((err) => {
-    console.error('[billing] webhook crashed', err)
+    reportError(err, { where: 'billing.webhook_crashed', req })
     if (!res.headersSent) res.status(500).json({ error: 'webhook handling failed' })
   })
 })
@@ -1210,7 +1247,7 @@ app.post('/ingest/:key', express.json({ limit: '10mb', type: () => true }), (req
   ingest.handleIngest(req, res).catch((err) => {
     /* a refused write undoes the request; a failure after the frame was written leaves it */
     if (isImportWriteFailure(err)) undoRequestWrites(res)
-    console.error('[ingest] failed', err)
+    reportError(err, { where: 'ingest', req })
     if (!res.headersSent) res.status(500).json({ error: 'sync failed' })
   })
 })
@@ -1312,7 +1349,7 @@ function withComposedFrames(body: unknown, depth = 0): unknown {
    Behind the session gate, so only a signed-in request can bring a canvas
    into memory. */
 /** What a route reads: loaded before it runs, and held (`scope`) until its response is done. */
-type LoadTarget = { canvasId: string; load: () => Promise<unknown>; scope: HoldScope }
+type LoadTarget = { canvasId: string; load: () => Promise<unknown>; scope?: HoldScope }
 
 const wholeCanvas = (canvasId: string): LoadTarget => ({ canvasId, load: () => store.load(canvasId), scope: 'all' })
 
@@ -1322,20 +1359,30 @@ const framesOfCanvas = (canvasId: string, frameIds: readonly string[]): LoadTarg
   scope: store.framesScope(canvasId, frameIds),
 })
 
-function loadFirst(target: (req: express.Request) => LoadTarget | undefined): express.RequestHandler {
+/** No frame HTML, but what is kept with an open canvas (its agent tasks): every route may read
+ *  that (store.loadContent). Nothing is held: no page is read for it. */
+const contentOf = (canvasId: string): LoadTarget => ({ canvasId, load: () => store.loadContent(canvasId) })
+
+function loadFirst(
+  target: (req: express.Request) => LoadTarget | undefined | Promise<LoadTarget | undefined>,
+): express.RequestHandler {
   return (req, res, next) => {
+    const load = (found: LoadTarget | undefined) => {
+      if (!found) return next()
+      found.load().then(() => {
+        if (found.scope) res.once('close', store.hold(found.canvasId, found.scope))
+        next()
+      }, next)
+    }
     const found = target(req)
-    if (!found) return next()
-    found.load().then(() => {
-      res.once('close', store.hold(found.canvasId, found.scope))
-      next()
-    }, next)
+    if (found instanceof Promise) found.then(load, next)
+    else load(found)
   }
 }
 
-/** Canvas routes that read no frame HTML: the canvas is not loaded for them. */
+/** Canvas routes that read no frame HTML: only what is kept with the open canvas is loaded for them. */
 const HTML_FREE_CANVAS_ROUTES: readonly [method: string, path: RegExp][] = [
-  ['GET', /^\/(agents|fonts|members|component-libraries|components\/[^/]+\/revisions)$/],
+  ['GET', /^\/(activity|agents|fonts|members|component-libraries|components\/[^/]+\/revisions)$/],
   ['PUT', /^\/(thumbnail|guides\/[^/]+|pages\/[^/]+\/(background|flow-start))$/],
   ['DELETE', /^\/guides\/[^/]+$/],
   /* a canvas comment is pinned to a page point; a copy reads its own page (store.duplicatePage) */
@@ -1348,7 +1395,8 @@ function canvasRouteTarget(req: express.Request): LoadTarget | undefined {
   const canvasId = String(req.params.id)
   const canvas = store.getCanvas(canvasId)
   if (!canvas) return undefined
-  if (HTML_FREE_CANVAS_ROUTES.some(([method, path]) => req.method === method && path.test(req.path))) return undefined
+  if (HTML_FREE_CANVAS_ROUTES.some(([method, path]) => req.method === method && path.test(req.path)))
+    return contentOf(canvasId)
   const body: unknown = req.body
   /* a ticket for the actor: the frame the browser is about to edit there, so
      the server follows the actor with that frame known (store.loadForFrames).
@@ -1384,16 +1432,17 @@ function frameRouteTarget(req: express.Request): LoadTarget | undefined {
 }
 
 /** What a comment route reads: the frame it is pinned to and the frame a
- *  move takes it to (an element's id is stamped there). A canvas comment reads none. */
-function commentRouteTarget(req: express.Request): LoadTarget | undefined {
-  const comment = actions.findComment(String(req.params.id))
+ *  move takes it to (an element's id is stamped there). A canvas comment reads none.
+ *  Finding the comment reads its canvas's comments when they are not in memory. */
+async function commentRouteTarget(req: express.Request): Promise<LoadTarget | undefined> {
+  const comment = await actions.comment(String(req.params.id))
   if (!comment) return undefined
   const canvasId = comment.canvasId
   const moveTo = (req.body as { frameId?: unknown } | undefined)?.frameId
   const frameIds = [comment.frameId, moveTo].filter(
     (id): id is string => typeof id === 'string' && store.getFrame(id)?.canvasId === canvasId,
   )
-  if (!frameIds.length) return undefined
+  if (!frameIds.length) return contentOf(canvasId)
   return framesOfCanvas(canvasId, frameIds)
 }
 
@@ -1443,7 +1492,7 @@ app.post('/api/me/avatar', express.raw({ type: () => true, limit: MAX_AVATAR_BYT
   } catch (e) {
     if (e instanceof AvatarInputError) res.status(400).json({ error: e.message })
     else {
-      console.error('[avatar] upload failed', e)
+      reportError(e, { where: 'avatar.upload', req })
       res.status(500).json({ error: 'the photo could not be saved — try again' })
     }
   }
@@ -1641,14 +1690,20 @@ app.get('/api/agent-allowance', (req, res) => {
   allowance
     .getAllowance(req.user!.id)
     .then((a) => res.json(a))
-    .catch(() => res.status(500).json({ error: 'allowance unavailable' }))
+    .catch((error: unknown) => {
+      reportError(error, { where: 'agent_allowance.read', req })
+      res.status(500).json({ error: 'allowance unavailable' })
+    })
 })
 
 /* the connections the composer may send a task to, and the Settings default */
 app.get('/api/agent-runners', (req, res) => {
   listRunners(req.user!.id)
     .then((runners) => res.json(runners))
-    .catch(() => res.status(500).json({ error: 'runners unavailable' }))
+    .catch((error: unknown) => {
+      reportError(error, { where: 'agent_runners.list', req })
+      res.status(500).json({ error: 'runners unavailable' })
+    })
 })
 
 /* which connection comments, @mentions and automations run on; it has to be
@@ -1670,7 +1725,8 @@ app.put('/api/agent-runners/default', async (req, res) => {
     await setStoredDefault(userId, provider)
     res.json(await accountsView(userId))
     wakeUserWork(userId)
-  } catch {
+  } catch (error) {
+    reportError(error, { where: 'agent_runners.set_default', req })
     res.status(500).json({ error: 'could not change the default' })
   }
 })
@@ -1685,7 +1741,10 @@ app.get('/api/image-model', (req, res) => {
   imageModelAvailability(req.user!.id)
     /* whether the card may offer to add an image provider of one's own */
     .then((models) => res.json({ models, customProviders: customProvidersEnabled() }))
-    .catch(() => res.status(500).json({ error: 'image models unavailable' }))
+    .catch((error: unknown) => {
+      reportError(error, { where: 'image_model.read', req })
+      res.status(500).json({ error: 'image models unavailable' })
+    })
 })
 
 app.put('/api/image-model', async (req, res) => {
@@ -1743,23 +1802,19 @@ app.get('/api/canvases', async (req, res) => {
      to names in one query — the home tiles wear them as an avatar stack */
   const peopleIds = new Set<string>()
   for (const c of list) for (const id of canvasPeopleIds(c.id)) peopleIds.add(id)
-  const users = new Map<string, { name: string; image: string | null }>()
-  if (peopleIds.size) {
-    const rows = await db
-      .select({ id: authSchema.user.id, name: authSchema.user.name, image: authSchema.user.image })
-      .from(authSchema.user)
-      .where(inArray(authSchema.user.id, [...peopleIds]))
-    for (const r of rows) users.set(r.id, r)
-  }
+  const [rows, work] = await Promise.all([
+    peopleIds.size
+      ? db
+          .select({ id: authSchema.user.id, name: authSchema.user.name, image: authSchema.user.image })
+          .from(authSchema.user)
+          .where(inArray(authSchema.user.id, [...peopleIds]))
+      : [],
+    actions.agentWorkOf(list.map((c) => c.id)),
+  ])
+  const users = new Map<string, { name: string; image: string | null }>(rows.map((r) => [r.id, r]))
   res.json(
     list.map((c) => {
-      /* which agents have worked on this canvas (most recent first), with
-         the user whose token they connected under and when they last worked */
-      const seen = new Map<string, { owner?: string; lastAt: number }>()
-      for (const t of actions.getTasks(c.id)) {
-        if (!t.agentName) continue // unclaimed board cards have no agent yet
-        if (!seen.has(t.agentName)) seen.set(t.agentName, { owner: t.owner, lastAt: t.startedAt })
-      }
+      const { agents, active } = work.get(c.id) ?? { agents: [], active: [] }
       return {
         ...c,
         people: canvasPeopleIds(c.id).map((id) => ({
@@ -1767,8 +1822,8 @@ app.get('/api/canvases', async (req, res) => {
           name: users.get(id)?.name ?? 'Unknown',
           image: avatarUrl(users.get(id)?.image),
         })),
-        agents: [...seen].slice(0, 8).map(([name, v]) => ({ name, owner: v.owner, lastAt: v.lastAt })),
-        activeTasks: activeAgentTasks(actions.getTasks(c.id)),
+        agents: agents.slice(0, 8),
+        activeTasks: activeAgentTasks(active),
       }
     }),
   )
@@ -1818,7 +1873,7 @@ app.post('/api/canvases/:id/duplicate', async (req, res) => {
     const copy = await store.duplicateCanvas(source.id, req.user!.id, req.user!.name, { workspaceId })
     res.json(copy && withWireComponents(copy))
   } catch (error) {
-    console.error('[canvas] duplicate failed', error)
+    reportError(error, { where: 'canvas.duplicate', req })
     res.status(500).json({ error: 'could not duplicate canvas' })
   }
 })
@@ -1901,16 +1956,18 @@ app.post('/api/canvases/:id/claim', (req, res) => {
 })
 
 /* recent activity across all of the user's canvases, for the home dashboard */
-app.get('/api/home/activity', (req, res) => {
-  const canvases = workspaces.canvasesFor(req.user!.id)
-  const items = canvases.flatMap((c) =>
-    actions
-      .getActivity(c.id)
-      .slice(0, 20)
-      .map((a) => ({ ...a, canvasId: c.id, canvasName: c.name })),
-  )
-  items.sort((a, b) => b.at - a.at)
-  res.json(items.slice(0, 14))
+app.get('/api/home/activity', async (req, res) => {
+  const names = new Map(workspaces.canvasesFor(req.user!.id).map((c) => [c.id, c.name]))
+  const items = await persist.readRecentActivity([...names.keys()], 14)
+  res.json(items.map((item) => ({ ...item, canvasName: names.get(item.canvasId) ?? '' })))
+})
+
+/* a canvas's newest activity lines, for its Activity tab: read from the table when shown, the
+   lines that follow reach the room as they happen */
+app.get('/api/canvases/:id/activity', async (req, res) => {
+  const canvas = requireCanvas(req, res, req.params.id, 'view')
+  if (!canvas) return
+  res.json(await persist.readActivity(canvas.id, ACTIVITY_SHOWN))
 })
 
 app.delete('/api/canvases/:id', (req, res) => {
@@ -1988,7 +2045,7 @@ app.get('/api/canvases/:id/people', async (req, res) => {
   mentionablePeople(c)
     .then((people) => res.json(people))
     .catch((err: unknown) => {
-      console.error(`[comments] could not list the people on ${c.id}`, err)
+      reportError(err, { where: 'canvas.people', req })
       res.status(500).json({ error: 'could not list the people on this canvas' })
     })
 })
@@ -2292,10 +2349,10 @@ app.post('/api/canvases/:id/github/:connId/import', async (req, res) => {
        overlapping imports of the same screens cannot both pass the plan and
        both pay while only one queues */
     const outcome = await withConnectionLock(conn.id, async () => {
-      const planned = actions.planRepoCards(c.id, input).length
-      const waiting = actions
-        .waitingOutsideCards(c.id, req.user!.id)
-        .some((card) => card.payload?.connectionId === conn.id)
+      const planned = (await actions.planRepoCards(c.id, input)).length
+      const waiting = (await actions.waitingOutsideCards(c.id, req.user!.id)).some(
+        (card) => card.payload?.connectionId === conn.id,
+      )
       /* nothing new to queue (all rejected, or already on the board) and none
          waiting to hand over costs nothing */
       if (!planned && !waiting) return { cards: [] as string[] }
@@ -2305,16 +2362,16 @@ app.post('/api/canvases/:id/github/:connId/import', async (req, res) => {
       if (gate.ok) {
         /* a plan connected since an import queued for their own agent: the
            cards still waiting go to the Doop Agent now */
-        const handedOver = actions.handRepoCardsToDoop(c.id, conn.id, req.user!.id)
+        const handedOver = await actions.handRepoCardsToDoop(c.id, conn.id, req.user!.id)
         if (!planned) await allowance.refundResidentTask(gate, req.user!.id)
-        const cards = planned ? actions.addRepoCards(c.id, input, req.user!.name, req.user!.id) : []
+        const cards = planned ? await actions.addRepoCards(c.id, input, req.user!.name, req.user!.id) : []
         return { cards: cards.map((card) => card.id), handedOver }
       }
       /* no Doop Agent plan, but an agent of their own over MCP (Claude Code,
          Codex…): the cards wait for it, the server reads the repo for it */
       if (gate.connected) {
         const cards = planned
-          ? actions.addRepoCards(c.id, { ...input, outside: true }, req.user!.name, req.user!.id)
+          ? await actions.addRepoCards(c.id, { ...input, outside: true }, req.user!.name, req.user!.id)
           : []
         return { cards: cards.map((card) => card.id), outside: true }
       }
@@ -2666,7 +2723,7 @@ app.post('/api/canvases/:id/pages/:pageId/duplicate', async (req, res) => {
     res.json({ page: copy.page, pages: copy.pages, frames: copy.frames })
   } catch (e) {
     if (e instanceof PageLimitError || e instanceof GuideLimitError) return res.status(400).json({ error: e.message })
-    console.error('[pages] duplicate failed', e)
+    reportError(e, { where: 'pages.duplicate', req })
     res.status(500).json({ error: 'Could not duplicate the page. Please try again.' })
   }
 })
@@ -2922,9 +2979,11 @@ const workBudgetRefusal: express.ErrorRequestHandler = (error, _req, res, next) 
   res.status(422).json({ error: error.message, code: 'work_budget_exceeded' })
 }
 
-app.get('/api/canvases/:id/components', (req, res) => {
+app.get('/api/canvases/:id/components', async (req, res) => {
   const canvas = requireCanvas(req, res, req.params.id, 'view')
   if (!canvas) return
+  /* each one's earlier revisions are listed with it */
+  await store.loadRevisions(canvas.id)
   /* the components in use; the soft-deleted ride along in the canvas itself (canvas.components) */
   res.json(activeComponents(canvas.components).map((def) => componentDetail(canvas, def)))
 })
@@ -3228,9 +3287,10 @@ app.post(
 
 /* the revisions a component can be put back to, oldest first: what `init` and the
    `component` messages leave out, read when something shows them */
-app.get('/api/canvases/:id/components/:componentId/revisions', (req, res) => {
+app.get('/api/canvases/:id/components/:componentId/revisions', async (req, res) => {
   const canvas = requireCanvas(req, res, req.params.id, 'view')
   if (!canvas) return
+  await store.loadRevisions(canvas.id)
   const def = canvas.components?.find((candidate) => candidate.id === req.params.componentId)
   if (!def) return res.status(404).json({ error: 'component not found' })
   res.json({ rev: def.rev, revisions: def.history })
@@ -3390,6 +3450,8 @@ app.get('/api/frames/:id/versions/:versionId', async (req, res) => {
   if (!frame) return
   const version = await persist.getFrameVersion(req.params.id, req.params.versionId)
   if (!version) return res.status(404).json({ error: 'version not found' })
+  /* an older version can hold instances made from an earlier revision of their component */
+  await store.loadRevisions(frame.canvasId)
   /* a preview is shown as a document of its own: the canvas's styles as they are now
      (a version keeps the frame's source, not what the canvas supplied then) */
   /* stored as a frame's row is, its instances as references: rendered from the components
@@ -3506,7 +3568,7 @@ app.post('/api/canvases/:id/comments', async (req, res) => {
       return res.status(403).json({ error: 'resident_limit', used: gate.used, limit: gate.limit })
     }
   }
-  const comment = actions.addCanvasComment(
+  const comment = await actions.addCanvasComment(
     canvas.id,
     { pageId, x: Number(x), y: Number(y), text: body, mentions },
     req.user!.name,
@@ -3526,12 +3588,12 @@ app.post('/api/canvases/:id/comments', async (req, res) => {
 })
 
 app.post('/api/comments/:id/replies', async (req, res) => {
-  const found = actions.findComment(req.params.id)
+  const found = await actions.comment(req.params.id)
   if (!found) return res.status(404).json({ error: 'comment not found' })
   if (!requireCanvas(req, res, found.canvasId, 'comment')) return
   const text = String(req.body?.text ?? '').trim()
   const canvas = store.getCanvas(found.canvasId)
-  if (!text || !canvas || !actions.openThread(req.params.id)) {
+  if (!text || !canvas || !(await actions.openThread(req.params.id))) {
     return res.status(404).json({ error: 'thread resolved or empty text' })
   }
   const mentions = await resolveCommentMentions(canvas, text, {
@@ -3547,7 +3609,7 @@ app.post('/api/comments/:id/replies', async (req, res) => {
       return res.status(403).json({ error: 'resident_limit', used: gate.used, limit: gate.limit })
     }
   }
-  const reply = actions.replyToComment(req.params.id, text, req.user!.name, req.user!.id, 'user', mentions)
+  const reply = await actions.replyToComment(req.params.id, text, req.user!.name, req.user!.id, 'user', mentions)
   if (!reply) {
     /* the thread closed while the meter was being written: give the task
        back — a failed refund is logged, never turned into a 500 */
@@ -3561,11 +3623,11 @@ app.post('/api/comments/:id/replies', async (req, res) => {
   res.json(reply)
 })
 
-app.post('/api/comments/:id/resolve', (req, res) => {
-  const found = actions.findComment(req.params.id)
+app.post('/api/comments/:id/resolve', async (req, res) => {
+  const found = await actions.comment(req.params.id)
   if (!found) return res.status(404).json({ error: 'comment not found' })
   if (!requireCanvas(req, res, found.canvasId, 'comment')) return
-  res.json(actions.resolveComment(req.params.id, req.user!.name))
+  res.json(await actions.resolveComment(req.params.id, req.user!.name))
 })
 
 /* drag a thread's pin somewhere else: onto an element, a frame as a whole
@@ -3574,7 +3636,7 @@ app.post('/api/comments/:id/resolve', (req, res) => {
 app.patch(
   '/api/comments/:id/anchor',
   writeRoute(async (req, res) => {
-    const found = actions.findComment(req.params.id)
+    const found = await actions.comment(req.params.id)
     if (!found) return res.status(404).json({ error: 'comment not found' })
     if (!requireCanvas(req, res, found.canvasId, 'comment')) return
     const { frameId, selector, elementId, snippet, pageId, x, y, elementOrigin } = req.body ?? {}
@@ -3601,14 +3663,14 @@ app.patch(
 )
 
 app.post('/api/comments/:id/retry', async (req, res) => {
-  const found = actions.findComment(req.params.id)
+  const found = await actions.comment(req.params.id)
   if (!found) return res.status(404).json({ error: 'comment not found' })
   if (!requireCanvas(req, res, found.canvasId, 'edit')) return
   const gate = await allowance.consumeResidentTask(req.user!.id)
   if (!gate.ok) {
     return res.status(403).json({ error: 'resident_limit', used: gate.used, limit: gate.limit })
   }
-  res.json(actions.retryComment(req.params.id, req.user!.name))
+  res.json(await actions.retryComment(req.params.id, req.user!.name))
 })
 
 /* Import one page immediately, or discover + import a user-reviewed set of
@@ -3739,7 +3801,7 @@ app.post('/api/canvases/:id/cards', async (req, res) => {
   if (!gate.ok) {
     return res.status(403).json({ error: 'resident_limit', used: gate.used, limit: gate.limit })
   }
-  const card = actions.addQueuedCard(
+  const card = await actions.addQueuedCard(
     req.params.id,
     title,
     req.user!.name,
@@ -3756,9 +3818,9 @@ app.post('/api/canvases/:id/cards', async (req, res) => {
   res.json(card)
 })
 
-app.post('/api/canvases/:canvasId/cards/:id/done', (req, res) => {
+app.post('/api/canvases/:canvasId/cards/:id/done', async (req, res) => {
   if (!requireCanvas(req, res, req.params.canvasId, 'edit')) return
-  const card = actions.completeCard(req.params.canvasId, req.params.id)
+  const card = await actions.completeCard(req.params.canvasId, req.params.id)
   if (!card) return res.status(404).json({ error: 'card not found' })
   res.json(card)
 })
@@ -3769,42 +3831,46 @@ app.post('/api/canvases/:canvasId/cards/:id/retry', async (req, res) => {
   if (!gate.ok) {
     return res.status(403).json({ error: 'resident_limit', used: gate.used, limit: gate.limit })
   }
-  const card = actions.retryCard(req.params.canvasId, req.params.id, req.user!.name)
+  const card = await actions.retryCard(req.params.canvasId, req.params.id, req.user!.name)
   if (!card) return res.status(404).json({ error: 'card not found' })
   res.json(card)
 })
 
-app.post('/api/canvases/:canvasId/cards/:id/stop', (req, res) => {
+app.post('/api/canvases/:canvasId/cards/:id/stop', async (req, res) => {
   if (!requireCanvas(req, res, req.params.canvasId, 'edit')) return
-  const card = actions.stopCard(req.params.canvasId, req.params.id, req.user!.name)
+  const card = await actions.stopCard(req.params.canvasId, req.params.id, req.user!.name)
   if (!card) return res.status(404).json({ error: 'card not found' })
   res.json(card)
 })
 
 app.post('/api/tasks/:id/feedback', async (req, res) => {
-  const canvasId = actions.taskCanvasId(req.params.id)
+  const canvasId = await persist.taskCanvasId(req.params.id)
   if (!canvasId) return res.status(404).json({ error: 'task not found' })
   if (!requireCanvas(req, res, canvasId, 'edit')) return
+  /* only a task the canvas still shows takes a reply: checked before the reply is charged */
+  if (!(await actions.task(canvasId, req.params.id))) return res.status(404).json({ error: 'task not found' })
   const text = String(req.body?.text ?? '').trim()
   if (!text) return res.status(400).json({ error: 'empty text' })
   const gate = await allowance.consumeResidentTask(req.user!.id)
   if (!gate.ok) {
     return res.status(403).json({ error: 'resident_limit', used: gate.used, limit: gate.limit })
   }
-  const fb = actions.addTaskFeedback(req.params.id, req.user!.name, text, req.user!.id)
+  const fb = await actions.addTaskFeedback(canvasId, req.params.id, req.user!.name, text, req.user!.id)
   if (!fb) return res.status(404).json({ error: 'task not found or empty text' })
   res.json(fb)
 })
 
 app.post('/api/feedback/:id/retry', async (req, res) => {
-  const found = actions.findFeedback(req.params.id)
-  if (!found) return res.status(404).json({ error: 'feedback not found' })
-  if (!requireCanvas(req, res, found.canvasId, 'edit')) return
+  const canvasId = await persist.feedbackCanvasId(req.params.id)
+  if (!canvasId) return res.status(404).json({ error: 'feedback not found' })
+  if (!requireCanvas(req, res, canvasId, 'edit')) return
+  if (!(await actions.feedback(canvasId)).some((feedback) => feedback.id === req.params.id))
+    return res.status(404).json({ error: 'feedback not found' })
   const gate = await allowance.consumeResidentTask(req.user!.id)
   if (!gate.ok) {
     return res.status(403).json({ error: 'resident_limit', used: gate.used, limit: gate.limit })
   }
-  res.json(actions.retryTaskFeedback(req.params.id, req.user!.name))
+  res.json(await actions.retryTaskFeedback(canvasId, req.params.id, req.user!.name))
 })
 
 app.get('/api/frames/:id/screenshot.png', async (req, res) => {
@@ -3985,18 +4051,32 @@ stopIntake = () => {
    no cursor, nothing it sends is relayed) and without the team's
    conversation (GUEST_HIDDEN). Anything else — a private canvas, a missing
    one — is the same 4401, so the sign-in screen does not reveal which. */
-/** Load a canvas for a join; false (and the socket closed) when it cannot be
- *  read. The browser retries on any close it does not know, so a canvas whose
- *  storage is briefly away opens once it answers, instead of the socket
- *  staying open with no `init` and the person looking at an empty canvas. */
-async function loadForJoin(ws: WebSocket, canvasId: string, pageId: string, onDemand: boolean): Promise<boolean> {
+/** Load a canvas for a join and answer the page it opens on; undefined (and the
+ *  socket closed) when it cannot be read. The browser retries on any close it
+ *  does not know, so a canvas whose storage is briefly away opens once it
+ *  answers, instead of the socket staying open with no `init` and the person
+ *  looking at an empty canvas. */
+async function loadForJoin(
+  ws: WebSocket,
+  canvas: Canvas,
+  msg: { pageId?: unknown; frameId?: unknown },
+  onDemand: boolean,
+  /** a member's join: the canvas's comments are shown as it opens, read beside its page */
+  withComments: boolean,
+): Promise<{ pageId: string; comments: ElementComment[] } | undefined> {
   try {
-    await (onDemand ? store.loadPages(canvasId, [pageId]) : store.load(canvasId))
-    return true
+    /* what is kept with an open canvas (its agent tasks) is sent in `init` */
+    await store.loadContent(canvas.id)
+    const pageId = joinPage(canvas, msg)
+    const [, comments] = await Promise.all([
+      onDemand ? store.loadPages(canvas.id, [pageId]) : store.load(canvas.id),
+      withComments ? actions.comments(canvas.id) : [],
+    ])
+    return { pageId, comments }
   } catch (error) {
-    console.error('[room] could not load canvas for a join', canvasId, error)
+    console.error('[room] could not load canvas for a join', canvas.id, error)
     if (ws.readyState === WebSocket.OPEN) ws.close(1011, 'canvas could not be loaded')
-    return false
+    return undefined
   }
 }
 
@@ -4115,8 +4195,8 @@ wss.on('connection', (ws, upgradeReq) => {
         /* only a canvas the guest may open is loaded for them, and only the page it opens on */
         let pageId: string | undefined
         if (canvas && guestCanvasRole(canvas)) {
-          pageId = joinPage(canvas, msg)
-          if (!(await loadForJoin(ws, msg.canvasId, pageId, onDemand))) return
+          pageId = (await loadForJoin(ws, canvas, msg, onDemand, false))?.pageId
+          if (pageId === undefined) return
           canvas = store.getCanvas(msg.canvasId)
         }
         if (ws.readyState !== WebSocket.OPEN) return
@@ -4137,8 +4217,10 @@ wss.on('connection', (ws, upgradeReq) => {
         return
       }
       /* only the page the browser opens on is read; it asks for others as it opens them */
-      const pageId = joinPage(canvas, msg)
-      if (!(await loadForJoin(ws, msg.canvasId, pageId, onDemand))) return
+      const joined = await loadForJoin(ws, canvas, msg, onDemand, true)
+      if (!joined) return
+      /* the canvas's comments as they are in memory: the list stays current until it is sent */
+      const { pageId, comments } = joined
       /* a socket that closed while it waited must not join: its close
          already ran, so it would sit in the room and pin the canvas */
       if (ws.readyState !== WebSocket.OPEN) return
@@ -4189,10 +4271,12 @@ wss.on('connection', (ws, upgradeReq) => {
         canvas: { ...opened.canvas, role, landingPageId: landingPageOf(canvas), team: teamOfCanvas(canvas) },
         loadedPageIds: opened.loadedPageIds,
         presences: [...others, ...agents],
-        activity: actions.getActivity(msg.canvasId),
-        tasks: actions.getTasks(msg.canvasId),
-        feedback: actions.getFeedback(msg.canvasId),
-        comments: actions.getComments(msg.canvasId),
+        /* read when the Activity tab opens (GET /api/canvases/:id/activity); empty for a browser
+           from before that, which shows the lines from here on */
+        activity: [],
+        tasks: await actions.tasks(msg.canvasId),
+        feedback: await actions.feedback(msg.canvasId),
+        comments,
         decisions: actions.getDecisions(msg.canvasId),
         proposals: actions.getProposals(msg.canvasId),
         selfColor: presence.color,
@@ -4211,9 +4295,9 @@ wss.on('connection', (ws, upgradeReq) => {
       demo.maybePlay(msg.canvasId) // first visit to a fresh signup canvas: the demo agent performs
       /* Start never-attempted cards. Failed/interrupted cards are excluded. */
       if (
-        actions
-          .getTasks(msg.canvasId)
-          .some((t) => t.queuedBy && !t.agentName && !t.endedAt && !actions.isOutsideCard(t))
+        (await actions.tasks(msg.canvasId)).some(
+          (t) => t.queuedBy && !t.agentName && !t.endedAt && !actions.isOutsideCard(t),
+        )
       ) {
         import('./resident.ts').then((r) => r.onFeedback(msg.canvasId)).catch(() => {})
       }
@@ -4314,6 +4398,8 @@ server.listen({ port: PORT, host: HOST }, () => {
     () => {
       const dropped = store.evictIdle(env.CANVAS_IDLE_MS)
       if (dropped) console.log(`[store] dropped the frame HTML of ${dropped} idle page(s)`)
+      /* after the pages: a canvas's comments go once it is idle */
+      actions.evictIdleComments(env.CANVAS_IDLE_MS)
     },
     Math.min(60_000, Math.max(1_000, env.CANVAS_IDLE_MS / 2)),
   ).unref()

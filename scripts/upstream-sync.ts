@@ -1,0 +1,289 @@
+/**
+ * Brings doop-design/doop's main into this fork without losing what the fork has its own.
+ *
+ *   node scripts/upstream-sync.ts resolve        after `git merge upstream/main` stopped or finished
+ *   node scripts/upstream-sync.ts check <ref>    the migration journal still holds every entry of <ref>
+ *
+ * `resolve` settles the parts of a merge that follow a rule, and leaves the rest to a person:
+ *
+ * - Migrations. Drizzle's migrator reads the newest `created_at` a database has applied, once, and runs
+ *   only journal entries whose `when` is later (`migrate` in drizzle-orm/pg-core/dialect.js). A database
+ *   that already ran the fork's own migrations would skip an upstream one written before them, with no
+ *   error. So the fork's journal only grows at its end: upstream's new entries go after everything the
+ *   fork has, each `when` raised past the one before it where it is not already later. Their SQL files
+ *   keep upstream's names. Each one's snapshot is upstream's, plus the tables the fork added since the
+ *   two split, chained onto the fork's last snapshot, so `drizzle-kit generate` still sees the schema.
+ * - Versions. Each repository releases on its own, so the fork keeps its own versions and changelogs.
+ *
+ * Exit codes: 0 settled, 2 usage, 3 conflicts left for a person, 4 a rule could not be applied.
+ */
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { format, resolveConfig } from 'prettier'
+
+const MIGRATIONS = 'server/db/migrations'
+const JOURNAL = `${MIGRATIONS}/meta/_journal.json`
+
+/** Files whose every change is a release's, kept as the fork has them. */
+const RELEASE_FILES = ['CHANGELOG.md', 'desktop/CHANGELOG.md', '.release-please-manifest.json']
+
+/** Files holding a released version beside other content: the version line is the fork's. */
+const VERSIONED_FILES = [
+  'package.json',
+  'desktop/package.json',
+  'desktop/src-tauri/tauri.conf.json',
+  'desktop/src-tauri/Cargo.toml',
+  'desktop/src-tauri-chromium/tauri.conf.json',
+  'desktop/src-tauri-chromium/Cargo.toml',
+]
+
+/** The parts of a drizzle snapshot that list schema objects by name. */
+const SNAPSHOT_PARTS = ['tables', 'enums', 'schemas', 'sequences', 'roles', 'policies', 'views'] as const
+
+export type JournalEntry = { idx: number; version: string; when: number; tag: string; breakpoints: boolean }
+export type Journal = { version: string; dialect: string; entries: JournalEntry[] }
+export type Snapshot = { id: string; prevId: string } & Record<string, unknown>
+type Parts = Partial<Record<(typeof SNAPSHOT_PARTS)[number], Record<string, unknown>>>
+
+export type AddedEntry = { entry: JournalEntry; upstreamIdx: number }
+
+/** The fork's journal with upstream's entries it does not have yet appended, in upstream's order. */
+export function planJournal(fork: Journal, upstream: Journal): { journal: Journal; added: AddedEntry[] } {
+  const known = new Set(fork.entries.map((entry) => entry.tag))
+  const entries = [...fork.entries]
+  const added: AddedEntry[] = []
+  for (const entry of upstream.entries) {
+    if (known.has(entry.tag)) continue
+    const previous = entries.at(-1)
+    const next = {
+      ...entry,
+      idx: (previous?.idx ?? -1) + 1,
+      when: previous && entry.when <= previous.when ? previous.when + 1 : entry.when,
+    }
+    entries.push(next)
+    added.push({ entry: next, upstreamIdx: entry.idx })
+  }
+  return { journal: { ...fork, entries }, added }
+}
+
+/**
+ * What the fork's schema has that the common ancestor's did not. A shared object the fork changed or
+ * dropped has no rule to carry it onto upstream's snapshots, so it is reported instead.
+ */
+export function forkOnlyParts(fork: Snapshot, base: Snapshot): { parts: Parts; unsupported: string[] } {
+  const parts: Parts = {}
+  const unsupported: string[] = []
+  for (const key of SNAPSHOT_PARTS) {
+    const ours = (fork[key] ?? {}) as Record<string, unknown>
+    const theirs = (base[key] ?? {}) as Record<string, unknown>
+    for (const name of Object.keys(theirs)) {
+      if (!(name in ours)) unsupported.push(`${key} ${name}: dropped by the fork`)
+      else if (JSON.stringify(ours[name]) !== JSON.stringify(theirs[name]))
+        unsupported.push(`${key} ${name}: changed by the fork`)
+    }
+    const own = Object.fromEntries(Object.entries(ours).filter(([name]) => !(name in theirs)))
+    if (Object.keys(own).length) parts[key] = own
+  }
+  return { parts, unsupported }
+}
+
+/** Upstream's snapshot with the fork's own objects added, chained after `prevId`. */
+export function rebaseSnapshot(upstream: Snapshot, parts: Parts, id: string, prevId: string): Snapshot {
+  const rebased: Snapshot = { ...upstream, id, prevId }
+  for (const [key, own] of Object.entries(parts)) {
+    rebased[key] = { ...((upstream[key] ?? {}) as Record<string, unknown>), ...own }
+  }
+  return rebased
+}
+
+/** What is wrong with `head` as a successor of `base`: every way a database could skip a migration. */
+export function journalProblems(base: Journal, head: Journal): string[] {
+  const problems: string[] = []
+  base.entries.forEach((entry, i) => {
+    const kept = head.entries[i]
+    if (!kept || kept.tag !== entry.tag || kept.when !== entry.when)
+      problems.push(`entry ${i} was ${entry.tag} (${entry.when}), now ${kept ? `${kept.tag} (${kept.when})` : 'gone'}`)
+  })
+  head.entries.forEach((entry, i) => {
+    const previous = head.entries[i - 1]
+    if (previous && entry.idx <= previous.idx) problems.push(`${entry.tag} has idx ${entry.idx}, after ${previous.idx}`)
+    if (previous && entry.when <= previous.when)
+      problems.push(`${entry.tag} (${entry.when}) is not later than ${previous.tag} (${previous.when})`)
+  })
+  return problems
+}
+
+/** Each conflict hunk that only disagrees about a version line, settled as the fork has it. */
+export function keepOurVersionLines(text: string): string {
+  return text.replace(/^<{7} .*\n((?:.*\n)*?)={7}\n((?:.*\n)*?)>{7} .*\n/gm, (hunk, ours: string, theirs: string) => {
+    const versionOnly = (side: string) =>
+      side
+        .split('\n')
+        .filter(Boolean)
+        .every((line) => VERSION_LINE.test(line))
+    return versionOnly(ours) && versionOnly(theirs) ? ours : hunk
+  })
+}
+
+const VERSION_LINE = /^\s*("version"\s*:|version\s*=)/
+
+/** The first version line of `text` replaced by the first one of `ours`. */
+export function withVersionOf(text: string, ours: string): string {
+  const line = ours.split('\n').find((candidate) => VERSION_LINE.test(candidate))
+  if (!line) return text
+  let done = false
+  return text
+    .split('\n')
+    .map((candidate) => {
+      if (done || !VERSION_LINE.test(candidate)) return candidate
+      done = true
+      return line
+    })
+    .join('\n')
+}
+
+function git(...args: string[]): string {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+function readAt<T>(ref: string, file: string): T {
+  return JSON.parse(git('show', `${ref}:${file}`)) as T
+}
+
+function existsAt(ref: string, file: string): boolean {
+  try {
+    git('cat-file', '-e', `${ref}:${file}`)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function snapshotFile(idx: number): string {
+  return `${MIGRATIONS}/meta/${String(idx).padStart(4, '0')}_snapshot.json`
+}
+
+/** Written as the repository formats it, so the file matches what drizzle-kit and prettier leave. */
+async function writeJson(file: string, value: unknown): Promise<void> {
+  const options = await resolveConfig(file)
+  writeFileSync(file, await format(JSON.stringify(value), { ...options, filepath: file }))
+}
+
+function hasMarkers(text: string): boolean {
+  return /^<{7} /m.test(text)
+}
+
+function lastSnapshot(ref: string): Snapshot {
+  const journal = readAt<Journal>(ref, JOURNAL)
+  const last = journal.entries.at(-1)
+  if (!last) throw new Error(`${ref} has no migrations`)
+  return readAt<Snapshot>(ref, snapshotFile(last.idx))
+}
+
+async function resolveMigrations(base: string): Promise<string[]> {
+  const fork = readAt<Journal>('HEAD', JOURNAL)
+  const { journal, added } = planJournal(fork, readAt<Journal>('MERGE_HEAD', JOURNAL))
+  const { parts, unsupported } = forkOnlyParts(lastSnapshot('HEAD'), lastSnapshot(base))
+  if (added.length && unsupported.length) {
+    throw new RuleError(
+      `the fork changed schema upstream also has, so its migrations need a person:\n  ${unsupported.join('\n  ')}`,
+    )
+  }
+  for (const entry of fork.entries) {
+    if (existsAt('HEAD', snapshotFile(entry.idx))) {
+      writeFileSync(snapshotFile(entry.idx), git('show', `HEAD:${snapshotFile(entry.idx)}`))
+    }
+  }
+  let prevId = lastSnapshot('HEAD').id
+  for (const { entry, upstreamIdx } of added) {
+    const upstream = readAt<Snapshot>('MERGE_HEAD', snapshotFile(upstreamIdx))
+    const verbatim = !Object.keys(parts).length && entry.idx === upstreamIdx && upstream.prevId === prevId
+    const snapshot = verbatim ? upstream : rebaseSnapshot(upstream, parts, randomUUID(), prevId)
+    await writeJson(snapshotFile(entry.idx), snapshot)
+    prevId = snapshot.id
+  }
+  const meta = path.join(MIGRATIONS, 'meta')
+  for (const name of readdirSync(meta)) {
+    const idx = /^(\d{4})_snapshot\.json$/.exec(name)?.[1]
+    if (idx !== undefined && Number(idx) > (journal.entries.at(-1)?.idx ?? -1)) rmSync(path.join(meta, name))
+  }
+  await writeJson(JOURNAL, journal)
+  git('add', '--all', '--', meta)
+  return added.map(
+    ({ entry, upstreamIdx }) => `${entry.tag}: upstream ${upstreamIdx}, here ${entry.idx}, when ${entry.when}`,
+  )
+}
+
+function keepReleaseState(): void {
+  git('checkout', 'HEAD', '--', ...RELEASE_FILES)
+  for (const file of VERSIONED_FILES) {
+    if (!existsSync(file)) continue
+    const merged = keepOurVersionLines(readFileSync(file, 'utf8'))
+    if (hasMarkers(merged)) {
+      writeFileSync(file, merged)
+      continue
+    }
+    writeFileSync(file, withVersionOf(merged, git('show', `HEAD:${file}`)))
+    git('add', '--', file)
+  }
+}
+
+class RuleError extends Error {}
+
+async function resolve(): Promise<number> {
+  if (!existsSync(git('rev-parse', '--git-path', 'MERGE_HEAD').trim())) {
+    console.error('No merge in progress: run `git merge --no-commit upstream/main` first.')
+    return 2
+  }
+  const base = git('merge-base', 'HEAD', 'MERGE_HEAD').trim()
+  try {
+    const added = await resolveMigrations(base)
+    keepReleaseState()
+    console.log(added.length ? `Migrations from upstream:\n  ${added.join('\n  ')}` : 'No new migrations upstream.')
+  } catch (error) {
+    if (!(error instanceof RuleError)) throw error
+    console.error(error.message)
+    return 4
+  }
+  const left = git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean)
+  if (!left.length) {
+    console.log('Every conflict is settled.')
+    return 0
+  }
+  console.log(`Left for a person:\n  ${left.join('\n  ')}`)
+  return 3
+}
+
+function check(ref: string | undefined): number {
+  if (!ref) {
+    console.error('Usage: node scripts/upstream-sync.ts check <base-ref>')
+    return 2
+  }
+  const head = JSON.parse(readFileSync(JOURNAL, 'utf8')) as Journal
+  const base = readAt<Journal>(ref, JOURNAL)
+  const problems = journalProblems(base, head)
+  for (const entry of head.entries) {
+    if (!existsSync(`${MIGRATIONS}/${entry.tag}.sql`)) problems.push(`${entry.tag}.sql is missing`)
+  }
+  for (const entry of head.entries.slice(base.entries.length)) {
+    if (!existsSync(snapshotFile(entry.idx))) problems.push(`${snapshotFile(entry.idx)} is missing`)
+  }
+  if (!problems.length) {
+    console.log(`The migration journal keeps every entry of ${ref}, in order.`)
+    return 0
+  }
+  console.error(`The migration journal would let a database skip migrations:\n  ${problems.join('\n  ')}`)
+  return 1
+}
+
+if (import.meta.main) {
+  const [command, ref] = process.argv.slice(2)
+  if (command === 'resolve') process.exitCode = await resolve()
+  else if (command === 'check') process.exitCode = check(ref)
+  else {
+    console.error('Usage: node scripts/upstream-sync.ts resolve | check <base-ref>')
+    process.exitCode = 2
+  }
+}

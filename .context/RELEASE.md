@@ -48,6 +48,35 @@ release by hand, run `node scripts/slack-release.ts --title 'Doop v0.15.0' --url
 `slackRelease.test.ts`. The upstream project announced in Discord; this fork posts in Lumo's Slack
 instead.
 
+## Upstream sync
+
+This fork follows doop-design/doop's main. `.github/workflows/upstream-sync.yml` runs daily on
+GitHub's runner: it merges upstream's main into `sync/upstream-<date>`, settles what follows a rule
+with `node scripts/upstream-sync.ts resolve`, runs the static checks and the unit tests, and opens a
+PR labelled `upstream-sync` (or, when a conflict has no rule, an issue with that label). While one is
+open it starts no other. A scheduled agent on the Mac mini finishes it: the server and browser tests,
+the PR Lens diagram, the merge, then the release that ships it and a check on Lumo. Merge a sync as a
+**merge commit**, never squash: the next sync's merge base is this one's upstream commit.
+
+The rules (`scripts/upstream-sync.ts`):
+
+- Migrations. Drizzle runs only the migrations later than the newest one a database has run
+  (`migrate` in `drizzle-orm/pg-core/dialect.js` reads `created_at` once). So the fork's journal only
+  grows at its end: upstream's new migrations go after the fork's own, keeping their SQL file names,
+  each `when` raised past the one before it. Their snapshots are upstream's plus the tables the fork
+  added, chained onto the fork's, so `drizzle-kit generate` finds nothing to do. A fork change to a
+  table upstream also has stops the sync for a person. `node scripts/upstream-sync.ts check <ref>`
+  (run by the workflow against `origin/main`) refuses a journal that drops or reorders an entry of
+  `<ref>`, and `tests/upstreamSync.test.ts` checks every entry is later than the one before it.
+- Versions. `CHANGELOG.md`, `desktop/CHANGELOG.md`, `.release-please-manifest.json` and the version
+  lines of the package and desktop manifests stay the fork's: each repository releases on its own,
+  and upstream's numbers (v0.17.0) are not the fork's (v0.20.x). The upstream commits a sync brings in
+  are in the fork's next release notes.
+
+The first sync (32 commits, 2026-12-08) met the case the migration rule is for: upstream's
+`0069_activity_canvas_at` and `0070_tasks_by_canvas` were older than the fork's `0069_touch_id_devices`,
+which Lumo had run, so in upstream's order Lumo would have skipped both.
+
 ## Self-hosted server (Docker)
 
 Each web release also ships the server as an image: `release-please.yml`'s `image` job calls

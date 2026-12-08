@@ -1,5 +1,6 @@
 import { useStore } from './store'
 import { frameHtmlReady } from './pages'
+import { reportFailedResponse, reportNetworkFailure } from './apiFailures'
 import type { InstanceSettings, InstanceSettingsPatch } from '../../shared/instanceSettings'
 import { beginFrameSave } from './frameSaves'
 import { COMPOSES_HEADER } from '../../shared/frameCompose'
@@ -525,13 +526,28 @@ export async function sendWithRetry(send: () => Promise<Response>, pauses = UPLO
 }
 
 export async function req<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await reportedFetch(url, {
     /* this client composes frames itself, so answers carry their source */
     headers: { 'Content-Type': 'application/json', [COMPOSES_HEADER]: '1' },
     ...init,
   })
   if (!res.ok) throw new ApiError(res.status, await res.text())
   return res.json()
+}
+
+/** `fetch` for the app's own API: a call the server failed (5xx) or that got no answer is
+ *  reported to analytics (src/lib/apiFailures.ts) on its way to the caller, who sees the
+ *  response or the rejection exactly as `fetch` gave it. */
+async function reportedFetch(url: string, init: RequestInit): Promise<Response> {
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch (error) {
+    reportNetworkFailure(init.method, url, error)
+    throw error
+  }
+  if (!res.ok) reportFailedResponse(init.method, url, res)
+  return res
 }
 
 export const api = {
@@ -630,6 +646,7 @@ export const api = {
   getCanvas: (id: string) => req<ClientCanvas>(`/api/canvases/${id}`),
   deleteCanvas: (id: string) => req(`/api/canvases/${id}`, { method: 'DELETE' }),
   homeActivity: () => req<HomeActivity[]>('/api/home/activity'),
+  canvasActivity: (canvasId: string) => req<ActivityItem[]>(`/api/canvases/${canvasId}/activity`),
   createCanvas: (name: string, workspaceId?: string) =>
     req<ClientCanvas>('/api/canvases', { method: 'POST', body: JSON.stringify({ name, workspaceId }) }),
   /* file a canvas in a workspace, or back in its owner's personal space (null) */
@@ -733,7 +750,7 @@ export const api = {
   /* raw image bytes -> permanent /a/ URL (5 MB on Free, 100 MB on Pro; type sniffed server-side) */
   uploadAsset: async (canvasId: string, blob: Blob) => {
     const res = await sendWithRetry(() =>
-      fetch(`/api/canvases/${canvasId}/assets`, {
+      reportedFetch(`/api/canvases/${canvasId}/assets`, {
         method: 'POST',
         headers: { 'Content-Type': blob.type || 'application/octet-stream' },
         body: blob,
