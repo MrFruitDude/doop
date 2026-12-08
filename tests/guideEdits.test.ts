@@ -4,6 +4,7 @@ import type { Canvas, CanvasGuide } from '../shared/types'
 const api = vi.hoisted(() => ({
   setPages: vi.fn(),
   setPageBackground: vi.fn(),
+  setPageLook: vi.fn(),
   putGuide: vi.fn(),
   deleteGuide: vi.fn(),
   duplicatePage: vi.fn(),
@@ -15,7 +16,7 @@ vi.mock('../src/lib/api', () => ({ api, ApiError: class extends Error {} }))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 const { useStore } = await import('../src/lib/store')
 const { commitGuide, visibleGuides } = await import('../src/lib/guides')
-const { savePages, duplicatePage, setPageBackground } = await import('../src/lib/pageEdits')
+const { savePages, duplicatePage, setPageBackground, setPageLook } = await import('../src/lib/pageEdits')
 const { clearHistory, undo, redo } = await import('../src/lib/history')
 
 const pages = [
@@ -364,4 +365,49 @@ it('leaves a colour saved on a fresh visit alone when an older restore fails', a
   await task
   expect(background('second')).toBe('#1e1e1e')
   expect(useStore.getState().notice).toBe(noticeBefore)
+})
+
+const look = (id: string) => {
+  const page = useStore.getState().canvas?.pages?.find((p) => p.id === id)
+  return { icon: page?.icon, dividerAbove: page?.dividerAbove }
+}
+
+it('gives a page an icon and a divider at once, saves each, and takes them back through undo and redo', async () => {
+  api.setPageLook.mockImplementation(async () => [])
+  await setPageLook(useStore.getState().canvas!, 'second', { icon: 'table' })
+  await setPageLook(useStore.getState().canvas!, 'second', { dividerAbove: true })
+  expect(api.setPageLook).toHaveBeenNthCalledWith(1, 'c', 'second', { icon: 'table' })
+  expect(api.setPageLook).toHaveBeenNthCalledWith(2, 'c', 'second', { dividerAbove: true })
+  expect(look('second')).toEqual({ icon: 'table', dividerAbove: true })
+  /* each edit is its own step, and puts back only what it changed */
+  await undo()
+  expect(api.setPageLook).toHaveBeenLastCalledWith('c', 'second', { dividerAbove: false })
+  expect(look('second')).toEqual({ icon: 'table', dividerAbove: undefined })
+  await undo()
+  expect(api.setPageLook).toHaveBeenLastCalledWith('c', 'second', { icon: null })
+  expect(look('second')).toEqual({ icon: undefined, dividerAbove: undefined })
+  await redo()
+  expect(look('second')).toEqual({ icon: 'table', dividerAbove: undefined })
+  /* the same look again is no edit and no undo step */
+  await setPageLook(useStore.getState().canvas!, 'second', { icon: 'table' })
+  expect(api.setPageLook).toHaveBeenCalledTimes(5)
+})
+
+it('puts the previous look back when the save fails', async () => {
+  api.setPageLook.mockRejectedValue(new Error('offline'))
+  await expect(setPageLook(useStore.getState().canvas!, 'second', { icon: 'arrow' })).rejects.toThrow('offline')
+  expect(look('second')).toEqual({ icon: undefined, dividerAbove: undefined })
+  await undo()
+  expect(api.setPageLook).toHaveBeenCalledTimes(1)
+})
+
+it('brings a deleted page back with its icon and divider on undo', async () => {
+  api.setPageLook.mockImplementation(async () => [])
+  useStore.getState().setPageLookLocal('second', { icon: 'swatches', dividerAbove: true })
+  await savePages(useStore.getState().canvas!, [pages[0]!])
+  expect(look('second')).toEqual({ icon: undefined, dividerAbove: undefined })
+  api.setPageLook.mockClear()
+  await undo()
+  expect(api.setPageLook).toHaveBeenCalledWith('c', 'second', { icon: 'swatches', dividerAbove: true })
+  expect(look('second')).toEqual({ icon: 'swatches', dividerAbove: true })
 })

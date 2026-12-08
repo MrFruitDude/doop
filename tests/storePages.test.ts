@@ -181,3 +181,37 @@ it('keeps a page’s background across page-list saves and gives it to copies of
     { id: 'second', name: 'Second' },
   ])
 })
+
+it('keeps a page’s icon and divider across page-list saves, and gives a copy the icon but not the divider', async () => {
+  const canvas = store.createCanvas('Grouped', 'alice')
+  const [page] = canvasPages(canvas)
+  store.setPages(canvas.id, [page!, { id: 'second', name: 'Second' }])
+  expect(store.setPageLook(canvas.id, 'missing', { icon: 'arrow' })).toBeUndefined()
+  expect(store.setPageLook(canvas.id, 'second', { icon: 'table', dividerAbove: true })).toEqual([
+    page,
+    { id: 'second', name: 'Second', icon: 'table', dividerAbove: true },
+  ])
+  /* a rename or reorder never touches the look, whatever the client sends for it */
+  const saved = store.setPages(canvas.id, [
+    { id: 'second', name: 'Spec', icon: 'arrow' },
+    { id: page!.id, name: page!.name, dividerAbove: true },
+  ])
+  expect(saved!.pages).toEqual([
+    { id: 'second', name: 'Spec', icon: 'table', dividerAbove: true },
+    { id: page!.id, name: page!.name },
+  ])
+  const copy = await store.duplicatePage(canvas.id, 'second', 'alice')
+  expect(copy!.page).toMatchObject({ name: 'Spec copy', icon: 'table' })
+  expect(copy!.page.dividerAbove).toBeUndefined()
+  const twin = await store.duplicateCanvas(canvas.id, 'alice', 'alice')
+  expect(canvasPages(twin!).map((p) => [p.icon, p.dividerAbove])).toEqual([
+    ['table', true],
+    ['table', undefined],
+    [undefined, undefined],
+  ])
+  expect(store.setPageLook(canvas.id, 'second', { icon: null })![0]).toEqual({
+    id: 'second',
+    name: 'Spec',
+    dividerAbove: true,
+  })
+})

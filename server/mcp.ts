@@ -10,6 +10,7 @@ import { db } from './db/index.ts'
 import * as authSchema from './db/auth-schema.ts'
 import { canvasPages, MAX_CANVAS_NAME } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
+import { PAGE_ICONS } from '../shared/pageLook.ts'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import type { Request, Response } from 'express'
@@ -1299,6 +1300,39 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       const saved = actions.setPageBackground(canvas_id, pageId, background, actorFrom(agent_name))
       if (!saved) return noCanvas(canvas_id)
       captureFeature(ownerId, 'page_background_changed', 'mcp', { canvas_id, cleared: !background })
+      return await withFeedback(text({ ok: true, pages: saved }), canvas_id, actorFrom(agent_name))
+    },
+  )
+
+  server.registerTool(
+    'set_page_look',
+    {
+      title: 'Set a page icon or divider',
+      description:
+        "Change how one page shows in the Pages panel, as Paper's page list does: an icon beside its name, and a divider above it that starts a new group of pages (Read me and rules, then the product pages, then explorations, then people's working pages, then an archive). Pass icon null to go back to the plain page glyph, dividerAbove false to take the divider away; leave a field out to keep it. A divider above the first page is kept but not shown. Nothing on the page changes. Pages report both as `icon` and `dividerAbove` in get_canvas; reorder pages with set_canvas_pages.",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        page_id: z.string().optional().describe('Page ID from get_canvas; defaults to the first page'),
+        icon: z
+          .enum(PAGE_ICONS)
+          .nullable()
+          .optional()
+          .describe('The icon beside the page name, or null for the plain page glyph'),
+        dividerAbove: z.boolean().optional().describe('true puts a divider above the page, starting a new group'),
+        agent_name: agentName,
+      },
+    },
+    async ({ canvas_id, page_id, icon, dividerAbove, agent_name }) => {
+      const canvas = await canvasFor(canvas_id, 'edit')
+      if (!canvas) return noCanvas(canvas_id)
+      const pages = canvasPages(canvas)
+      const pageId = page_id ?? pages[0]!.id
+      if (!pages.some((p) => p.id === pageId)) return err(`no page ${pageId} on canvas ${canvas_id}`)
+      if (icon === undefined && dividerAbove === undefined) return err('pass icon, dividerAbove or both')
+      const saved = actions.setPageLook(canvas_id, pageId, { icon, dividerAbove }, actorFrom(agent_name))
+      if (!saved) return noCanvas(canvas_id)
+      captureFeature(ownerId, 'page_look_changed', 'mcp', { canvas_id, icon, divider: dividerAbove })
       return await withFeedback(text({ ok: true, pages: saved }), canvas_id, actorFrom(agent_name))
     },
   )

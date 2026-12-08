@@ -4,6 +4,7 @@ import * as persist from './db/persist.ts'
 import type { CanvasRole, LinkAccess } from '../shared/canvasRole.ts'
 import { isCanvasElementHtml, pickPreviewFrame } from '../shared/canvasPreview.ts'
 import { MAX_GUIDES } from '../shared/guides.ts'
+import { withPageLook, type PageLookPatch } from '../shared/pageLook.ts'
 import { remapFrameTargets } from '../shared/prototype.ts'
 import {
   MAX_COMPONENT_HISTORY,
@@ -982,6 +983,9 @@ class Store {
       name: copyPageName(source.name, names(pages)),
       ...(start ? { startFrameId: start } : {}),
       ...(source.background ? { background: source.background } : {}),
+      /* the copy lands right after its source, in the same group: it takes the
+         icon, and never a divider that would start a group of its own */
+      ...(source.icon ? { icon: source.icon } : {}),
     }
     /* links within the page follow the copy; links to other pages stay */
     const frames: Frame[] = sourceFrames.map((frame) => ({
@@ -1052,17 +1056,21 @@ class Store {
       }
     }
     /* a page-list save renames, reorders, adds or deletes pages — it never
-       moves a flow start or recolours a page, which only setFlowStart and
-       setPageBackground change */
+       moves a flow start, recolours a page or changes its look in the Pages
+       panel, which only setFlowStart, setPageBackground and setPageLook change */
     const current = canvasPages(canvas)
-    const merged = pages.map(({ startFrameId: _start, background: _background, ...page }) => {
-      const kept = current.find((p) => p.id === page.id)
-      return {
-        ...page,
-        ...(kept?.startFrameId ? { startFrameId: kept.startFrameId } : {}),
-        ...(kept?.background ? { background: kept.background } : {}),
-      }
-    })
+    const merged = pages.map(
+      ({ startFrameId: _start, background: _background, icon: _icon, dividerAbove: _divider, ...page }) => {
+        const kept = current.find((p) => p.id === page.id)
+        return {
+          ...page,
+          ...(kept?.startFrameId ? { startFrameId: kept.startFrameId } : {}),
+          ...(kept?.background ? { background: kept.background } : {}),
+          ...(kept?.icon ? { icon: kept.icon } : {}),
+          ...(kept?.dividerAbove ? { dividerAbove: kept.dividerAbove } : {}),
+        }
+      },
+    )
     canvas.pages = merged
     /* a deleted page takes its guides with it */
     const kept = (guide: CanvasGuide) => merged.some((page) => page.id === guide.pageId)
@@ -1104,6 +1112,20 @@ class Store {
       const { background: _previous, ...rest } = page
       return background ? { ...rest, background } : rest
     })
+    canvas.updatedAt = Date.now()
+    this.saveCanvasLater(canvas)
+    return canvas.pages
+  }
+
+  /** Change how a page shows in the Pages panel: its icon, the divider above it. */
+  setPageLook(canvasId: string, pageId: string, patch: PageLookPatch) {
+    const canvas = this.canvases.get(canvasId)
+    if (!canvas) return undefined
+    const pages = canvasPages(canvas)
+    if (!pages.some((p) => p.id === pageId)) return undefined
+    requireBoundary('store.setPageLook')
+    this.remember(canvas, ['pages', 'updatedAt'])
+    canvas.pages = pages.map((page) => (page.id === pageId ? withPageLook(page, patch) : page))
     canvas.updatedAt = Date.now()
     this.saveCanvasLater(canvas)
     return canvas.pages

@@ -4,9 +4,11 @@ import { stackOf } from '../../shared/frameStack'
 import { api, ApiError } from './api'
 import { useStore } from './store'
 import { pageBackground } from '../../shared/pageBackground'
+import { lookFields, sameLook, withPageLook, type PageLookPatch } from '../../shared/pageLook'
 import {
   guidesLeaving,
   historyEpoch,
+  recordPageLook,
   recordPageBackground,
   recordPageCopy,
   recordPages,
@@ -165,5 +167,45 @@ export function setPageBackground(canvas: ClientCanvas, pageId: string, color: s
   trackSave(task)
   /* the queue carries on past a failed write; the caller still hears of it */
   queue.tail = task.catch(() => undefined)
+  return task
+}
+
+/* One page's look writes, run one after another so they land in the order
+   they were made. */
+const lookWrites = new Map<string, Promise<unknown>>()
+
+/** Give a page an icon or a divider above it (or take one off): shown at
+ *  once, saved through the API, one undo step per save that lands. A failed
+ *  save puts back what the page showed, unless something newer shows since. */
+export function setPageLook(canvas: ClientCanvas, pageId: string, patch: PageLookPatch) {
+  const state = useStore.getState()
+  if (state.canvas?.id !== canvas.id) return Promise.resolve()
+  const page = canvasPages(state.canvas).find((p) => p.id === pageId)
+  if (!page) return Promise.resolve()
+  const before = lookFields(page, patch)
+  const after = lookFields(withPageLook(page, patch), patch)
+  if (sameLook(before, after)) return Promise.resolve()
+  state.setPageLookLocal(pageId, after)
+  const epoch = historyEpoch()
+  const current = () => useStore.getState().canvas?.id === canvas.id && historyEpoch() === epoch
+  const key = `${canvas.id}:${pageId}`
+  const task = (lookWrites.get(key) ?? Promise.resolve())
+    .then(() => api.setPageLook(canvas.id, pageId, after))
+    .then(
+      () => {
+        if (current()) recordPageLook(canvas.id, pageId, before, after)
+      },
+      (error: unknown) => {
+        const shown = current() && canvasPages(useStore.getState().canvas!).find((p) => p.id === pageId)
+        if (shown && sameLook(lookFields(shown, after), after)) useStore.getState().setPageLookLocal(pageId, before)
+        throw error
+      },
+    )
+  const tail = task.catch(() => undefined)
+  lookWrites.set(key, tail)
+  void tail.then(() => {
+    if (lookWrites.get(key) === tail) lookWrites.delete(key)
+  })
+  trackSave(task)
   return task
 }

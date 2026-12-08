@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { canvasPages, framePageId } from '../../shared/pages'
+import { withPageLook } from '../../shared/pageLook'
 import { openingPageId } from './pageLink'
 import { sortByStack } from '../../shared/frameStack'
 import { sourceOf, type SharedComponent } from '../../shared/frameCompose'
@@ -209,6 +210,8 @@ export interface State {
   setPages(pages: import('../../shared/types').CanvasPageInfo[], canvasId?: string): void
   /** paint one page locally (this client's own edit, before or after its save) */
   setPageBackgroundLocal(pageId: string, background: string | null): void
+  /** change one page's icon or divider locally (this client's own edit, before or after its save) */
+  setPageLookLocal(pageId: string, patch: import('../../shared/pageLook').PageLookPatch): void
   pageBackgroundPreview: { canvasId: string; pageId: string; color: string } | null
   setPageBackgroundPreview(preview: State['pageBackgroundPreview']): void
   /** `loadedPageIds`: the pages whose frames carry their HTML (every other
@@ -545,6 +548,12 @@ export const useStore = create<State>((set, get) => ({
         const { background: _previous, ...rest } = page
         return background ? { ...rest, background } : rest
       })
+      return { canvas: { ...s.canvas, pages } }
+    }),
+  setPageLookLocal: (pageId, patch) =>
+    set((s) => {
+      if (!s.canvas) return {}
+      const pages = canvasPages(s.canvas).map((page) => (page.id === pageId ? withPageLook(page, patch) : page))
       return { canvas: { ...s.canvas, pages } }
     }),
   setPageBackgroundPreview: (pageBackgroundPreview) => set({ pageBackgroundPreview }),
