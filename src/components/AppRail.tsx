@@ -27,7 +27,6 @@ import {
   BlocksIcon,
   CirclePlusIcon,
   FolderIcon,
-  GearIcon,
   GridIcon,
   LockIcon,
   PanelCollapseIcon,
@@ -384,8 +383,17 @@ export function AppRail({
       </>
     )
 
+  const topFolders = openFolders.filter((f) => !f.parentId)
+
   const switcher = (compact: boolean) => (
-    <TeamSwitcher compact={compact} current={team} teams={spaces} onPick={pickTeam} onCreate={createWorkspace} />
+    <TeamSwitcher
+      compact={compact}
+      current={team}
+      teams={spaces}
+      onPick={pickTeam}
+      onCreate={createWorkspace}
+      onSettings={teamSpace ? () => openPane(teamSpace.id, workspacePanesFor(teamSpace.role)[0]!) : undefined}
+    />
   )
 
   const narrow = (
@@ -416,13 +424,6 @@ export function AppRail({
             <GridIcon size="rail" />
           </IconButton>
           {mineAndShared('narrow')}
-          <IconButton
-            aria-label={`${teamSpace.name}: ${t('rail.teamSettings')}`}
-            on={!!workspacePane}
-            onClick={() => openPane(teamSpace.id, workspacePanesFor(teamSpace.role)[0]!)}
-          >
-            <GearIcon size="rail" />
-          </IconButton>
         </>
       ) : (
         <>
@@ -492,7 +493,7 @@ export function AppRail({
       )}
     >
       {/* the team in view, where the Disc-D was: its picture and name open the team menu */}
-      <DashSidebarBrand className="px-[5px]" lead={switcher(false)}>
+      <DashSidebarBrand lead={switcher(false)}>
         <span className="ml-auto flex flex-none items-center gap-2.5 text-ink-soft">
           <IconButton size="sm" aria-label={t('rail.searchCanvasesShortcut')} onClick={openSearch}>
             <SearchIcon width={15} height={15} />
@@ -507,8 +508,9 @@ export function AppRail({
         </span>
       </DashSidebarBrand>
 
-      {teamSpace ? (
-        <nav aria-label={teamSpace.name} className="flex flex-col gap-0.5">
+      {/* the canvases: the team's (or Personal's), the person's own and those shared with them */}
+      <nav aria-label={teamSpace?.name ?? t('rail.personal')} className="flex flex-col gap-0.5">
+        {teamSpace ? (
           <DashNavItem
             density="rail"
             icon={<GridIcon size="rail" />}
@@ -517,10 +519,24 @@ export function AppRail({
           >
             {t('rail.workspaceCanvases')}
           </DashNavItem>
-          {mineAndShared('wide')}
-          {openFolders
-            .filter((f) => !f.parentId)
-            .map((f) => (
+        ) : (
+          <DashNavItem
+            density="rail"
+            icon={<GridIcon size="rail" />}
+            active={active === 'all'}
+            onClick={() => scope('all')}
+          >
+            {t('rail.allCanvases')}
+          </DashNavItem>
+        )}
+        {mineAndShared('wide')}
+      </nav>
+
+      {/* the team's folders, a section of their own; its settings are in the team menu */}
+      {teamSpace && topFolders.length > 0 && (
+        <DashSection id="folders" label={t('rail.folders')}>
+          <nav aria-label={t('rail.folders')} className="flex flex-col gap-0.5">
+            {topFolders.map((f) => (
               <DashNavItem
                 key={f.id}
                 density="rail"
@@ -536,28 +552,8 @@ export function AppRail({
                 {f.name}
               </DashNavItem>
             ))}
-          {/* the team's people, fonts, agents, libraries, plan and settings: tabs on its page */}
-          <DashNavItem
-            density="rail"
-            icon={<GearIcon size="rail" />}
-            active={!!workspacePane}
-            onClick={() => openPane(teamSpace.id, workspacePanesFor(teamSpace.role)[0]!)}
-          >
-            {t('rail.teamSettings')}
-          </DashNavItem>
-        </nav>
-      ) : (
-        <nav className="flex flex-col gap-0.5">
-          <DashNavItem
-            density="rail"
-            icon={<GridIcon size="rail" />}
-            active={active === 'all'}
-            onClick={() => scope('all')}
-          >
-            {t('rail.allCanvases')}
-          </DashNavItem>
-          {mineAndShared('wide')}
-        </nav>
+          </nav>
+        </DashSection>
       )}
 
       {/* one group for what is beyond the person's canvases */}

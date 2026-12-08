@@ -16,6 +16,7 @@ export const rail: Catalog['rail'] = {
   planFree: 'Free',
   planPro: 'Pro',
   workspaceCanvases: 'Todos os canvases',
+  folders: 'Pastas',
   teamSettings: 'Configurações da equipe',
   explore: 'Explorar',
   community: 'Comunidade',

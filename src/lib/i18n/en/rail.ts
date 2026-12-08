@@ -15,6 +15,7 @@ export const rail = {
   planFree: 'Free',
   planPro: 'Pro',
   workspaceCanvases: 'All canvases',
+  folders: 'Folders',
   teamSettings: 'Team settings',
   explore: 'Explore',
   community: 'Community',

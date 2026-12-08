@@ -39,3 +39,24 @@ export function groupedOrder<T extends TeamTab>(tabs: readonly T[]): T[] {
 export function showsTabGroups(tabs: readonly TeamTab[]): boolean {
   return new Set(tabs.filter((t) => t.team !== undefined).map(tabGroupKey)).size > 1
 }
+
+const COLLAPSED_KEY = 'doop-tab-groups-collapsed'
+
+/** The groups collapsed to their chip, as the strip last left them (Chrome keeps them across restarts). */
+export function readCollapsed(): ReadonlySet<string> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]')
+    return new Set(Array.isArray(saved) ? saved.filter((k): k is string => typeof k === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+export function writeCollapsed(keys: ReadonlySet<string>) {
+  try {
+    if (keys.size) localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...keys]))
+    else localStorage.removeItem(COLLAPSED_KEY)
+  } catch {
+    /* private mode: collapsed for this window only */
+  }
+}
