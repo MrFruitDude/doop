@@ -43,24 +43,21 @@ async function twoPages() {
   return { canvas, pages }
 }
 
-const look = (client: Client, canvasId: string, pageId: string, body: unknown) =>
-  client.req(`/api/canvases/${canvasId}/pages/${encodeURIComponent(pageId)}/look`, {
+const setIcon = (client: Client, canvasId: string, pageId: string, body: unknown) =>
+  client.req(`/api/canvases/${canvasId}/pages/${encodeURIComponent(pageId)}/icon`, {
     method: 'PUT',
     body: JSON.stringify(body),
   })
+const setDividers = (client: Client, canvasId: string, body: unknown) =>
+  client.req(`/api/canvases/${canvasId}/page-dividers`, { method: 'PUT', body: JSON.stringify(body) })
 
-it('sets, keeps and clears a page icon and divider over the API', async () => {
+it('sets, keeps and clears a page icon over the API', async () => {
   const { canvas, pages } = await twoPages()
-  const set = await look(owner, canvas.id, 'spec', { icon: 'table', dividerAbove: true })
+  const set = await setIcon(owner, canvas.id, 'spec', { icon: 'table' })
   expect(set.status).toBe(200)
-  expect(((await set.json()) as CanvasPageInfo[])[1]).toEqual({
-    id: 'spec',
-    name: 'Spec',
-    icon: 'table',
-    dividerAbove: true,
-  })
+  expect(((await set.json()) as CanvasPageInfo[])[1]).toEqual({ id: 'spec', name: 'Spec', icon: 'table' })
 
-  /* a rename through the page list keeps the look */
+  /* a rename through the page list keeps the icon */
   const renamed = await owner.req(`/api/canvases/${canvas.id}/pages`, {
     method: 'PUT',
     body: JSON.stringify({ pages: [pages[0], { id: 'spec', name: 'Capability spec' }], expectedPages: pages }),
@@ -69,33 +66,66 @@ it('sets, keeps and clears a page icon and divider over the API', async () => {
     id: 'spec',
     name: 'Capability spec',
     icon: 'table',
-    dividerAbove: true,
   })
 
-  const cleared = await look(owner, canvas.id, 'spec', { icon: null })
-  expect(((await cleared.json()) as CanvasPageInfo[])[1]).toEqual({
-    id: 'spec',
-    name: 'Capability spec',
-    dividerAbove: true,
-  })
+  const cleared = await setIcon(owner, canvas.id, 'spec', { icon: null })
+  expect(((await cleared.json()) as CanvasPageInfo[])[1]).toEqual({ id: 'spec', name: 'Capability spec' })
   const read: Canvas = await (await owner.req(`/api/canvases/${canvas.id}`)).json()
-  expect(read.pages?.[1]).toEqual({ id: 'spec', name: 'Capability spec', dividerAbove: true })
+  expect(read.pages?.[1]).toEqual({ id: 'spec', name: 'Capability spec' })
 })
 
-it('refuses an unknown icon, an empty change, a missing page and someone without edit access', async () => {
+it('lays dividers out against the page list, keeps them in their gaps, and refuses a stale list', async () => {
+  const { canvas, pages } = await twoPages()
+  const ids = pages.map((page) => page.id)
+  /* rows: read me - spec - */
+  const set = await setDividers(owner, canvas.id, { pageIds: ids, slots: [0, 1, 1] })
+  expect(set.status).toBe(200)
+  expect((await set.json()) as CanvasPageInfo[]).toEqual([
+    { id: ids[0], name: 'Read me' },
+    { id: 'spec', name: 'Spec', dividersAbove: 1, dividersBelow: 1 },
+  ])
+  /* a page added at the end lands below the trailing divider, starting its group */
+  const added = await owner.req(`/api/canvases/${canvas.id}/pages`, {
+    method: 'PUT',
+    body: JSON.stringify({ pages: [...pages, { id: 'archive', name: 'Archive' }], expectedPages: pages }),
+  })
+  const list = (await added.json()) as CanvasPageInfo[]
+  expect(list.map((page) => [page.id, page.dividersAbove ?? 0])).toEqual([
+    [ids[0], 0],
+    ['spec', 1],
+    ['archive', 1],
+  ])
+  /* laid against the two-page list: refused with the list as it is */
+  const stale = await setDividers(owner, canvas.id, { pageIds: ids, slots: [0, 0, 0] })
+  expect(stale.status).toBe(409)
+  expect(((await stale.json()) as { pages: CanvasPageInfo[] }).pages).toHaveLength(3)
+  const next = [...ids, 'archive']
+  expect((await setDividers(owner, canvas.id, { pageIds: next, slots: [0, 0] })).status).toBe(400)
+  expect((await setDividers(owner, canvas.id, { pageIds: next, slots: [0, 9, 0, 0] })).status).toBe(400)
+  expect(
+    (await setDividers(stranger, canvas.id, { pageIds: next, slots: [0, 0, 0, 0] })).status,
+  ).toBeGreaterThanOrEqual(403)
+  /* a page-list save may lay its dividers out itself, but only for its own list */
+  const bad = await owner.req(`/api/canvases/${canvas.id}/pages`, {
+    method: 'PUT',
+    body: JSON.stringify({ pages: list, expectedPages: list, dividers: [0, 1] }),
+  })
+  expect(bad.status).toBe(400)
+})
+
+it('refuses an unknown icon, a missing page and someone without edit access', async () => {
   const { canvas } = await twoPages()
-  expect((await look(owner, canvas.id, 'spec', { icon: 'star' })).status).toBe(400)
-  expect((await look(owner, canvas.id, 'spec', {})).status).toBe(400)
-  expect((await look(owner, canvas.id, 'spec', { dividerAbove: 'yes' })).status).toBe(400)
-  expect((await look(owner, canvas.id, 'missing', { icon: 'arrow' })).status).toBe(404)
-  expect((await look(stranger, canvas.id, 'spec', { icon: 'arrow' })).status).toBeGreaterThanOrEqual(403)
+  expect((await setIcon(owner, canvas.id, 'spec', { icon: 'star' })).status).toBe(400)
+  expect((await setIcon(owner, canvas.id, 'spec', {})).status).toBe(400)
+  expect((await setIcon(owner, canvas.id, 'missing', { icon: 'arrow' })).status).toBe(404)
+  expect((await setIcon(stranger, canvas.id, 'spec', { icon: 'arrow' })).status).toBeGreaterThanOrEqual(403)
 })
 
-it('lets an agent set a page look over MCP and reads it back in get_canvas', async () => {
+it('lets an agent set a page icon and dividers over MCP and reads them back in get_canvas', async () => {
   const { canvas } = await twoPages()
   const result = await agent.callTool({
     name: 'set_page_look',
-    arguments: { canvas_id: canvas.id, page_id: 'spec', icon: 'swatches', dividerAbove: true, agent_name: 'Claude' },
+    arguments: { canvas_id: canvas.id, page_id: 'spec', icon: 'swatches', dividers_above: 1, agent_name: 'Claude' },
   })
   expect(result.isError).toBeFalsy()
   const overview = await agent.callTool({
@@ -104,7 +134,7 @@ it('lets an agent set a page look over MCP and reads it back in get_canvas', asy
   })
   const text = (overview.content as { type: string; text: string }[]).map((c) => c.text).join('')
   expect(text).toMatch(/"icon": ?"swatches"/)
-  expect(text).toMatch(/"dividerAbove": ?true/)
+  expect(text).toMatch(/"dividersAbove": ?1/)
 
   const refused = await agent.callTool({
     name: 'set_page_look',

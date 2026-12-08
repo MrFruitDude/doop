@@ -1340,15 +1340,24 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   and `guideEdits.test.ts`.
 - Page icons and dividers (`shared/pageLook.ts`, `src/components/pageIcons.tsx`): the Pages panel reads in
   groups, as Paper's page list does. A page may carry `icon`, one of Paper's own seventeen names (`PAGE_ICONS`:
-  `arrow`, `padlock`, `check`, … `paper`; the glyphs are Lucide's nearest, in `PAGE_ICON_GLYPHS`), and
-  `dividerAbove`, a rule above it that starts a group (never drawn above the first page). Both are kept across
-  page-list saves the way `background` is, set only by `PUT /api/canvases/:id/pages/:pageId/look`
-  (`{ icon?, dividerAbove? }`, a field left out stays) and MCP `set_page_look`, and broadcast as the page list.
-  A page copy takes the icon but not the divider, since it lands right after its source in the same group; a
-  canvas copy takes both. In the panel a page's menu has Add / Remove divider above and a Page icon submenu
-  (a grid of the icons, then No icon); each change is one undo step (`page-look` in `history.ts`), and a page
-  brought back by undo gets its look back with it. Tests: `pageLook.test.ts`, the look cases in
-  `storePages.test.ts` and `guideEdits.test.ts`, `pagesPanelLook.test.tsx`.
+  `arrow`, `padlock`, `check`, … `paper`, which Paper's menu calls Junk; the glyphs are Lucide's nearest, in
+  `PAGE_ICON_GLYPHS`), set by `PUT /api/canvases/:id/pages/:pageId/icon` (`{ icon }`, null takes it off) and kept
+  across page-list saves the way `background` is. Dividers are rows of their own between pages, at the top or the
+  end too, several in a row allowed: the canvas's divider slots, one count per gap (`dividerSlots`, n + 1 for n
+  pages), stored on the pages as `dividersAbove` and, on the last page, `dividersBelow`. They belong to the gaps,
+  not to pages: a page-list save keeps them where they are (`carryDividerSlots`: the longest run of pages that kept
+  their order stays put, any other page goes and comes back, so a page moved out from between two dividers leaves
+  them side by side; a copy lands right below its source; a page added at the end lands below the dividers there).
+  `PUT /api/canvases/:id/page-dividers` (`{ pageIds, slots }`, a 409 with the list when `pageIds` is stale) lays
+  them out, and a page-list save may carry `dividers` for its own new list (a page dragged between two dividers;
+  undo and redo of a page-list step whose list is again the one it left). MCP `set_page_look` sets a page's icon
+  and `dividers_above`. In the panel, a page's menu has Add divider (right below it) and a Page icon submenu (Page,
+  then the icons in Paper's four groups, each named, the current one checked); a divider's menu has Duplicate
+  divider and Delete divider; pages and dividers drag between rows (`pageListRows`, `moveRow`, `listOfRows`). Each
+  change is one undo step (`page-icon`, `page-dividers` in `history.ts`; a divider step refuses once the page list
+  has changed). Paper was looked at in the running app only; nothing comes from its code. Tests: `pageLook.test.ts`,
+  the icon and divider cases in `storePages.test.ts` and `guideEdits.test.ts`, `pagesPanelLook.test.tsx`,
+  `pageLookHttp.server.test.ts`.
 - Selection keys (`src/lib/selectionKeys.ts`, chords in `src/lib/keys.ts`), as Figma binds them: ↩
   goes into the selected frame or element (its first layer), ⇧↩ back out to the parent (a root
   layer's parent is the frame; a standalone shape has none), Tab / ⇧Tab to the next or previous

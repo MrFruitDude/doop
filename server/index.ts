@@ -35,7 +35,7 @@ import { parseTeamServers } from '../shared/teamServers.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { canvasPages, framePageId, openingPageId, pageFrames, samePages } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
-import { readPageLookPatch } from '../shared/pageLook.ts'
+import { isPageIcon, readDividerSlots } from '../shared/pageLook.ts'
 import { MAX_STACK_WRITES, type StackWrite } from '../shared/frameStack.ts'
 import { normalizeRotation } from '../shared/frameRotation.ts'
 import type { CommentAnchorInput } from '../shared/comments.ts'
@@ -1535,7 +1535,7 @@ function loadFirst(
 /** Canvas routes that read no frame HTML: only what is kept with the open canvas is loaded for them. */
 const HTML_FREE_CANVAS_ROUTES: readonly [method: string, path: RegExp][] = [
   ['GET', /^\/(activity|agents|fonts|members|component-libraries|components\/[^/]+\/revisions)$/],
-  ['PUT', /^\/(thumbnail|guides\/[^/]+|pages\/[^/]+\/(background|flow-start|look))$/],
+  ['PUT', /^\/(thumbnail|page-dividers|guides\/[^/]+|pages\/[^/]+\/(background|flow-start|icon))$/],
   ['DELETE', /^\/guides\/[^/]+$/],
   /* a canvas comment is pinned to a page point; a copy reads its own page (store.duplicatePage) */
   ['POST', /^\/(comments|pages\/[^/]+\/duplicate)$/],
@@ -2886,8 +2886,15 @@ app.put('/api/canvases/:id/pages', async (req, res) => {
     return res.status(400).json({ error: 'Move the frames to another page before deleting this page.' })
   }
   const clean = pages.map((p) => ({ id: p.id, name: p.name.trim() }))
+  /* the dividers between the new list's pages, when the client laid them out
+     itself (a page dragged past one); otherwise they stay in their gaps */
+  const dividers = req.body?.dividers === undefined ? undefined : readDividerSlots(req.body.dividers, clean.length)
+  if (dividers === null)
+    return res
+      .status(400)
+      .json({ error: 'dividers must count the dividers in each gap, one more than there are pages' })
   const actor = userActor(req)
-  res.json(actions.setCanvasPages(canvas.id, clean, actor))
+  res.json(actions.setCanvasPages(canvas.id, clean, actor, dividers))
 })
 
 /* a page's own canvas colour (`#rrggbb`); null puts the theme paper back */
@@ -2907,24 +2914,40 @@ app.put('/api/canvases/:id/pages/:pageId/background', async (req, res) => {
   res.json(pages)
 })
 
-/* how a page shows in the Pages panel: `icon` (a PAGE_ICONS name, null to
-   take it off) and `dividerAbove` (a divider above it, starting a group) */
-app.put('/api/canvases/:id/pages/:pageId/look', async (req, res) => {
+/* a page's icon in the Pages panel: a PAGE_ICONS name, or null to take it off */
+app.put('/api/canvases/:id/pages/:pageId/icon', async (req, res) => {
   const canvas = await requireCanvas(req, res, req.params.id, 'edit')
   if (!canvas) return
-  const patch = readPageLookPatch(req.body)
-  if (!patch)
-    return res.status(400).json({ error: 'send icon (a page icon name, or null) and/or dividerAbove (true or false)' })
+  const icon: unknown = req.body?.icon
+  if (icon !== null && !isPageIcon(icon))
+    return res.status(400).json({ error: 'icon must be a page icon name, or null' })
   if (!canvasPages(canvas).some((p) => p.id === req.params.pageId))
     return res.status(404).json({ error: 'page not found' })
-  const pages = actions.setPageLook(canvas.id, req.params.pageId, patch, userActor(req))
-  if (pages)
-    captureFeature(req.user!.id, 'page_look_changed', 'ui', {
-      canvas_id: canvas.id,
-      icon: patch.icon,
-      divider: patch.dividerAbove,
-    })
+  const pages = actions.setPageIcon(canvas.id, req.params.pageId, icon, userActor(req))
+  if (pages) captureFeature(req.user!.id, 'page_icon_changed', 'ui', { canvas_id: canvas.id, icon })
   res.json(pages)
+})
+
+/* the dividers between the Pages panel's pages: `slots` (shared/pageLook.ts),
+   laid against `pageIds`, the list as the client saw it; a list that has
+   changed since is a 409 with the pages as they are */
+app.put('/api/canvases/:id/page-dividers', async (req, res) => {
+  const canvas = await requireCanvas(req, res, req.params.id, 'edit')
+  if (!canvas) return
+  const pages = canvasPages(canvas)
+  const seen: unknown = req.body?.pageIds
+  if (!Array.isArray(seen) || seen.length !== pages.length || seen.some((id, i) => id !== pages[i]!.id))
+    return res.status(409).json({ error: 'the page list changed', pages })
+  const slots = readDividerSlots(req.body?.slots, pages.length)
+  if (!slots)
+    return res.status(400).json({ error: 'slots must count the dividers in each gap, one more than there are pages' })
+  const saved = actions.setPageDividers(canvas.id, slots, userActor(req))
+  if (saved)
+    captureFeature(req.user!.id, 'page_dividers_changed', 'ui', {
+      canvas_id: canvas.id,
+      dividers: slots.reduce((sum, n) => sum + n, 0),
+    })
+  res.json(saved)
 })
 
 /* the frame a page's prototype flow starts on; null clears it */

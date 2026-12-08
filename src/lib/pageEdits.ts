@@ -4,11 +4,12 @@ import { stackOf } from '../../shared/frameStack'
 import { api, ApiError } from './api'
 import { useStore } from './store'
 import { pageBackground } from '../../shared/pageBackground'
-import { lookFields, sameLook, withPageLook, type PageLookPatch } from '../../shared/pageLook'
+import { dividerSlots, sameSlots, type PageIconName } from '../../shared/pageLook'
 import {
   guidesLeaving,
   historyEpoch,
-  recordPageLook,
+  recordPageDividers,
+  recordPageIcon,
   recordPageBackground,
   recordPageCopy,
   recordPages,
@@ -16,19 +17,26 @@ import {
   trackSave,
 } from './history'
 
-export function savePages(canvas: ClientCanvas, next: CanvasPageInfo[], selectId?: string) {
-  const task = savePagesAndRecord(canvas, next, selectId)
+/** Save a new page list. `dividers` lays out the dividers between its pages
+ *  (a page dragged past one); left out, they stay in their gaps. */
+export function savePages(canvas: ClientCanvas, next: CanvasPageInfo[], selectId?: string, dividers?: number[]) {
+  const task = savePagesAndRecord(canvas, next, selectId, dividers)
   trackSave(task)
   return task
 }
 
-async function savePagesAndRecord(canvas: ClientCanvas, next: CanvasPageInfo[], selectId?: string) {
+async function savePagesAndRecord(
+  canvas: ClientCanvas,
+  next: CanvasPageInfo[],
+  selectId?: string,
+  dividers?: number[],
+) {
   const expected = canvasPages(canvas)
   const activeBefore = useStore.getState().activePageId
   /* the guides a deleted page takes with it, for undo to bring back */
   const leaving = guidesLeaving(canvas, next)
   try {
-    const saved = await api.setPages(canvas.id, next, expected)
+    const saved = await api.setPages(canvas.id, next, expected, dividers)
     const state = useStore.getState()
     if (state.canvas?.id !== canvas.id) return
     const activeAfter = selectId ?? (saved.some((p) => p.id === activeBefore) ? activeBefore : saved[0]!.id)
@@ -170,41 +178,84 @@ export function setPageBackground(canvas: ClientCanvas, pageId: string, color: s
   return task
 }
 
-/* One page's look writes, run one after another so they land in the order
+/* One page's icon writes, run one after another so they land in the order
    they were made. */
-const lookWrites = new Map<string, Promise<unknown>>()
+const iconWrites = new Map<string, Promise<unknown>>()
 
-/** Give a page an icon or a divider above it (or take one off): shown at
- *  once, saved through the API, one undo step per save that lands. A failed
- *  save puts back what the page showed, unless something newer shows since. */
-export function setPageLook(canvas: ClientCanvas, pageId: string, patch: PageLookPatch) {
+/** Give a page an icon in the Pages panel (null takes it off): shown at once,
+ *  saved through the API, one undo step per save that lands. A failed save
+ *  puts back what the page showed, unless something newer shows since. */
+export function setPageIcon(canvas: ClientCanvas, pageId: string, icon: PageIconName | null) {
   const state = useStore.getState()
   if (state.canvas?.id !== canvas.id) return Promise.resolve()
   const page = canvasPages(state.canvas).find((p) => p.id === pageId)
   if (!page) return Promise.resolve()
-  const before = lookFields(page, patch)
-  const after = lookFields(withPageLook(page, patch), patch)
-  if (sameLook(before, after)) return Promise.resolve()
-  state.setPageLookLocal(pageId, after)
+  const before = page.icon ?? null
+  if (before === icon) return Promise.resolve()
+  state.setPageIconLocal(pageId, icon)
   const epoch = historyEpoch()
   const current = () => useStore.getState().canvas?.id === canvas.id && historyEpoch() === epoch
   const key = `${canvas.id}:${pageId}`
-  const task = (lookWrites.get(key) ?? Promise.resolve())
-    .then(() => api.setPageLook(canvas.id, pageId, after))
+  const task = (iconWrites.get(key) ?? Promise.resolve())
+    .then(() => api.setPageIcon(canvas.id, pageId, icon))
     .then(
       () => {
-        if (current()) recordPageLook(canvas.id, pageId, before, after)
+        if (current()) recordPageIcon(canvas.id, pageId, before, icon)
       },
       (error: unknown) => {
         const shown = current() && canvasPages(useStore.getState().canvas!).find((p) => p.id === pageId)
-        if (shown && sameLook(lookFields(shown, after), after)) useStore.getState().setPageLookLocal(pageId, before)
+        if (shown && (shown.icon ?? null) === icon) useStore.getState().setPageIconLocal(pageId, before)
         throw error
       },
     )
   const tail = task.catch(() => undefined)
-  lookWrites.set(key, tail)
+  iconWrites.set(key, tail)
   void tail.then(() => {
-    if (lookWrites.get(key) === tail) lookWrites.delete(key)
+    if (iconWrites.get(key) === tail) iconWrites.delete(key)
+  })
+  trackSave(task)
+  return task
+}
+
+/* A canvas's divider writes, one after another: each is laid against the list
+   the one before it left. */
+const dividerWrites = new Map<string, Promise<unknown>>()
+
+/** Lay out the dividers between pages (shared/pageLook.ts divider slots, as
+ *  `edit` makes them from the slots shown now): shown at once, saved through
+ *  the API, one undo step when it lands. Null from `edit` changes nothing. A
+ *  failed save puts back the slots it replaced while its own still show; a
+ *  page list that moved on meanwhile (a 409) shows the list as it is. */
+export function setPageDividers(canvas: ClientCanvas, edit: (slots: number[]) => number[] | null) {
+  const key = canvas.id
+  const current = () => useStore.getState().canvas?.id === canvas.id
+  const task = (dividerWrites.get(key) ?? Promise.resolve()).then(async () => {
+    const shown = useStore.getState().canvas
+    if (!shown || shown.id !== canvas.id) return
+    const pages = canvasPages(shown)
+    const before = dividerSlots(pages)
+    const after = edit(before)
+    if (!after || sameSlots(before, after)) return
+    const pageIds = pages.map((page) => page.id)
+    const epoch = historyEpoch()
+    useStore.getState().setPageDividersLocal(after)
+    try {
+      await api.setPageDividers(canvas.id, pageIds, after)
+      if (current() && historyEpoch() === epoch) recordPageDividers(canvas.id, pageIds, before, after)
+    } catch (error) {
+      const state = useStore.getState()
+      if (state.canvas?.id === canvas.id) {
+        if (error instanceof ApiError && error.status === 409 && Array.isArray(error.body.pages))
+          state.setPages(error.body.pages as CanvasPageInfo[], canvas.id)
+        else if (sameSlots(dividerSlots(canvasPages(state.canvas)), after)) state.setPageDividersLocal(before)
+      }
+      throw error
+    }
+  })
+  const tail = task.catch(() => undefined)
+  dividerWrites.set(key, tail)
+  void tail.then(() => {
+    if (dividerWrites.get(key) === tail) dividerWrites.delete(key)
   })
   trackSave(task)
   return task

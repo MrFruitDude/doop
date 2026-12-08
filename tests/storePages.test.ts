@@ -28,6 +28,7 @@ vi.mock('../server/db/persist.ts', () => {
   }
 })
 import { store } from '../server/store.ts'
+import { dividerSlots } from '../shared/pageLook.ts'
 import { canvasPages, pageFrames } from '../shared/pages.ts'
 import { MAX_GUIDES } from '../shared/guides.ts'
 
@@ -182,36 +183,54 @@ it('keeps a page’s background across page-list saves and gives it to copies of
   ])
 })
 
-it('keeps a page’s icon and divider across page-list saves, and gives a copy the icon but not the divider', async () => {
+it('keeps icons on their pages and dividers in their gaps across page-list saves and copies', async () => {
   const canvas = store.createCanvas('Grouped', 'alice')
   const [page] = canvasPages(canvas)
-  store.setPages(canvas.id, [page!, { id: 'second', name: 'Second' }])
-  expect(store.setPageLook(canvas.id, 'missing', { icon: 'arrow' })).toBeUndefined()
-  expect(store.setPageLook(canvas.id, 'second', { icon: 'table', dividerAbove: true })).toEqual([
-    page,
-    { id: 'second', name: 'Second', icon: 'table', dividerAbove: true },
+  const first = page!.id
+  store.setPages(canvas.id, [page!, { id: 'second', name: 'Second' }, { id: 'third', name: 'Third' }])
+  expect(store.setPageIcon(canvas.id, 'missing', 'arrow')).toBeUndefined()
+  expect(store.setPageIcon(canvas.id, 'second', 'table')![1]).toEqual({ id: 'second', name: 'Second', icon: 'table' })
+  /* rows: first - second - third */
+  expect(store.setPageDividers(canvas.id, [0, 0, 1])).toBeUndefined()
+  expect(store.setPageDividers(canvas.id, [0, 1, 1, 0])!.map((p) => [p.id, p.dividersAbove])).toEqual([
+    [first, undefined],
+    ['second', 1],
+    ['third', 1],
   ])
-  /* a rename or reorder never touches the look, whatever the client sends for it */
-  const saved = store.setPages(canvas.id, [
+  /* a rename never touches the icon or the dividers, whatever the client sends for them */
+  const renamed = store.setPages(canvas.id, [
+    { id: first, name: page!.name, dividersAbove: 3 },
     { id: 'second', name: 'Spec', icon: 'arrow' },
-    { id: page!.id, name: page!.name, dividerAbove: true },
+    { id: 'third', name: 'Third' },
   ])
-  expect(saved!.pages).toEqual([
-    { id: 'second', name: 'Spec', icon: 'table', dividerAbove: true },
-    { id: page!.id, name: page!.name },
+  expect(dividerSlots(renamed!.pages)).toEqual([0, 1, 1, 0])
+  expect(renamed!.pages[1]).toMatchObject({ name: 'Spec', icon: 'table' })
+  /* Spec dragged out to the end: the two dividers stay, side by side */
+  const moved = store.setPages(canvas.id, [
+    { id: first, name: page!.name },
+    { id: 'third', name: 'Third' },
+    { id: 'second', name: 'Spec' },
   ])
+  expect(dividerSlots(moved!.pages)).toEqual([0, 2, 0, 0])
+  /* a client that laid the dividers out itself (a drag in the panel) is taken at its word */
+  const dropped = store.setPages(
+    canvas.id,
+    [
+      { id: 'second', name: 'Spec' },
+      { id: first, name: page!.name },
+      { id: 'third', name: 'Third' },
+    ],
+    [0, 1, 0, 1],
+  )
+  expect(dividerSlots(dropped!.pages)).toEqual([0, 1, 0, 1])
+  expect(dropped!.pages[2]).toMatchObject({ id: 'third', dividersBelow: 1 })
+  /* a copy lands right below its source, with its icon, the divider after them both */
   const copy = await store.duplicatePage(canvas.id, 'second', 'alice')
   expect(copy!.page).toMatchObject({ name: 'Spec copy', icon: 'table' })
-  expect(copy!.page.dividerAbove).toBeUndefined()
+  expect(copy!.page.dividersAbove).toBeUndefined()
+  expect(dividerSlots(copy!.pages)).toEqual([0, 0, 1, 0, 1])
   const twin = await store.duplicateCanvas(canvas.id, 'alice', 'alice')
-  expect(canvasPages(twin!).map((p) => [p.icon, p.dividerAbove])).toEqual([
-    ['table', true],
-    ['table', undefined],
-    [undefined, undefined],
-  ])
-  expect(store.setPageLook(canvas.id, 'second', { icon: null })![0]).toEqual({
-    id: 'second',
-    name: 'Spec',
-    dividerAbove: true,
-  })
+  expect(dividerSlots(canvasPages(twin!))).toEqual([0, 0, 1, 0, 1])
+  expect(canvasPages(twin!).map((p) => p.icon)).toEqual(['table', 'table', undefined, undefined])
+  expect(store.setPageIcon(canvas.id, 'second', null)![0]).toEqual({ id: 'second', name: 'Spec' })
 })

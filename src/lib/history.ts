@@ -1,7 +1,7 @@
 import { stackOf, type StackWrite } from '../../shared/frameStack'
 import { applyPageChanges, canvasPages, samePages } from '../../shared/pages'
 import { pageBackground } from '../../shared/pageBackground'
-import { hasPageLook, lookFields, pageLookOf, sameLook, type PageLookPatch } from '../../shared/pageLook'
+import { dividerSlots, sameSlots, type PageIconName } from '../../shared/pageLook'
 import type { ClientCanvas, CanvasGuide, CanvasPageInfo, Frame } from '../../shared/types'
 import { api } from './api'
 import { requestFrame, settleFrames } from './frameBridge'
@@ -58,8 +58,10 @@ type Entry =
   | { type: 'guide'; canvasId: string; before: CanvasGuide | null; after: CanvasGuide | null }
   /* a page's canvas colour set (after), changed or cleared (after null) */
   | { type: 'page-background'; canvasId: string; pageId: string; before: string | null; after: string | null }
-  /* a page's icon or divider in the Pages panel: only the fields the edit changed */
-  | { type: 'page-look'; canvasId: string; pageId: string; before: PageLookPatch; after: PageLookPatch }
+  /* a page's icon in the Pages panel set (after), changed or taken off (after null) */
+  | { type: 'page-icon'; canvasId: string; pageId: string; before: PageIconName | null; after: PageIconName | null }
+  /* the dividers between pages laid out again, against the page list `pageIds` */
+  | { type: 'page-dividers'; canvasId: string; pageIds: string[]; before: number[]; after: number[] }
   | { type: 'delete'; frameId: string; snapshot: Snapshot; version?: number }
   /* Destination first, then source removal; reverse that order on undo so
      a failed request can never remove the only copy of a drawing. */
@@ -297,11 +299,9 @@ function rememberBackgrounds(e: Extract<Entry, { type: 'pages' }>, current: Canv
       if (!copy) continue
       delete copy.background
       if (page.background) copy.background = page.background
-      /* and the icon and divider it wears now, for the same reason */
+      /* and the icon it wears now, for the same reason */
       delete copy.icon
-      delete copy.dividerAbove
       if (page.icon) copy.icon = page.icon
-      if (page.dividerAbove) copy.dividerAbove = true
     }
   }
 }
@@ -376,8 +376,17 @@ export function recordPageBackground(canvasId: string, pageId: string, before: s
   push({ type: 'page-background', canvasId, pageId, before, after })
 }
 
-export function recordPageLook(canvasId: string, pageId: string, before: PageLookPatch, after: PageLookPatch) {
-  push({ type: 'page-look', canvasId, pageId, before, after })
+export function recordPageIcon(
+  canvasId: string,
+  pageId: string,
+  before: PageIconName | null,
+  after: PageIconName | null,
+) {
+  push({ type: 'page-icon', canvasId, pageId, before, after })
+}
+
+export function recordPageDividers(canvasId: string, pageIds: string[], before: number[], after: number[]) {
+  push({ type: 'page-dividers', canvasId, pageIds, before, after })
 }
 
 export type HistoryEntry = Entry
@@ -640,7 +649,8 @@ function remapId(oldId: string, newId: string) {
       e.type !== 'pages' &&
       e.type !== 'guide' &&
       e.type !== 'page-background' &&
-      e.type !== 'page-look' &&
+      e.type !== 'page-icon' &&
+      e.type !== 'page-dividers' &&
       e.frameId === oldId
     )
       e.frameId = newId
@@ -699,7 +709,8 @@ function selectionIds(e: Entry, direction: 'undo' | 'redo'): string[] {
     e.type === 'pages' ||
     e.type === 'guide' ||
     e.type === 'page-background' ||
-    e.type === 'page-look' ||
+    e.type === 'page-icon' ||
+    e.type === 'page-dividers' ||
     e.type === 'stack'
   )
     return []
@@ -820,7 +831,11 @@ async function apply(e: Entry, direction: 'undo' | 'redo', guarded = false): Pro
     /* the colours and looks the departing pages wear now, so the way back
        brings those, not the ones remembered when the step was recorded */
     rememberBackgrounds(e, expected, next)
-    const saved = await api.setPages(canvas.id, next, expected)
+    /* the list as the step left it, in the same order: its dividers go back
+       with it, where they were, rather than staying in their gaps */
+    const target = forward ? e.after : e.before
+    const exact = next.length === target.length && next.every((page, i) => page.id === target[i]!.id)
+    const saved = await api.setPages(canvas.id, next, expected, exact ? dividerSlots(target) : undefined)
     const departing = expected.filter((page) => !next.some((p) => p.id === page.id)).map((page) => page.id)
     if (departing.length) e.guides = rememberGuides(e.guides, departing, leaving)
     const current = useStore.getState()
@@ -833,15 +848,17 @@ async function apply(e: Entry, direction: 'undo' | 'redo', guarded = false): Pro
     const restored = saved.filter((page) => !expected.some((p) => p.id === page.id))
     if (restored.length) {
       await restoreBackgrounds(canvas.id, forward ? e.after : e.before, restored)
-      await restoreLooks(canvas.id, forward ? e.after : e.before, restored)
+      await restoreIcons(canvas.id, forward ? e.after : e.before, restored)
       if (e.guides?.length) await restoreGuides(canvas.id, e.guides, restored)
     }
   } else if (e.type === 'guide') {
     await applyGuide(e, forward ? e.after : e.before)
   } else if (e.type === 'page-background') {
     await applyPageBackground(e, forward ? e.after : e.before)
-  } else if (e.type === 'page-look') {
-    await applyPageLook(e, forward ? e.after : e.before)
+  } else if (e.type === 'page-icon') {
+    await applyPageIcon(e, forward ? e.after : e.before)
+  } else if (e.type === 'page-dividers') {
+    await applyPageDividers(e, forward ? e.after : e.before)
   } else if (e.type === 'stack') {
     if (useStore.getState().canvas?.id !== e.canvasId) throw new Error('ClientCanvas changed')
     await saveStack(e.canvasId, forward ? e.before : e.after, forward ? e.after : e.before)
@@ -949,49 +966,68 @@ async function applyPageBackground(e: Extract<Entry, { type: 'page-background' }
   }
 }
 
-async function applyPageLook(e: Extract<Entry, { type: 'page-look' }>, target: PageLookPatch) {
+async function applyPageIcon(e: Extract<Entry, { type: 'page-icon' }>, target: PageIconName | null) {
   const canvas = useStore.getState().canvas
   if (!canvas || canvas.id !== e.canvasId) throw new Error('ClientCanvas changed')
   const page = canvasPages(canvas).find((p) => p.id === e.pageId)
   if (!page) throw new Error('Page removed')
-  const current = lookFields(page, target)
-  useStore.getState().setPageLookLocal(e.pageId, target)
+  const current = page.icon ?? null
+  useStore.getState().setPageIconLocal(e.pageId, target)
   const started = epoch
   try {
-    await api.setPageLook(canvas.id, e.pageId, target)
+    await api.setPageIcon(canvas.id, e.pageId, target)
   } catch (err) {
-    /* the look goes back only where this step's is still showing */
+    /* the icon goes back only where this step's is still showing */
     const s = useStore.getState()
     const shown =
       s.canvas?.id === canvas.id && epoch === started && canvasPages(s.canvas).find((p) => p.id === e.pageId)
-    if (shown && sameLook(lookFields(shown, target), target)) s.setPageLookLocal(e.pageId, current)
+    if (shown && (shown.icon ?? null) === target) s.setPageIconLocal(e.pageId, current)
     throw err
   }
 }
 
-/* Put back the icons and dividers of pages that just came back: a page-list
-   save never carries them, as it never carries a background. */
-async function restoreLooks(canvasId: string, remembered: CanvasPageInfo[], restored: CanvasPageInfo[]) {
-  const looks = restored.flatMap((page) => {
-    const before = remembered.find((p) => p.id === page.id)
-    return hasPageLook(before) ? [{ id: page.id, look: pageLookOf(before) }] : []
+/* Dividers are laid against a page list: once pages were added, removed or
+   moved since, the slots would land in other gaps, so the step refuses. */
+async function applyPageDividers(e: Extract<Entry, { type: 'page-dividers' }>, target: number[]) {
+  const canvas = useStore.getState().canvas
+  if (!canvas || canvas.id !== e.canvasId) throw new Error('ClientCanvas changed')
+  const pages = canvasPages(canvas)
+  if (pages.length !== e.pageIds.length || pages.some((page, i) => page.id !== e.pageIds[i]))
+    throw new Error('Pages changed')
+  const current = dividerSlots(pages)
+  useStore.getState().setPageDividersLocal(target)
+  const started = epoch
+  try {
+    await api.setPageDividers(canvas.id, e.pageIds, target)
+  } catch (err) {
+    const s = useStore.getState()
+    if (s.canvas?.id === canvas.id && epoch === started && sameSlots(dividerSlots(canvasPages(s.canvas)), target))
+      s.setPageDividersLocal(current)
+    throw err
+  }
+}
+
+/* Put back the icons of pages that just came back: a page-list save never
+   carries one, as it never carries a background. */
+async function restoreIcons(canvasId: string, remembered: CanvasPageInfo[], restored: CanvasPageInfo[]) {
+  const icons = restored.flatMap((page) => {
+    const icon = remembered.find((p) => p.id === page.id)?.icon
+    return icon ? [{ id: page.id, icon }] : []
   })
   const s = useStore.getState()
-  if (s.canvas?.id !== canvasId || !looks.length) return
-  for (const { id, look } of looks) s.setPageLookLocal(id, look)
+  if (s.canvas?.id !== canvasId || !icons.length) return
+  for (const { id, icon } of icons) s.setPageIconLocal(id, icon)
   const started = epoch
-  const results = await Promise.allSettled(looks.map(({ id, look }) => api.setPageLook(canvasId, id, look)))
-  const failed = looks.filter((_, i) => results[i]!.status === 'rejected')
+  const results = await Promise.allSettled(icons.map(({ id, icon }) => api.setPageIcon(canvasId, id, icon)))
+  const failed = icons.filter((_, i) => results[i]!.status === 'rejected')
   if (!failed.length) return
   const current = useStore.getState()
   if (current.canvas?.id !== canvasId || epoch !== started) return
-  for (const { id, look } of failed) {
+  for (const { id, icon } of failed) {
     const page = canvasPages(current.canvas).find((p) => p.id === id)
-    if (page && sameLook(pageLookOf(page), look)) current.setPageLookLocal(id, { icon: null, dividerAbove: false })
+    if (page?.icon === icon) current.setPageIconLocal(id, null)
   }
-  current.pushNotice(
-    `${failed.length === 1 ? 'A page’s icon or divider' : `${failed.length} pages’ icons or dividers`} could not be put back`,
-  )
+  current.pushNotice(`${failed.length === 1 ? 'A page’s icon' : `${failed.length} pages’ icons`} could not be put back`)
 }
 
 async function step(direction: 'undo' | 'redo') {
