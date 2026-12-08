@@ -49,6 +49,7 @@ const PAPER_DEFAULT = 'paper mcp'
 interface Design {
   name: string
   jsx: string
+  paper?: boolean
   /** the size asked for, or the one last heard of: the markup's own, read fresh, comes first
    *  unless `sized` says a person gave it */
   width?: number
@@ -420,7 +421,31 @@ async function paperDesigns(context: Context, peer: Peer, cache: PaperCache, wan
     }
     const read = paperAnswer(answer)
     tokensHash = read.tokensHash ?? tokensHash
-    designs.push({ name: artboard.name, jsx: read.body, width: artboard.width, height: artboard.height })
+    let { width, height } = artboard
+    if (!width || !height) {
+      const drawn = rootSize(jsxToHtml(read.body))
+      width ??= drawn.width
+      height ??= drawn.height
+      if (!width || !height) {
+        const answer = paperAnswer(
+          await peer.call('inspect_node', {
+            ...(fileId ? { fileId } : {}),
+            nodeId: artboard.id,
+            maxDepth: 0,
+            includeStyles: false,
+          }),
+        )
+        const { node } = parsed<{ node?: { id: string; bounds?: { w: number; h: number } } }>(
+          'inspect_node',
+          answer.body,
+        )
+        if (node?.id === artboard.id) {
+          width ??= px(node.bounds?.w)
+          height ??= px(node.bounds?.h)
+        }
+      }
+    }
+    designs.push({ name: artboard.name, jsx: read.body, width, height, paper: true })
   }
   return { designs, asked: picked.length, fileId, tokensHash }
 }
@@ -526,6 +551,10 @@ async function land(context: Context, designs: Design[], tokens: Token[] = []): 
     const width = design.sized ? (design.width ?? drawn.width) : (drawn.width ?? design.width)
     const height = design.sized ? (design.height ?? drawn.height) : (drawn.height ?? design.height)
     if (!width || !height) throw usage(`${design.name} does not say how large it is`, 'pass --width and --height')
+    let document = jsxDocument(markup)
+    if (design.paper && (!drawn.width || !drawn.height)) {
+      document = document.replace('</style>', `body> :only-child{width:${width}px;height:${height}px}</style>`)
+    }
     if (out) {
       mkdirSync(out, { recursive: true })
       /* artboards share names: each gets a file of its own */
@@ -533,11 +562,11 @@ async function land(context: Context, designs: Design[], tokens: Token[] = []): 
       const taken = (written.get(slug) ?? 0) + 1
       written.set(slug, taken)
       const file = join(out, `${taken > 1 ? `${slug}-${taken}` : slug}.html`)
-      writeFileSync(file, jsxDocument(markup).replace('</head>', `${tokenSheet(tokens)}</head>`))
+      writeFileSync(file, document.replace('</head>', `${tokenSheet(tokens)}</head>`))
       imported.push({ name: design.name, width, height, file, assets: 0 })
       continue
     }
-    const pictures = await hostPictures(context, jsxDocument(markup), design.base, hosted)
+    const pictures = await hostPictures(context, document, design.base, hosted)
     const made = await createFrame(context.connection, context.canvasId(), pictures.html, {
       name: design.name,
       width,
