@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import type { ImageModelStatus } from '../lib/api'
-import { IMAGE_MODELS, type ImageModelOption, type ImageProvider } from '../../shared/modelMenu'
+import {
+  canRunImageOp,
+  IMAGE_MODELS,
+  type ImageCapabilities,
+  type ImageModelOption,
+  type ImageProvider,
+} from '../../shared/modelMenu'
 import { posthog } from '../lib/posthog'
 import { useStore } from '../lib/store'
 import { useT, type PlainMessageKey } from '../lib/i18n'
@@ -12,6 +18,7 @@ import type { CustomProviderInput } from '../lib/api'
 import { Pressable } from './ui/pressable'
 import { AppIcon } from './ui/brand-mark'
 import { CheckIcon } from './ui/icons'
+import { Badge } from './ui/badge'
 import { cn } from '@/lib/utils'
 import type { ReactNode } from 'react'
 
@@ -42,6 +49,7 @@ const BLURBS: Partial<Record<string, PlainMessageKey>> = {
   'chatgpt-image-latest': 'models.imageChatgptLatestBlurb',
   'gpt-image-1.5': 'models.imageGpt15Blurb',
   'gpt-image-1-mini': 'models.imageGpt1MiniBlurb',
+  'gemini-nano-banana-3': 'models.imageNanoBanana3Blurb',
   'gemini-3.1-flash-image': 'models.imageNanoBananaBlurb',
   'seedream-5-0-pro': 'models.imageSeedreamProBlurb',
   'seedream-5-0-lite': 'models.imageSeedreamLiteBlurb',
@@ -52,6 +60,20 @@ const BLURBS: Partial<Record<string, PlainMessageKey>> = {
 const FAMILY_NAMES: Partial<Record<string, PlainMessageKey>> = {
   'GPT Image via ChatGPT subscription': 'models.imageFamilyChatgpt',
   'GPT Image API': 'models.imageFamilyApi',
+  'Nano Banana': 'models.imageFamilyNanoBanana',
+}
+
+/** What a model does beyond drawing from a prompt, as the chips under its row say it. */
+function capabilityLabels(capabilities: ImageCapabilities, t: ReturnType<typeof useT>): string[] {
+  const labels: string[] = []
+  if (canRunImageOp(capabilities, 'edit')) labels.push(t('models.imageCapEdit'))
+  if (capabilities.references > 0) labels.push(t('models.imageCapReferences'))
+  if (canRunImageOp(capabilities, 'cutout')) labels.push(t('models.imageCapCutout'))
+  if (canRunImageOp(capabilities, 'layers')) labels.push(t('models.imageCapLayers'))
+  if (canRunImageOp(capabilities, 'design')) labels.push(t('models.imageCapDesign'))
+  const top = capabilities.upscale.at(-1)
+  if (top) labels.push(t('models.imageCapUpscale', { size: top }))
+  return labels
 }
 
 /** The registry as rows: entries of one family (the GPT Image API models)
@@ -170,6 +192,21 @@ export function ImageModelCard() {
                         ? t('models.imageVia', { name: via })
                         : blurbOf(option)}
                   </span>
+                  {/* a gateway only draws: the chips are the model's own route */}
+                  {!via && capabilityLabels(option.capabilities, t).length > 0 && (
+                    <span
+                      className="mt-1.5 flex flex-wrap gap-1"
+                      role="list"
+                      aria-label={t('models.imageCapsLabel')}
+                      data-testid="image-capabilities"
+                    >
+                      {capabilityLabels(option.capabilities, t).map((label) => (
+                        <Badge key={label} role="listitem">
+                          {label}
+                        </Badge>
+                      ))}
+                    </span>
+                  )}
                 </span>
               </Pressable>
               {variants.length > 1 && (
