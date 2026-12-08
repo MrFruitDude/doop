@@ -138,8 +138,7 @@ export function TeamSwitcher({
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuCaption>{t('rail.switchTeam')}</DropdownMenuCaption>
-          <DropdownMenuRadioGroup value={current} onValueChange={pick}>
+          <DropdownMenuRadioGroup aria-label={t('rail.switchTeam')} value={current} onValueChange={pick}>
             <DropdownMenuRadioItem value={PERSONAL}>
               {you(18)} <span className="min-w-0 truncate">{t('rail.personal')}</span>
             </DropdownMenuRadioItem>
