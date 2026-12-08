@@ -6,6 +6,7 @@ import { MAX_CANVAS_NAME } from '../../shared/pages'
 import { api, errorMessage, paywalledWorkspace } from '../lib/api'
 import { authClient } from '../lib/auth'
 import { useUserEvents } from '../hooks/use-user-events'
+import { isPersonalCanvas } from '../lib/teams'
 import { navigate } from '../App'
 import { timeAgo } from '../lib/time'
 import { useStore } from '../lib/store'
@@ -411,13 +412,19 @@ export function Home() {
       folderId
         ? c.folderId === folderId
         : c.workspaceId === ws && (!c.folderId || (!!folderList && !known.has(c.folderId)))
+    /* Personal (all, mine, shared) is what is not in one of the person's
+       teams: a team's canvases are under that team in the switcher. A canvas
+       of a workspace they are not in (one they were invited to) stays here. */
+    const teamIds = new Set(workspaces.map((w) => w.id))
     const list = (canvases ?? []).filter((c) =>
-      ws ? inView(c) : scope === 'mine' ? !c.shared : scope === 'shared' ? !!c.shared : true,
+      ws
+        ? inView(c)
+        : isPersonalCanvas(c, teamIds) && (scope === 'mine' ? !c.shared : scope === 'shared' ? !!c.shared : true),
     )
     if (sort === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name))
     if (sort === 'created') return [...list].sort((a, b) => b.createdAt - a.createdAt)
     return list
-  }, [canvases, scope, sort, folderList])
+  }, [canvases, scope, sort, folderList, workspaces])
 
   /* the folders shown above the canvases: the workspace's top-level ones, or the one in view's own */
   const shownFolders = scopedWorkspace ? (folderList ?? []).filter((f) => f.parentId === scopedFolder) : []

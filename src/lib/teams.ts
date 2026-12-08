@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { WorkspaceSummary } from '../../shared/types'
 import { api } from './api'
+import { useUserEvents } from '../hooks/use-user-events'
 
 /**
  * The teams the signed-in person belongs to (a team is a workspace: its
@@ -37,15 +38,27 @@ export function patchTeam(team: WorkspaceSummary) {
   if (teams) useTeams.setState({ teams: teams.map((t) => (t.id === team.id ? team : t)) })
 }
 
-/** While `enabled`, reads the list when nobody has yet, and again when
- *  `wanted` names a team it does not hold (a canvas of a team joined since). */
+/** While `enabled`, reads the list when nobody has yet, again when `wanted`
+ *  names a team it does not hold (a canvas of a team joined since), and
+ *  whenever the server says the person's teams changed (a team's picture or
+ *  name, a team joined or left), so a page that stays open keeps up. */
 export function useTeamsLoaded(wanted: readonly string[], enabled = true) {
   const teams = useTeams((s) => s.teams)
+  useUserEvents((event) => {
+    if (event.type === 'canvases' && useTeams.getState().teams !== null) void refreshTeams()
+  }, enabled)
   const missing = enabled && (teams === null || wanted.some((id) => !teams.some((t) => t.id === id)))
   useEffect(() => {
     if (missing) void refreshTeams()
   }, [missing])
   return teams
+}
+
+/** Whether a canvas belongs under Personal rather than one of the person's
+ *  `teams`: a canvas of a workspace they are not in (one they were invited
+ *  to) is theirs to find here too. */
+export function isPersonalCanvas(canvas: { workspaceId?: string | null }, teams: ReadonlySet<string>): boolean {
+  return !canvas.workspaceId || !teams.has(canvas.workspaceId)
 }
 
 const LAST_TEAM_KEY = 'doop-team'
