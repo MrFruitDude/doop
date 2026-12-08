@@ -1,0 +1,84 @@
+# Runs the one-line desktop install (server/desktopInstall/) on fresh macOS, Windows and Linux runners against a
+# live server, the way a person would: `curl -fsSL <server>/install.sh | sh` or `irm <server>/install.ps1 | iex`.
+# It checks the app landed where it updates from, and that it was built for that server and its feed.
+# desktop-release.yml calls it once a fork's release is published (DESKTOP_APP_URL set); run it by hand to check a
+# server at any time.
+name: Desktop Install Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      server:
+        description: 'Server to install from (default: the DESKTOP_APP_URL variable)'
+        required: false
+  workflow_call:
+    inputs:
+      server:
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        # the macOS runner the build uses (DESKTOP_MACOS_RUNNER): GitHub's Apple Silicon pool can go without capacity
+        os: ["${{ vars.DESKTOP_MACOS_RUNNER || 'macos-15' }}", windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      SERVER: ${{ inputs.server || vars.DESKTOP_APP_URL }}
+      FEED: https://github.com/${{ github.repository }}/releases/download/desktop-updates/latest.json
+    steps:
+      - name: Which server
+        shell: bash
+        run: |
+          if [ -z "$SERVER" ]; then echo "::error::no server: pass one, or set the DESKTOP_APP_URL variable"; exit 1; fi
+          echo "installing from $SERVER"
+
+      - name: Install (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSL "$SERVER/install.sh" | sh
+          app=/Applications/doop.app
+          [ -d "$app" ] || app=$HOME/Applications/doop.app
+          codesign --verify --deep --strict "$app"
+          # built for this server and its feed
+          strings "$app/Contents/MacOS/doop-desktop" | grep -F "$SERVER"
+          strings "$app/Contents/MacOS/doop-desktop" | grep -F "$FEED"
+          # it opened: the app process is running
+          sleep 10
+          pgrep -x doop-desktop
+          echo "version $(defaults read "$app/Contents/Info" CFBundleShortVersionString)"
+          osascript -e 'tell application id "design.doop.desktop" to quit' || true
+
+      - name: Install (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL "$SERVER/install.sh" | sh
+          app=$HOME/.local/share/doop/Doop.AppImage
+          test -x "$app"
+          test -L "$HOME/.local/bin/doop-desktop"
+          test -f "$HOME/.local/share/applications/doop.desktop"
+          # built for this server and its feed (the AppImage holds the binary uncompressed in its squashfs: read it out)
+          cd "$(mktemp -d)" && "$app" --appimage-extract >/dev/null
+          bin=$(find squashfs-root/usr/bin -type f -perm -u+x | head -1)
+          strings "$bin" | grep -F "$SERVER"
+          strings "$bin" | grep -F "$FEED"
+
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm "$env:SERVER/install.ps1" | iex
+          $exe = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'doop') -Filter '*.exe' | Where-Object { $_.Name -notmatch '^uninstall' } | Select-Object -First 1
+          if (-not $exe) { throw 'the app is not in %LOCALAPPDATA%\doop' }
+          Write-Host "installed $($exe.FullName) $($exe.VersionInfo.ProductVersion)"
+          # built for this server and its feed
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe.FullName))
+          if (-not $text.Contains($env:SERVER)) { throw "the app does not open $env:SERVER" }
+          if (-not $text.Contains($env:FEED)) { throw "the app does not update from $env:FEED" }
+          Start-Sleep 10
+          if (-not (Get-Process | Where-Object { $_.Path -eq $exe.FullName })) { throw 'the app did not start' }

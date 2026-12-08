@@ -244,8 +244,20 @@ node scripts/board-import/paper-to-doop/import.mjs <paperFileId>[,<paperFileId>�
 
 ## 10. The desktop app, and switching teams
 
-The official app opens doop.design. On the sign-in screen, the cog → server address points it at your instance;
-it asks once, restarts and opens it. Teammates sign in there with the account they verified.
+A server that names the repository whose desktop releases it hands out (`DESKTOP_RELEASES_REPO=<owner>/<repo>` in
+its env file, a fork that releases its own app as in [desktop/README.md](../desktop/README.md#a-forks-own-releases))
+installs that app for its people with one command, with nothing to approve, and the app updates itself from every
+release after:
+
+```sh
+curl -fsSL https://<doop.example.com>/install.sh | sh    # macOS, Linux
+irm https://<doop.example.com>/install.ps1 | iex         # Windows (PowerShell)
+```
+
+`https://<doop.example.com>/download` shows both and the installers, and the app's own "Get desktop app" links go
+there. Lumo's is `https://doop.lumomeals.com/download`. Without the variable those links go to doop.design's
+official app, which opens doop.design. On its sign-in screen, the cog → server address points it at your
+instance; it asks once, restarts and opens it. Teammates sign in there with the account they verified.
 
 Each instance is a team. The account menu (your face, bottom left) has a **Teams** list for moving between them:
 

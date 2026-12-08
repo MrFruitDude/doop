@@ -119,6 +119,10 @@ export default defineConfig({
       '/editor/whoami': { target: api },
       '/editor/sign-out': { target: api },
       /* the doop CLI's sign-in exchange and device polls; /cli/connect and /cli/device are the app's pages */
+      /* the desktop app's download page and install scripts (server/desktopDownloads.ts) */
+      '/download': { target: api },
+      '/install.sh': { target: api },
+      '/install.ps1': { target: api },
       '/cli/exchange': { target: api },
       '/cli/sign-out': { target: api },
       '/cli/device/code': { target: api },

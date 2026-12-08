@@ -54,9 +54,9 @@ describe('nativeAppPlatform', () => {
 
   it('links each platform to its download', () => {
     expect(nativeAppUrl('ios')).toBe(APP_STORE_URL)
-    expect(nativeAppUrl('macos')).toBe('https://doop.design/download/mac')
-    expect(nativeAppUrl('windows')).toBe('https://doop.design/download/windows')
-    expect(nativeAppUrl('linux')).toBe('https://doop.design/download/linux')
+    expect(nativeAppUrl('macos')).toBe('/download')
+    expect(nativeAppUrl('windows')).toBe('/download/windows')
+    expect(nativeAppUrl('linux')).toBe('/download/linux')
   })
 })
 

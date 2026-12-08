@@ -9,16 +9,16 @@ import { isDesktopShell } from './shell'
 /** The platforms a native Doop app exists for. Android has none yet. */
 export type NativeAppPlatform = 'macos' | 'windows' | 'linux' | 'ios'
 
-/* absolute, like DOWNLOAD_URL in siteLinks.ts: the installers and the listing are the same
-   whichever server the page came from. The /download/* routes on doop.design
-   resolve the newest desktop release at request time. */
+/* on this server, like DOWNLOAD_URL in siteLinks.ts: /download/* answers with the newest installer of the desktop
+   app built for this server, or sends the request on to doop.design's (server/desktopDownloads.ts) */
 export const APP_STORE_URL = `https://apps.apple.com/us/app/doop-design/id${IOS_APP_ID}`
 const INSTALLERS: Record<Exclude<NativeAppPlatform, 'ios'>, string> = {
-  macos: 'https://doop.design/download/mac',
-  windows: 'https://doop.design/download/windows',
+  /* the download page, whose one-line install needs no Gatekeeper approval, unlike a downloaded .dmg */
+  macos: '/download',
+  windows: '/download/windows',
   /* the AppImage, which runs on any distribution; the .deb and .rpm are on
      the download page */
-  linux: 'https://doop.design/download/linux',
+  linux: '/download/linux',
 }
 
 export function nativeAppUrl(platform: NativeAppPlatform): string {

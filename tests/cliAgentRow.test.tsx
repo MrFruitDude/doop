@@ -52,7 +52,7 @@ it('points a browser at the desktop app while the agent is off', async () => {
   await mount()
   expect(container.textContent).toContain('OpenCode')
   expect(container.textContent).toContain('Desktop app only')
-  expect(container.querySelector('a')?.getAttribute('href')).toBe('https://doop.design/download')
+  expect(container.querySelector('a')?.getAttribute('href')).toBe('/download')
   expect(button('Connect')).toBeUndefined()
 })
 
