@@ -853,10 +853,13 @@ any public image URL. Source images in this order:
   them quota or money, and takes 20–60 seconds, so write ONE
   considered prompt — subject, style, composition, palette hexes, lighting, what to
   leave out — and refine a near miss by saying what was wrong rather than rolling the
-  dice again. Match aspect to the slot (square, landscape, portrait). Images come back
-  opaque — no transparent cut-outs — so place them in a box, mask them with CSS, or
-  prompt for the surface color you will put them on. Photography that exists in the
-  world is still search_images' job.
+  dice again. Match aspect to the slot (square, landscape, portrait, or a ratio such as
+  16:9 where the model takes it). Most models draw opaque pictures, so place them in a
+  box, mask them with CSS, or prompt for the surface color you will put them on; Nano
+  Banana 3 also takes background "transparent" (a sticker, an icon, a product to lay over
+  a design), size 2K or 4K, and up to 14 reference image URLs to keep one product or
+  character the same across pictures. Photography that exists in the world is still
+  search_images' job.
   - **Hero backgrounds are where it shines.** A generated scene can match the palette
     exactly and leave room where the copy and the product window sit, which no stock
     photo does. Recipe: aspect landscape; name the scene and the palette hexes; ask for
@@ -865,6 +868,22 @@ any public image URL. Source images in this order:
     center" for a product screenshot on top. Then treat it like a library background:
     object-fit: cover, a legibility scrim over the copy zone, and the headline in the
     space you asked for. Monochrome or duotone scenes read as brand rather than stock.
+- **Changing a picture already on the canvas — edit_image.** Name it by frame_id and
+  element_id (or its URL) and pick a mode; the original is kept and the result is a new
+  asset, and with apply: true it replaces the picture in the frame, the element keeping
+  its id. Which modes work depends on the image model (Nano Banana 3 does all of them):
+  - **edit**: say what to change and what to keep ("replace the headline with 'Open
+    Saturday', keep everything else"). A region box or a mask limits it to one part;
+    references bring in a product or a style. Translating a picture's text is an edit.
+  - **cutout**: the subject alone on transparency (name it in subject). Better than a CSS
+    mask for a product shot or a person laid over a design.
+  - **layers**: a photo split into a filled-in background and one transparent layer per
+    object, for a picture whose parts should move or be restyled. About a minute.
+  - **design**: a pasted flat design or screenshot made editable: named picture layers
+    and live text in Google Fonts. One to three minutes. It does not vectorise: a logo
+    wanted as vectors is still drawn as SVG by hand.
+  - **upscale**: 2K, 4K or 8K of the same picture, only for an export or a large hero.
+  A long mode that is still running answers a job_id; call edit_image with it to wait.
 - **Your own file — upload_asset** (png/jpg/webp/gif/svg, max 5 MB), with the
   canvas_id it belongs to and ONE input, chosen by where the file lives:
   - Remote (it has a public URL): pass source_url — the server fetches it directly.

@@ -2,7 +2,13 @@ import { eq } from 'drizzle-orm'
 import { accessWrite } from './accessReads.ts'
 import { db } from './db/index.ts'
 import { deleteCanvasRow } from './db/persist.ts'
-import { linearOAuthStates, liveActivities, liveActivityStarters, slackOAuthStates } from './db/schema.ts'
+import {
+  imageGenerations,
+  linearOAuthStates,
+  liveActivities,
+  liveActivityStarters,
+  slackOAuthStates,
+} from './db/schema.ts'
 import { forgetLibrary } from './componentLibrary.ts'
 import { dropPersonalAgents } from './customAgents.ts'
 import { dropPersonalSkills } from './skills.ts'
@@ -41,6 +47,8 @@ export async function purgeUserData(userId: string): Promise<{ deletedCanvases: 
   for (const workspaceId of workspaceIdsFor(userId)) await leaveWorkspace(workspaceId, userId)
   await db.delete(liveActivities).where(eq(liveActivities.userId, userId))
   await db.delete(liveActivityStarters).where(eq(liveActivityStarters.userId, userId))
+  /* the prompts of the pictures they paid for; the pictures stay with the canvases using them */
+  await db.delete(imageGenerations).where(eq(imageGenerations.payerId, userId))
   await dropPersonalAgents(userId)
   await dropPersonalSkills(userId)
   /* touchId.ts imports auth.ts, which imports this module */

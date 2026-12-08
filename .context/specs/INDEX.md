@@ -6,6 +6,9 @@ lists every file in this folder.
 
 ## Active
 
+- [ai-image-editing.md](ai-image-editing.md) - AI image editing on the canvas and for agents: edit in place,
+  regions by mask, references, cutouts, layer splitting, flat designs made editable with live text and upscaling, with Nano Banana 3
+  as the first model that does all of it; model capabilities, `server/imageOps.ts`, jobs, landing results, `edit_image`.
 - [skills.md](skills.md) - Team skills: named markdown instructions a workspace or person writes
   once, invoked by `/handle` in a request and added to the resident agent's system prompt for that
   run; storage, `/api/skills`, the settings card. Issue #380.

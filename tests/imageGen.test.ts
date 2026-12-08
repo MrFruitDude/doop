@@ -14,6 +14,12 @@ vi.mock('../server/modelAccounts.ts', () => ({
 }))
 
 /* the image-model preference lives in the DB; tests pick per-case */
+/* the team the server's image key pays for (IMAGE_SERVER_KEY_WORKSPACES) */
+vi.mock('../server/workspaces.ts', () => ({
+  workspaceIdsFor: (userId: string) => (userId === 'teammate' || userId === 'drawer' ? ['ws_lumo'] : []),
+  getWorkspace: (id: string) => (id === 'ws_lumo' ? { id, name: 'Lumo' } : undefined),
+}))
+
 vi.mock('../server/imagePrefs.ts', () => ({
   getImagePref: vi.fn(() => Promise.resolve(undefined)),
 }))
@@ -176,7 +182,13 @@ describe('who pays', () => {
 describe('the image-model registry', () => {
   async function geminiResponse(): Promise<Response> {
     return new Response(
-      JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: await tinyPng() } }] } }] }),
+      JSON.stringify({
+        id: 'int_1',
+        steps: [
+          { type: 'thought', signature: 'x'.repeat(64) },
+          { type: 'model_output', content: [{ type: 'image', mime_type: 'image/png', data: await tinyPng() }] },
+        ],
+      }),
       { status: 200, headers: { 'content-type': 'application/json' } },
     )
   }
@@ -193,14 +205,19 @@ describe('the image-model registry', () => {
     expect(image.billedTo).toBe('Gemini')
     expect(image.mime).toBe('image/webp')
     const [url, init] = fetchSpy.mock.calls[0]!
-    expect(String(url)).toContain('generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image')
+    /* every Gemini image model is on the Interactions API, Nano Banana 2 included */
+    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/interactions')
     const headers = init!.headers as Record<string, string>
     expect(headers['x-goog-api-key']).toBe('AIzaTestKey123')
+    expect(headers['Api-Revision']).toBe('2026-05-20')
     const body = JSON.parse(String(init!.body)) as {
-      generationConfig: { imageConfig: { aspectRatio: string }; responseModalities: string[] }
+      model: string
+      input: string
+      response_format: { type: string; aspect_ratio: string }
     }
-    expect(body.generationConfig.imageConfig.aspectRatio).toBe('3:2')
-    expect(body.generationConfig.responseModalities).toContain('IMAGE')
+    expect(body.model).toBe('gemini-3.1-flash-image')
+    expect(body.input).toBe('a red circle')
+    expect(body.response_format).toMatchObject({ type: 'image', aspect_ratio: '3:2' })
   })
 
   it('draws Seedream on the server ARK key with an explicit size', async () => {
@@ -509,4 +526,37 @@ it('does not bill the server for image generation when a Claude API key is selec
   } finally {
     unstubAllEnvs()
   }
+})
+
+describe('the server key for one team (IMAGE_SERVER_KEY_WORKSPACES)', () => {
+  afterEach(unstubAllEnvs)
+
+  it('pays for the team’s members even when they connected a text model, and for nobody else', async () => {
+    stubEnv('GEMINI_API_KEY', 'gm-server')
+    stubEnv('IMAGE_SERVER_KEY_WORKSPACES', 'Lumo')
+    mockedGetAccounts.mockResolvedValue([
+      { enabled: true, userId: 'teammate', kind: 'anthropic-key', apiKey: 'sk-ant', connectedAt: 1 },
+    ])
+    expect(await generatorFor('teammate')).toMatchObject({ ok: true, label: 'server' })
+    mockedGetAccounts.mockResolvedValue([])
+    const outsider = await generatorFor('stranger')
+    expect(outsider).toMatchObject({ ok: false })
+    expect(!outsider.ok && outsider.reason).toMatch(/pays only for the members of its team workspace/)
+    expect(await generatorFor(undefined)).toMatchObject({ ok: false })
+  })
+
+  it('takes a workspace by id too, and leaves a member’s own image account first', async () => {
+    stubEnv('GEMINI_API_KEY', 'gm-server')
+    stubEnv('IMAGE_SERVER_KEY_WORKSPACES', 'ws_lumo')
+    mockedGetImagePref.mockResolvedValue('gemini-nano-banana-3')
+    mockedGetAccounts.mockResolvedValue([
+      { enabled: true, userId: 'drawer', kind: 'gemini-key', apiKey: 'gm-own', connectedAt: 1 },
+    ])
+    expect(await generatorFor('drawer')).toMatchObject({ ok: true, label: 'Gemini' })
+    /* switched off: they chose not to draw, and the team key does not draw for them either */
+    mockedGetAccounts.mockResolvedValue([
+      { enabled: false, userId: 'drawer', kind: 'gemini-key', apiKey: 'gm-own', connectedAt: 1 },
+    ])
+    expect(await generatorFor('drawer')).toMatchObject({ ok: false })
+  })
 })

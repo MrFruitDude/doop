@@ -19,6 +19,8 @@ export const admin = {
   accountCount: { one: '{count} account', other: '{count} accounts' },
   canvasCount: { one: '{count} canvas', other: '{count} canvases' },
   frameCount: { one: '{count} frame', other: '{count} frames' },
+  imageSpendOfLimit: '${spent} of ${limit} image budget this month',
+  imageSpend: '${spent} on images this month',
   canvasesTab: 'Canvases · {count}',
   accountsTab: 'Accounts · {count}',
   showingRecent: 'Showing the {shown} most recently updated of {total}',

@@ -20,6 +20,8 @@ export const admin: Catalog['admin'] = {
   accountCount: { one: '{count} conta', other: '{count} contas' },
   canvasCount: { one: '{count} canvas', other: '{count} canvases' },
   frameCount: { one: '{count} frame', other: '{count} frames' },
+  imageSpendOfLimit: 'US$ {spent} de US$ {limit} do orçamento de imagens este mês',
+  imageSpend: 'US$ {spent} em imagens este mês',
   canvasesTab: 'Canvases · {count}',
   accountsTab: 'Contas · {count}',
   showingRecent: 'Mostrando os {shown} atualizados mais recentemente de {total}',
