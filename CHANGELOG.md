@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.24.0](https://github.com/MrFruitDude/doop/compare/v0.23.0...v0.24.0) (2026-12-08)
+
+
+### Features
+
+* **agents:** set page icons and dividers from the Doop Agent too ([c32d9fe](https://github.com/MrFruitDude/doop/commit/c32d9fe9b1003378f115fa3634c187e80019ad02))
+* **agents:** tune a frame's motion in Tango and carry it back ([#39](https://github.com/MrFruitDude/doop/issues/39)) ([4ac5822](https://github.com/MrFruitDude/doop/commit/4ac5822158513a1278a168d63662bd6875891be5))
+
+
+### Bug Fixes
+
+* **import:** preserve Paper page icons and divider rows ([9ab0cde](https://github.com/MrFruitDude/doop/commit/9ab0cdedef1fb65bb33efa36e809b7379a19c837))
+
 ## [0.23.0](https://github.com/MrFruitDude/doop/compare/v0.22.0...v0.23.0) (2026-12-08)
 
 
