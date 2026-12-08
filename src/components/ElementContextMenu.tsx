@@ -21,6 +21,7 @@ import { canEditOpenCanvas, pickedSelectors, useStore } from '../lib/store'
 import { useT } from '../lib/i18n'
 import { changeInstance, componentContextOf, goToMain, restoreDeletedComponent } from '../lib/components'
 import { isDeleted } from '../../shared/components'
+import { pictureAt } from '../lib/imageAi'
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -249,6 +250,23 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
           <ContextMenuSeparator />
           <ActionMenuItem id="flip-horizontal" disabled={locked} />
           <ActionMenuItem id="flip-vertical" disabled={locked} />
+          {pictureAt(frame, selector) && (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger disabled={locked}>{t('actions.imageMenu')}</ContextMenuSubTrigger>
+              <ContextMenuSubContent>
+                <ActionMenuItem id="image-edit" />
+                <ActionMenuItem id="image-remove-background" />
+                <ActionMenuItem id="image-extract-object" />
+                <ContextMenuSeparator />
+                <ActionMenuItem id="image-layers" />
+                <ActionMenuItem id="image-make-editable" />
+                <ContextMenuSeparator />
+                <ActionMenuItem id="image-upscale-2k" />
+                <ActionMenuItem id="image-upscale-4k" />
+                <ActionMenuItem id="image-upscale-8k" />
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          )}
           <ContextMenuSeparator />
           {standalone ? (
             <ShapeVisibilityItems frames={shapeFrames} />

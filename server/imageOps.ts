@@ -1,6 +1,6 @@
 import sharp from 'sharp'
 import { parse, serialize, type DefaultTreeAdapterTypes as Tree } from 'parse5'
-import { eq, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { env } from './env.ts'
 import { db } from './db/index.ts'
 import * as t from './db/schema.ts'
@@ -53,7 +53,7 @@ export interface Box {
   height: number
 }
 
-export type Background = 'auto' | 'transparent' | 'opaque'
+type Background = 'auto' | 'transparent' | 'opaque'
 
 export type ImageOp =
   | {
@@ -91,7 +91,7 @@ export interface ImageOpContext {
   signal?: AbortSignal
 }
 
-export interface ImageOpAsset {
+interface ImageOpAsset {
   /** absolute, on this origin */
   url: string
   assetId: string
@@ -380,7 +380,7 @@ const MARKED_REGION =
 const OLD_ASPECTS: Record<ImageAspect, string> = { square: '1:1', landscape: '3:2', portrait: '2:3' }
 
 /** "w:h" from the old words or a ratio; undefined for nothing asked. */
-export function aspectRatioOf(aspect: string | undefined): string | undefined {
+function aspectRatioOf(aspect: string | undefined): string | undefined {
   if (!aspect) return undefined
   return (OLD_ASPECTS as Record<string, string>)[aspect] ?? aspect
 }
@@ -408,7 +408,7 @@ function needs(what: string, kind: ImageOpKind, capable: (capabilities: ImageCap
 }
 
 /** Why the generator cannot run this operation as asked, or undefined when it can. */
-export function refusalFor(op: ImageOp, generator: Extract<Generator, { ok: true }>): string | undefined {
+function refusalFor(op: ImageOp, generator: Extract<Generator, { ok: true }>): string | undefined {
   const capabilities = generator.capabilities
   const model = generator.option?.name ?? 'the chosen image model'
   const through = generator.via ? ` through ${generator.via}` : ''
@@ -603,16 +603,6 @@ async function interactionOf(assetId: string, model: string): Promise<string | u
     .from(t.imageGenerations)
     .where(eq(t.imageGenerations.assetId, assetId))
   return row?.interactionId && row.model === model ? row.interactionId : undefined
-}
-
-/** Whether these assets were made with AI, for the asset menu. */
-export async function generatedAssets(assetIds: readonly string[]): Promise<Set<string>> {
-  if (!assetIds.length) return new Set()
-  const rows = await db
-    .select({ assetId: t.imageGenerations.assetId })
-    .from(t.imageGenerations)
-    .where(inArray(t.imageGenerations.assetId, [...assetIds]))
-  return new Set(rows.map((row) => row.assetId))
 }
 
 /* ---------------------------------------------------------------- */

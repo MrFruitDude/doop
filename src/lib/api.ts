@@ -23,6 +23,7 @@ import type { NotificationPrefs, NotificationSettings } from '../../shared/notif
 import type { WebhookDeliveryResult, WebhookEventType, WebhookInfo } from '../../shared/webhooks'
 import type { AgentFeedbackKind, AgentFeedbackReport } from '../../shared/agentFeedback'
 import type { ProductFeedbackInput } from '../../shared/productFeedback'
+import type { ImageOpKind, UpscaleSize } from '../../shared/modelMenu'
 import type {
   ApprovalPolicy,
   FolderAccess,
@@ -423,6 +424,63 @@ export interface ImageModels {
   models: ImageModelStatus[]
   /** false when the server has switched custom providers off */
   customProviders?: boolean
+}
+
+/** A picture an image operation reads: an /a/ asset on this origin, or an element of a frame on the canvas
+ *  (its `data-doop-id`). The client's copy of server/imageOps.ts's `ImageInput`. */
+type ImageOpInput = { url: string } | { frameId: string; elementId: string }
+
+/** One image operation, as POST /api/canvases/:id/image-ops takes it (server/imageOpsRoutes.ts). */
+export type ImageOpRequest =
+  | {
+      kind: 'edit'
+      source: ImageOpInput
+      prompt: string
+      region?: { x: number; y: number; width: number; height: number }
+      references?: ImageOpInput[]
+    }
+  | { kind: 'cutout'; source: ImageOpInput; subject?: string }
+  | { kind: 'layers'; source: ImageOpInput }
+  | { kind: 'design'; source: ImageOpInput }
+  | { kind: 'upscale'; source: ImageOpInput; size: UpscaleSize }
+
+/** Where the server lands the result: in place of this element of this frame. */
+export interface ImageOpTarget {
+  frameId: string
+  elementId: string
+}
+
+interface ImageOpAsset {
+  url: string
+  assetId: string
+  width: number
+  height: number
+  mime: string
+  size: number
+  offset?: { x: number; y: number }
+  label?: string
+}
+
+interface ImageOpResult {
+  kind: ImageOpKind
+  assets: ImageOpAsset[]
+  sourceSize?: { width: number; height: number }
+  billedTo: string
+  model: string
+  notes: string[]
+}
+
+/** 200: the result, and the frame as written when a target was given; 202: a job to poll. */
+export type ImageOpAnswer = { result: ImageOpResult; frame?: Frame } | { jobId: string }
+
+export interface ImageJob {
+  id: string
+  kind: ImageOpKind
+  state: 'running' | 'done' | 'failed' | 'cancelled'
+  result?: ImageOpResult
+  /** set once the server landed the result, before `state` becomes done */
+  frame?: Frame
+  error?: string
 }
 
 export interface WebsiteImportResult {
@@ -1084,6 +1142,18 @@ export const api = {
   imageModels: () => req<ImageModels>('/api/image-model'),
   setImageModel: (model: string) =>
     req<ImageModels>('/api/image-model', { method: 'PUT', body: JSON.stringify({ model }) }),
+  /** run an image operation on a picture of the canvas; with `target` the server lands the result there */
+  runImageOp: (canvasId: string, op: ImageOpRequest, target?: ImageOpTarget) =>
+    req<ImageOpAnswer>(`/api/canvases/${encodeURIComponent(canvasId)}/image-ops`, {
+      method: 'POST',
+      body: JSON.stringify({ op, ...(target ? { target } : {}) }),
+    }),
+  imageJob: (canvasId: string, jobId: string) =>
+    req<{ job: ImageJob }>(`/api/canvases/${encodeURIComponent(canvasId)}/image-jobs/${encodeURIComponent(jobId)}`),
+  cancelImageJob: (canvasId: string, jobId: string) =>
+    req<{ job: ImageJob }>(`/api/canvases/${encodeURIComponent(canvasId)}/image-jobs/${encodeURIComponent(jobId)}`, {
+      method: 'DELETE',
+    }),
   addCard: (
     canvasId: string,
     title: string,

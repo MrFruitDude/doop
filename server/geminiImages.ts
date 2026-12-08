@@ -37,7 +37,7 @@ export interface GeminiImagePart {
   role?: 'base_image' | 'mask'
 }
 
-export type GeminiTask = 'upscale' | 'svg_layering'
+type GeminiTask = 'upscale' | 'svg_layering'
 
 export interface GeminiImageCall {
   model: string

@@ -292,7 +292,6 @@ export type ImageProvider = 'openai' | 'openai-api' | 'gemini' | 'ark'
 
 /** An image size as Google names it: the long side's class, not pixels. */
 export type ImageSize = '1K' | '2K' | '4K' | '8K'
-export const IMAGE_SIZES: readonly ImageSize[] = ['1K', '2K', '4K', '8K']
 export type UpscaleSize = Exclude<ImageSize, '1K'>
 
 /** What an image operation does: draw a new picture, or work on one already on the canvas. */

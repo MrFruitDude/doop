@@ -225,7 +225,7 @@ export interface ImageTarget {
 
 /** The result written into the frame in place of the picture, as one write at the version read. An agent's write
  *  is held to its surface's inline-data rule; a person's is not. */
-export async function applyImageResult(
+async function applyImageResult(
   target: ImageTarget,
   result: ImageOpResult,
   write: { canvasId: string; actor: Actor; inline?: Surface },
@@ -286,7 +286,7 @@ async function answerFor(
 }
 
 /** How long a call waits for a long operation before answering with its job id. */
-export const JOB_WAIT_MS = 50_000
+const JOB_WAIT_MS = 50_000
 
 export async function editImageTool(
   input: EditImageInput,
