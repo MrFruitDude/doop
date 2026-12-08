@@ -17,7 +17,8 @@ Status: Phase 0 done (2026-12-08); findings in the spec. Phases 1-6 not started.
    task enums; layers come from a prompt (4 full-size sheets, background first, no labels); `svg_layering` is named
    raster layers plus live text, not vectors; masks hold (0.55% of outside pixels moved); follow-ups work; latency
    8-65s; C2PA present in Google's files and lost in WebP. Still open: interaction retention, Google's price per
-   image, GPT Image and Seedream capabilities, a photo's size at 8K, labels for layers.
+   image, GPT Image and Seedream capabilities, a photo's size at 8K, labels for layers. A second run of 6 calls on
+   Google Cloud (`--vertex lumo-476523`) answered with the same bodies on `v1beta1`.
 2. **Decisions** left for review, recorded in the spec: keep Google's original bytes beside the WebP (C2PA), the
    `GENERATED_IMAGE_BYTES` cap, whether 8K and the 50-65s operations are Pro-only (`planFor`), the per-account limit.
 
@@ -41,8 +42,9 @@ Status: Phase 0 done (2026-12-08); findings in the spec. Phases 1-6 not started.
    checked against the key's public half), refreshed a minute before it expires, one refresh at a time; the body is
    byte-for-byte the Developer API's. `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` and
    `GOOGLE_SERVICE_ACCOUNT_JSON` in `server/env.ts`; a `vertex` model-account kind (project + sealed JSON) beside
-   `gemini-key`, with its Settings row. Before writing it, rerun the probe against Vertex
-   (`--vertex <project>`) to confirm the body is the same and the credits cover it.
+   `gemini-key`, with its Settings row. The URL uses `v1beta1` (on `v1` the image tasks and masks are refused); a
+   test pins it. The probe's Vertex run (2026-12-08, `lumo-476523`) confirmed the body is the same; that the
+   credits cover it is still to check in the billing console.
 5. **Generator.** `tests/imageGen.test.ts`: `Generator.run` takes an `ImageOp` and returns `ImageResult[]`
    (`{ bytes, mime, label? }`); the GPT, Seedream and gateway generators handle `generate` exactly as before (the
    existing cases stay green), and NB2 on the new client draws what it drew on `generateContent`. Widen the `Generator` type, move both Gemini

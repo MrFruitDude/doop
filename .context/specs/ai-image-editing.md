@@ -71,13 +71,29 @@ calling it as a tool or subagent from another harness, and forbid using its OAut
 `agy acp` exists since 1.5.0 (November 2026), so the desktop app can run agy as a CLI agent beside OpenCode
 (`desktop/src-tauri/src/cli_agents.rs`), on the person's plan. That is a Doop Agent runner, not an image backend:
 
-- agy does a whole design task with Doop's MCP tools, and may draw with its built-in image tool (Nano Banana 2 per
-  Antigravity's model docs, not 3, with none of this spec's controls).
+- agy does a whole design task with Doop's MCP tools, and may draw with its built-in image subagent. Since
+  2026-12-08 that subagent uses Nano Banana 3 (Antigravity blog, "Nano Banana 3 in Google Antigravity"), rolling out
+  to personal Google accounts only. It offers what a prompt can ask for (transparent backgrounds, cutting a subject
+  out of a workspace image, reference images with hex codes and named fonts) and writes PNGs into the workspace,
+  so a runner picks them up as files. None of this spec's controls (masks, layers, `svg_layering`, upscale) are
+  mentioned.
 - The editor's own image actions and `edit_image` cannot be paid that way: sending agy one picture to edit for Doop's
   pipeline is the "inference backend" use the terms forbid.
 
 It is its own change (an `Agent` entry, the run lockdown, image files from agy's working directory into Doop), not
 part of this one. A person on a Google plan who wants this feature connects a Gemini API key from AI Studio.
+
+### Google Cloud run (2026-12-08)
+
+The probe's `--vertex lumo-476523` subset sent the Developer API's bodies unchanged to Google Cloud (location
+`global`, `v1beta1`, an access token from `gcloud auth print-access-token`), billed to the Lumo project. All six
+answered: generate 1K (8s), transparent sticker (7s, 69% transparent), follow-up by `previous_interaction_id` (9s),
+mask edit (13s, 0.61% of outside pixels moved), upscale 2K (12s, 2304×1728) and `svg_layering` (189s against 65s on
+the Developer API). The SVG matched the Developer API's shape: named groups (`layer-background`, `layer-pottery`,
+`title-open-studio`, …), 3 live `<text>` in Rubik and Lora from Google Fonts, 2 embedded data-URI images, 2 MB. Token
+counts were the same as on the Developer API and `service_tier` was `standard`. Still to verify: that the charges
+land on the credits rather than the card (Billing → Credits for the project's billing account), and whether the
+slower `svg_layering` is typical; the 300s timeout leaves little room if it is.
 
 ## What people and agents can do
 
@@ -137,7 +153,7 @@ with the same sentence as its tooltip.
   (`thinking_level`, `image_config.task`), `previous_interaction_id`. The answer's `id` is the interaction; its
   images are the `image` blocks of the `model_output` steps, in order; `usage` has the token counts.
 - **Google Cloud (Vertex AI, now Gemini Enterprise Agent Platform)** serves the same model and the same Interactions
-  body at `https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/interactions` (location
+  body at `https://aiplatform.googleapis.com/v1beta1/projects/{project}/locations/global/interactions` (location
   `global`; the image models 404 in regions), authenticated with an OAuth access token rather than an API key, and
   adds `delivery: 'uri'` with `gcs_uri` (8K straight to Cloud Storage) and people guardrails in `image_config`.
   Billing goes to the project, so Google Cloud credits that cover first-party Gemini pay for it (to verify per
@@ -146,7 +162,10 @@ with the same sentence as its tooltip.
   the sealed JSON in `GOOGLE_SERVICE_ACCOUNT_JSON`), and as a connection a person or workspace adds (`vertex`, the
   service account JSON sealed like every key). The client mints and refreshes the access token from the service
   account itself (a JWT signed with `node:crypto`), so no Google SDK is added. Only the URL and the auth header
-  differ from the Developer API; everything else in this spec applies unchanged.
+  differ from the Developer API; everything else in this spec applies unchanged. The version must be `v1beta1`:
+  on `v1` plain generation, `background` and follow-ups work, but `image_config` ("Unknown parameter") and a text
+  block after images ("The value 'text' is not supported") are refused, with or without `Api-Revision`. On
+  `v1beta1` no `Api-Revision` header is needed.
 - `generateContent` is dropped once the Interactions client covers Nano Banana 2 (Phase 1 checks it on the old
   fixtures).
 - Timeouts: 120s for generate, edit, cutout and upscale (8K took 38s); 300s for layers and design.

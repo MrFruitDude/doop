@@ -4,6 +4,10 @@
  * the key it is given (under a dollar a run at the Dec 2026 token prices).
  *
  *   GEMINI_API_KEY_FILE=/path/to/key node scripts/probe-nano-banana-3.ts [--out dir]
+ *
+ * With `--vertex <project>` it asks Google Cloud instead (the project's billing, location `global`), with the token
+ * in VERTEX_ACCESS_TOKEN (`gcloud auth print-access-token`), and runs a short subset: the same bodies, to show they
+ * are accepted unchanged.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,7 +15,8 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import sharp from 'sharp'
 
-const { values } = parseArgs({ options: { out: { type: 'string' } } })
+const { values } = parseArgs({ options: { out: { type: 'string' }, vertex: { type: 'string' } } })
+const VERTEX = values.vertex
 const OUT = values.out ?? join(tmpdir(), `nb3-probe-${Date.now()}`)
 mkdirSync(OUT, { recursive: true })
 
@@ -19,7 +24,9 @@ const KEY = (
   process.env.GEMINI_API_KEY ??
   (process.env.GEMINI_API_KEY_FILE ? readFileSync(process.env.GEMINI_API_KEY_FILE, 'utf8') : '')
 ).trim()
-if (!KEY) throw new Error('set GEMINI_API_KEY or GEMINI_API_KEY_FILE')
+const TOKEN = (process.env.VERTEX_ACCESS_TOKEN ?? '').trim()
+if (VERTEX ? !TOKEN : !KEY)
+  throw new Error(VERTEX ? 'set VERTEX_ACCESS_TOKEN' : 'set GEMINI_API_KEY or GEMINI_API_KEY_FILE')
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta'
 const REVISION = '2026-05-20'
@@ -72,7 +79,9 @@ async function post(name: string, url: string, body: unknown, timeoutMs = 300_00
   const started = Date.now()
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY, 'Api-Revision': REVISION },
+    headers: VERTEX
+      ? { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` }
+      : { 'Content-Type': 'application/json', 'x-goog-api-key': KEY, 'Api-Revision': REVISION },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   })
@@ -92,8 +101,11 @@ async function post(name: string, url: string, body: unknown, timeoutMs = 300_00
   return call
 }
 
+const INTERACTIONS = VERTEX
+  ? `https://aiplatform.googleapis.com/${process.env.VERTEX_API_VERSION ?? 'v1beta1'}/projects/${VERTEX}/locations/global/interactions`
+  : `${BASE}/interactions`
 const interact = (name: string, body: Record<string, unknown>, timeoutMs?: number) =>
-  post(name, `${BASE}/interactions`, body, timeoutMs)
+  post(name, INTERACTIONS, body, timeoutMs)
 
 const imageBlock = (image: Image) => ({
   type: 'image',
@@ -182,6 +194,119 @@ async function changedOutsideMask(base: Image, result: Image, mask: Buffer) {
     if (delta > 30) moved++
   }
   return +(moved / Math.max(outside, 1)).toFixed(4)
+}
+
+/* ---------------- Google Cloud: the same bodies, a short subset ---------------- */
+
+if (VERTEX) {
+  report.vertex = VERTEX
+  const first = async (name: string) => {
+    const entry = report[name] as { images?: { file: string; mime: string }[] } | undefined
+    const image = entry?.images?.find((candidate) => !candidate.mime.includes('svg'))
+    return image ? { ...image, bytes: readFileSync(join(OUT, image.file)) } : undefined
+  }
+  await Promise.all([
+    attempt('v-generate', async () =>
+      record(
+        'v-generate',
+        await interact('v-poster', {
+          model: NB3,
+          input:
+            'A flat graphic poster for a ceramics studio open day. Big headline "OPEN STUDIO", a line under it "Saturday 14 June", a terracotta vase and two small bowls on a sand background, a dark green footer band.',
+          response_format: { type: 'image', mime_type: 'image/png', aspect_ratio: '4:3', image_size: '1K' },
+        }),
+      ),
+    ),
+    attempt('v-transparent', async () =>
+      record(
+        'v-transparent',
+        await interact('v-sticker', {
+          model: NB3,
+          input: 'A sticker of a smiling terracotta pot with a small plant, thick white outline, no background.',
+          response_format: { type: 'image', mime_type: 'image/png', background: 'transparent', image_size: '1K' },
+        }),
+      ),
+    ),
+  ])
+  const base = await first('v-generate')
+  if (base) {
+    const meta = await sharp(base.bytes).metadata()
+    const width = meta.width ?? 1024
+    const height = meta.height ?? 768
+    const box = {
+      left: Math.round(width * 0.55),
+      top: Math.round(height * 0.3),
+      width: Math.round(width * 0.4),
+      height: Math.round(height * 0.45),
+    }
+    const white = await sharp({ create: { width: box.width, height: box.height, channels: 3, background: '#fff' } })
+      .png()
+      .toBuffer()
+    const mask = await sharp({ create: { width, height, channels: 3, background: '#000' } })
+      .composite([{ input: white, left: box.left, top: box.top }])
+      .png()
+      .toBuffer()
+    const generated = report['v-generate'] as { body?: { id?: string } }
+    await Promise.all([
+      attempt('v-edit-mask', async () => {
+        const call = await interact('v-mask', {
+          model: NB3,
+          input: [
+            { ...imageBlock(base), annotations: [{ type: 'image_metadata', reference_type: 'base_image' }] },
+            {
+              type: 'image',
+              mime_type: 'image/png',
+              data: mask.toString('base64'),
+              annotations: [{ type: 'image_metadata', reference_type: 'mask' }],
+            },
+            { type: 'text', text: 'Replace what is in the masked area with a tall green potted plant.' },
+          ],
+          response_format: { type: 'image', mime_type: 'image/png' },
+        })
+        const result = call.images.find((image) => !image.mime.includes('svg'))
+        return record('v-edit-mask', call, {
+          changedOutsideMask: result ? await changedOutsideMask(base, result, mask) : null,
+        })
+      }),
+      attempt('v-follow-up', async () =>
+        record(
+          'v-follow-up',
+          await interact('v-followup', {
+            model: NB3,
+            previous_interaction_id: generated.body?.id,
+            input: 'Make the background a deep navy blue. Keep everything else.',
+            response_format: { type: 'image', mime_type: 'image/png' },
+          }),
+        ),
+      ),
+      attempt('v-upscale-2k', async () =>
+        record(
+          'v-upscale-2k',
+          await interact('v-up2k', {
+            model: NB3,
+            input: [imageBlock(base)],
+            response_format: { type: 'image', mime_type: 'image/png', image_size: '2K' },
+            generation_config: { image_config: { task: 'upscale' } },
+          }),
+        ),
+      ),
+      attempt('v-svg', async () =>
+        record(
+          'v-svg',
+          await interact('v-svg', {
+            model: NB3,
+            input: [imageBlock(base)],
+            response_format: { type: 'image' },
+            generation_config: { image_config: { task: 'svg_layering' } },
+          }),
+        ),
+      ),
+    ])
+  }
+  report.finishedAt = new Date().toISOString()
+  writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2))
+  console.log(`report: ${join(OUT, 'report.json')}`)
+  process.exit(0)
 }
 
 /* ---------------- round 1: what exists, and what the enums are ---------------- */
