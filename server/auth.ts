@@ -469,19 +469,58 @@ function assertSignupDomainAllowed(email: string): void {
 }
 
 /**
- * Admin → Sign-in can turn email/password sign-up off, which makes the
- * instance invite-only rather than closed: an address with a pending
- * workspace invite may still create its account (the invite email links
- * to the sign-up form). Checked here, at the user row's creation, because
- * only here is the email known; provider sign-ups (SSO, Google) are not
- * covered by the switch and go on as before.
+ * How a new account is being made, read from the better-auth endpoint that is
+ * creating its user row: the sign-up form, a sign-in through a provider anyone
+ * on the internet has an account with (Google, Microsoft, GitHub, Apple: its
+ * callback, or the native ID-token sign-in the iOS app uses), or the
+ * instance's own OIDC SSO, whose identity provider already decides who may
+ * come in. Anything else (an admin creating a user) is none of these.
  */
-async function assertEmailSignupOpen(email: string, path: string | undefined): Promise<void> {
-  if (path !== '/sign-up/email' || getInstanceSettings().emailPasswordSignup) return
+export function signupRoute(
+  context:
+    | {
+        path?: string
+        params?: Record<string, unknown>
+        body?: unknown
+      }
+    | null
+    | undefined,
+): 'email' | 'social' | 'sso' | undefined {
+  const provider = (id: unknown): 'social' | 'sso' | undefined =>
+    typeof id !== 'string' ? undefined : id === 'oidc' ? 'sso' : 'social'
+  switch (context?.path) {
+    case '/sign-up/email':
+      return 'email'
+    case '/callback/:id':
+      return provider(context.params?.id)
+    case '/sign-in/social': {
+      const body = context.body
+      return provider(body && typeof body === 'object' ? (body as { provider?: unknown }).provider : undefined)
+    }
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Admin → Sign-in can turn sign-up off, which makes the instance invite-only
+ * rather than closed: an address with a pending workspace invite may still
+ * create its account (the invite email links to the sign-up form, and the
+ * invitee may as well press "Continue with Google"). The switch covers the
+ * form and every social provider, since anyone has a Google account; SSO is
+ * left to its identity provider. Checked here, at the user row's creation,
+ * because only here is the email known. An existing account signing in with
+ * Google for the first time is linked, not created, so it is never refused.
+ */
+async function assertSignupOpen(email: string, route: ReturnType<typeof signupRoute>): Promise<void> {
+  if ((route !== 'email' && route !== 'social') || getInstanceSettings().emailPasswordSignup) return
   if (await hasPendingInvite(email)) return
   throw new APIError('FORBIDDEN', {
     code: 'SIGNUP_DISABLED',
-    message: 'Sign-up with email and password is off on this instance.',
+    message:
+      route === 'email'
+        ? 'Sign-up with email and password is off on this instance.'
+        : 'This instance is invite-only: ask an admin to invite this address, then sign in again.',
   })
 }
 
@@ -668,7 +707,7 @@ function buildAuth() {
         create: {
           before: async (user, context) => {
             assertSignupDomainAllowed(user.email)
-            await assertEmailSignupOpen(user.email, context?.path)
+            await assertSignupOpen(user.email, signupRoute(context))
           },
           after: async (user) => {
             const first = (user.name || 'Your').split(/\s+/)[0]

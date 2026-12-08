@@ -1977,7 +1977,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 - Sign-in policy (`shared/instanceSettings.ts`, `server/instanceSettings.ts`): instance admins set,
   in Admin → Sign-in, whether visitors may sign up with email and password (off hides the form and
   the `/api/auth/*` mount refuses `sign-up/email` with `SIGNUP_DISABLED`; existing accounts still
-  sign in, provider sign-ups are untouched), whether signed-out visitors go straight to the OIDC
+  sign in; an invited address may still sign up, and the switch covers Google, Microsoft, GitHub and
+  Apple sign-ups too, `signupRoute` in `server/auth.ts`, while OIDC SSO is left to its identity provider), whether signed-out visitors go straight to the OIDC
   provider (`AuthPage` starts the round trip on mount; never after a provider error, under
   `?manual=1`, or in the desktop shell), and a default workspace every new account joins as a member
   (`joinDefaultWorkspace`, in the user-create hook, or on verification when SMTP is on, like
