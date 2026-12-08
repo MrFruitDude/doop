@@ -4,6 +4,8 @@ import type { Canvas, CanvasGuide } from '../shared/types'
 const api = vi.hoisted(() => ({
   setPages: vi.fn(),
   setPageBackground: vi.fn(),
+  setPageIcon: vi.fn(),
+  setPageDividers: vi.fn(),
   putGuide: vi.fn(),
   deleteGuide: vi.fn(),
   duplicatePage: vi.fn(),
@@ -15,7 +17,9 @@ vi.mock('../src/lib/api', () => ({ api, ApiError: class extends Error {} }))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 const { useStore } = await import('../src/lib/store')
 const { commitGuide, visibleGuides } = await import('../src/lib/guides')
-const { savePages, duplicatePage, setPageBackground } = await import('../src/lib/pageEdits')
+const { savePages, duplicatePage, setPageBackground, setPageIcon, setPageDividers } =
+  await import('../src/lib/pageEdits')
+const { addDivider, carryDividerSlots, dividerSlots, withDividerSlots } = await import('../shared/pageLook')
 const { clearHistory, undo, redo } = await import('../src/lib/history')
 
 const pages = [
@@ -364,4 +368,88 @@ it('leaves a colour saved on a fresh visit alone when an older restore fails', a
   await task
   expect(background('second')).toBe('#1e1e1e')
   expect(useStore.getState().notice).toBe(noticeBefore)
+})
+
+const icon = (id: string) => useStore.getState().canvas?.pages?.find((p) => p.id === id)?.icon
+const slots = () => dividerSlots(useStore.getState().canvas!.pages!)
+
+it('gives a page an icon at once, saves it, and takes it back through undo and redo', async () => {
+  api.setPageIcon.mockImplementation(async () => [])
+  await setPageIcon(useStore.getState().canvas!, 'second', 'table')
+  expect(api.setPageIcon).toHaveBeenLastCalledWith('c', 'second', 'table')
+  expect(icon('second')).toBe('table')
+  await undo()
+  expect(api.setPageIcon).toHaveBeenLastCalledWith('c', 'second', null)
+  expect(icon('second')).toBeUndefined()
+  await redo()
+  expect(icon('second')).toBe('table')
+  /* the same icon again is no edit and no undo step */
+  await setPageIcon(useStore.getState().canvas!, 'second', 'table')
+  expect(api.setPageIcon).toHaveBeenCalledTimes(3)
+})
+
+it('puts the previous icon back when the save fails', async () => {
+  api.setPageIcon.mockRejectedValue(new Error('offline'))
+  await expect(setPageIcon(useStore.getState().canvas!, 'second', 'arrow')).rejects.toThrow('offline')
+  expect(icon('second')).toBeUndefined()
+  await undo()
+  expect(api.setPageIcon).toHaveBeenCalledTimes(1)
+})
+
+it('lays dividers out at once against the list it saw, and undoes and redoes them', async () => {
+  api.setPageDividers.mockImplementation(async () => [])
+  await setPageDividers(useStore.getState().canvas!, (current) => addDivider(current, 1))
+  expect(api.setPageDividers).toHaveBeenLastCalledWith('c', ['first', 'second'], [0, 1, 0])
+  expect(slots()).toEqual([0, 1, 0])
+  await setPageDividers(useStore.getState().canvas!, (current) => addDivider(current, 2))
+  expect(slots()).toEqual([0, 1, 1])
+  await undo()
+  expect(api.setPageDividers).toHaveBeenLastCalledWith('c', ['first', 'second'], [0, 1, 0])
+  expect(slots()).toEqual([0, 1, 0])
+  await redo()
+  expect(slots()).toEqual([0, 1, 1])
+  /* nothing to change is no request */
+  await setPageDividers(useStore.getState().canvas!, () => null)
+  expect(api.setPageDividers).toHaveBeenCalledTimes(4)
+})
+
+it('puts the dividers back when the save fails, and will not undo them over a changed page list', async () => {
+  api.setPageDividers.mockRejectedValueOnce(new Error('offline'))
+  await expect(setPageDividers(useStore.getState().canvas!, (current) => addDivider(current, 1))).rejects.toThrow()
+  expect(slots()).toEqual([0, 0, 0])
+  api.setPageDividers.mockImplementation(async () => [])
+  await setPageDividers(useStore.getState().canvas!, (current) => addDivider(current, 1))
+  /* a teammate adds a page: those slots would land in other gaps now */
+  useStore.getState().setPages([...withDividerSlots(pages, [0, 1, 0]), { id: 'third', name: 'Third' }], 'c')
+  api.setPageDividers.mockClear()
+  await undo()
+  expect(api.setPageDividers).not.toHaveBeenCalled()
+  expect(slots()).toEqual([0, 1, 0, 0])
+})
+
+it('brings a deleted page back with its icon, and its dividers where they were', async () => {
+  /* the server: dividers in their gaps unless the client laid them out */
+  api.setPages.mockImplementation(async (_id, next, expected, dividers) =>
+    withDividerSlots(
+      next,
+      dividers ??
+        carryDividerSlots(
+          dividerSlots(expected),
+          expected.map((p: { id: string }) => p.id),
+          next.map((p: { id: string }) => p.id),
+        ),
+    ),
+  )
+  api.setPageIcon.mockImplementation(async () => [])
+  useStore.getState().setPageIconLocal('second', 'swatches')
+  /* rows: first - second - */
+  useStore.getState().setPageDividersLocal([0, 1, 1])
+  await savePages(useStore.getState().canvas!, [pages[0]!])
+  expect(icon('second')).toBeUndefined()
+  expect(slots()).toEqual([0, 2])
+  await undo()
+  expect(api.setPages).toHaveBeenLastCalledWith('c', expect.any(Array), expect.any(Array), [0, 1, 1])
+  expect(api.setPageIcon).toHaveBeenCalledWith('c', 'second', 'swatches')
+  expect(icon('second')).toBe('swatches')
+  expect(slots()).toEqual([0, 1, 1])
 })
