@@ -1,0 +1,171 @@
+# Keeps this fork level with doop-design/doop. Once a day it merges upstream's main into a branch,
+# settles what follows a rule (scripts/upstream-sync.ts: migrations go after the fork's own,
+# versions and changelogs stay the fork's), runs the checks a GitHub runner can, and opens a PR
+# labelled upstream-sync. A merge that needs a person opens an issue with that label instead.
+# The scheduled sync agent finishes either one: the full test suite, the PR's diagrams, and the
+# merge, as a merge commit, so the next sync starts from what this one brought in.
+#
+# Upstream's main moves daily and its releases lag it, so the sync follows main; the PR says which
+# upstream releases it covers. Upstream's tags are not fetched: its version numbers (v0.17.0) are
+# not the fork's (v0.20.x), and some are the same names.
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: '17 10 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: doop-design/doop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compare with upstream
+        id: compare
+        run: |
+          git remote add upstream "https://github.com/$UPSTREAM.git"
+          git fetch --no-tags upstream main
+          behind=$(git rev-list --count HEAD..upstream/main)
+          open=$(gh pr list --label upstream-sync --state open --json url -q '.[0].url')
+          [ -n "$open" ] || open=$(gh issue list --label upstream-sync --state open --json url -q '.[0].url')
+          echo "behind=$behind" >> "$GITHUB_OUTPUT"
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          if [ "$behind" = 0 ]; then
+            echo "Level with $UPSTREAM main." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$open" ]; then
+            echo "$behind upstream commits to bring in; the sync in progress is $open." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: ./.github/actions/setup
+        if: steps.compare.outputs.behind != '0' && steps.compare.outputs.open == ''
+
+      - name: Merge and settle by rule
+        id: merge
+        if: steps.compare.outputs.behind != '0' && steps.compare.outputs.open == ''
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          git merge --no-commit --no-ff upstream/main > merge.log 2>&1 || true
+          set +e
+          node scripts/upstream-sync.ts resolve > resolve.log 2>&1
+          code=$?
+          set -e
+          cat merge.log resolve.log
+          git diff --name-only --diff-filter=U > conflicts.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "branch=sync/upstream-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          if [ "$code" = 0 ]; then
+            git commit -q -F - <<EOF
+          chore(sync): merge $UPSTREAM main (${{ steps.compare.outputs.behind }} commits)
+
+          Upstream's main as of $(git rev-parse --short upstream/main).
+
+          $(cat resolve.log)
+          EOF
+          else
+            git merge --abort
+          fi
+
+      - name: Check
+        id: check
+        if: steps.merge.outputs.code == '0'
+        run: |
+          bun install --frozen-lockfile
+          run_check() {
+            label=$1; shift
+            if "$@" > check.log 2>&1; then echo "| $label | passed |" >> checks.md
+            else echo "| $label | **failed** |" >> checks.md; tail -30 check.log; fi
+          }
+          : > checks.md
+          run_check 'migration journal' node scripts/upstream-sync.ts check origin/main
+          run_check typecheck bun run typecheck
+          run_check lint bun run lint
+          run_check format bun run format:check
+          run_check knip bun run knip
+          run_check doc-lint bun run doc-lint
+          run_check 'unit tests' bunx vitest run --project unit
+          cat checks.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open the sync PR
+        if: steps.merge.outputs.code == '0'
+        env:
+          BRANCH: ${{ steps.merge.outputs.branch }}
+          BEHIND: ${{ steps.compare.outputs.behind }}
+        run: |
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          since=$(git log -1 --format=%cI "$(git merge-base HEAD^1 upstream/main)")
+          releases=$(gh release list -R "$UPSTREAM" --limit 30 --json tagName,publishedAt,url \
+            -q ".[] | select(.publishedAt > \"$since\") | \"- [\(.tagName)](\(.url))\"")
+          {
+            echo "Brings in $BEHIND commits from [$UPSTREAM](https://github.com/$UPSTREAM) main, merged by the daily upstream sync."
+            echo
+            echo '## Upstream releases covered'
+            echo
+            echo "${releases:-None since the last sync.}"
+            echo
+            echo '## Settled by rule'
+            echo
+            echo '```'
+            cat resolve.log
+            echo '```'
+            echo
+            echo '## Checks on the GitHub runner'
+            echo
+            echo '| Check | Result |'
+            echo '| --- | --- |'
+            cat checks.md
+            echo
+            echo 'Still to do, by the sync agent: the server and browser tests, the PR Lens diagram, and the merge, as a merge commit (never squash).'
+            echo
+            echo '<details><summary>Upstream commits</summary>'
+            echo
+            git log --format='- %s (%h)' HEAD^1..upstream/main
+            echo
+            echo '</details>'
+          } > body.md
+          gh label create upstream-sync --color 0E8A16 --description 'Brings in doop-design/doop' 2>/dev/null || true
+          gh pr create --base main --head "$BRANCH" --label upstream-sync \
+            --title "chore(sync): merge $UPSTREAM main ($BEHIND commits)" --body-file body.md
+
+      - name: Ask for a hand
+        if: steps.merge.outputs.code != '' && steps.merge.outputs.code != '0'
+        env:
+          BEHIND: ${{ steps.compare.outputs.behind }}
+        run: |
+          # shellcheck disable=SC2016 # the backticks are Markdown
+          {
+            echo "Merging $BEHIND commits from $UPSTREAM main stopped where no rule applies. The sync agent picks this up; it can also be done by hand:"
+            echo
+            echo '```sh'
+            echo 'git fetch upstream main && git switch -c sync/upstream-<date> origin/main'
+            echo 'git merge --no-commit --no-ff upstream/main; node scripts/upstream-sync.ts resolve'
+            echo '```'
+            echo
+            echo '## What the rules settled, and what they did not'
+            echo
+            echo '```'
+            cat resolve.log
+            echo '```'
+            echo
+            echo '## Files in conflict'
+            echo
+            sed 's/^/- `/; s/$/`/' conflicts.txt
+          } > body.md
+          gh label create upstream-sync --color 0E8A16 --description 'Brings in doop-design/doop' 2>/dev/null || true
+          gh issue create --label upstream-sync --title "Upstream sync needs a hand ($BEHIND commits)" --body-file body.md
