@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.23.0](https://github.com/MrFruitDude/doop/compare/v0.22.0...v0.23.0) (2026-12-08)
+
+
+### Features
+
+* **pages:** page icons and dividers, as Paper groups its pages ([#35](https://github.com/MrFruitDude/doop/issues/35)) ([c83bbab](https://github.com/MrFruitDude/doop/commit/c83bbabaa4e1958b128dc01bde9e17c4813ddfb1))
+* **teams:** a cleaner rail led by the team picture ([#37](https://github.com/MrFruitDude/doop/issues/37)) ([757aa46](https://github.com/MrFruitDude/doop/commit/757aa4672d0c13bcb166fabfa0af1b9608a04fa3))
+* **teams:** rail sections, team settings in the team menu ([#38](https://github.com/MrFruitDude/doop/issues/38)) ([9832567](https://github.com/MrFruitDude/doop/commit/9832567c86bcdc76eb8feaf9563c167ffb0ce92b))
+* **teams:** switch teams from the rail, team pictures, grouped desktop tabs ([#30](https://github.com/MrFruitDude/doop/issues/30)) ([345f9b1](https://github.com/MrFruitDude/doop/commit/345f9b1f2f3a8c4397663d52712eb3aa68263a7e))
+
+
+### Bug Fixes
+
+* **desktop:** answer Restart to update at once and never wait silently ([#33](https://github.com/MrFruitDude/doop/issues/33)) ([56e4f95](https://github.com/MrFruitDude/doop/commit/56e4f95e8497a053efe893869616d5e0a6bed45d))
+
+
+### Performance
+
+* **canvas:** take far-off frames out of display, bring them back while idle ([#34](https://github.com/MrFruitDude/doop/issues/34)) ([0f2a70d](https://github.com/MrFruitDude/doop/commit/0f2a70dbe4309f8f4d2e4ae0d74643bdf83d7e6e))
+
 ## [0.22.0](https://github.com/MrFruitDude/doop/compare/v0.21.0...v0.22.0) (2026-12-08)
 
 
