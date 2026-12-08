@@ -168,6 +168,44 @@ describe.skipIf(!findBrowserPath())('importing from Paper', () => {
     await server?.stop()
   })
 
+  it('fits Paper imports to measured bounds even when the artwork has no in-flow children', async () => {
+    const env = { PAPER_FILE: 'FILE1', PAPER_MEASURE: '1' }
+    const { data } = JSON.parse(await doop(['import', 'paper', 'Poster', '--refresh', '-o', work, '--json'], env))
+    const board = join(work, 'poster-board.json')
+    await run(
+      'node',
+      [
+        'scripts/board-import/pull-paper.mjs',
+        '--file',
+        'FILE1',
+        '--artboards',
+        'Poster',
+        '--server',
+        `node ${join(FIXTURES, 'fakePaper.mjs')}`,
+        '--out',
+        board,
+      ],
+      { env: { ...process.env, ...env } },
+    )
+    const [frame] = JSON.parse(readFileSync(board, 'utf8')).frames
+    expect(frame).toMatchObject({ x: 80, y: 160, width: 620, height: 311 })
+    expect(data.imported[0]).toMatchObject({ width: 620, height: 311 })
+    const page = await browser.newPage()
+    try {
+      for (const html of [frame.html, readFileSync(data.imported[0].file, 'utf8')]) {
+        await page.setContent(html)
+        expect(
+          await page.evaluate(() => {
+            const rect = document.body.firstElementChild!.getBoundingClientRect()
+            return [rect.width, rect.height]
+          }),
+        ).toEqual([620, 311])
+      }
+    } finally {
+      await page.close()
+    }
+  })
+
   it('lands every artboard as a frame that renders pixel for pixel as the design does', async () => {
     const { data } = JSON.parse(await doop(['import', 'paper', '--all', '--json'])) as {
       data: {

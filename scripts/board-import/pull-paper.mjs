@@ -76,18 +76,36 @@ try {
       const key = keys[i]
       if (key) body = body.split(url).join(`board-asset:${key}`).split(escapeAttr(url)).join(`board-asset:${key}`)
     })
-    const height = board.height ?? rootPx(body, 'height')
-    const width = board.width ?? rootPx(body, 'width')
-    if (!width || !height) skipped.push(`${board.name}: its size follows its content; it lands at 1440×1024`)
+    let width = board.width || rootPx(body, 'width')
+    let height = board.height || rootPx(body, 'height')
+    if (!width || !height) {
+      const inspection = JSON.parse(
+        payload(
+          await mcp.texts('inspect_node', {
+            fileId,
+            nodeId: board.id,
+            maxDepth: 0,
+            includeStyles: false,
+          }),
+        ),
+      )
+      const node = inspection.node
+      if (node?.id !== board.id) throw new Error(`Paper returned the wrong bounds for ${board.name}`)
+      width ||= node.bounds?.w
+      height ||= node.bounds?.h
+    }
+    if (![width, height].every((size) => Number.isFinite(size) && size > 0)) {
+      throw new Error(`Paper could not measure artboard ${board.name} (${board.id})`)
+    }
     log(`  ${board.name}: ${urls.length} image(s)`)
     return {
       id: board.id,
       name: board.name,
       x: board.worldX ?? 0,
       y: board.worldY ?? 0,
-      width: width || 1440,
-      height: height || 1024,
-      html: `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}</style></head><body>${body}</body></html>`,
+      width,
+      height,
+      html: `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}body> :only-child{width:${width}px;height:${height}px}</style></head><body>${body}</body></html>`,
     }
   })
   log(`  ${names.size} named layer(s)`)
