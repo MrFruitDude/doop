@@ -72,7 +72,8 @@ export async function ensureSeed(): Promise<Seed> {
     const user = await signedIn(server, 'sign-up', { email: EMAIL, password: PASSWORD, name: 'Bench User' })
     /* the questionnaire a new account is asked first would cover the canvas: skipped, as a person would */
     const skipped = await user.put('/api/me/onboarding', { role: null, intent: null })
-    if (!skipped.ok) throw new Error(`onboarding: ${skipped.status} ${await skipped.text()}`)
+    /* a server without the questionnaire (this fork) answers 404: nothing to skip */
+    if (!skipped.ok && skipped.status !== 404) throw new Error(`onboarding: ${skipped.status} ${await skipped.text()}`)
     const canvases: Record<string, SeededCanvas> = {}
     for (const name of canvasNames()) {
       const fixture: FixtureCanvas =
