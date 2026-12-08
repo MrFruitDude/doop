@@ -10,7 +10,7 @@ import { posthog } from './posthog'
  */
 
 /** Where the ask came from, for the `upgrade_opened` event. */
-type UpgradeSource = 'rail' | 'account-menu' | 'settings' | 'canvas-menu' | 'link' | 'font-limit'
+type UpgradeSource = 'rail' | 'team-switcher' | 'settings' | 'canvas-menu' | 'link' | 'font-limit'
 
 export interface UpgradeRequest {
   source: UpgradeSource
