@@ -153,6 +153,7 @@ const ROUTES = [
   '/api/image-model',
   '/api/integrations',
   '/api/integrations/:id/complete',
+  '/api/integrations/:id/designs',
   '/api/integrations/:id/start',
   '/api/integrations/canva',
   '/api/integrations/linear',
