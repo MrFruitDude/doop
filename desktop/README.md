@@ -426,7 +426,7 @@ Versions are bumped by release-please: commits touching `desktop/` open a
 from `Cargo.toml` into the lock before `cargo test --locked`). Merging it
 releases: `release-please.yml` tags the merged commit `desktop-vX.Y.Z` and
 starts `desktop-release.yml` on the tag, and the release is announced in
-Discord once its installers are attached. Pushing a tag by hand still works,
+Slack once its installers are attached. Pushing a tag by hand still works,
 for a release that PR did not prepare:
 
 ```sh
