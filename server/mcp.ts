@@ -10,7 +10,6 @@ import { db } from './db/index.ts'
 import * as authSchema from './db/auth-schema.ts'
 import { canvasPages, MAX_CANVAS_NAME } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
-import { MAX_DIVIDERS, PAGE_ICONS, dividerSlots, readDividerSlots } from '../shared/pageLook.ts'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import type { Request, Response } from 'express'
@@ -1309,48 +1308,15 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     {
       title: 'Set a page icon or dividers',
       description:
-        "Change how one page shows in the Pages panel, as Paper's page list does: an icon beside its name, and divider rows right above it, which split the list into groups (Read me and rules, then the product pages, then explorations, then people's working pages, then an archive). Pass icon null to go back to the plain page glyph, dividers_above 0 to take the dividers above the page away; leave a field out to keep it. Nothing on the page changes. get_canvas reports a page's `icon` and `dividersAbove` (and the last page's `dividersBelow`, the dividers that end the list). Dividers belong to the gaps between pages: reordering pages with set_canvas_pages leaves them where they are.",
+        "Change how one page shows in the Pages panel, as Paper's page list does: an icon beside its name, and divider rows right above it, which split the list into groups (Read me and rules, then the product pages, then explorations, then people's working pages, then an archive). Pass icon null to go back to the plain page glyph, dividers_above 0 to take the dividers above the page away; leave a field out to keep it. dividers_below, on the last page only, sets the dividers that end the list. Nothing on the page changes. get_canvas reports a page's `icon` and `dividersAbove` (and the last page's `dividersBelow`). Dividers belong to the gaps between pages: reordering pages with set_canvas_pages leaves them where they are.",
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),
-        page_id: z.string().optional().describe('Page ID from get_canvas; defaults to the first page'),
-        icon: z
-          .enum(PAGE_ICONS)
-          .nullable()
-          .optional()
-          .describe('The icon beside the page name, or null for the plain page glyph'),
-        dividers_above: z
-          .number()
-          .int()
-          .min(0)
-          .max(MAX_DIVIDERS)
-          .optional()
-          .describe('How many divider rows sit right above the page: 1 starts a new group there, 0 removes them'),
+        ...TOOL_SHAPES.set_page_look,
         agent_name: agentName,
       },
     },
-    async ({ canvas_id, page_id, icon, dividers_above, agent_name }) => {
-      const canvas = await canvasFor(canvas_id, 'edit')
-      if (!canvas) return noCanvas(canvas_id)
-      const pages = canvasPages(canvas)
-      const pageId = page_id ?? pages[0]!.id
-      const index = pages.findIndex((p) => p.id === pageId)
-      if (index < 0) return err(`no page ${pageId} on canvas ${canvas_id}`)
-      if (icon === undefined && dividers_above === undefined) return err('pass icon, dividers_above or both')
-      let slots: number[] | null = null
-      if (dividers_above !== undefined) {
-        const next = dividerSlots(pages)
-        next[index] = dividers_above
-        slots = readDividerSlots(next, pages.length)
-        if (!slots) return err('that is more dividers than a canvas holds')
-      }
-      const actor = actorFrom(agent_name)
-      let saved = pages
-      if (icon !== undefined) saved = actions.setPageIcon(canvas_id, pageId, icon, actor) ?? saved
-      if (slots) saved = actions.setPageDividers(canvas_id, slots, actor) ?? saved
-      captureFeature(ownerId, 'page_look_changed', 'mcp', { canvas_id, icon, dividers: dividers_above })
-      return await withFeedback(text({ ok: true, pages: saved }), canvas_id, actor)
-    },
+    sharedHandler('set_page_look'),
   )
 
   server.registerTool(

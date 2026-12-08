@@ -60,7 +60,6 @@ const MISSING = [
   'list_frame_versions',
   'restore_frame_version',
   'set_page_background',
-  'set_page_look',
   'export_frame',
   'upload_asset',
   'list_linear_issues', // integration tools, registered by their connections
