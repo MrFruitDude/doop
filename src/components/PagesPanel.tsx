@@ -3,13 +3,15 @@ import { nanoid } from 'nanoid'
 import { canvasPages } from '../../shared/pages'
 import type { CanvasPageInfo } from '../../shared/types'
 import { canEditOpenCanvas, useStore } from '../lib/store'
-import { savePages, duplicatePage, moveFramesToPage } from '../lib/pageEdits'
+import { savePages, duplicatePage, moveFramesToPage, setPageLook } from '../lib/pageEdits'
 import { copyPageLink } from '../lib/pageUrl'
 import { ApiError } from '../lib/api'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Pressable } from './ui/pressable'
-import { PageIcon, PlusIcon } from './ui/icons'
+import { CheckIcon, PageIcon, PlusIcon } from './ui/icons'
+import { PAGE_ICONS, showsDividerAbove, type PageLookPatch } from '../../shared/pageLook'
+import { PAGE_ICON_GLYPHS, pageGlyph } from './pageIcons'
 import { cn } from '../lib/utils'
 import {
   clampPagesPx,
@@ -20,7 +22,16 @@ import {
   pagesPxAfterKey,
   usePagesPct,
 } from '../lib/pagesSplit'
-import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from './ui/context-menu'
+import {
+  ContextMenu,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from './ui/context-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { useT } from '@/lib/i18n'
 
@@ -198,6 +209,16 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
     return task
   }
 
+  /** A page's icon or the divider above it: not a page-list edit, so it
+   *  saves on its own (lib/pageEdits), shown at once and undoable. */
+  function changeLook(pageId: string, patch: PageLookPatch) {
+    if (!canvas) return
+    const canvasId = canvas.id
+    setPageLook(canvas, pageId, patch).catch(() => {
+      if (useStore.getState().canvas?.id === canvasId) useStore.getState().pushNotice(t('panels.pagesLookFailed'))
+    })
+  }
+
   const addPage = (
     <Button
       variant="bare"
@@ -216,123 +237,143 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
 
   const list = (
     <>
-      {pages.map((page) => (
-        <ContextMenu key={page.id}>
-          <ContextMenuTrigger asChild>
-            <div
-              data-page-id={page.id}
-              className={cn(
-                'group relative flex h-[27px] items-center gap-1 rounded-row pr-2.5 text-label text-ink-soft hover:bg-sub',
-                page.id === activePageId && 'bg-paper-deep text-ink hover:bg-paper-deep',
-                drag?.id === page.id && 'opacity-40',
-              )}
-            >
-              {drag?.targetId === page.id && (
+      {pages.map((page, index) => {
+        const Glyph = pageGlyph(page.icon)
+        return (
+          <div key={page.id} className="contents">
+            {showsDividerAbove(pages, index) && (
+              <div role="separator" data-slot="page-divider" className="mx-2.5 my-1.5 h-px bg-line-soft" />
+            )}
+            <ContextMenu>
+              <ContextMenuTrigger asChild>
                 <div
-                  className={`pointer-events-none absolute inset-x-0 h-0.5 bg-brand ${drag.after ? 'bottom-0' : 'top-0'}`}
-                />
-              )}
-              <span
-                className={cn(
-                  'grid size-4 flex-none place-items-center pl-2.5 pr-0 box-content text-ink-faint',
-                  page.id === activePageId && 'text-ink',
-                )}
-              >
-                <PageIcon className="size-3.5" />
-              </span>
-              {renaming === page.id ? (
-                <form
-                  className="min-w-0 flex-1"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    void commitRename(page)
-                  }}
-                >
-                  <Input
-                    ref={renameInput}
-                    variant="bare"
-                    inputSize="auto"
-                    autoFocus
-                    aria-label={t('panels.pagesName')}
-                    maxLength={100}
-                    disabled={busy}
-                    onFocus={(e) => e.target.select()}
-                    className="rounded-row bg-surface px-2 py-1 text-label shadow-elevation-1-focus md:text-label"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    onBlur={() => void commitRename(page)}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Escape') return
-                      renameSettled.current = true
-                      setRenaming(null)
-                    }}
-                  />
-                </form>
-              ) : (
-                <Pressable
+                  data-page-id={page.id}
                   className={cn(
-                    'min-w-0 flex-1 touch-none select-none truncate py-1.5 pl-0.5 text-label',
-                    drag ? 'cursor-grabbing' : 'cursor-grab',
-                    page.id === activePageId && 'font-medium',
+                    'group relative flex h-[27px] items-center gap-1 rounded-row pr-2.5 text-label text-ink-soft hover:bg-sub',
+                    page.id === activePageId && 'bg-paper-deep text-ink hover:bg-paper-deep',
+                    drag?.id === page.id && 'opacity-40',
                   )}
-                  aria-current={page.id === activePageId ? 'page' : undefined}
-                  onPointerDown={(e) => {
-                    didDrag.current = false
-                    if (!readOnly) startDrag(e, page.id)
-                  }}
-                  onClick={(e) => {
-                    if (didDrag.current) {
-                      e.preventDefault()
-                      return
-                    }
-                    useStore.getState().setActivePage(page.id)
-                  }}
-                  onDoubleClick={() => {
-                    if (busy || readOnly || didDrag.current) return
-                    startRename(page)
-                  }}
                 >
-                  {page.name}
-                </Pressable>
-              )}
-            </div>
-          </ContextMenuTrigger>
-          <ContextMenuContent
-            onCloseAutoFocus={(e) => {
-              if (renaming !== page.id) return
-              /* the menu held focus when the field mounted, so autoFocus missed it */
-              e.preventDefault()
-              renameInput.current?.focus()
-            }}
-          >
-            {!readOnly && (
-              <>
-                <ContextMenuItem disabled={busy} onSelect={() => startRename(page)}>
-                  {t('panels.pagesRename')}
-                </ContextMenuItem>
-                <ContextMenuItem disabled={busy || pages.length >= 100} onSelect={() => void duplicate(page.id)}>
-                  {t('panels.pagesDuplicate')}
-                </ContextMenuItem>
-              </>
-            )}
-            {/* the one entry a viewer has too: a link changes nothing */}
-            <ContextMenuItem onSelect={() => void copyPageLink(canvas.id, page.id)}>
-              {t('panels.pagesCopyLink')}
-            </ContextMenuItem>
-            {!readOnly && (
-              <ContextMenuItem
-                tone="danger"
-                disabled={busy || pages.length === 1}
-                onSelect={() =>
-                  void save((current) => (current.length > 1 ? current.filter((p) => p.id !== page.id) : null))
-                }
+                  {drag?.targetId === page.id && (
+                    <div
+                      className={`pointer-events-none absolute inset-x-0 h-0.5 bg-brand ${drag.after ? 'bottom-0' : 'top-0'}`}
+                    />
+                  )}
+                  <span
+                    className={cn(
+                      'grid size-4 flex-none place-items-center pl-2.5 pr-0 box-content text-ink-faint',
+                      page.id === activePageId && 'text-ink',
+                    )}
+                  >
+                    <Glyph className="size-3.5" />
+                  </span>
+                  {renaming === page.id ? (
+                    <form
+                      className="min-w-0 flex-1"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        void commitRename(page)
+                      }}
+                    >
+                      <Input
+                        ref={renameInput}
+                        variant="bare"
+                        inputSize="auto"
+                        autoFocus
+                        aria-label={t('panels.pagesName')}
+                        maxLength={100}
+                        disabled={busy}
+                        onFocus={(e) => e.target.select()}
+                        className="rounded-row bg-surface px-2 py-1 text-label shadow-elevation-1-focus md:text-label"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        onBlur={() => void commitRename(page)}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Escape') return
+                          renameSettled.current = true
+                          setRenaming(null)
+                        }}
+                      />
+                    </form>
+                  ) : (
+                    <Pressable
+                      className={cn(
+                        'min-w-0 flex-1 touch-none select-none truncate py-1.5 pl-0.5 text-label',
+                        drag ? 'cursor-grabbing' : 'cursor-grab',
+                        page.id === activePageId && 'font-medium',
+                      )}
+                      aria-current={page.id === activePageId ? 'page' : undefined}
+                      onPointerDown={(e) => {
+                        didDrag.current = false
+                        if (!readOnly) startDrag(e, page.id)
+                      }}
+                      onClick={(e) => {
+                        if (didDrag.current) {
+                          e.preventDefault()
+                          return
+                        }
+                        useStore.getState().setActivePage(page.id)
+                      }}
+                      onDoubleClick={() => {
+                        if (busy || readOnly || didDrag.current) return
+                        startRename(page)
+                      }}
+                    >
+                      {page.name}
+                    </Pressable>
+                  )}
+                </div>
+              </ContextMenuTrigger>
+              <ContextMenuContent
+                onCloseAutoFocus={(e) => {
+                  if (renaming !== page.id) return
+                  /* the menu held focus when the field mounted, so autoFocus missed it */
+                  e.preventDefault()
+                  renameInput.current?.focus()
+                }}
               >
-                {t('panels.pagesDelete')}
-              </ContextMenuItem>
-            )}
-          </ContextMenuContent>
-        </ContextMenu>
-      ))}
+                {/* the one entry a viewer has too: a link changes nothing */}
+                <ContextMenuItem onSelect={() => void copyPageLink(canvas.id, page.id)}>
+                  {t('panels.pagesCopyLink')}
+                </ContextMenuItem>
+                {!readOnly && (
+                  <>
+                    <ContextMenuItem disabled={busy} onSelect={() => startRename(page)}>
+                      {t('panels.pagesRename')}
+                    </ContextMenuItem>
+                    <ContextMenuItem disabled={busy || pages.length >= 100} onSelect={() => void duplicate(page.id)}>
+                      {t('panels.pagesDuplicate')}
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
+                    {/* the first page has nothing above it to divide from */}
+                    {index > 0 && (
+                      <ContextMenuItem onSelect={() => changeLook(page.id, { dividerAbove: !page.dividerAbove })}>
+                        {page.dividerAbove ? t('panels.pagesDividerRemove') : t('panels.pagesDividerAdd')}
+                      </ContextMenuItem>
+                    )}
+                    <ContextMenuSub>
+                      <ContextMenuSubTrigger>{t('panels.pagesIcon')}</ContextMenuSubTrigger>
+                      <PageIconPicker current={page.icon} onPick={(icon) => changeLook(page.id, { icon })} />
+                    </ContextMenuSub>
+                    <ContextMenuSeparator />
+                  </>
+                )}
+                {!readOnly && (
+                  <ContextMenuItem
+                    tone="danger"
+                    disabled={busy || pages.length === 1}
+                    onSelect={() =>
+                      void save((current) => (current.length > 1 ? current.filter((p) => p.id !== page.id) : null))
+                    }
+                  >
+                    {t('panels.pagesDelete')}
+                  </ContextMenuItem>
+                )}
+              </ContextMenuContent>
+            </ContextMenu>
+          </div>
+        )
+      })}
     </>
   )
 
@@ -375,6 +416,46 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
       )}
       <PagesSplitHandle minPx={minPx} onChange={setPagesPct} />
     </div>
+  )
+}
+
+/** The Page icon submenu: every icon in a grid, the page's own marked, and
+ *  the plain page glyph to go back to. */
+function PageIconPicker({
+  current,
+  onPick,
+}: {
+  current: CanvasPageInfo['icon']
+  onPick: (icon: CanvasPageInfo['icon'] | null) => void
+}) {
+  const t = useT()
+  return (
+    <ContextMenuSubContent className="w-[208px]">
+      <div role="group" aria-label={t('panels.pagesIcon')} className="grid grid-cols-6 gap-0.5">
+        {PAGE_ICONS.map((name) => {
+          const { Glyph, label } = PAGE_ICON_GLYPHS[name]
+          return (
+            <ContextMenuItem
+              key={name}
+              aria-label={t(label)}
+              title={t(label)}
+              data-page-icon={name}
+              aria-current={current === name ? 'true' : undefined}
+              className={cn('size-8 justify-center p-0', current === name && 'bg-paper-deep text-ink')}
+              onSelect={() => onPick(name)}
+            >
+              <Glyph size="rail" />
+            </ContextMenuItem>
+          )
+        })}
+      </div>
+      <ContextMenuSeparator />
+      <ContextMenuItem data-page-icon="none" onSelect={() => onPick(null)}>
+        <PageIcon size="rail" />
+        {t('panels.pagesNoIcon')}
+        {!current && <CheckIcon size="rail" className="ml-auto text-ink-faint" />}
+      </ContextMenuItem>
+    </ContextMenuSubContent>
   )
 }
 

@@ -13,6 +13,7 @@ vi.mock('../src/lib/pageEdits', () => ({
   savePages: (canvas: Canvas, next: CanvasPageInfo[]) => savePages(canvas, next),
   duplicatePage: () => Promise.resolve(),
   moveFramesToPage: () => Promise.resolve(),
+  setPageLook: () => Promise.resolve(),
 }))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 

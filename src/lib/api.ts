@@ -816,6 +816,11 @@ export const api = {
       `/api/canvases/${canvasId}/pages/${encodeURIComponent(pageId)}/background`,
       { method: 'PUT', body: JSON.stringify({ color }) },
     ),
+  setPageLook: (canvasId: string, pageId: string, patch: import('../../shared/pageLook').PageLookPatch) =>
+    req<import('../../shared/types').CanvasPageInfo[]>(
+      `/api/canvases/${canvasId}/pages/${encodeURIComponent(pageId)}/look`,
+      { method: 'PUT', body: JSON.stringify(patch) },
+    ),
   putGuide: (canvasId: string, guide: import('../../shared/types').CanvasGuide) =>
     req<import('../../shared/types').CanvasGuide>(`/api/canvases/${canvasId}/guides/${guide.id}`, {
       method: 'PUT',

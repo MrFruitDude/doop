@@ -35,6 +35,7 @@ import { parseTeamServers } from '../shared/teamServers.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { canvasPages, framePageId, openingPageId, pageFrames, samePages } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
+import { readPageLookPatch } from '../shared/pageLook.ts'
 import { MAX_STACK_WRITES, type StackWrite } from '../shared/frameStack.ts'
 import { normalizeRotation } from '../shared/frameRotation.ts'
 import type { CommentAnchorInput } from '../shared/comments.ts'
@@ -1534,7 +1535,7 @@ function loadFirst(
 /** Canvas routes that read no frame HTML: only what is kept with the open canvas is loaded for them. */
 const HTML_FREE_CANVAS_ROUTES: readonly [method: string, path: RegExp][] = [
   ['GET', /^\/(activity|agents|fonts|members|component-libraries|components\/[^/]+\/revisions)$/],
-  ['PUT', /^\/(thumbnail|guides\/[^/]+|pages\/[^/]+\/(background|flow-start))$/],
+  ['PUT', /^\/(thumbnail|guides\/[^/]+|pages\/[^/]+\/(background|flow-start|look))$/],
   ['DELETE', /^\/guides\/[^/]+$/],
   /* a canvas comment is pinned to a page point; a copy reads its own page (store.duplicatePage) */
   ['POST', /^\/(comments|pages\/[^/]+\/duplicate)$/],
@@ -2903,6 +2904,26 @@ app.put('/api/canvases/:id/pages/:pageId/background', async (req, res) => {
   const pages = actions.setPageBackground(canvas.id, req.params.pageId, background, actor)
   if (pages)
     captureFeature(req.user!.id, 'page_background_changed', 'ui', { canvas_id: canvas.id, cleared: !background })
+  res.json(pages)
+})
+
+/* how a page shows in the Pages panel: `icon` (a PAGE_ICONS name, null to
+   take it off) and `dividerAbove` (a divider above it, starting a group) */
+app.put('/api/canvases/:id/pages/:pageId/look', async (req, res) => {
+  const canvas = await requireCanvas(req, res, req.params.id, 'edit')
+  if (!canvas) return
+  const patch = readPageLookPatch(req.body)
+  if (!patch)
+    return res.status(400).json({ error: 'send icon (a page icon name, or null) and/or dividerAbove (true or false)' })
+  if (!canvasPages(canvas).some((p) => p.id === req.params.pageId))
+    return res.status(404).json({ error: 'page not found' })
+  const pages = actions.setPageLook(canvas.id, req.params.pageId, patch, userActor(req))
+  if (pages)
+    captureFeature(req.user!.id, 'page_look_changed', 'ui', {
+      canvas_id: canvas.id,
+      icon: patch.icon,
+      divider: patch.dividerAbove,
+    })
   res.json(pages)
 })
 
