@@ -379,6 +379,17 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   and deletes only the hooks on the canvas it names; account-wide hooks, pausing and secret
   rotation stay in Settings. The resident Doop Agent does not get the tools (comments start its
   runs). Tests: `webhooks.test.ts`, `webhookRoutes.test.ts`, `mcpWebhooks.test.ts`.
+- Where Slack's and Linear's designs go (`server/designHome.ts`, `shared/designHome.ts`): a mention in Slack or an
+  issue delegated in Linear makes a canvas owned by the installer, as before, filed in the team the installer picked
+  on the Integrations page ("Designs go to", `DesignsHomeField` in `src/integrations/ui.tsx`; `workspace_id` on
+  `slack_installations` and `linear_installations`, migration 0075; `PUT /api/integrations/<slack|linear>/designs`
+  with `{ workspaceId }`, null for the personal space). Unpicked, it follows the installer's own rule for new
+  canvases (`personalCanvasHome`: personal, unless a team keeps every canvas). A pick the installer can no longer
+  file in (left the team, the team cannot grow) falls back to that rule; two teams keeping every canvas with no pick
+  is refused in the thread or issue (`DesignHomeError`). A follow-up in a Slack thread stays on its canvas. The
+  team's members are pinged (`announceTeamCanvas`) and the result says who can open it (`whoOpens`). Tests:
+  `designHome.test.ts`, the team cases in `slackAgent.test.ts` and `linearAgent.test.ts`, the route in
+  `slackIntegration.server.test.ts`.
 - Claude Code on the desktop (`shared/localAgent.ts`, `server/localAgent.ts`,
   `desktop/src-tauri/src/claude.rs`): the model menu is the CLI's aliases (`CLAUDE_MODEL_ALIASES`),
   which `claude --model` resolves to the newest model the installed CLI knows, plus a pinned

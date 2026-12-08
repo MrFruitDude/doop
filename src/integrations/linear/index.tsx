@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Modal, ModalActions, ModalLede, ModalTitle } from '../../components/ui/modal'
 import { Note } from '../../components/ui/note'
-import { DisconnectButton, IntegrationCard } from '../ui'
+import { DesignsHomeField, DisconnectButton, IntegrationCard } from '../ui'
+import type { DesignsStatus } from '../../../shared/designHome'
 import { BrandMark } from '@/components/ui/brand-mark'
 import { useT } from '@/lib/i18n'
 
@@ -16,7 +17,7 @@ interface LinearStatus {
   accountName?: string
   connectedAt?: number
   agentConfigured?: boolean
-  agent?: { connected: boolean; workspaceName?: string }
+  agent?: { connected: boolean; workspaceName?: string; designs?: DesignsStatus }
 }
 
 function statusOf(status: IntegrationsStatus): LinearStatus {
@@ -125,6 +126,15 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
         <ModalLede>{t('automations.linearLede')}</ModalLede>
         <div className="mt-5 flex flex-col gap-5">
           {linear.agent?.connected && <p className="text-copy text-ink-soft">{t('automations.linearDelegate')}</p>}
+          {linear.agent?.connected && linear.agent.designs && (
+            <DesignsHomeField
+              integration="linear"
+              designs={linear.agent.designs}
+              busy={busy}
+              setBusy={setBusy}
+              setStatus={setStatus}
+            />
+          )}
           {linear.agentConfigured && !linear.agent?.connected && (
             <div className="flex flex-col gap-2">
               <h3 className="text-copy font-semibold">{t('automations.automaticPickup')}</h3>

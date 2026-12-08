@@ -17,6 +17,7 @@ import { onFeedback } from '../server/resident.ts'
 import { pickModel } from '../server/agentModel.ts'
 import { consumeResidentTask } from '../server/allowance.ts'
 import { isBanned } from '../server/auth.ts'
+import { announceTeamCanvas, DesignHomeError, designHome } from '../server/designHome.ts'
 
 vi.mock('../server/db/index.ts', async () => {
   const { PGlite } = await import('@electric-sql/pglite')
@@ -25,6 +26,10 @@ vi.mock('../server/db/index.ts', async () => {
   return { db: drizzle(new PGlite(), { schema }) }
 })
 vi.mock('../server/resident.ts', () => ({ onFeedback: vi.fn() }))
+vi.mock('../server/designHome.ts', async (importActual) => {
+  const actual = await importActual<typeof import('../server/designHome.ts')>()
+  return { ...actual, designHome: vi.fn(), announceTeamCanvas: vi.fn() }
+})
 vi.mock('../server/auth.ts', () => ({ isBanned: vi.fn().mockResolvedValue(false) }))
 vi.mock('../server/agentModel.ts', () => ({ pickModel: vi.fn().mockResolvedValue({ userId: 'owner' }) }))
 vi.mock('../server/allowance.ts', () => ({
@@ -112,6 +117,7 @@ beforeEach(async () => {
   sent.length = 0
   vi.clearAllMocks()
   vi.mocked(isBanned).mockResolvedValue(false)
+  vi.mocked(designHome).mockResolvedValue({})
   vi.mocked(pickModel).mockResolvedValue({ userId } as Awaited<ReturnType<typeof pickModel>>)
   vi.mocked(consumeResidentTask).mockResolvedValue({ ok: true, byoModel: true } as Awaited<
     ReturnType<typeof consumeResidentTask>
@@ -253,6 +259,40 @@ describe('design jobs', () => {
     await receiveRequest(mention())
     await tickSlack()
     expect(onFeedback).toHaveBeenCalledTimes(1)
+  })
+
+  it('files the canvas in the team the installer picked, and says so with the result', async () => {
+    await db.update(slackInstallations).set({ workspaceId: 'ws-lumo' })
+    vi.mocked(designHome).mockResolvedValue({ workspaceId: 'ws-lumo' })
+    await receiveRequest(mention())
+    await tickSlack()
+    const row = await session()
+    expect(designHome).toHaveBeenCalledWith(userId, 'ws-lumo')
+    expect((await db.select().from(canvases))[0]).toMatchObject({
+      id: row.canvasId,
+      ownerId: userId,
+      workspaceId: 'ws-lumo',
+    })
+    expect(store.getCanvas(row.canvasId!)?.workspaceId).toBe('ws-lumo')
+    expect(announceTeamCanvas).toHaveBeenCalledWith('ws-lumo')
+    // A follow-up in the thread stays on that canvas, without asking where again.
+    vi.mocked(designHome).mockClear()
+    eventId = `${eventId}b`
+    await receiveRequest(mention({ text: `<@${botUserId}> make the header darker` }))
+    await tickSlack()
+    await tickSlack()
+    expect((await session()).canvasId).toBe(row.canvasId)
+    expect(designHome).not.toHaveBeenCalled()
+  })
+
+  it('answers in the thread when the installer must pick a team first, and spends nothing', async () => {
+    vi.mocked(designHome).mockRejectedValue(new DesignHomeError('Pick the team for Doop’s designs first.'))
+    await receiveRequest(mention())
+    await tickSlack()
+    const row = await session()
+    expect(row.status).toBe('failed')
+    expect(row.error).toBe('Pick the team for Doop’s designs first.')
+    expect(await db.select().from(canvases)).toHaveLength(0)
   })
 
   it('posts the screenshot and canvas link only after the card finishes, once', async () => {
