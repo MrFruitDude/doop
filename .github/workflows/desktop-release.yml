@@ -27,6 +27,11 @@
 # DISCORD_RELEASE_WEBHOOK_URL secret (scripts/discord-release.ts), as
 # release-please.yml does for web releases.
 #
+# A fork releases a shell for its own server by setting the repository
+# variables scripts/build-flavour.sh reads (the server, the cookie store and
+# its updater key, which points the app at this repository's feed) and, without
+# Blacksmith, DESKTOP_MACOS_RUNNER / DESKTOP_LINUX_RUNNER (see desktop/README.md).
+#
 # Self-update: with the TAURI_SIGNING_PRIVATE_KEY (+ _PASSWORD) secrets set,
 # every build also produces updater packages signed with the key whose public
 # half is in tauri.conf.json, and a tag release writes latest.json and copies
@@ -50,9 +55,17 @@ permissions:
 
 jobs:
   dmg-macos:
-    runs-on: blacksmith-12vcpu-macos-latest
+    # a fork without Blacksmith names GitHub-hosted runners in these variables
+    runs-on: ${{ vars.DESKTOP_MACOS_RUNNER || 'blacksmith-12vcpu-macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Which shell to build (repository variables)
+        shell: bash
+        env:
+          DESKTOP_APP_URL: ${{ vars.DESKTOP_APP_URL }}
+          DESKTOP_COOKIE_STORE: ${{ vars.DESKTOP_COOKIE_STORE }}
+          DESKTOP_UPDATER_PUBKEY: ${{ vars.DESKTOP_UPDATER_PUBKEY }}
+        run: bash desktop/scripts/build-flavour.sh
       - uses: ./.github/actions/setup-desktop
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -109,6 +122,13 @@ jobs:
       SIGN: ${{ github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Which shell to build (repository variables)
+        shell: bash
+        env:
+          DESKTOP_APP_URL: ${{ vars.DESKTOP_APP_URL }}
+          DESKTOP_COOKIE_STORE: ${{ vars.DESKTOP_COOKIE_STORE }}
+          DESKTOP_UPDATER_PUBKEY: ${{ vars.DESKTOP_UPDATER_PUBKEY }}
+        run: bash desktop/scripts/build-flavour.sh
       - uses: ./.github/actions/setup-desktop
       - name: Log in to Azure
         if: env.SIGN == 'true'
@@ -193,11 +213,18 @@ jobs:
 
   linux:
     # the oldest supported runner, so the AppImage's glibc floor stays low
-    runs-on: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ${{ vars.DESKTOP_LINUX_RUNNER || 'blacksmith-4vcpu-ubuntu-2204' }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Which shell to build (repository variables)
+        shell: bash
+        env:
+          DESKTOP_APP_URL: ${{ vars.DESKTOP_APP_URL }}
+          DESKTOP_COOKIE_STORE: ${{ vars.DESKTOP_COOKIE_STORE }}
+          DESKTOP_UPDATER_PUBKEY: ${{ vars.DESKTOP_UPDATER_PUBKEY }}
+        run: bash desktop/scripts/build-flavour.sh
       - uses: ./.github/actions/setup-desktop
       - name: Build Linux packages
         working-directory: desktop

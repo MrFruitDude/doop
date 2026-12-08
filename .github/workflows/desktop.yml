@@ -23,7 +23,7 @@ on:
 
 jobs:
   build-macos:
-    runs-on: blacksmith-12vcpu-macos-latest
+    runs-on: ${{ vars.DESKTOP_MACOS_RUNNER || 'blacksmith-12vcpu-macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-desktop
@@ -77,7 +77,7 @@ jobs:
 
   build-linux:
     # the oldest supported runner, so the AppImage's glibc floor stays low
-    runs-on: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ${{ vars.DESKTOP_LINUX_RUNNER || 'blacksmith-4vcpu-ubuntu-2204' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-desktop

@@ -53,12 +53,36 @@ enum Trigger {
 /// with one would silently change its server, and a debug build would be
 /// replaced by a release. On macOS the feed names the Chromium build, so the
 /// WebKit app updates into it and the Chromium app keeps updating from it.
+///
+/// A shell built for another server updates only when it was built with a
+/// feed of its own (`DOOP_UPDATE_FEED`, set by desktop-release.yml from the
+/// repository's variables): every package on that feed is built for the same
+/// server, so updating never moves it to another one.
 fn updates_enabled() -> bool {
-    !cfg!(debug_assertions)
-        && matches!(
-            crate::APP_URL.trim_end_matches('/'),
+    !cfg!(debug_assertions) && follows_a_feed(crate::APP_URL, option_env!("DOOP_UPDATE_FEED"))
+}
+
+/// Whether a release shell for `app_url` reads an update feed: the official
+/// one for doop.design, or the feed it was built with.
+fn follows_a_feed(app_url: &str, own_feed: Option<&str>) -> bool {
+    own_feed.is_some_and(|feed| !feed.trim().is_empty())
+        || matches!(
+            app_url.trim_end_matches('/'),
             "https://doop.design" | "https://www.doop.design"
         )
+}
+
+/// Where a failed install sends the person for a fresh copy.
+fn download_hint() -> String {
+    match option_env!("DOOP_UPDATE_FEED") {
+        Some(feed) if !feed.trim().is_empty() => match feed.split("/releases/").next() {
+            Some(repo) if repo != feed => format!(
+                "Download the latest doop from {repo}/releases and install it over this version."
+            ),
+            _ => "Download the latest doop and install it over this version.".into(),
+        },
+        _ => "Download the latest doop from doop.design and install it over this version.".into(),
+    }
 }
 
 pub fn start(app: &AppHandle) {
@@ -233,14 +257,10 @@ async fn install(app: &AppHandle, update: Update, bytes: Vec<u8>) -> Result<(), 
         Ok(()) => app.restart(),
         Err(error) => {
             eprintln!("Installing doop {} failed: {error}", update.version);
-            dialog(
-                app,
-                "Couldn’t install the update",
-                "Download the latest doop from doop.design and install it over this version.",
-            )
-            .set_level(MessageLevel::Error)
-            .show()
-            .await;
+            dialog(app, "Couldn’t install the update", &download_hint())
+                .set_level(MessageLevel::Error)
+                .show()
+                .await;
             // a check that ran while the dialog was open may have kept a
             // newer download; that one stays
             if let Ok(mut ready) = app.state::<UpdateState>().ready.lock() {
@@ -386,5 +406,19 @@ mod tests {
     #[test]
     fn debug_builds_never_update() {
         assert!(!updates_enabled());
+    }
+
+    #[test]
+    fn a_shell_follows_the_official_feed_or_its_own() {
+        assert!(follows_a_feed("https://doop.design", None));
+        assert!(follows_a_feed("https://www.doop.design/", None));
+        // built for another server: only with a feed of its own
+        assert!(!follows_a_feed("https://doop.example.com", None));
+        assert!(!follows_a_feed("https://doop.example.com", Some("")));
+        assert!(!follows_a_feed("https://doop.example.com", Some("  ")));
+        assert!(follows_a_feed(
+            "https://doop.example.com",
+            Some("https://github.com/acme/doop/releases/download/desktop-updates/latest.json")
+        ));
     }
 }

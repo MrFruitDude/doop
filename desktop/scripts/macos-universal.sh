@@ -22,11 +22,13 @@ version=$(jq -r .version "$crate/tauri.conf.json")
 bundle=$target_dir/universal-apple-darwin/release/bundle
 app=$bundle/macos/doop.app
 
-# refuses a tag build without the updater key before an hour of compiling
-bash scripts/updater-config.sh >/dev/null
+# refuses a tag build without the updater key before an hour of compiling,
+# and names a fork's own feed and key (scripts/build-flavour.sh); the packages
+# themselves are packed and signed below, once for the universal app
+updater=$(bash scripts/updater-config.sh --no-artifacts)
 
 for arch in aarch64 x86_64; do
-  bun run build:chromium --target "$arch-apple-darwin" --bundles app --no-sign
+  bun run build:chromium --target "$arch-apple-darwin" --bundles app --no-sign --config "$updater"
 done
 
 rm -rf "$bundle"
