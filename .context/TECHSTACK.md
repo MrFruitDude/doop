@@ -1356,14 +1356,15 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   them side by side; a copy lands right below its source; a page added at the end lands below the dividers there).
   `PUT /api/canvases/:id/page-dividers` (`{ pageIds, slots }`, a 409 with the list when `pageIds` is stale) lays
   them out, and a page-list save may carry `dividers` for its own new list (a page dragged between two dividers;
-  undo and redo of a page-list step whose list is again the one it left). MCP `set_page_look` sets a page's icon
-  and `dividers_above`. In the panel, a page's menu has Add divider (right below it) and a Page icon submenu (Page,
+  undo and redo of a page-list step whose list is again the one it left). Agents set both with `set_page_look`, one
+  shared tool for MCP and the Doop Agent (`TOOL_SHAPES`, `setPageLook` in `server/pageTools.ts`): a page's `icon`,
+  its `dividers_above`, and on the last page `dividers_below`; `get_canvas` reads them back. In the panel, a page's menu has Add divider (right below it) and a Page icon submenu (Page,
   then the icons in Paper's four groups, each named, the current one checked); a divider's menu has Duplicate
   divider and Delete divider; pages and dividers drag between rows (`pageListRows`, `moveRow`, `listOfRows`). Each
   change is one undo step (`page-icon`, `page-dividers` in `history.ts`; a divider step refuses once the page list
   has changed). Paper was looked at in the running app only; nothing comes from its code. Tests: `pageLook.test.ts`,
-  the icon and divider cases in `storePages.test.ts` and `guideEdits.test.ts`, `pagesPanelLook.test.tsx`,
-  `pageLookHttp.server.test.ts`.
+  the icon and divider cases in `storePages.test.ts`, `guideEdits.test.ts` and `residentPageTools.test.ts`,
+  `pagesPanelLook.test.tsx`, `pageLookHttp.server.test.ts`.
 - Selection keys (`src/lib/selectionKeys.ts`, chords in `src/lib/keys.ts`), as Figma binds them: ↩
   goes into the selected frame or element (its first layer), ⇧↩ back out to the parent (a root
   layer's parent is the frame; a standalone shape has none), Tab / ⇧Tab to the next or previous

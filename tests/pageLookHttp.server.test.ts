@@ -136,6 +136,13 @@ it('lets an agent set a page icon and dividers over MCP and reads them back in g
   expect(text).toMatch(/"icon": ?"swatches"/)
   expect(text).toMatch(/"dividersAbove": ?1/)
 
+  const ending = await agent.callTool({
+    name: 'set_page_look',
+    arguments: { canvas_id: canvas.id, page_id: 'spec', dividers_below: 1, agent_name: 'Claude' },
+  })
+  expect(ending.isError).toBeFalsy()
+  expect(JSON.stringify(ending.content)).toMatch(/dividersBelow/)
+
   const refused = await agent.callTool({
     name: 'set_page_look',
     arguments: { canvas_id: canvas.id, page_id: 'spec', agent_name: 'Claude' },
