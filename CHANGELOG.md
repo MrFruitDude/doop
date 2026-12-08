@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/MrFruitDude/doop/compare/v0.25.0...v0.26.0) (2026-12-08)
+
+
+### Features
+
+* **integrations:** file Slack and Linear designs in a team the installer picks ([#47](https://github.com/MrFruitDude/doop/issues/47)) ([2172a4f](https://github.com/MrFruitDude/doop/commit/2172a4f8eedf940c8fbeba3a1532001460e693b4))
+
 ## [0.25.0](https://github.com/MrFruitDude/doop/compare/v0.24.2...v0.25.0) (2026-12-08)
 
 
