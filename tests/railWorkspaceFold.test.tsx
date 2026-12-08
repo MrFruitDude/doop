@@ -103,3 +103,33 @@ it('opens a folded workspace that is not in view and goes to it', () => {
   expect(onScope).toHaveBeenCalledWith('ws:w1')
   expect(useRailSections.getState().folded).toEqual([])
 })
+
+it('in the narrow rail, keeps a way back to the workspace’s canvases and a lit button whichever way it folds', () => {
+  localStorage.setItem('doop-rail', 'narrow')
+  const onScope = vi.fn()
+  act(() =>
+    root.render(
+      <AppRail
+        active="ws:w1"
+        workspacePane="members"
+        canvases={[]}
+        workspaces={[lumo]}
+        onScope={onScope}
+        onWorkspacePane={vi.fn()}
+        searchShortcut={false}
+      />,
+    ),
+  )
+  const icon = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  /* open on a pane: the pane is lit, and its canvases are one click away */
+  expect(icon('Lumo: People')?.hasAttribute('data-on')).toBe(true)
+  expect(icon('Lumo')?.hasAttribute('data-on')).toBe(false)
+  act(() => icon('Lumo: All canvases')!.click())
+  expect(onScope).toHaveBeenCalledWith('ws:w1')
+
+  /* folded on that pane: the workspace's own button is lit instead */
+  act(() => icon('Lumo')!.click())
+  expect(icon('Lumo: People')).toBeNull()
+  expect(icon('Lumo')?.hasAttribute('data-on')).toBe(true)
+  expect(icon('Lumo')?.getAttribute('aria-expanded')).toBe('false')
+})

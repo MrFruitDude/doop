@@ -387,25 +387,37 @@ export function AppRail({
       <Rule />
       {spaces.map((w) => (
         <div key={w.id} className="contents">
+          {/* lit while folded in view, as in the wide rail; open, the child in view is */}
           <IconButton
             aria-label={w.name}
-            on={openWorkspace === w.id && !workspacePane}
+            on={openWorkspace === w.id && !expanded(w.id)}
             aria-expanded={expanded(w.id)}
             onClick={() => pickWorkspace(w.id)}
           >
             <BuildingIcon size="rail" />
           </IconButton>
-          {expanded(w.id) &&
-            workspacePanesFor(w.role).map((p) => (
+          {expanded(w.id) && (
+            <>
+              {/* the way back to its canvases from a pane, now that the row folds */}
               <IconButton
-                key={p}
-                aria-label={`${w.name}: ${paneRows[p].label}`}
-                on={workspacePane === p}
-                onClick={() => openPane(w.id, p)}
+                aria-label={`${w.name}: ${t('rail.workspaceCanvases')}`}
+                on={!workspacePane}
+                onClick={() => scope(`ws:${w.id}`)}
               >
-                {paneRows[p].icon}
+                <GridIcon size="rail" />
               </IconButton>
-            ))}
+              {workspacePanesFor(w.role).map((p) => (
+                <IconButton
+                  key={p}
+                  aria-label={`${w.name}: ${paneRows[p].label}`}
+                  on={workspacePane === p}
+                  onClick={() => openPane(w.id, p)}
+                >
+                  {paneRows[p].icon}
+                </IconButton>
+              ))}
+            </>
+          )}
         </div>
       ))}
       <IconButton aria-label={t('rail.newWorkspace')} onClick={createWorkspace}>
