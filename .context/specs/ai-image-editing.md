@@ -54,20 +54,30 @@ read). Every call answered.
 
 ## Paying for it with a Google AI subscription
 
-Not possible, and not planned. Unlike ChatGPT, whose subscription Doop signs in to through the Codex backend
+Not for this feature. Unlike ChatGPT, whose subscription Doop signs in to through the Codex backend
 (`withFreshToken` in `server/modelAccounts.ts`), Google has no sign-in that bills a third-party app's Gemini API
 calls to a Google AI Pro or Ultra plan:
 
 - "There is no official way for a third-party application to call the Gemini API using an end user's Google AI Pro
   or Google AI Ultra subscription quota"; the plans' developer benefits apply only inside the AI Studio web interface
   (Google AI Developers Forum, 2026-11-16).
-- Gemini CLI's "Login with Google" stopped serving Google AI Pro and Ultra accounts on 2026-06-18; only Gemini Code
-  Assist Standard and Enterprise still sign in. Google calls using Gemini CLI or Antigravity OAuth from third-party
-  software policy-violating, and accounts that did were suspended in February 2026.
+- Gemini CLI's "Login with Google" stopped serving Google AI Pro and Ultra accounts on 2026-06-18. The Gemini cloud
+  pilot (`docs/gemini-cloud-pilot.md`), which runs Gemini CLI on a person's Google sign-in, needs a separate look.
 
-So a person pays through a Gemini API key from AI Studio (`gemini-key`, as today), or a server key. The Gemini cloud
-pilot (`docs/gemini-cloud-pilot.md`), which runs Gemini CLI on a person's Google sign-in, is affected by the same
-change and needs a separate look.
+The one sanctioned route is Antigravity's own CLI. Its Additional Terms (clause 6) permit "running the unmodified
+Antigravity harness through its supported interfaces", naming a third-party UI over the Agent Client Protocol and
+calling it as a tool or subagent from another harness, and forbid using its OAuth tokens outside its runtime or
+"repurposing the Antigravity harness to act as a raw model proxy for an external agent loop or inference backend".
+`agy acp` exists since 1.5.0 (November 2026), so the desktop app can run agy as a CLI agent beside OpenCode
+(`desktop/src-tauri/src/cli_agents.rs`), on the person's plan. That is a Doop Agent runner, not an image backend:
+
+- agy does a whole design task with Doop's MCP tools, and may draw with its built-in image tool (Nano Banana 2 per
+  Antigravity's model docs, not 3, with none of this spec's controls).
+- The editor's own image actions and `edit_image` cannot be paid that way: sending agy one picture to edit for Doop's
+  pipeline is the "inference backend" use the terms forbid.
+
+It is its own change (an `Agent` entry, the run lockdown, image files from agy's working directory into Doop), not
+part of this one. A person on a Google plan who wants this feature connects a Gemini API key from AI Studio.
 
 ## What people and agents can do
 
@@ -252,4 +262,5 @@ existing `image_generated`.
 
 Video, true vectorisation of logos and icons (the model does not do it), a free-form inpainting canvas beyond the
 mask editor, model-side style presets, image-to-3D, choosing a model per call (the person's Settings pick stays the
-one model), running these operations on a custom provider, and paying with a Google AI subscription.
+one model), running these operations on a custom provider, and paying with a Google AI subscription (see above for
+the Antigravity runner).
