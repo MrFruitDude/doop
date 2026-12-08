@@ -87,7 +87,7 @@ Each web release also ships the server as an image: `release-please.yml`'s `imag
 `.github/workflows/server-image.yml` on the new `vX.Y.Z` tag, which builds amd64 and arm64 on GitHub-hosted runners
 (native, no QEMU; Blacksmith is not available to forks) and pushes `ghcr.io/<owner>/<repo>:X.Y.Z`, `:X.Y` and
 `:latest`. A run started by hand builds any existing tag, and leaves `:latest` alone when `latest` is off (a rebuild of
-an older release). The image bakes in no per-instance value: the `VITE_POSTHOG_*` args stay unset. The first push
+an older release). The image bakes in no per-instance value besides the `VITE_POSTHOG_*` args, read from the repository variables of the same names (unset, the web client ships with analytics off; server-side events read `POSTHOG_KEY` at runtime). The first push
 creates the package private; make it public once under the package's settings so servers pull without signing in.
 
 Self-hosted servers follow `:latest` with `scripts/self-host/doop-update.sh` on a systemd timer
