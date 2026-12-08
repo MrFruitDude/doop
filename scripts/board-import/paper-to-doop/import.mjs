@@ -1,5 +1,6 @@
 // Import every page of a team's Paper files into one Doop workspace (DOOP_WORKSPACE).
 // One canvas per Paper file, one Doop page per Paper page. Resumable through state.json.
+import { paperPageLayout } from './page-layout.ts'
 import { need, DIR } from './config.mjs'
 import { connectStdio } from '../mcp-stdio.mjs'
 import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs'
@@ -68,7 +69,7 @@ try {
       }
     }
     if (!info) throw new Error(`${fileId} would not open`)
-    const pages = info.pages.filter((p) => p.type === 'page')
+    const pages = paperPageLayout(info.pages)
     log(`${info.fileName}: ${pages.length} page(s)`)
     if (!st.canvasId) {
       const made = json(await doop('create_canvas', { name: info.fileName.slice(0, 120), workspace_id: WORKSPACE }))
@@ -94,7 +95,7 @@ try {
         execFileSync(
           'node',
           [`${REPO}/scripts/board-import/pull-paper.mjs`, '--file', fileId, '--page', p.id, '--out', out],
-          { stdio: ['ignore', 'pipe', 'inherit'], timeout: 60 * 60_000 },
+          { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60 * 60_000 },
         )
       } catch (e) {
         const why = String(e.stderr ?? e.message)
@@ -148,14 +149,42 @@ try {
         `  ${p.name}: ${mb} MB → ${ps.frames ?? '?'} frame(s)${ps.done ? '' : ' ' + JSON.stringify(result).slice(0, 300)}`,
       )
     }
-    if (firstPage.name !== pages[0].name) {
+    const firstId = st.pages[pages[0].id].doopPage
+    if (canvas.pages.find((p) => p.id === firstId)?.name !== pages[0].name) {
       const now = json(await doop('get_canvas', { canvas_id: st.canvasId }))
       const expected = now.pages.map(({ id, name }) => ({ id, name }))
       await doop('set_canvas_pages', {
         canvas_id: st.canvasId,
         expectedPages: expected,
-        pages: expected.map((x) => (x.id === firstPage.id ? { id: x.id, name: pages[0].name.slice(0, 100) } : x)),
+        pages: expected.map((x) => (x.id === firstId ? { id: x.id, name: pages[0].name.slice(0, 100) } : x)),
       })
+    }
+    // Apply the gaps after all pages exist, including empty pages and resumed imports.
+    if (!st.layoutImported) {
+      const now = json(await doop('get_canvas', { canvas_id: st.canvasId }))
+      if (now.pages.length !== pages.length || pages.some((p, i) => now.pages[i].id !== st.pages[p.id].doopPage))
+        throw new Error('Destination page order differs from Paper; cannot safely place dividers')
+      for (const [i, page] of pages.entries()) {
+        const dest = now.pages[i]
+        const matches = (p) =>
+          p &&
+          (p.icon ?? null) === (page.icon ?? null) &&
+          (p.dividersAbove ?? 0) === (page.dividersAbove ?? 0) &&
+          (p.dividersBelow ?? 0) === (page.dividersBelow ?? 0)
+        if (matches(dest)) continue
+        const saved = json(
+          await doop('set_page_look', {
+            canvas_id: st.canvasId,
+            page_id: dest.id,
+            icon: page.icon ?? null,
+            dividers_above: page.dividersAbove ?? 0,
+            ...(i === pages.length - 1 ? { dividers_below: page.dividersBelow ?? 0 } : {}),
+          }),
+        )
+        if (!matches(saved.pages.find((p) => p.id === dest.id)))
+          throw new Error('Doop did not save the Paper page layout for ' + page.name)
+      }
+      st.layoutImported = true
     }
     st.done = pages.every((p) => st.pages[p.id]?.done)
     save()

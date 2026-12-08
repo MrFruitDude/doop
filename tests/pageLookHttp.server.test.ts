@@ -149,3 +149,36 @@ it('lets an agent set a page icon and dividers over MCP and reads them back in g
   })
   expect(refused.isError).toBe(true)
 })
+
+it('imports Paper icons and leading, consecutive and trailing divider rows through MCP', async () => {
+  const { paperPageLayout } = await import('../scripts/board-import/paper-to-doop/page-layout.ts')
+  const { canvas, pages } = await twoPages()
+  const divider = { type: 'divider' } as const
+  const layout = paperPageLayout([
+    divider,
+    { type: 'page', id: 'one', name: 'Read me', icon: 'info' },
+    divider,
+    divider,
+    { type: 'page', id: 'two', name: 'Spec', icon: null },
+    divider,
+  ])
+  for (const [i, page] of layout.entries()) {
+    const result = await agent.callTool({
+      name: 'set_page_look',
+      arguments: {
+        canvas_id: canvas.id,
+        page_id: pages[i]!.id,
+        icon: page.icon ?? null,
+        dividers_above: page.dividersAbove,
+        dividers_below: page.dividersBelow,
+        agent_name: 'Importer',
+      },
+    })
+    expect(result.isError).toBeFalsy()
+  }
+  const read: Canvas = await (await owner.req('/api/canvases/' + canvas.id)).json()
+  expect(read.pages).toEqual([
+    { ...pages[0], icon: 'info', dividersAbove: 1 },
+    { ...pages[1], dividersAbove: 2, dividersBelow: 1 },
+  ])
+})
