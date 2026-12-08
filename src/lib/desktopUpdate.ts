@@ -1,7 +1,10 @@
+import { create } from 'zustand'
+
 /* The desktop shell's update offer (desktop/src-tauri/src/updates.rs). Once
    the page listens for `update-ready` it tells the shell through
    `update_card_ready`, and from then on a downloaded update is offered here
-   instead of in a native dialog; one already waiting comes back as its answer,
+   (the tab strip's update badge, src/components/UpdateBadge.tsx) instead of in
+   a native dialog; one already waiting comes back as its answer,
    and a `null` payload withdraws the offer (the feed dropped the release). Outside the shell, and in shells older than
    the card (no __DOOP_UPDATE_CARD__), nothing is listened for or sent. */
 
@@ -61,4 +64,13 @@ export function listenForUpdates(onOffer: (offer: UpdateOffer | null) => void): 
  *  failed (the shell has already said why); on success the app restarts. */
 export async function restartToUpdate(): Promise<void> {
   await shellTauri()?.core?.invoke?.('update_restart')
+}
+
+/** The update on offer, or null: written by `watchForUpdates`, read by the badge. */
+export const useUpdateOffer = create<{ offer: UpdateOffer | null }>(() => ({ offer: null }))
+
+/** Listen for offers once for the whole page (main.tsx), outside React, so an
+ *  offer is never lost while the tab strip remounts. */
+export function watchForUpdates(): () => void {
+  return listenForUpdates((offer) => useUpdateOffer.setState({ offer }))
 }

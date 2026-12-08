@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { CanvasMeta, WorkspaceSummary } from '../../shared/types'
 import { AppRail, railLayout } from '@/components/AppRail'
 import { CanvasSearchModal } from '@/components/CanvasSearchModal'
-import { UpdateCardView } from '@/components/UpdateCard'
+import { UpdatePanelView } from '@/components/UpdateBadge'
 import { StarCardView } from '@/components/StarCard'
 import { IosAppSheet, NativeAppCardView } from '@/components/NativeAppPromo'
 import {
@@ -124,15 +124,34 @@ export const SearchPalette: Story = {
   render: () => <CanvasSearchModal canvases={canvases} onOpen={() => {}} onClose={() => {}} />,
 }
 
-/** The desktop app's offer once a new version has downloaded. */
+/** The tab strip's update badge popover, at each step of a restart. */
 export const UpdateAvailable: Story = {
   name: 'Update available',
-  render: () => (
-    <div className="flex gap-6 p-6">
-      <UpdateCardView version="0.11.0" onRestart={() => {}} onLater={() => {}} />
-      <UpdateCardView version="0.11.0" restarting onRestart={() => {}} onLater={() => {}} />
-    </div>
-  ),
+  render: () => {
+    const noop = () => {}
+    const handlers = { onRestart: noop, onRestartAnyway: noop, onCancel: noop, onLater: noop }
+    return (
+      <div className="flex flex-wrap gap-6 p-6">
+        {(
+          [
+            { phase: 'idle' },
+            { phase: 'waiting', reason: 'saving' },
+            { phase: 'waiting', reason: 'agentRunning' },
+            { phase: 'stopped', problem: 'saveFailed' },
+            { phase: 'restarting' },
+          ] as const
+        ).map((status, i) => (
+          <UpdatePanelView
+            key={i}
+            version="0.16.2"
+            status={status}
+            className="w-[280px] rounded-panel bg-surface shadow-pop"
+            {...handlers}
+          />
+        ))}
+      </div>
+    )
+  },
 }
 
 /** Home's ask for a GitHub star, once someone has used Doop on a few days. */

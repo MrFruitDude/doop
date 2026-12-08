@@ -43,6 +43,7 @@ import { useWindowFrame } from './lib/windowFrame'
 import { cn } from './lib/utils'
 import { setTabsUser } from './lib/desktop'
 import { isDesktopShell } from './lib/shell'
+import { takeResumeNote } from './lib/updateResume'
 import { SIGNUP_PARAM, parseSignupMethod } from '../shared/firstCanvas'
 import { useT } from './lib/i18n'
 
@@ -141,6 +142,15 @@ export function App() {
      and clear the strip the moment the session goes away */
   useEffect(() => {
     if (!isPending) setTabsUser(session?.user?.id ?? null)
+  }, [isPending, session?.user?.id])
+
+  /* back where the desktop app was before it restarted into an update: the
+     shell always opens /auth, so the page left itself a note (src/lib/updateResume.ts) */
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (isPending || !userId || !isDesktopShell()) return
+    const note = takeResumeNote(userId)
+    if (note && note.path !== location.pathname + location.search) navigate(note.path, { replace: true })
   }, [isPending, session?.user?.id])
 
   const localAgentUser = !isPending && me && !me.impersonating ? session?.user.id : undefined

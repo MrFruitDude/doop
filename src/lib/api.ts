@@ -1,4 +1,5 @@
 import { useStore } from './store'
+import { trackWrite } from './pendingWrites'
 import { frameHtmlReady } from './pages'
 import { reportFailedResponse, reportNetworkFailure } from './apiFailures'
 import type { InstanceSettings, InstanceSettingsPatch } from '../../shared/instanceSettings'
@@ -553,7 +554,7 @@ export async function req<T>(url: string, init?: RequestInit): Promise<T> {
 async function reportedFetch(url: string, init: RequestInit): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(url, init)
+    res = await trackWrite(init.method, url, () => fetch(url, init))
   } catch (error) {
     reportNetworkFailure(init.method, url, error)
     throw error

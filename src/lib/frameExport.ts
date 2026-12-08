@@ -124,6 +124,11 @@ export function useFrameExporting(frameId: string): boolean {
   return useSyncExternalStore(subscribeExporting, () => isFrameExporting(frameId))
 }
 
+/** How many exports are still rendering, so a restart to update waits for them. */
+export function exportsInFlight(): number {
+  return inFlight
+}
+
 /** Run one export with its frames marked busy and counted in the shared
  *  toast, both undone however the export ends. */
 async function tracked<T>(frameIds: readonly string[], run: () => Promise<T>): Promise<T> {
