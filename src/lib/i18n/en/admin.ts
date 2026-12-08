@@ -100,7 +100,7 @@ export const admin = {
   newAccountsDescription: 'Where a new account lands.',
   emailPasswordSignup: 'New accounts may sign up',
   emailPasswordSignupHint:
-    'Off hides the sign-up form and refuses the call. Existing accounts still sign in; SSO and social sign-ups are unaffected.',
+    'Off makes the instance invite-only: the sign-up form is hidden, and a new account, by email or through Google, Microsoft, GitHub or Apple, needs a workspace invite. Existing accounts still sign in; SSO sign-ups are left to the identity provider.',
   defaultWorkspace: 'Default workspace',
   defaultWorkspaceHint: 'Every new account joins this workspace as a member.',
   defaultWorkspaceNone: 'None',

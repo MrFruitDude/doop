@@ -1085,7 +1085,8 @@ app.all('/api/auth/{*splat}', async (req, res, next) => {
   if (UNUSED_AUTH_PATHS.test(req.path)) return res.status(404).json({ error: 'not found' })
   /* Admin → Sign-in turned email/password sign-up off: the form is hidden,
      and the call it would make is refused unless the address was invited
-     (server/auth.ts assertEmailSignupOpen, where the email is known). */
+     (server/auth.ts assertSignupOpen, where the email is known; Google and the other
+     social providers are refused there too). */
   const restricted = MCP_OAUTH_PATHS.test(req.path) || (req.method !== 'GET' && !VIEW_AS_ALLOWED.test(req.path))
   if (restricted) {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)

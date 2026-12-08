@@ -101,7 +101,7 @@ export const admin: Catalog['admin'] = {
   newAccountsDescription: 'Onde uma nova conta começa.',
   emailPasswordSignup: 'Novas contas podem se cadastrar',
   emailPasswordSignupHint:
-    'Desligado, esconde o formulário de cadastro e recusa a chamada. Contas existentes continuam entrando; cadastros por SSO e redes sociais não mudam.',
+    'Desligado, a instância passa a aceitar só convidados: o formulário de cadastro some, e uma conta nova, por e-mail ou pelo Google, Microsoft, GitHub ou Apple, precisa de um convite para um workspace. Contas existentes continuam entrando; cadastros por SSO ficam a cargo do provedor de identidade.',
   defaultWorkspace: 'Workspace padrão',
   defaultWorkspaceHint: 'Toda nova conta entra neste workspace como membro.',
   defaultWorkspaceNone: 'Nenhum',
