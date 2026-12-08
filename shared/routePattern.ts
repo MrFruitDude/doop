@@ -82,6 +82,8 @@ const ROUTES = [
   '/api/canvases/:id/guidelines/:id/history',
   '/api/canvases/:id/guides',
   '/api/canvases/:id/guides/:id',
+  '/api/canvases/:id/image-jobs/:id',
+  '/api/canvases/:id/image-ops',
   '/api/canvases/:id/import',
   '/api/canvases/:id/import/discover',
   '/api/canvases/:id/library',

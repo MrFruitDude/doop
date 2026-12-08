@@ -8,13 +8,14 @@ import * as assets from './assets.ts'
 import { store } from './store.ts'
 import { hostedPhoto } from './photoProxy.ts'
 import { hostedIconSvg } from './iconProxy.ts'
-import { generatorFor, type Generator, type ImageAspect } from './imageGen.ts'
+import { generatorFor, type Generator, type ImageAspect, type ImageQuality } from './imageGen.ts'
 import { ModelAuthError } from './openaiAgent.ts'
 import { UnknownInteractionError, type GeminiImageAnswer, type GeminiImagePart } from './geminiImages.ts'
 import {
   canRunImageOp,
   imageModelsFor,
   LONG_IMAGE_OPS,
+  MAX_IMAGE_REFERENCES,
   type ImageCapabilities,
   type ImageOpKind,
   type ImageSize,
@@ -63,6 +64,8 @@ export type ImageOp =
       size?: ImageSize
       background?: Background
       references?: ImageInput[]
+      /** the GPT Image models' quality; others ignore it */
+      quality?: ImageQuality
     }
   | {
       kind: 'edit'
@@ -118,7 +121,6 @@ export interface ImageOpResult {
 /** Thrown for a request that cannot run as asked, said as the fix. */
 export class ImageOpError extends Error {}
 
-export const MAX_REFERENCES = 14
 const MAX_PROMPT_CHARS = 4000
 /** a mask edit runs on a base of at most this long side; a larger one is scaled down and composited back */
 const MASK_BASE_MAX = 2048
@@ -630,7 +632,7 @@ async function references(
   context: ImageOpContext,
 ): Promise<ResolvedImage[]> {
   if (!inputs?.length) return []
-  if (inputs.length > MAX_REFERENCES) throw new ImageOpError(`at most ${MAX_REFERENCES} reference images`)
+  if (inputs.length > MAX_IMAGE_REFERENCES) throw new ImageOpError(`at most ${MAX_IMAGE_REFERENCES} reference images`)
   return Promise.all(inputs.map((input) => resolveImageInput(input, context.canvasId, context.signal)))
 }
 
@@ -704,7 +706,7 @@ async function perform(
       })
       bytes = answer.images[0]!.bytes
     } else {
-      bytes = await generator.run({ prompt, aspect: aspectWord(ratio) })
+      bytes = await generator.run({ prompt, aspect: aspectWord(ratio), ...(op.quality ? { quality: op.quality } : {}) })
     }
     const { asset, preview } = await finishOne(bytes, {
       kind: 'generate',

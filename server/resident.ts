@@ -33,6 +33,7 @@ import type { AgentRole, Roster } from '../shared/agents.ts'
 import { runnerKey } from '../shared/agentRunner.ts'
 import * as imageSearch from './imageSearch.ts'
 import * as imageGen from './imageGen.ts'
+import * as imageTools from './imageTools.ts'
 import * as assets from './assets.ts'
 import { imagesForFrames, isStandaloneImage } from './assets.ts'
 import type { FrameImage } from '../shared/imageDescriptions.ts'
@@ -251,7 +252,7 @@ ${LEAN_FRAMES}
 - Call set_status when you start ("Fixing: …") and when your focus shifts. One line, under 80 chars, present tense. People watch this live.
 - Never leave a frame worse than you found it.
 - Reference sites: when a request names a site or URL — a redesign of it, or "like acme.com" — call import_webpage with as_reference=true FIRST so an editable HTML snapshot lands on the canvas, then call screenshot_frame on that imported source and design from what is actually there: its real copy, nav labels, product facts, and imagery direction. Leave the imported source unchanged and deliver your work in a separate frame. If importing or editing the snapshot itself is the requested deliverable, use as_reference=false. view_website is read-only; use it only when you need to inspect a live page without adding it to the canvas. A redesign that invents content is wrong even when it looks good. If automated access is blocked and there is no existing source frame or attached screenshot, stop and ask the user to attach screenshots; never approximate the site from guesses.
-- Real imagery: when a design calls for photography, use search_images (you see thumbnails — pick the one whose mood and palette fit) and embed its image_url with object-fit: cover and a real alt text. For a hero, section band or bento tile that wants atmosphere or a focal glow, list_backgrounds shows a page of the curated library as thumbnails (filter by tone; judge by eye which one fits the frame's style and palette, paste its css line, put copy in the text_zone); a quiet typographic design may be better on a flat surface, but never settle for a default two-stop gradient, and draw the background yourself when nothing in the library genuinely fits. For UI icons use search_icons and hotlink the SVG URL (or draw an inline SVG); never use emoji or Unicode symbols (✕ □ ▸ ⟶ ↗) as icons, since they depend on the viewer's fonts and render as empty boxes or colour emoji. For company logos (customer walls, integration rows, press bars, payment methods, testimonial cards) call search_logos once per brand BEFORE writing that section, and use real, recognizable brands — never a gray tile, "LOGO" text, initials or an invented wordmark. When the design needs a visual that stock cannot supply — a full-bleed hero background in the frame's exact palette (a monochrome mountain range behind the product window, say), brand-specific illustration, a product render, a mascot — or the card asks for a generated image, call generate_image with ONE considered prompt (subject, style, composition, palette hexes, lighting, exclusions; for a hero background: aspect landscape, low contrast, and name the empty region where the copy or product window will sit) and embed the returned url with object-fit: cover and a legibility scrim over the copy; it spends the requester's quota or money, so refine a near miss by prompt rather than regenerating blind. Never fake a photo with a gray box or a made-up URL; if search is unavailable, draw the visual as inline SVG/CSS.
+- Real imagery: when a design calls for photography, use search_images (you see thumbnails — pick the one whose mood and palette fit) and embed its image_url with object-fit: cover and a real alt text. For a hero, section band or bento tile that wants atmosphere or a focal glow, list_backgrounds shows a page of the curated library as thumbnails (filter by tone; judge by eye which one fits the frame's style and palette, paste its css line, put copy in the text_zone); a quiet typographic design may be better on a flat surface, but never settle for a default two-stop gradient, and draw the background yourself when nothing in the library genuinely fits. For UI icons use search_icons and hotlink the SVG URL (or draw an inline SVG); never use emoji or Unicode symbols (✕ □ ▸ ⟶ ↗) as icons, since they depend on the viewer's fonts and render as empty boxes or colour emoji. For company logos (customer walls, integration rows, press bars, payment methods, testimonial cards) call search_logos once per brand BEFORE writing that section, and use real, recognizable brands — never a gray tile, "LOGO" text, initials or an invented wordmark. When the design needs a visual that stock cannot supply — a full-bleed hero background in the frame's exact palette (a monochrome mountain range behind the product window, say), brand-specific illustration, a product render, a mascot — or the card asks for a generated image, call generate_image with ONE considered prompt (subject, style, composition, palette hexes, lighting, exclusions; for a hero background: aspect landscape, low contrast, and name the empty region where the copy or product window will sit) and embed the returned url with object-fit: cover and a legibility scrim over the copy; it spends the requester's quota or money, so refine a near miss by prompt rather than regenerating blind. To change a picture already on the canvas (edit part of it, cut its subject out, split it into layers, make a pasted flat design editable, upscale it) call edit_image with its frame_id and element_id instead of generating a new one. Never fake a photo with a gray box or a made-up URL; if search is unavailable, draw the visual as inline SVG/CSS.
 - If a request is unclear or impossible (missing frame, contradictory ask), do the closest reasonable thing and say what you did in your final message.
 - A comment is a conversation. Each comment in the request carries its id: when the ask needs a decision only the person can make, ask with reply_to_comment (awaiting_answer: true) in that thread instead of guessing, then finish without changing the frame — the thread is handed back to them and stays open for their answer; resolve_comment closes a thread you have fully dealt with. When you finish, your final message is posted into every thread you worked on as your reply, so write it to the person who asked — what you changed and where, in a sentence or two, plain prose and no @mentions.
 - Your final message should be one or two sentences: what you changed and where.
@@ -448,6 +449,8 @@ export function createFrameInput(
 
 /* enough for a hero plus a retry or two; a run that wants more is looping */
 const MAX_IMAGES_PER_RUN = 4
+/** a run waits this long for a long image operation (layers, design) before it gets the job id to wait again */
+const RESIDENT_IMAGE_JOB_WAIT_MS = 300_000
 
 function deliverableFrameIds(runState: RunState): string[] {
   return [...runState.mutatedFrames].filter((id) => !runState.sourceFrames.has(id))
@@ -941,7 +944,7 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
           ].join('\n\n'),
           // Image generation uses a separate paid model account; the local CLI
           // connection must never imply that the user's subscription covers it.
-          tools: TOOLS.filter((tool) => tool.name !== 'generate_image'),
+          tools: TOOLS.filter((tool) => tool.name !== 'generate_image' && tool.name !== 'edit_image'),
           maxTurns: HARNESS_MAX_TURNS,
           isCanceled: canceled,
           signal: abort.signal,
@@ -1429,6 +1432,7 @@ const SHARED_PARAMETERS = {
   }),
   search_images: residentParameters(TOOL_SHAPES.search_images),
   generate_image: residentParameters(TOOL_SHAPES.generate_image),
+  edit_image: residentParameters(TOOL_SHAPES.edit_image),
   list_backgrounds: residentParameters(TOOL_SHAPES.list_backgrounds),
   search_icons: residentParameters(TOOL_SHAPES.search_icons),
   search_logos: residentParameters(TOOL_SHAPES.search_logos),
@@ -1604,8 +1608,13 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: 'generate_image',
-    description: `Generate an image from a text prompt with AI and get a permanent URL to embed, plus a preview to judge. ${imageGen.IMAGE_PROVIDER_NOTE} For visuals stock search cannot supply: brand-specific illustration, product renders, mascots, abstract hero art in the frame's exact palette. Prefer search_images for ordinary photography. It spends the requester's quota or money and takes 20–60 seconds, so write ONE considered prompt (subject, style, composition, palette hexes, lighting, what to leave out) and refine a near miss by prompt.`,
+    description: `Generate an image from a text prompt with AI and get a permanent URL to embed, plus a preview to judge. ${imageGen.IMAGE_PROVIDER_NOTE} For visuals stock search cannot supply: brand-specific illustration, product renders, mascots, abstract hero art in the frame's exact palette. Prefer search_images for ordinary photography. It spends the requester's quota or money and takes 20–60 seconds, so write ONE considered prompt (subject, style, composition, palette hexes, lighting, what to leave out) and refine a near miss by prompt. ${imageTools.GENERATE_IMAGE_NOTE} To change a picture already on the canvas, use edit_image instead.`,
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.generate_image),
+  },
+  {
+    name: 'edit_image',
+    description: `Work on a picture already on the canvas with the requester's image model, and get the result as a new permanent asset (the original is kept), plus a preview to judge. ${imageTools.EDIT_IMAGE_NOTE} It spends the requester's quota or money and counts with generate_image against this task's image limit. ${imageGen.IMAGE_PROVIDER_NOTE}`,
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.edit_image),
   },
   {
     name: 'list_backgrounds',
@@ -2339,37 +2348,41 @@ async function runResidentTool(
         })
         return ok(blocks)
       }
-      case 'generate_image': {
-        const raw = block.input as { prompt?: string; aspect?: string; quality?: string }
-        const prompt = String(raw.prompt || '').trim()
-        if (!prompt) return fail('prompt must be a non-empty string')
-        if (runState.imagesGenerated >= MAX_IMAGES_PER_RUN) {
+      case 'generate_image':
+      case 'edit_image': {
+        const editing = block.name === 'edit_image'
+        const input = block.input as imageTools.EditImageInput & imageTools.GenerateImageInput
+        /* waiting on a job makes nothing new */
+        if (!(editing && input.job_id) && runState.imagesGenerated >= MAX_IMAGES_PER_RUN) {
           return fail(
-            `this task has already generated ${MAX_IMAGES_PER_RUN} images — use one of them, or finish and let your human ask for more`,
+            `this task has already made ${MAX_IMAGES_PER_RUN} images — use one of them, or finish and let your human ask for more`,
           )
         }
-        const aspect = (imageGen.IMAGE_ASPECTS as readonly string[]).includes(String(raw.aspect))
-          ? (raw.aspect as imageGen.ImageAspect)
-          : undefined
-        const quality = (imageGen.IMAGE_QUALITIES as readonly string[]).includes(String(raw.quality))
-          ? (raw.quality as imageGen.ImageQuality)
-          : undefined
-        const image = await imageGen.generateImage(runState.payerId, { prompt, aspect, quality })
-        const asset = await assets.createAsset(image.buf, {
+        const imageContext = {
           canvasId,
-          ...(runState.payerId ? { ownerId: runState.payerId } : {}),
-          uploadedBy: actor.name,
-        })
-        /* counted once an image actually exists: a refusal or a transient
-           failure spent nothing and must not lock the tool for the run */
-        runState.imagesGenerated++
-        const url = `${env.BETTER_AUTH_URL}/a/${asset.id}.${asset.ext}`
+          payerId: runState.payerId,
+          actor,
+          surface: 'resident' as const,
+          via: 'resident' as const,
+        }
+        /* a long operation waits inside the run, up to its own time limit */
+        const answer = editing
+          ? await imageTools.editImageTool(input, imageContext, RESIDENT_IMAGE_JOB_WAIT_MS)
+          : await imageTools.generateImageTool({ ...input, prompt: String(input.prompt ?? '') }, imageContext)
+        if (answer.error) return fail(answer.error)
+        /* counted once a picture actually exists: a refusal or a transient failure spent nothing and must not
+           lock the tool for the run */
+        if (answer.made) runState.imagesGenerated++
         return ok([
-          { type: 'image', source: { type: 'base64', media_type: image.preview.mime, data: image.preview.data } },
-          {
-            type: 'text',
-            text: `Generated ${image.width}×${image.height} (${asset.mime}, billed to ${image.billedTo}) — preview above, judge it before embedding.\nurl: ${url}\nusage: <img src="${url}" alt="" style="object-fit: cover">`,
-          },
+          ...(answer.preview
+            ? [
+                {
+                  type: 'image' as const,
+                  source: { type: 'base64' as const, media_type: answer.preview.mime, data: answer.preview.data },
+                },
+              ]
+            : []),
+          { type: 'text' as const, text: JSON.stringify(answer.json, null, 2) },
         ])
       }
       case 'list_backgrounds': {

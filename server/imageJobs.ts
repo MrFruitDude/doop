@@ -48,8 +48,9 @@ export async function startImageJob(
   op: ImageOp,
   context: Omit<ImageOpContext, 'signal'>,
   worker: { name: string; owner?: string },
-  subject?: string,
+  options: { subject?: string; land?: (result: ImageOpResult) => Promise<unknown> } = {},
 ): Promise<ImageJob> {
+  const { subject, land } = options
   const payerKey = context.payerId ?? `anonymous:${worker.name}`
   if (runningFor(payerKey) >= MAX_RUNNING_PER_PAYER)
     throw new ImageJobBusyError(`${MAX_RUNNING_PER_PAYER} image jobs are already running: wait for one to finish`)
@@ -74,6 +75,9 @@ export async function startImageJob(
     .then(async (result) => {
       if (job.state === 'cancelled') return
       job.result = result
+      /* the editor's job lands where the picture was before it reads as done */
+      await land?.(result)
+      if ((job.state as ImageJob['state']) === 'cancelled') return
       job.state = 'done'
       await actions.finishProgressTask(context.canvasId, task.id, { status: `${label}: done` })
     })

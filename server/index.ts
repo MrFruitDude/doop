@@ -153,6 +153,7 @@ import { isLocalProvider, localAgentKindOf } from '../shared/localAgent.ts'
 import { productFeedbackEnabled, productFeedbackRouter } from './productFeedback.ts'
 import { serverTierInfo } from './agentModel.ts'
 import { imageModelAvailability, serverImageGenEnabled } from './imageGen.ts'
+import { imageOpsRouter } from './imageOpsRoutes.ts'
 import { setImagePref } from './imagePrefs.ts'
 import { accountsView, listRunners } from './agentRunners.ts'
 import { customProvidersEnabled } from './customProviderFetch.ts'
@@ -4035,6 +4036,9 @@ for (const extension of extensions) {
     )
   }
 }
+
+/* AI image operations from the editor: edit, cut out, split, make editable, upscale (server/imageOpsRoutes.ts) */
+app.use('/api/canvases/:id', imageOpsRouter(requireCanvas, writeRoute))
 
 /* Imports write through the canvas write entry. Whatever fails (a capture, a file that cannot
    be read, a refused write) goes to `importRefusal`, which undoes the request first */

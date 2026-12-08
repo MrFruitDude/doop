@@ -299,6 +299,9 @@ export type UpscaleSize = Exclude<ImageSize, '1K'>
 export type ImageOpKind = 'generate' | 'edit' | 'cutout' | 'layers' | 'design' | 'upscale'
 export const IMAGE_OP_KINDS: readonly ImageOpKind[] = ['generate', 'edit', 'cutout', 'layers', 'design', 'upscale']
 
+/** The most reference images one call takes (Nano Banana 3: 10 objects and 4 characters). */
+export const MAX_IMAGE_REFERENCES = 14
+
 /** The operations that take a minute or more: they run as jobs (server/imageJobs.ts). */
 export const LONG_IMAGE_OPS: ReadonlySet<ImageOpKind> = new Set(['layers', 'design'])
 
@@ -359,7 +362,7 @@ const DRAWS_ONLY: ImageCapabilities = {
 
 const NANO_BANANA_3: ImageCapabilities = {
   edit: true,
-  references: 14,
+  references: MAX_IMAGE_REFERENCES,
   mask: true,
   background: true,
   layers: true,
@@ -372,7 +375,7 @@ const NANO_BANANA_3: ImageCapabilities = {
 const NANO_BANANA_2: ImageCapabilities = {
   ...DRAWS_ONLY,
   edit: true,
-  references: 14,
+  references: MAX_IMAGE_REFERENCES,
   sizes: ['1K', '2K', '4K'],
   aspects: GEMINI_IMAGE_ASPECTS,
 }
