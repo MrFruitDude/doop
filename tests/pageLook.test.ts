@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import {
   MAX_DIVIDERS,
-  MAX_DIVIDERS_IN_A_ROW,
   PAGE_ICONS,
   PAGE_ICON_GROUPS,
   addDivider,
@@ -150,7 +149,6 @@ test('dragging a row drops it into the gap it was let go in', () => {
 test('dividers are added, removed and moved within their limits', () => {
   expect(addDivider([0, 0, 0], 1)).toEqual([0, 1, 0])
   expect(addDivider([0, 1, 0], 1)).toEqual([0, 2, 0])
-  expect(addDivider([0, MAX_DIVIDERS_IN_A_ROW], 1)).toBeNull()
   expect(addDivider([MAX_DIVIDERS - 1, 1], 0)).toBeNull()
   expect(addDivider([0, 0], 5)).toBeNull()
   expect(removeDivider([0, 2, 0], 1)).toEqual([0, 1, 0])
@@ -164,7 +162,6 @@ test('slots from a client are checked against the list', () => {
   expect(readDividerSlots([0, 1], 2)).toBeNull()
   expect(readDividerSlots([0, 1.5, 0], 2)).toBeNull()
   expect(readDividerSlots([0, -1, 0], 2)).toBeNull()
-  expect(readDividerSlots([0, MAX_DIVIDERS_IN_A_ROW + 1, 0], 2)).toBeNull()
   expect(
     readDividerSlots(
       Array.from({ length: 20 }, () => 8),
@@ -172,4 +169,13 @@ test('slots from a client are checked against the list', () => {
     ),
   ).toBeNull()
   expect(readDividerSlots('0,1,0', 2)).toBeNull()
+})
+
+test('deleting a page between two runs of dividers leaves one run every route still takes', () => {
+  const slots = carryDividerSlots([0, 8, 8, 0], ['a', 'x', 'b'], ['a', 'b'])
+  expect(slots).toEqual([0, 16, 0])
+  expect(readDividerSlots(slots, 2)).toEqual([0, 16, 0])
+  expect(removeDivider(slots, 1)).toEqual([0, 15, 0])
+  expect(readDividerSlots(removeDivider(slots, 1), 2)).toEqual([0, 15, 0])
+  expect(moveDivider(slots, 1, 0)).toEqual([1, 15, 0])
 })
