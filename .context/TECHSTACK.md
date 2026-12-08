@@ -2290,12 +2290,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   rail keeps the face alone).
   From another page the rail sends scope picks home as `/?scope=` and new workspaces as
   `/?workspace=new`.
-  Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, as in Paper, and the
-  rail opens with the team in view, its picture and name the trigger of a menu that upgrades it (where
-  the server bills; its Free or Pro badge sits beside the name, and a Free one opens the upgrade too),
-  switches to another team or to Personal (the canvases outside their teams, `isPersonalCanvas`: All, Owned by
-  me, Shared with me), makes a new team (the account menu no longer carries the plan or the upgrade). The team in view is the page's workspace, Personal
-  on the personal scopes, else the last one picked (`readLastTeam`, `doop-team`). A team has a picture
+  Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, and the rail opens with
+  the team in view, its picture in the Doop logo's place (26px, `DashSidebarBrand`'s `lead`; the name on
+  hover and for screen readers) the trigger of a menu that upgrades it (where the server bills; its Free or
+  Pro badge sits beside the picture, and a Free one opens the upgrade too), opens Team settings, switches to
+  another team or to Personal (whose All canvases is what is outside their teams, `isPersonalCanvas`), makes
+  a new team (the account menu no longer carries the plan or the upgrade). The team in view is the page's
+  workspace, Personal on All canvases, else the last one picked (`readLastTeam`, `doop-team`). A team has a picture
   (`workspaces.image`, migration `0074_workspace_image`; `POST`/`DELETE /api/workspaces/:id/image`, owners
   and admins, stored like a profile photo through `storeFaceImage` and admitted by `avatarUrl`), shown
   as an app-icon square (`TeamAvatar`, `Avatar shape="square"`), else its initial; the Workspace page's
@@ -2305,12 +2306,14 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   Desktop tabs are grouped by team (`src/lib/tabGroups.ts`): a tab remembers its canvas's team (`team`,
   null for a personal canvas), one team's tabs always sit together in the order each team was first
   opened, and once tabs of two teams are open each run is led by a chip with the team's picture and name
-  in its colour, as Chrome's tab groups are; a click folds the group to its chip (the tab you are on
-  stays), and a tab drags within its group. Tests: `tabGroups.test.tsx`, `teamSwitcher.test.tsx`,
+  in its colour, as Chrome's tab groups are; a click collapses the group behind its chip as Chrome does
+  (collapsing the one you are in moves you to the next tab showing, else the dashboard; opening one of its
+  canvases expands it; `readCollapsed`, kept across restarts), and a tab drags within its group. Tests: `tabGroups.test.tsx`, `teamSwitcher.test.tsx`,
   `teamPicture.server.test.ts`.
-  The team in view shows its rows: All canvases, its folders, People, Fonts, Libraries, and for its owner and admins Plan & billing and Settings (`workspacePanesFor`); on the Workspace page
-  they switch its pane in place, elsewhere they go to `/w/<id>?pane=…`, and the page keeps the
-  pane in its URL. The rail keeps the last lists it drew (`lastLists`), so a page change does not
+  The rail has three groups: the canvases (All canvases, then Owned by me and Shared with me, which reach
+  across teams), the team's Folders, and Explore. Team settings opens the team's first pane
+  (`workspacePanesFor`: People, Fonts, Libraries, and for its owner and admins Groups, Plan & billing and
+  Settings), which the Workspace page shows as tabs at every width and keeps in its URL. The rail keeps the last lists it drew (`lastLists`), so a page change does not
   blink its rows out, and fades only when collapsed or expanded. Home warms the Workspace page's
   detail while a workspace's canvases are in view (`src/lib/workspaceCache.ts`), so its panes draw on
   the first frame instead of a skeleton; the page refetches on arrival.

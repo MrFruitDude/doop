@@ -33,11 +33,10 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
 }
 
 /**
- * The team switcher at the top of the rail, in place of the Doop logo, as Paper's sidebar opens with its
- * team: the team in view (its picture, its name on hover and for screen readers, its plan beside it) is the
- * trigger, and its menu upgrades the team, opens its settings, switches to another team or the
- * person's own space and makes a new team; the plan badge beside it opens the
- * upgrade too, and the team's people and settings are rows of the rail.
+ * The team switcher at the top of the rail, in place of the Doop logo: the team in view (its picture,
+ * its name on hover and for screen readers, its plan beside it) is the trigger, and its menu upgrades
+ * the team, opens its settings, switches to another team or the person's own space and makes a new
+ * team; the plan badge beside it opens the upgrade too.
  */
 export function TeamSwitcher({
   current,
