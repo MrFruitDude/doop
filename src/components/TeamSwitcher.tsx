@@ -121,7 +121,7 @@ export function TeamSwitcher({
               disabled={plan === 'pro'}
               aria-label={plan === 'free' ? t('plans.upgradeToPro') : undefined}
               className="flex-none rounded-tag"
-              onClick={() => openUpgrade({ source: 'team-switcher' })}
+              onClick={() => openUpgrade({ source: 'team-switcher', workspaceId: team?.id })}
             >
               <Badge tone={plan === 'pro' ? 'accent' : 'outline'}>
                 {t(plan === 'pro' ? 'rail.planPro' : 'rail.planFree')}
@@ -132,7 +132,7 @@ export function TeamSwitcher({
         <DropdownMenuContent align="start" width="lg">
           {upgrade && (
             <>
-              <DropdownMenuItem onSelect={() => openUpgrade({ source: 'team-switcher' })}>
+              <DropdownMenuItem onSelect={() => openUpgrade({ source: 'team-switcher', workspaceId: team?.id })}>
                 <RocketIcon size="rail" /> {t('plans.upgradeToPro')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />

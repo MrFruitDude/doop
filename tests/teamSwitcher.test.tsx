@@ -110,7 +110,7 @@ it('shows a team’s plan beside its name where the server bills, and a free tea
   await act(async () => root.render(<TeamSwitcher current="acme" teams={[acme]} onPick={vi.fn()} onCreate={vi.fn()} />))
   const badge = [...container.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Free')!
   await act(async () => badge.click())
-  expect(state.upgrade).toHaveBeenCalledWith({ source: 'team-switcher' })
+  expect(state.upgrade).toHaveBeenCalledWith({ source: 'team-switcher', workspaceId: 'acme' })
   await act(async () =>
     root.render(
       <TeamSwitcher

@@ -2389,14 +2389,16 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, as in Paper, and the
   rail opens with the team in view, its picture and name the trigger of a menu that upgrades it (where
   the server bills; its Free or Pro badge sits beside the name, and a Free one opens the upgrade too),
-  switches to another team or to Personal (their own canvases: All, Owned by me, Shared with me), makes a
-  new team and lists the other Doop servers (`shared/teamServers.ts`, each with its own sign-in; the
-  account menu no longer carries them, nor the plan). The team in view is the page's workspace, Personal
+  switches to another team or to Personal (the canvases outside their teams, `isPersonalCanvas`: All, Owned by
+  me, Shared with me), makes a new team and lists the other Doop servers (`shared/teamServers.ts`, each with its
+  own sign-in; the account menu no longer carries them, nor the plan). The team in view is the page's workspace, Personal
   on the personal scopes, else the last one picked (`readLastTeam`, `doop-team`). A team has a picture
   (`workspaces.image`, migration `0073_workspace_image`; `POST`/`DELETE /api/workspaces/:id/image`, owners
   and admins, stored like a profile photo through `storeFaceImage` and admitted by `avatarUrl`), shown
   as an app-icon square (`TeamAvatar`, `Avatar shape="square"`), else its initial; the Workspace page's
-  Settings pane uploads it. `src/lib/teams.ts` holds the list the switcher and the tab strip share.
+  Settings pane uploads it. `src/lib/teams.ts` holds the list the switcher and the tab strip share; while the strip groups tabs it
+  reads the list again on every `canvases` ping, so a team's new picture shows without a reload (the page's
+  listeners share one `/api/me/events` stream, `useUserEvents`). An upgrade from the switcher names its team.
   Desktop tabs are grouped by team (`src/lib/tabGroups.ts`): a tab remembers its canvas's team (`team`,
   null for a personal canvas), one team's tabs always sit together in the order each team was first
   opened, and once tabs of two teams are open each run is led by a chip with the team's picture and name
