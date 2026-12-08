@@ -25,11 +25,9 @@ import { Sheet, SheetContent, SheetTitle } from './ui/sheet'
 import { pressedKey } from '../lib/keys'
 import {
   BlocksIcon,
-  BuildingIcon,
   CirclePlusIcon,
   CreditCardIcon,
   FolderIcon,
-  FolderPlusIcon,
   GearIcon,
   GridIcon,
   GroupIcon,
@@ -47,6 +45,8 @@ import {
   MegaphoneIcon,
   RocketIcon,
 } from './ui/icons'
+import { PERSONAL, TeamSwitcher, type TeamPick } from './TeamSwitcher'
+import { readLastTeam, rememberTeam, setTeams } from '../lib/teams'
 
 /**
  * The signed-in shell's rail, as the home design draws it: canvases,
@@ -257,27 +257,51 @@ export function AppRail({
 
   /* the workspace in view, which opens its rows under its own */
   const { workspaceId: openWorkspace = null, folderId: activeFolder } = scopeParts(active)
-  const [fetchedFolders, setFetchedFolders] = useState<FolderSummary[] | null>(() =>
-    openWorkspace ? (lastFolders.get(openWorkspace) ?? null) : null,
-  )
+  /* the team in view: the one the page shows, the person's own space for the
+     personal scopes, else the one picked last (Automations, Community…); a
+     team the person has left falls back to their own space */
+  const picked: TeamPick =
+    openWorkspace ?? (active === 'all' || active === 'mine' || active === 'shared' ? PERSONAL : readLastTeam())
+  const known = picked === PERSONAL || openWorkspace !== null || spaces.some((w) => w.id === picked)
+  const team: TeamPick = known || spaces.length === 0 ? picked : PERSONAL
+  const teamSpace = team === PERSONAL ? undefined : spaces.find((w) => w.id === team)
+  useEffect(() => rememberTeam(team), [team])
+  /* the list the switcher draws is the one the tab strip groups by */
+  const spacesLoaded = Boolean(workspaces ?? own?.workspaces)
   useEffect(() => {
-    if (folders !== undefined || !openWorkspace) return
+    if (spacesLoaded) setTeams(spaces)
+  }, [spacesLoaded, spaces])
+
+  function pickTeam(next: TeamPick) {
+    rememberTeam(next)
+    scope(next === PERSONAL ? 'all' : `ws:${next}`)
+  }
+  const folderTeam = team === PERSONAL ? null : team
+  /* folders read for a team, kept with the team they belong to so a switch never shows the last team's */
+  const [fetched, setFetched] = useState<{ team: string; folders: FolderSummary[] } | null>(null)
+  const fetchedFolders =
+    (folderTeam && fetched?.team === folderTeam ? fetched.folders : undefined) ??
+    (folderTeam ? lastFolders.get(folderTeam) : undefined)
+  /* the page hands in its folders only for the workspace it shows */
+  const pageFolders = folderTeam === openWorkspace ? folders : undefined
+  useEffect(() => {
+    if (pageFolders !== undefined || !folderTeam) return
     let live = true
     api
-      .listFolders(openWorkspace)
+      .listFolders(folderTeam)
       .then((res) => {
-        lastFolders.set(openWorkspace, res.folders)
-        if (live) setFetchedFolders(res.folders)
+        lastFolders.set(folderTeam, res.folders)
+        if (live) setFetched({ team: folderTeam, folders: res.folders })
       })
       .catch(() => {})
     return () => {
       live = false
     }
-  }, [folders, openWorkspace])
-  const openFolders = useMemo(() => folders ?? fetchedFolders ?? [], [folders, fetchedFolders])
+  }, [pageFolders, folderTeam])
+  const openFolders = useMemo(() => pageFolders ?? fetchedFolders ?? [], [pageFolders, fetchedFolders])
   useEffect(() => {
-    if (openWorkspace && folders) lastFolders.set(openWorkspace, folders)
-  }, [openWorkspace, folders])
+    if (folderTeam && pageFolders) lastFolders.set(folderTeam, pageFolders)
+  }, [folderTeam, pageFolders])
   /* the top-level folder the folder in view sits under, lit in the rail */
   const activeTop = useMemo(() => {
     let folder = openFolders.find((f) => f.id === activeFolder)
@@ -343,6 +367,10 @@ export function AppRail({
     </>
   )
 
+  const switcher = (compact: boolean) => (
+    <TeamSwitcher compact={compact} current={team} teams={spaces} onPick={pickTeam} onCreate={createWorkspace} />
+  )
+
   const narrow = (
     <div
       key="narrow"
@@ -360,41 +388,40 @@ export function AppRail({
         <SearchIcon width={15} height={15} />
       </IconButton>
       <Rule />
-      <IconButton aria-label={t('rail.allCanvases')} on={active === 'all'} onClick={() => scope('all')}>
-        <GridIcon size="rail" />
-      </IconButton>
-      <IconButton aria-label={t('rail.ownedByMe')} on={active === 'mine'} onClick={() => scope('mine')}>
-        <UserIcon size="rail" />
-      </IconButton>
-      <IconButton aria-label={t('rail.sharedWithMe')} on={active === 'shared'} onClick={() => scope('shared')}>
-        <UsersIcon size="rail" />
-      </IconButton>
-      <Rule />
-      {spaces.map((w) => (
-        <div key={w.id} className="contents">
+      {switcher(true)}
+      {teamSpace ? (
+        <>
           <IconButton
-            aria-label={w.name}
-            on={openWorkspace === w.id && !workspacePane}
-            onClick={() => scope(`ws:${w.id}`)}
+            aria-label={t('rail.workspaceCanvases')}
+            on={!workspacePane && !activeFolder && openWorkspace === teamSpace.id}
+            onClick={() => scope(`ws:${teamSpace.id}`)}
           >
-            <BuildingIcon size="rail" />
+            <GridIcon size="rail" />
           </IconButton>
-          {openWorkspace === w.id &&
-            workspacePanesFor(w.role).map((p) => (
-              <IconButton
-                key={p}
-                aria-label={`${w.name}: ${paneRows[p].label}`}
-                on={workspacePane === p}
-                onClick={() => openPane(w.id, p)}
-              >
-                {paneRows[p].icon}
-              </IconButton>
-            ))}
-        </div>
-      ))}
-      <IconButton aria-label={t('rail.newWorkspace')} onClick={createWorkspace}>
-        <FolderPlusIcon size="rail" />
-      </IconButton>
+          {workspacePanesFor(teamSpace.role).map((p) => (
+            <IconButton
+              key={p}
+              aria-label={`${teamSpace.name}: ${paneRows[p].label}`}
+              on={workspacePane === p}
+              onClick={() => openPane(teamSpace.id, p)}
+            >
+              {paneRows[p].icon}
+            </IconButton>
+          ))}
+        </>
+      ) : (
+        <>
+          <IconButton aria-label={t('rail.allCanvases')} on={active === 'all'} onClick={() => scope('all')}>
+            <GridIcon size="rail" />
+          </IconButton>
+          <IconButton aria-label={t('rail.ownedByMe')} on={active === 'mine'} onClick={() => scope('mine')}>
+            <UserIcon size="rail" />
+          </IconButton>
+          <IconButton aria-label={t('rail.sharedWithMe')} on={active === 'shared'} onClick={() => scope('shared')}>
+            <UsersIcon size="rail" />
+          </IconButton>
+        </>
+      )}
       <Rule />
       <IconButton aria-label={t('rail.community')} on={active === 'community'} onClick={() => go('/community')}>
         <WebIcon size="rail" />
@@ -469,102 +496,75 @@ export function AppRail({
         </span>
       </DashSidebarBrand>
 
-      <nav className="flex flex-col gap-0.5">
-        <DashNavItem
-          density="rail"
-          icon={<GridIcon size="rail" />}
-          active={active === 'all'}
-          onClick={() => scope('all')}
-        >
-          {t('rail.allCanvases')}
-        </DashNavItem>
-        <DashNavItem
-          density="rail"
-          icon={<UserIcon size="rail" />}
-          active={active === 'mine'}
-          onClick={() => scope('mine')}
-        >
-          {t('rail.ownedByMe')}
-        </DashNavItem>
-        <DashNavItem
-          density="rail"
-          icon={<UsersIcon size="rail" />}
-          active={active === 'shared'}
-          onClick={() => scope('shared')}
-        >
-          {t('rail.sharedWithMe')}
-        </DashNavItem>
-      </nav>
-
-      <DashSection id="workspaces" label={t('rail.workspaces')}>
-        <nav className="flex flex-col gap-0.5">
-          {spaces.map((w) => (
-            <div key={w.id} className="contents">
+      <div className="px-[5px] pb-1.5">{switcher(false)}</div>
+      {teamSpace ? (
+        <nav aria-label={teamSpace.name} className="flex flex-col gap-0.5">
+          <DashNavItem
+            density="rail"
+            icon={<GridIcon size="rail" />}
+            active={!workspacePane && !activeFolder && openWorkspace === teamSpace.id}
+            onClick={() => scope(`ws:${teamSpace.id}`)}
+          >
+            {t('rail.workspaceCanvases')}
+          </DashNavItem>
+          {openFolders
+            .filter((f) => !f.parentId)
+            .map((f) => (
               <DashNavItem
+                key={f.id}
                 density="rail"
-                icon={<BuildingIcon size="rail" />}
-                count={
-                  w.active ? undefined : (
-                    <span className="inline-flex items-center gap-1" title={t('rail.noPlanYet')}>
-                      <LockIcon width={12} height={12} aria-hidden />
-                    </span>
-                  )
+                icon={<FolderIcon size="rail" />}
+                active={!workspacePane && activeTop === f.id}
+                trailing={
+                  f.access === 'none' ? (
+                    <LockIcon width={12} height={12} className="text-ink-faint" aria-hidden />
+                  ) : undefined
                 }
-                active={active === `ws:${w.id}` && openWorkspace !== w.id}
-                className={cn(openWorkspace === w.id && 'text-ink')}
-                aria-expanded={openWorkspace === w.id}
-                onClick={() => scope(`ws:${w.id}`)}
+                onClick={() => scope(`ws:${teamSpace.id}/${f.id}`)}
               >
-                {w.name}
+                {f.name}
               </DashNavItem>
-              {openWorkspace === w.id && (
-                <div role="group" aria-label={w.name} className="flex flex-col gap-0.5 pl-[18px]">
-                  <DashNavItem
-                    density="rail"
-                    icon={<GridIcon size="rail" />}
-                    active={!workspacePane && !activeFolder}
-                    onClick={() => scope(`ws:${w.id}`)}
-                  >
-                    {t('rail.workspaceCanvases')}
-                  </DashNavItem>
-                  {openFolders
-                    .filter((f) => !f.parentId)
-                    .map((f) => (
-                      <DashNavItem
-                        key={f.id}
-                        density="rail"
-                        icon={<FolderIcon size="rail" />}
-                        active={!workspacePane && activeTop === f.id}
-                        trailing={
-                          f.access === 'none' ? (
-                            <LockIcon width={12} height={12} className="text-ink-faint" aria-hidden />
-                          ) : undefined
-                        }
-                        onClick={() => scope(`ws:${w.id}/${f.id}`)}
-                      >
-                        {f.name}
-                      </DashNavItem>
-                    ))}
-                  {workspacePanesFor(w.role).map((p) => (
-                    <DashNavItem
-                      key={p}
-                      density="rail"
-                      icon={paneRows[p].icon}
-                      active={workspacePane === p}
-                      onClick={() => openPane(w.id, p)}
-                    >
-                      {paneRows[p].label}
-                    </DashNavItem>
-                  ))}
-                </div>
-              )}
-            </div>
+            ))}
+          {workspacePanesFor(teamSpace.role).map((p) => (
+            <DashNavItem
+              key={p}
+              density="rail"
+              icon={paneRows[p].icon}
+              active={workspacePane === p}
+              onClick={() => openPane(teamSpace.id, p)}
+            >
+              {paneRows[p].label}
+            </DashNavItem>
           ))}
-          <DashNavItem density="rail" icon={<FolderPlusIcon size="rail" />} onClick={createWorkspace}>
-            {spaces.length ? t('rail.newWorkspace') : t('rail.createWorkspace')}
+        </nav>
+      ) : (
+        <nav className="flex flex-col gap-0.5">
+          <DashNavItem
+            density="rail"
+            icon={<GridIcon size="rail" />}
+            active={active === 'all'}
+            onClick={() => scope('all')}
+          >
+            {t('rail.allCanvases')}
+          </DashNavItem>
+          <DashNavItem
+            density="rail"
+            icon={<UserIcon size="rail" />}
+            active={active === 'mine'}
+            onClick={() => scope('mine')}
+          >
+            {t('rail.ownedByMe')}
+          </DashNavItem>
+          <DashNavItem
+            density="rail"
+            icon={<UsersIcon size="rail" />}
+            active={active === 'shared'}
+            onClick={() => scope('shared')}
+          >
+            {t('rail.sharedWithMe')}
           </DashNavItem>
         </nav>
-      </DashSection>
+      )}
 
       <DashSection id="explore" label={t('rail.explore')}>
         <nav className="flex flex-col gap-0.5">

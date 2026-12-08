@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { navigate } from '../App'
 import { Logo } from './Logo'
@@ -30,6 +30,13 @@ import { useWindowFrame } from '../lib/windowFrame'
 import { WindowControls } from './WindowControls'
 import type { CanvasTab } from '../lib/desktop'
 import { useT } from '../lib/i18n'
+import { groupTabs, showsTabGroups, type TabGroup } from '../lib/tabGroups'
+import { useTeamsLoaded } from '../lib/teams'
+import { authClient } from '../lib/auth'
+import { avatarUrl } from '../../shared/avatar'
+import { colorFor, type WorkspaceSummary } from '../../shared/types'
+import { Avatar } from './ui/avatar'
+import { TeamAvatar } from './TeamAvatar'
 
 /**
  * Figma-style tab strip, desktop shell only. It sits where the title bar
@@ -46,6 +53,11 @@ export function DesktopTabs({ path }: { path: string }) {
   const activeId = path.match(/^\/c\/([^/]+)/)?.[1] ?? null
   const listRef = useRef<HTMLDivElement>(null)
   const cancelDrag = useRef<(() => void) | null>(null)
+  /* tabs of two teams open: each team's run wears a chip, as Chrome's tab groups do */
+  const grouped = showsTabGroups(tabs)
+  const teams = useTeamsLoaded([...new Set(tabs.flatMap((tab) => (tab.team ? [tab.team] : [])))], grouped)
+  /* groups folded to their chip (the tab you are on stays out), for this window's life */
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
 
   /* deep links and back/forward can land on a canvas the strip never opened */
   useEffect(() => {
@@ -74,9 +86,15 @@ export function DesktopTabs({ path }: { path: string }) {
     const list = listRef.current
     cancelDrag.current?.()
     const el = e.currentTarget
+    /* a tab moves within its team's group, the tabs it can trade places with;
+       the strip's order is theirs from the group's first slot on */
+    const group = el.dataset.group ?? ''
+    const peers = () => Array.from(list.querySelectorAll<HTMLElement>(`[role="tab"][data-group="${group}"]`))
+    const from = peers().indexOf(el)
+    const groupStart = index - from
     const d = {
       id: tab.id,
-      from: index,
+      from,
       target: index,
       startX: e.clientX,
       x: e.clientX,
@@ -97,7 +115,7 @@ export function DesktopTabs({ path }: { path: string }) {
       el.style.transform = `translateX(${dx}px)`
       /* the drop slot counts the sibling midpoints the pointer has passed */
       d.target = d.mids.filter((m) => cx > m).length
-      for (const [i, child] of Array.from(list.children).entries()) {
+      for (const [i, child] of peers().entries()) {
         if (i === d.from) continue
         const shift =
           d.target > d.from && i > d.from && i <= d.target
@@ -118,7 +136,7 @@ export function DesktopTabs({ path }: { path: string }) {
         if (Math.abs(ev.clientX - d.startX) < 4) return
         el.setPointerCapture(ev.pointerId)
         const rect = el.getBoundingClientRect()
-        const rects = Array.from(list.children, (c) => c.getBoundingClientRect())
+        const rects = peers().map((c) => c.getBoundingClientRect())
         const first = rects[0]
         const last = rects[rects.length - 1]
         if (!first || !last) return
@@ -129,8 +147,8 @@ export function DesktopTabs({ path }: { path: string }) {
         d.mids = rects.filter((_, i) => i !== d.from).map((r) => r.left + r.width / 2 + d.startScroll)
         d.dragging = true
         el.style.zIndex = '1'
-        for (const [i, child] of Array.from(list.children).entries())
-          if (i !== d.from) (child as HTMLElement).style.transition = 'transform 150ms ease-out'
+        for (const [i, child] of peers().entries())
+          if (i !== d.from) child.style.transition = 'transform 150ms ease-out'
         list.addEventListener('scroll', scrolled)
       }
       place(d.x)
@@ -143,14 +161,14 @@ export function DesktopTabs({ path }: { path: string }) {
       list.removeEventListener('scroll', scrolled)
       unsub()
       cancelDrag.current = null
-      for (const child of Array.from(list.children) as HTMLElement[]) {
+      for (const child of peers()) {
         child.style.transition = ''
         child.style.transform = ''
         child.style.zIndex = ''
       }
       if (!d.dragging) return
       if (el.hasPointerCapture(d.pointerId)) el.releasePointerCapture(d.pointerId)
-      if (commit) moveTab(d.id, d.target)
+      if (commit) moveTab(d.id, groupStart + d.target)
       /* the click that lands after a drop — or after a cancelled drag's
          release — must not navigate; it can be over a different tab by
          then. A committed drop's click shares its pointerup's task; a
@@ -225,46 +243,73 @@ export function DesktopTabs({ path }: { path: string }) {
         aria-label={t('canvas.openCanvases')}
         className="flex min-w-0 items-end overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {tabs.map((tab, index) => {
-          const on = tab.id === activeId
-          return (
-            <ContextMenu key={tab.id}>
-              <ContextMenuTrigger asChild>
-                <div
-                  role="tab"
-                  aria-selected={on}
-                  tabIndex={0}
-                  title={withShortcut(tab.name, index + 1)}
-                  className={cn(
-                    'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft',
-                    on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]',
-                  )}
-                  onPointerDown={(e) => onTabPointerDown(e, tab, index)}
-                  onClick={() => navigate(`/c/${tab.id}`)}
-                  onKeyDown={(e) => e.key === 'Enter' && navigate(`/c/${tab.id}`)}
-                  onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
-                >
-                  <span className="min-w-0 flex-1 truncate">{tab.name}</span>
-                  <Pressable
-                    layout="inline"
-                    focus="ring"
-                    className={cn(
-                      'grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100',
-                      on && 'opacity-100',
-                    )}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      closeTab(tab.id, path)
-                    }}
-                    title={t('canvas.closeTab')}
-                  >
-                    <XIcon className="size-3" />
-                  </Pressable>
-                </div>
-              </ContextMenuTrigger>
-              <TabContextMenu tab={tab} path={path} />
-            </ContextMenu>
-          )
+        {groupTabs(tabs).map((group) => {
+          const folded = grouped && collapsed.has(group.key)
+          const color = group.team ? colorFor(group.team) : 'var(--ink-faint)'
+          return [
+            grouped && group.team !== undefined ? (
+              <TabGroupChip
+                key={`group:${group.key}`}
+                group={group}
+                teams={teams}
+                color={color}
+                folded={folded}
+                onToggle={() =>
+                  setCollapsed((prev) => {
+                    const next = new Set(prev)
+                    if (!next.delete(group.key)) next.add(group.key)
+                    return next
+                  })
+                }
+              />
+            ) : null,
+            ...group.tabs.map((tab) => {
+              const index = tabs.indexOf(tab)
+              const on = tab.id === activeId
+              /* a folded group keeps only the tab you are on */
+              if (folded && !on) return null
+              return (
+                <ContextMenu key={tab.id}>
+                  <ContextMenuTrigger asChild>
+                    <div
+                      role="tab"
+                      data-group={group.key}
+                      aria-selected={on}
+                      tabIndex={0}
+                      title={withShortcut(tab.name, index + 1)}
+                      className={cn(
+                        'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft',
+                        on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]',
+                      )}
+                      style={grouped && group.team !== undefined ? { boxShadow: `inset 0 -2px 0 ${color}` } : undefined}
+                      onPointerDown={(e) => onTabPointerDown(e, tab, index)}
+                      onClick={() => navigate(`/c/${tab.id}`)}
+                      onKeyDown={(e) => e.key === 'Enter' && navigate(`/c/${tab.id}`)}
+                      onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{tab.name}</span>
+                      <Pressable
+                        layout="inline"
+                        focus="ring"
+                        className={cn(
+                          'grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100',
+                          on && 'opacity-100',
+                        )}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          closeTab(tab.id, path)
+                        }}
+                        title={t('canvas.closeTab')}
+                      >
+                        <XIcon className="size-3" />
+                      </Pressable>
+                    </div>
+                  </ContextMenuTrigger>
+                  <TabContextMenu tab={tab} path={path} />
+                </ContextMenu>
+              )
+            }),
+          ]
         })}
       </div>
       <Pressable
@@ -278,6 +323,54 @@ export function DesktopTabs({ path }: { path: string }) {
       </Pressable>
       <WindowControls className="-mr-2 ml-auto" />
     </div>
+  )
+}
+
+/** The chip that leads a team's group of tabs: its picture and name, in the
+ *  team's colour, as Chrome's tab groups lead with theirs. A click folds the
+ *  group to its chip (the tab you are on stays) and opens it again. */
+function TabGroupChip({
+  group,
+  teams,
+  color,
+  folded,
+  onToggle,
+}: {
+  group: TabGroup<CanvasTab>
+  teams: WorkspaceSummary[] | null
+  color: string
+  folded: boolean
+  onToggle: () => void
+}) {
+  const t = useT()
+  const { data: session } = authClient.useSession()
+  const team = group.team ? teams?.find((w) => w.id === group.team) : undefined
+  const name = group.team ? (team?.name ?? t('canvas.tabGroupOtherTeam')) : t('canvas.tabGroupPersonal')
+  return (
+    <Pressable
+      layout="inline"
+      focus="ring"
+      data-tab-group={group.key}
+      aria-expanded={!folded}
+      title={folded ? t('canvas.tabGroupExpand', { name }) : t('canvas.tabGroupCollapse', { name })}
+      className="mb-[5px] ml-1 flex h-[26px] max-w-[160px] flex-none cursor-default items-center gap-1.5 rounded-control px-1.5 text-label font-medium text-ink"
+      style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}
+      onClick={onToggle}
+    >
+      {group.team ? (
+        <TeamAvatar team={team ?? { id: group.team, name }} size={16} />
+      ) : (
+        <Avatar
+          name={session?.user.name ?? name}
+          image={avatarUrl(session?.user.image)}
+          color={colorFor(session?.user.id ?? name)}
+          size={16}
+          className="shadow-none"
+        />
+      )}
+      <span className="min-w-0 truncate">{name}</span>
+      {folded && <span className="flex-none font-mono text-caption text-ink-soft">{group.tabs.length}</span>}
+    </Pressable>
   )
 }
 
