@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/MrFruitDude/doop/compare/desktop-v0.16.0...desktop-v0.16.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **desktop:** retry signing when Apple's timestamp server does not answer ([#23](https://github.com/MrFruitDude/doop/issues/23)) ([06ba405](https://github.com/MrFruitDude/doop/commit/06ba405193b035bb397f4132641115fff27a27fd))
+
 ## [0.16.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.15.2...desktop-v0.16.0) (2026-12-08)
 
 
