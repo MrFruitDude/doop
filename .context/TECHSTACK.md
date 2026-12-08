@@ -543,6 +543,24 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `asset:described` without changing frame HTML. Tests: `imageDescriptions.test.ts`,
   `describerModels.test.ts`, `imageDescriptionsMcp.test.ts`, `imageDescriptionsHttp.test.ts`,
   `imageDescriptionsCard.test.tsx`.
+- AI image editing (`.context/specs/ai-image-editing.md`): every Gemini image model (Nano Banana 2 and 3) runs on
+  Google's Interactions API through `server/geminiImages.ts`, on a Gemini key or on Google Cloud (Vertex AI,
+  `v1beta1`, location `global`, billed to `GOOGLE_CLOUD_PROJECT` with a service account or application-default
+  credentials, the access token minted in-process). `IMAGE_MODELS` entries carry `capabilities`
+  (`canRunImageOp` in `shared/modelMenu.ts`); an operation the chosen model cannot do is refused naming one that
+  can. `server/imageOps.ts` `runImageOp` does generate, edit (mask or region box, composited back so outside
+  pixels are the original's), cutout, layers, design (`svg_layering`: embedded pictures stored as assets, scripts
+  stripped, Google Fonts imports dropped) and upscale; inputs are Doop's own pictures only; results are new WebP
+  assets capped at `GENERATED_IMAGE_BYTES`; migration 0074 `image_generations` records provenance and the
+  interaction a follow-up edit continues. Layers and design run as in-memory jobs (`server/imageJobs.ts`) shown
+  as canvas tasks. `server/imageLanding.ts` lands a result in place of the picture; `server/imageTools.ts` is
+  `generate_image` and `edit_image` for MCP and the resident; `server/imageOpsRoutes.ts` is
+  `POST /api/canvases/:id/image-ops` and `GET`/`DELETE /api/canvases/:id/image-jobs/:jobId` for the editor
+  (`IMAGE_OPS_PER_MIN`). Editor: the image actions in the object menu and layer menu
+  (`src/lib/imageAi.ts`, `ImageEditDialog.tsx`), undoable through `recordUpdate`. Tests: `geminiImages.test.ts`,
+  `imageOps.test.ts`, `imageLanding.test.ts`, `imageTools.test.ts`, `imageOpsRoutes.test.ts`, `imageAi.test.ts`,
+  `imageEditDialog.test.tsx`, `actionRegistry.test.ts`; `scripts/measure-image-ops.ts` runs each operation on a
+  real key.
 - Connections and the default (`server/agentDefaults.ts`, `server/modelAccounts.ts`): a person can
   connect every provider at once, one `model_accounts` row per user and kind (composite key and an
   `enabled` flag, migration 0046), plus the Claude Plan on their desktop (`local_agent_preferences`,

@@ -7,7 +7,7 @@ upscale, from the editor and from agents alike. Google's Nano Banana 3 (`gemini-
 is the first model that does all of it; the design keeps the model a registry entry, so another model that can do
 part of it gets that part.
 
-Status: draft. The API spike (Plan, Phase 0) ran on 2026-12-08 against the live API; its findings are below and the
+Status: built (2026-12-08); the plan's status lists what differs. The API spike (Plan, Phase 0) ran on 2026-12-08 against the live API; its findings are below and the
 sections after them are written to match. What it could not answer is marked "to verify".
 
 ## What the spike found (2026-12-08)

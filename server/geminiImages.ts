@@ -30,7 +30,7 @@ export interface ServiceAccount {
 
 /** A person's application-default credentials (`gcloud auth application-default login`): for a developer's own
  *  machine, billed to the project like a service account. */
-export interface AuthorizedUser {
+interface AuthorizedUser {
   type: 'authorized_user'
   client_id: string
   client_secret: string

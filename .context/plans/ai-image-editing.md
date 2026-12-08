@@ -8,7 +8,22 @@ minor). The phases are commits on that branch, each green on its own. Nothing ne
 is gated on the chosen model's capabilities, so an instance without a Gemini key ships it dark: the actions are
 greyed with the reason and the tools refuse with the fix.
 
-Status: Phase 0 done (2026-12-08); findings in the spec. Phases 1-6 not started.
+Status (2026-12-08): built on `feat/ai-image-editing`. Done: tasks 3-17, 20-23, and 18 without the mask editor.
+Deviations and what is left:
+
+- The GPT Image and Seedream rows are generate-only (no keys to test their edit paths); `generateImage` still
+  serves its own callers beside `runImageOp`.
+- Google Cloud is the server's key only (`GOOGLE_CLOUD_PROJECT` with a service account or application-default
+  credentials); a per-person `vertex` connection in Settings is not built.
+- Agents' and the editor's results are landed by the server (`server/imageLanding.ts`), the editor adopting the
+  written frame with an undo record. A design lands as inline SVG with live text, not through
+  `importSvgInBrowser`.
+- Not built: the brush/box mask editor (task 18; agents have `region` and `mask`), the shimmer and before/after
+  toggle (task 19), editor-side Generate, Cancel for a running job in the editor, failing jobs left at a restart,
+  layer labels from the model.
+- Measured (step 23) with `scripts/measure-image-ops.ts`, every operation on the Gemini key and on Google Cloud
+  (`lumo-476523`): generate 13-15s, edit 14s, region edit 20-22s, cutout 17s, upscale 2K 17-18s, layers 97-120s,
+  design 76-157s; tokens in `image_generations.usage`.
 
 ## Phase 0 — API spike (done)
 
