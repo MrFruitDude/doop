@@ -310,7 +310,8 @@ const schema = {
   GEMINI_INTERACTIONS_URL: str({ default: 'https://generativelanguage.googleapis.com/v1beta/interactions' }),
   GEMINI_API_REVISION: str({ default: '2026-05-20' }),
   /* Google Cloud (Vertex AI) as the server's image key, billed to the project: the project, and a service
-     account as a key file path or its JSON. v1beta1 is needed for masks and the upscale and SVG tasks */
+     account (or, on a developer's machine, gcloud application-default credentials) as a key file path or its
+     JSON. v1beta1 is needed for masks and the upscale and SVG tasks */
   GOOGLE_CLOUD_PROJECT: str({ default: undefined }),
   GOOGLE_APPLICATION_CREDENTIALS: str({ default: undefined }),
   GOOGLE_SERVICE_ACCOUNT_JSON: str({ default: undefined }),

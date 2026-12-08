@@ -6,7 +6,7 @@ import {
   _internal,
   interact,
   interactionBody,
-  parseServiceAccount,
+  parseGoogleCredentials,
   readAnswer,
   serverVertexTarget,
   serviceAccountAssertion,
@@ -195,6 +195,23 @@ describe('the call', () => {
 })
 
 describe('the service account token', () => {
+  it('trades a person’s application-default credentials by refresh token', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ access_token: 'ya29.user', expires_in: 3600 })))
+    const adc = parseGoogleCredentials(
+      JSON.stringify({ type: 'authorized_user', client_id: 'cid', client_secret: 'sec', refresh_token: 'rt-123' }),
+    )!
+    expect(await vertexToken(adc)).toBe('ya29.user')
+    const body = new URLSearchParams(String(fetchSpy.mock.calls[0]![1]!.body))
+    expect(Object.fromEntries(body)).toEqual({
+      grant_type: 'refresh_token',
+      client_id: 'cid',
+      client_secret: 'sec',
+      refresh_token: 'rt-123',
+    })
+  })
+
   it('signs an RS256 assertion for the cloud-platform scope that the key verifies', () => {
     const { account, publicKey } = keys()
     const jwt = serviceAccountAssertion(account, 1_700_000_000_000)
@@ -228,13 +245,14 @@ describe('the service account token', () => {
     expect(await vertexToken(account)).toBe('t2')
   })
 
-  it('reads the server project and its key from the environment; a user ADC file is not a service account', () => {
+  it('reads the server project and its credentials from the environment', () => {
     const { account } = keys()
     expect(serverVertexTarget()).toBeUndefined()
     stubEnv('GOOGLE_CLOUD_PROJECT', 'lumo-476523')
     expect(serverVertexTarget()).toBeUndefined()
     stubEnv('GOOGLE_SERVICE_ACCOUNT_JSON', JSON.stringify({ type: 'service_account', ...account }))
     expect(serverVertexTarget()).toMatchObject({ kind: 'vertex', project: 'lumo-476523' })
-    expect(parseServiceAccount(JSON.stringify({ type: 'authorized_user', refresh_token: 'x' }))).toBeUndefined()
+    expect(parseGoogleCredentials(JSON.stringify({ type: 'authorized_user', refresh_token: 'x' }))).toBeUndefined()
+    expect(parseGoogleCredentials('not json')).toBeUndefined()
   })
 })

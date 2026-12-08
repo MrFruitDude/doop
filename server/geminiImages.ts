@@ -22,13 +22,25 @@ import type { ImageSize } from '../shared/modelMenu.ts'
 
 /** A Google service account's key file, the fields the token exchange needs. */
 export interface ServiceAccount {
+  type?: 'service_account'
   client_email: string
   private_key: string
   token_uri?: string
 }
 
+/** A person's application-default credentials (`gcloud auth application-default login`): for a developer's own
+ *  machine, billed to the project like a service account. */
+export interface AuthorizedUser {
+  type: 'authorized_user'
+  client_id: string
+  client_secret: string
+  refresh_token: string
+}
+
+export type GoogleCredentials = ServiceAccount | AuthorizedUser
+
 export type GeminiTarget =
-  { kind: 'developer'; apiKey: string } | { kind: 'vertex'; project: string; credentials: ServiceAccount }
+  { kind: 'developer'; apiKey: string } | { kind: 'vertex'; project: string; credentials: GoogleCredentials }
 
 export interface GeminiImagePart {
   bytes: Buffer
@@ -160,14 +172,25 @@ export function serviceAccountAssertion(credentials: ServiceAccount, now = Date.
   return `${header}.${claims}.${signer.sign(credentials.private_key, 'base64url')}`
 }
 
-async function mintToken(credentials: ServiceAccount): Promise<CachedToken> {
-  const res = await fetch(credentials.token_uri ?? GOOGLE_TOKEN_URI, {
+async function mintToken(credentials: GoogleCredentials): Promise<CachedToken> {
+  const grant: Record<string, string> =
+    credentials.type === 'authorized_user'
+      ? {
+          grant_type: 'refresh_token',
+          client_id: credentials.client_id,
+          client_secret: credentials.client_secret,
+          refresh_token: credentials.refresh_token,
+        }
+      : {
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          assertion: serviceAccountAssertion(credentials),
+        }
+  const tokenUri =
+    credentials.type === 'authorized_user' ? GOOGLE_TOKEN_URI : (credentials.token_uri ?? GOOGLE_TOKEN_URI)
+  const res = await fetch(tokenUri, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-      assertion: serviceAccountAssertion(credentials),
-    }),
+    body: new URLSearchParams(grant),
     signal: AbortSignal.timeout(30_000),
   })
   if (!res.ok) {
@@ -179,9 +202,12 @@ async function mintToken(credentials: ServiceAccount): Promise<CachedToken> {
   return { token: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000 }
 }
 
-/** A live token for the service account: cached, refreshed a minute early, one refresh at a time. */
-export async function vertexToken(credentials: ServiceAccount): Promise<string> {
-  const key = credentials.client_email
+/** A live token for the credentials: cached, refreshed a minute early, one refresh at a time. */
+export async function vertexToken(credentials: GoogleCredentials): Promise<string> {
+  const key =
+    credentials.type === 'authorized_user'
+      ? `user:${credentials.client_id}:${credentials.refresh_token.slice(-12)}`
+      : credentials.client_email
   const cached = tokens.get(key)
   if (cached && cached.expiresAt - REFRESH_EARLY_MS > Date.now()) return cached.token
   let pending = minting.get(key)
@@ -204,7 +230,7 @@ export function serverVertexTarget(): Extract<GeminiTarget, { kind: 'vertex' }> 
       ? readCredentialsFile(env.GOOGLE_APPLICATION_CREDENTIALS)
       : undefined
   if (!raw) return undefined
-  const credentials = parseServiceAccount(raw)
+  const credentials = parseGoogleCredentials(raw)
   return credentials ? { kind: 'vertex', project, credentials } : undefined
 }
 
@@ -222,12 +248,20 @@ function readCredentialsFile(path: string): string | undefined {
   return credentialsFile.text
 }
 
-/** A service account key from its JSON, or undefined when it is not one (a user's ADC file has no private key). */
-export function parseServiceAccount(raw: string): ServiceAccount | undefined {
+/** Credentials from a key file's JSON: a service account's key, or a person's application-default credentials;
+ *  undefined for anything else. */
+export function parseGoogleCredentials(raw: string): GoogleCredentials | undefined {
   try {
-    const parsed = JSON.parse(raw) as Partial<ServiceAccount> & { type?: string }
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    if (parsed.type === 'authorized_user') {
+      const { client_id, client_secret, refresh_token } = parsed
+      if (typeof client_id !== 'string' || typeof client_secret !== 'string' || typeof refresh_token !== 'string')
+        return undefined
+      return { type: 'authorized_user', client_id, client_secret, refresh_token }
+    }
     if (typeof parsed.client_email !== 'string' || typeof parsed.private_key !== 'string') return undefined
     return {
+      type: 'service_account',
       client_email: parsed.client_email,
       private_key: parsed.private_key,
       ...(typeof parsed.token_uri === 'string' ? { token_uri: parsed.token_uri } : {}),
