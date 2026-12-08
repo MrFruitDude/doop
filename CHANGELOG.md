@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/MrFruitDude/doop/compare/v0.24.0...v0.24.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **import:** preserve measured Paper artboard bounds ([#43](https://github.com/MrFruitDude/doop/issues/43)) ([5558da5](https://github.com/MrFruitDude/doop/commit/5558da5ea1b903f15a8e9df9b72df7a58a38997a))
+
 ## [0.24.0](https://github.com/MrFruitDude/doop/compare/v0.23.0...v0.24.0) (2026-12-08)
 
 
