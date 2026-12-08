@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.20.0](https://github.com/MrFruitDude/doop/compare/v0.19.0...v0.20.0) (2026-12-08)
+
+
+### Features
+
+* **desktop:** install the server's own desktop app with one command ([#10](https://github.com/MrFruitDude/doop/issues/10)) ([a92cb71](https://github.com/MrFruitDude/doop/commit/a92cb716cef9667af160afcb4ed66d6996a5688e))
+* **self-host:** nightly backups off the host, restore checks and uptime alerts ([#12](https://github.com/MrFruitDude/doop/issues/12)) ([20442f1](https://github.com/MrFruitDude/doop/commit/20442f1c68e2b66a865a9f93f005860df6317bb6))
+
+
+### Bug Fixes
+
+* **auth:** invite-only also covers Google, Microsoft, GitHub and Apple sign-ups ([#13](https://github.com/MrFruitDude/doop/issues/13)) ([18943f5](https://github.com/MrFruitDude/doop/commit/18943f5390d37938a002d3ff29e31c9068274443))
+
 ## [0.19.0](https://github.com/MrFruitDude/doop/compare/v0.18.0...v0.19.0) (2026-12-07)
 
 
