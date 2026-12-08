@@ -65,6 +65,15 @@ import { useCanvasDrawing } from './CanvasDrawing'
 import { CommentThreadLayer, FrameLabelLayer } from './FrameLabelLayer'
 import { pixelGridLines } from './PixelGrid'
 import { layoutZoomFor } from '../lib/layoutZoom'
+import {
+  WARM_AFTER_MS,
+  WARM_BATCH,
+  WARM_EVERY_MS,
+  applyCulling,
+  culledFrames,
+  framesToCull,
+  nearestFirst,
+} from '../lib/frameCulling'
 import { useT, type PlainMessageKey } from '../lib/i18n'
 import { NO_INSETS, fitBox, fitColumnStart, type StageInsets } from '../lib/viewFit'
 import { spaceWouldScroll } from '../lib/spaceScroll'
@@ -414,6 +423,81 @@ export function Stage({
     void world.offsetWidth
     delete world.dataset.rezoom
   }, [layoutZoom])
+
+  /* frames far off screen leave the page's rendering (frameCulling.ts): on
+     every camera step, on a new page or frame list, and when what must stay
+     shown changes. The stage's size comes from a ResizeObserver, never read
+     on a camera step, where it would force a layout. Once the camera is still,
+     the frames left out come back a batch at a time (`warm`), and stay back
+     until the camera next moves. */
+  const cullFramesRef = useRef<readonly Frame[]>([])
+  const recullRef = useRef(() => {})
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const size = { width: el.clientWidth, height: el.clientHeight }
+    /* brought back while the camera was still: no other change leaves them out again */
+    const warmed = new Set<string>()
+    let warmTimer: ReturnType<typeof setTimeout> | undefined
+    const view = () => ({ ...useStore.getState().viewport, ...size })
+    const recull = () => {
+      const s = useStore.getState()
+      const next = framesToCull(
+        cullFramesRef.current,
+        view(),
+        culledFrames(),
+        (id) => warmed.has(id) || s.selectedIds.includes(id) || !!s.streams[id] || s.ctxMenu?.frameId === id,
+      )
+      applyCulling(next)
+    }
+    const warm = (queue: string[]) => {
+      const out = new Set(culledFrames())
+      let shown = 0
+      while (shown < WARM_BATCH && queue.length) {
+        const id = queue.shift()!
+        if (!out.delete(id)) continue
+        warmed.add(id)
+        shown++
+      }
+      if (shown) applyCulling(out)
+      warmTimer = queue.length ? setTimeout(() => warm(queue), WARM_EVERY_MS) : undefined
+    }
+    const warmWhenStill = () => {
+      clearTimeout(warmTimer)
+      warmTimer = setTimeout(() => warm(nearestFirst(cullFramesRef.current, view(), culledFrames())), WARM_AFTER_MS)
+    }
+    recullRef.current = () => {
+      recull()
+      warmWhenStill()
+    }
+    const ro = new ResizeObserver(([entry]) => {
+      if (!entry) return
+      size.width = entry.contentRect.width
+      size.height = entry.contentRect.height
+      recullRef.current()
+    })
+    ro.observe(el)
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.viewport !== prev.viewport) {
+        warmed.clear()
+        recull()
+        warmWhenStill()
+      } else if (s.selectedIds !== prev.selectedIds || s.streams !== prev.streams || s.ctxMenu !== prev.ctxMenu)
+        recull()
+    })
+    recullRef.current()
+    return () => {
+      unsub()
+      ro.disconnect()
+      clearTimeout(warmTimer)
+      recullRef.current = () => {}
+      applyCulling(new Set())
+    }
+  }, [])
+  useLayoutEffect(() => {
+    cullFramesRef.current = canvas?.frames ?? []
+    recullRef.current()
+  }, [canvas])
 
   /* following a peer: whenever their camera (or, lacking one, their cursor)
      moves, ease ours toward the same view. Following an agent: whenever the

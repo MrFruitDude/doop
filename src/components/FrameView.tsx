@@ -99,6 +99,7 @@ import { withWebFontLinks } from '../../shared/webFonts'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 import { composeFrame, frameSource, useComposedFrame } from '@/lib/frameCompose'
 import { canvasFonts } from '../lib/customFonts'
+import { registerCullable } from '../lib/frameCulling'
 import { t as translate, useT } from '../lib/i18n'
 
 /** ?comment=<rootId> — the link in a comment email. The thread opens once
@@ -415,6 +416,8 @@ export const FrameView = memo(function FrameView({
     postToFrame(win, { type: 'doop:cursor', cursor })
   }
   const elementMove = useElementMove(frame, layoutZoom)
+  const frameId = frame.id
+  const cullRef = useCallback((el: HTMLDivElement | null) => registerCullable(frameId, el), [frameId])
   const labelLayer = useContext(FrameLabelLayer)
   const [pathEdit, setPathEdit] = useState<PathEditSource | null>(null)
   const [cropEdit, setCropEdit] = useState<ImageCropSource | null>(null)
@@ -2267,10 +2270,12 @@ export const FrameView = memo(function FrameView({
     >
       <ContextMenuTrigger asChild>
         <div
+          /* the Stage marks it `data-culled` while it is far off screen (frameCulling.ts) */
+          ref={cullRef}
           /* the Stage reads this: a press on a locked frame is a press on the canvas */
           data-frame-locked={frame.locked ? '' : undefined}
           className={cn(
-            'group absolute',
+            'group absolute data-culled:hidden',
             stream &&
               "before:pointer-events-none before:absolute before:-inset-[3px] before:border-2 before:border-dashed before:border-[var(--editing-color,var(--brand))] before:content-[''] before:animate-[stream-pulse_1.1s_ease-in-out_infinite]",
           )}
