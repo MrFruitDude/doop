@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid'
 import * as actions from './actions.ts'
 import { IMAGE_OP_NAMES, runImageOp, type ImageOp, type ImageOpContext, type ImageOpResult } from './imageOps.ts'
+import type { Frame } from '../shared/types.ts'
 
 /**
  * Image operations that take a minute or more (layers, design) run on after whoever started them is answered, the
@@ -22,6 +23,8 @@ export interface ImageJob {
   payerKey: string
   state: 'running' | 'done' | 'failed' | 'cancelled'
   result?: ImageOpResult
+  /** the frame as written, when the job landed its result where the picture was */
+  landed?: Frame
   error?: string
   startedAt: number
   finished: Promise<void>
@@ -48,7 +51,7 @@ export async function startImageJob(
   op: ImageOp,
   context: Omit<ImageOpContext, 'signal'>,
   worker: { name: string; owner?: string },
-  options: { subject?: string; land?: (result: ImageOpResult) => Promise<unknown> } = {},
+  options: { subject?: string; land?: (result: ImageOpResult) => Promise<Frame | undefined> } = {},
 ): Promise<ImageJob> {
   const { subject, land } = options
   const payerKey = context.payerId ?? `anonymous:${worker.name}`
@@ -76,7 +79,7 @@ export async function startImageJob(
       if (job.state === 'cancelled') return
       job.result = result
       /* the editor's job lands where the picture was before it reads as done */
-      await land?.(result)
+      job.landed = await land?.(result)
       if ((job.state as ImageJob['state']) === 'cancelled') return
       job.state = 'done'
       await actions.finishProgressTask(context.canvasId, task.id, { status: `${label}: done` })
@@ -127,6 +130,7 @@ export function imageJobView(job: ImageJob) {
     state: job.state,
     startedAt: job.startedAt,
     ...(job.result ? { result: resultView(job.result) } : {}),
+    ...(job.landed ? { frame: job.landed } : {}),
     ...(job.error ? { error: job.error } : {}),
   }
 }

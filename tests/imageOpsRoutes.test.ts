@@ -85,7 +85,7 @@ describe('POST /image-ops', () => {
       'bob',
     )
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ result: { kind: 'cutout', assets: [] }, frameId: 'f1' })
+    expect(await res.json()).toEqual({ result: { kind: 'cutout', assets: [] }, frame: { id: 'f1' } })
     const [op, context, target] = mocks.run.mock.calls[0]!
     expect(op).toEqual(cutout)
     expect(context).toMatchObject({ canvasId: 'c1', payerId: 'bob', via: 'ui' })

@@ -131,7 +131,7 @@ export function imageOpsRouter(
           targetOf(req.body?.target),
         )
         if (answer.jobId) return res.status(202).json({ jobId: answer.jobId })
-        res.json({ result: answer.result, ...(answer.frame ? { frameId: answer.frame.id } : {}) })
+        res.json({ result: answer.result, ...(answer.frame ? { frame: answer.frame } : {}) })
       } catch (error) {
         if (error instanceof ImageJobBusyError) return res.status(409).json({ error: error.message })
         const message = error instanceof Error ? error.message : 'the image operation failed'

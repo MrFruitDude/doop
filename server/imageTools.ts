@@ -351,7 +351,7 @@ export async function runEditorImageOp(
       {
         land: async (result) => {
           analytics(editor, result)
-          await land(result)
+          return land(result)
         },
       },
     )
