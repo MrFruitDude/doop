@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.16.1...desktop-v0.17.0) (2026-12-08)
+
+
+### Features
+
+* **desktop:** update badge beside the Doop mark, restart without losing work ([#27](https://github.com/MrFruitDude/doop/issues/27)) ([93ad39d](https://github.com/MrFruitDude/doop/commit/93ad39d8e00aed4a61c67994be841d90d29abd0e))
+
 ## [0.16.1](https://github.com/MrFruitDude/doop/compare/desktop-v0.16.0...desktop-v0.16.1) (2026-12-08)
 
 
