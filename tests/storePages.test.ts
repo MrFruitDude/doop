@@ -234,3 +234,13 @@ it('keeps icons on their pages and dividers in their gaps across page-list saves
   expect(canvasPages(twin!).map((p) => p.icon)).toEqual(['table', 'table', undefined, undefined])
   expect(store.setPageIcon(canvas.id, 'second', null)![0]).toEqual({ id: 'second', name: 'Spec' })
 })
+
+it('puts a copy of the last page right below it, above the dividers that end the list', async () => {
+  const canvas = store.createCanvas('Ending', 'alice')
+  const [page] = canvasPages(canvas)
+  store.setPages(canvas.id, [page!, { id: 'last', name: 'Last' }])
+  store.setPageDividers(canvas.id, [0, 0, 1])
+  const copy = await store.duplicatePage(canvas.id, 'last', 'alice')
+  expect(copy!.pages.map((p) => p.id)).toEqual([page!.id, 'last', copy!.page.id])
+  expect(dividerSlots(copy!.pages)).toEqual([0, 0, 0, 1])
+})

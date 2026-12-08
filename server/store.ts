@@ -7,6 +7,7 @@ import { MAX_GUIDES } from '../shared/guides.ts'
 import {
   carryDividerSlots,
   dividerSlots,
+  slotsWithCopyBelow,
   withDividerSlots,
   withPageIcon,
   type PageIconName,
@@ -79,12 +80,12 @@ type PageCopy = {
 const names = (pages: CanvasPageInfo[]) => pages.map((page) => page.name)
 const ids = (pages: readonly CanvasPageInfo[]) => pages.map((page) => page.id)
 
-/** The page list after `edit` adds or takes away pages, with the dividers
- *  kept in their gaps (shared/pageLook.ts). */
-function relisted(pages: readonly CanvasPageInfo[], edit: (list: CanvasPageInfo[]) => void): CanvasPageInfo[] {
+/** The page list with `page` put right below the page at `index`, the
+ *  dividers below that page moved below it (shared/pageLook.ts). */
+function withCopyBelow(pages: readonly CanvasPageInfo[], index: number, page: CanvasPageInfo): CanvasPageInfo[] {
   const list = [...pages]
-  edit(list)
-  return withDividerSlots(list, carryDividerSlots(dividerSlots(pages), ids(pages), ids(list)))
+  list.splice(index + 1, 0, page)
+  return withDividerSlots(list, slotsWithCopyBelow(dividerSlots(pages), index))
 }
 
 /** A frame as it stands, to put back if the write about to change it is undone. Its html
@@ -1019,7 +1020,7 @@ class Store {
       .map((guide) => ({ ...guide, id: nanoid(10), pageId: page.id }))
     /* the copy's guides count against the canvas like any other */
     if ((canvas.guides?.length ?? 0) + guides.length > MAX_GUIDES) throw new GuideLimitError()
-    const next = relisted(pages, (list) => list.splice(pages.indexOf(source) + 1, 0, page))
+    const next = withCopyBelow(pages, pages.indexOf(source), page)
     await persist.savePageCopy(
       { ...canvas, pages: next, guides: [...(canvas.guides ?? []), ...guides], updatedAt: now },
       frames,
@@ -1031,7 +1032,7 @@ class Store {
     const live = canvasPages(canvas)
     if (names(live).includes(page.name)) page.name = copyPageName(source.name, names(live))
     const at = live.findIndex((candidate) => candidate.id === pageId)
-    canvas.pages = relisted(live, (list) => list.splice(at === -1 ? live.length : at + 1, 0, page))
+    canvas.pages = withCopyBelow(live, at === -1 ? live.length - 1 : at, page)
     canvas.frames.push(...frames)
     canvas.frames.sort(byStack)
     for (const frame of frames) this.frameIndex.set(frame.id, canvasId)

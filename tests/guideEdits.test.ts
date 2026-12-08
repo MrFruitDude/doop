@@ -453,3 +453,81 @@ it('brings a deleted page back with its icon, and its dividers where they were',
   expect(icon('second')).toBe('swatches')
   expect(slots()).toEqual([0, 1, 1])
 })
+
+it('puts back the icon the server holds when picks fail, never a pick that did not save', async () => {
+  const first = deferred()
+  const second = deferred()
+  api.setPageIcon.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise)
+  const arrow = setPageIcon(useStore.getState().canvas!, 'second', 'arrow')
+  const table = setPageIcon(useStore.getState().canvas!, 'second', 'table')
+  expect(icon('second')).toBe('table')
+  first.reject(new Error('offline'))
+  await expect(arrow).rejects.toThrow('offline')
+  /* the newer pick still shows while it saves */
+  expect(icon('second')).toBe('table')
+  second.reject(new Error('offline'))
+  await expect(table).rejects.toThrow('offline')
+  expect(icon('second')).toBeUndefined()
+})
+
+it('undoes a pick whose earlier pick failed back to what the server holds', async () => {
+  api.setPageIcon.mockRejectedValueOnce(new Error('offline')).mockImplementation(async () => [])
+  const arrow = setPageIcon(useStore.getState().canvas!, 'second', 'arrow')
+  const table = setPageIcon(useStore.getState().canvas!, 'second', 'table')
+  await expect(arrow).rejects.toThrow('offline')
+  await table
+  await undo()
+  expect(api.setPageIcon).toHaveBeenLastCalledWith('c', 'second', null)
+  expect(icon('second')).toBeUndefined()
+})
+
+it('keeps a divider a teammate added when a rename is undone', async () => {
+  await savePages(useStore.getState().canvas!, [pages[0]!, { ...pages[1]!, name: 'Renamed' }])
+  /* the teammate's divider arrives over the room */
+  useStore.getState().setPageDividersLocal([0, 1, 0])
+  await undo()
+  expect(api.setPages).toHaveBeenLastCalledWith('c', expect.any(Array), expect.any(Array), undefined)
+})
+
+it('keeps a page list that arrived after a divider edit was refused', async () => {
+  const { ApiError } = await import('../src/lib/api')
+  const refused = deferred()
+  api.setPageDividers.mockImplementationOnce(() => refused.promise)
+  const task = setPageDividers(useStore.getState().canvas!, (current) => addDivider(current, 1))
+  await vi.waitFor(() => expect(api.setPageDividers).toHaveBeenCalled())
+  /* a newer list reaches us over the room before the refusal does */
+  const newer = [...pages, { id: 'third', name: 'Third' }]
+  useStore.getState().setPages(newer, 'c')
+  refused.reject(Object.assign(new ApiError(409, 'changed'), { status: 409, body: { pages } }))
+  await expect(task).rejects.toThrow()
+  expect(useStore.getState().canvas!.pages!.map((p) => p.id)).toEqual(['first', 'second', 'third'])
+})
+
+it('redoes a copy of the last page with the dividers that end the list still after it', async () => {
+  api.setPages.mockImplementation(async (_id, next, expected, dividers) =>
+    withDividerSlots(
+      next,
+      dividers ??
+        carryDividerSlots(
+          dividerSlots(expected),
+          expected.map((p: { id: string }) => p.id),
+          next.map((p: { id: string }) => p.id),
+        ),
+    ),
+  )
+  /* rows: first second - */
+  useStore.getState().setPageDividersLocal([0, 0, 1])
+  const copy = { id: 'copy', name: 'Exploration copy' }
+  api.duplicatePage.mockResolvedValue({
+    page: copy,
+    pages: withDividerSlots([...pages, copy], [0, 0, 0, 1]),
+    frames: [],
+  })
+  await duplicatePage(useStore.getState().canvas!, 'second')
+  expect(slots()).toEqual([0, 0, 0, 1])
+  await undo()
+  expect(slots()).toEqual([0, 0, 1])
+  await redo()
+  expect(api.setPages).toHaveBeenLastCalledWith('c', expect.any(Array), expect.any(Array), [0, 0, 0, 1])
+  expect(slots()).toEqual([0, 0, 0, 1])
+})

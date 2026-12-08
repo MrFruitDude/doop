@@ -10,7 +10,7 @@ import { db } from './db/index.ts'
 import * as authSchema from './db/auth-schema.ts'
 import { canvasPages, MAX_CANVAS_NAME } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
-import { MAX_DIVIDERS_IN_A_ROW, PAGE_ICONS, dividerSlots, readDividerSlots } from '../shared/pageLook.ts'
+import { MAX_DIVIDERS, PAGE_ICONS, dividerSlots, readDividerSlots } from '../shared/pageLook.ts'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import type { Request, Response } from 'express'
@@ -1323,7 +1323,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
           .number()
           .int()
           .min(0)
-          .max(MAX_DIVIDERS_IN_A_ROW)
+          .max(MAX_DIVIDERS)
           .optional()
           .describe('How many divider rows sit right above the page: 1 starts a new group there, 0 removes them'),
         agent_name: agentName,

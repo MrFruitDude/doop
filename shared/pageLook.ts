@@ -66,9 +66,10 @@ export function withPageIcon(page: CanvasPageInfo, icon: PageIconName | null): C
  * canvas already saves and copies.
  */
 
-/** The most dividers in a row, and on a canvas: enough to group a list, few
- *  enough that a client or an agent cannot pad one with thousands. */
-export const MAX_DIVIDERS_IN_A_ROW = 8
+/** The most dividers on a canvas: enough to group a list, few enough that a
+ *  client or an agent cannot pad one with thousands. There is no limit per
+ *  gap: deleting a page joins the gaps on either side of it, and the list
+ *  must stay one that every route takes. */
 export const MAX_DIVIDERS = 100
 
 const count = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0)
@@ -134,14 +135,23 @@ function longestRun(values: readonly number[]): number[] {
   return best.reduce((a, b) => (b.length > a.length ? b : a), [])
 }
 
+/** `slots` with an empty gap opened right below page `index`: where a copy
+ *  of that page lands, so it stays with its source, above the dividers that
+ *  were below it (the end of the list too). */
+export function slotsWithCopyBelow(slots: readonly number[], index: number): number[] {
+  const next = [...slots]
+  next.splice(index + 1, 0, 0)
+  return next
+}
+
 /** Divider slots as typed by a client, checked against a list of `pages`
  *  pages. Null when they are not: the wrong length, a count that is not a
- *  whole number, too many in a row or in all. */
+ *  whole number, too many in all. */
 export function readDividerSlots(input: unknown, pages: number): number[] | null {
   if (!Array.isArray(input) || input.length !== pages + 1) return null
   let total = 0
   for (const value of input) {
-    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_DIVIDERS_IN_A_ROW) return null
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return null
     total += value
   }
   return total > MAX_DIVIDERS ? null : input.map(Number)
@@ -174,7 +184,7 @@ export function pageListRows(pages: readonly CanvasPageInfo[]): PageListRow[] {
 
 /** `slots` with one divider added to `slot` (Add divider below a page, Duplicate divider). */
 export function addDivider(slots: readonly number[], slot: number): number[] | null {
-  if (slots[slot] === undefined || slots[slot]! >= MAX_DIVIDERS_IN_A_ROW) return null
+  if (slots[slot] === undefined) return null
   if (slots.reduce((sum, value) => sum + value, 0) >= MAX_DIVIDERS) return null
   return slots.map((value, index) => (index === slot ? value + 1 : value))
 }
@@ -189,7 +199,7 @@ export function removeDivider(slots: readonly number[], slot: number): number[] 
 export function moveDivider(slots: readonly number[], from: number, to: number): number[] | null {
   if (from === to) return null
   const taken = removeDivider(slots, from)
-  if (!taken || taken[to] === undefined || taken[to]! >= MAX_DIVIDERS_IN_A_ROW) return null
+  if (!taken || taken[to] === undefined) return null
   return taken.map((value, index) => (index === to ? value + 1 : value))
 }
 
