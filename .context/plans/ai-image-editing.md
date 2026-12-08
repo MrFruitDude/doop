@@ -36,6 +36,13 @@ Status: Phase 0 done (2026-12-08); findings in the spec. Phases 1-6 not started.
    300s for layers and design, 120s otherwise; (h) the thought step's signature is never kept. Fixtures are
    trimmed answers recorded by the probe. Add `server/geminiImages.ts`, `GEMINI_INTERACTIONS_URL` and
    `GEMINI_API_REVISION` to `server/env.ts` and `.env.example`.
+   4b. **Google Cloud.** Same test file: with a Vertex target the request goes to
+   `…/projects/{project}/locations/global/interactions` with a Bearer token minted from a service account (the JWT
+   checked against the key's public half), refreshed a minute before it expires, one refresh at a time; the body is
+   byte-for-byte the Developer API's. `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS` and
+   `GOOGLE_SERVICE_ACCOUNT_JSON` in `server/env.ts`; a `vertex` model-account kind (project + sealed JSON) beside
+   `gemini-key`, with its Settings row. Before writing it, rerun the probe against Vertex
+   (`--vertex <project>`) to confirm the body is the same and the credits cover it.
 5. **Generator.** `tests/imageGen.test.ts`: `Generator.run` takes an `ImageOp` and returns `ImageResult[]`
    (`{ bytes, mime, label? }`); the GPT, Seedream and gateway generators handle `generate` exactly as before (the
    existing cases stay green), and NB2 on the new client draws what it drew on `generateContent`. Widen the `Generator` type, move both Gemini

@@ -136,6 +136,17 @@ with the same sentence as its tooltip.
   `response_format` (`type: 'image'`, `mime_type`, `aspect_ratio`, `image_size`, `background`), `generation_config`
   (`thinking_level`, `image_config.task`), `previous_interaction_id`. The answer's `id` is the interaction; its
   images are the `image` blocks of the `model_output` steps, in order; `usage` has the token counts.
+- **Google Cloud (Vertex AI, now Gemini Enterprise Agent Platform)** serves the same model and the same Interactions
+  body at `https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/interactions` (location
+  `global`; the image models 404 in regions), authenticated with an OAuth access token rather than an API key, and
+  adds `delivery: 'uri'` with `gcs_uri` (8K straight to Cloud Storage) and people guardrails in `image_config`.
+  Billing goes to the project, so Google Cloud credits that cover first-party Gemini pay for it (to verify per
+  credit: the welcome credit no longer covers Gemini for accounts made from 2026-11-16). Doop takes it two ways:
+  as the server's image key (`GOOGLE_CLOUD_PROJECT` plus a service account, `GOOGLE_APPLICATION_CREDENTIALS` or
+  the sealed JSON in `GOOGLE_SERVICE_ACCOUNT_JSON`), and as a connection a person or workspace adds (`vertex`, the
+  service account JSON sealed like every key). The client mints and refreshes the access token from the service
+  account itself (a JWT signed with `node:crypto`), so no Google SDK is added. Only the URL and the auth header
+  differ from the Developer API; everything else in this spec applies unchanged.
 - `generateContent` is dropped once the Interactions client covers Nano Banana 2 (Phase 1 checks it on the old
   fixtures).
 - Timeouts: 120s for generate, edit, cutout and upscale (8K took 38s); 300s for layers and design.
