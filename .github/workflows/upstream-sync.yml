@@ -2,6 +2,8 @@
 # settles what follows a rule (scripts/upstream-sync.ts: migrations go after the fork's own,
 # versions and changelogs stay the fork's), runs the checks a GitHub runner can, and opens a PR
 # labelled upstream-sync. A merge that needs a person opens an issue with that label instead.
+# The sync commit ends with upstream's conventional commits (`upstream-sync.ts notes`): release-please
+# stops at the last release, before upstream's older commits, and would never release a sync.
 # The scheduled sync agent finishes either one: the full test suite, the PR's diagrams, and the
 # merge, as a merge commit, so the next sync starts from what this one brought in.
 #
@@ -74,13 +76,15 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "branch=sync/upstream-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
           if [ "$code" = 0 ]; then
-            git commit -q -F - <<EOF
-          chore(sync): merge $UPSTREAM main (${{ steps.compare.outputs.behind }} commits)
-
-          Upstream's main as of $(git rev-parse --short upstream/main).
-
-          $(cat resolve.log)
-          EOF
+            # upstream's own conventional commits at the bottom, where release-please reads them
+            {
+              echo "chore(sync): merge $UPSTREAM main (${{ steps.compare.outputs.behind }} commits)"
+              echo
+              echo "Upstream's main as of $(git rev-parse --short upstream/main)."
+              echo
+              node scripts/upstream-sync.ts notes
+            } > message.txt
+            git commit -q -F message.txt
           else
             git merge --abort
           fi
@@ -158,6 +162,8 @@ jobs:
             echo '```sh'
             echo 'git fetch upstream main && git switch -c sync/upstream-<date> origin/main'
             echo 'git merge --no-commit --no-ff upstream/main; node scripts/upstream-sync.ts resolve'
+            echo '# settle the rest, then commit with the output of this at the bottom of the message:'
+            echo 'node scripts/upstream-sync.ts notes'
             echo '```'
             echo
             echo '## What the rules settled, and what they did not'
