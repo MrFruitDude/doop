@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/MrFruitDude/doop/compare/v0.20.0...v0.20.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **auth:** give the sign-in form the fields password managers read ([#15](https://github.com/MrFruitDude/doop/issues/15)) ([0ac28f3](https://github.com/MrFruitDude/doop/commit/0ac28f3261a0c5d49415060c728b2ba26ed69ecd))
+
 ## [0.20.0](https://github.com/MrFruitDude/doop/compare/v0.19.0...v0.20.0) (2026-12-08)
 
 
