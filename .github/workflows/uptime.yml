@@ -1,0 +1,90 @@
+# Watches a self-hosted Doop from outside its host (docs/self-hosting.md, "Monitoring"). Every 10 minutes it asks the
+# server's /healthz and, past a grace period after each release, whether the server runs that release. A problem
+# opens one issue labelled `ops-alert` and assigned to the repository owner (GitHub emails them); it is closed, with
+# a comment, once the server is well again. Off unless the repository variable UPTIME_URL names the server
+# (https://doop.example.com). GitHub pauses scheduled workflows in a repository with no commits for 60 days; a
+# commit or a manual run turns it back on.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: vars.UPTIME_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the server
+        id: check
+        env:
+          URL: ${{ vars.UPTIME_URL }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # how long a release may take to reach the server: the image build, then the updater's 15-minute check
+          GRACE_MINUTES: '90'
+        run: |
+          set -uo pipefail
+          problem=''
+          body=''
+          for _ in 1 2 3; do
+            body="$(curl -fsS --max-time 20 "${URL%/}/healthz")" && break
+            body=''
+            sleep 20
+          done
+          if [ -z "$body" ] || [ "$(jq -r '.ok // false' <<<"$body" 2>/dev/null)" != true ]; then
+            problem="down: ${URL%/}/healthz did not answer ok three times in a row"
+          else
+            running="$(jq -r '.version // empty' <<<"$body")"
+            # the newest web release (vX.Y.Z) published longer ago than the grace period
+            latest="$(gh api "repos/$REPO/releases?per_page=30" --jq "
+              [.[] | select(.draft | not) | select(.prerelease | not)
+                   | select(.tag_name | test(\"^v[0-9]+\\\\.[0-9]+\\\\.[0-9]+$\"))
+                   | select((now - (.published_at | fromdateiso8601)) > ($GRACE_MINUTES * 60))][0].tag_name // empty")"
+            if [ -z "$running" ]; then
+              echo "::notice::the server does not report its version yet (older than the version in /healthz)"
+            elif [ -n "$latest" ] && [ "${latest#v}" != "$running" ]; then
+              # behind only: a server ahead of its newest release (a manual run of a newer build) is fine
+              if [ "$(printf '%s\n%s\n' "${latest#v}" "$running" | sort -V | tail -n1)" != "$running" ]; then
+                problem="behind: runs $running, but $latest was released more than $GRACE_MINUTES minutes ago (is its updater running? journalctl --user -u doop-update)"
+              fi
+            fi
+            echo "up, running ${running:-an unknown version}; newest release past its grace period: ${latest:-none}"
+          fi
+          echo "problem=$problem" >>"$GITHUB_OUTPUT"
+          [ -z "$problem" ] || echo "::warning::$problem"
+
+      - name: Open, update or close the alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          URL: ${{ vars.UPTIME_URL }}
+          PROBLEM: ${{ steps.check.outputs.problem }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh label create ops-alert --repo "$REPO" --color B60205 \
+            --description 'The uptime check found a problem with the server' 2>/dev/null || true
+          # this check's own alert only: the backup check (scripts/self-host/doop-backup-check.sh) files its own
+          open="$(gh issue list --repo "$REPO" --label ops-alert --state open --json number,title \
+            --jq 'map(select(.title | startswith("Doop server "))) | .[0].number // empty')"
+          now="$(date -u +%Y-%m-%dT%H:%MZ)"
+          if [ -n "$PROBLEM" ]; then
+            if [ -z "$open" ]; then
+              gh issue create --repo "$REPO" --label ops-alert --assignee "${REPO%%/*}" \
+                --title "Doop server ${PROBLEM%%:*}: ${URL}" \
+                --body "$(printf 'The uptime check found a problem at %s.\n\n**%s**\n\nThis issue closes itself once the server is well again. [Check run](%s)' "$now" "$PROBLEM" "$RUN")"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --repo "$REPO" --comment "Well again at $now. [Check run]($RUN)"
+          fi

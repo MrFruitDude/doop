@@ -1,0 +1,11 @@
+# Backs Doop up once a night. The server is down for the copy (seconds, plus its boot), so pick a quiet hour.
+[Unit]
+Description=Back up Doop nightly
+
+[Timer]
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
