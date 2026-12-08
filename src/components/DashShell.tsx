@@ -2,14 +2,13 @@ import * as React from 'react'
 import { authClient } from '../lib/auth'
 import { navigate } from '../App'
 import { posthog } from '../lib/posthog'
-import { offersUpgrade, useMe } from '../lib/me'
+import { useMe } from '../lib/me'
 import { isDesktopShell } from '../lib/shell'
 import { isTheme, useTheme } from '../lib/theme'
 import { useT } from '../lib/i18n'
 import { colorFor } from '../../shared/types'
 import { avatarUrl } from '../../shared/avatar'
 import { themeOptions } from './ThemePicker'
-import { Badge } from './ui/badge'
 import { Avatar } from './ui/avatar'
 import { IconButton } from './ui/icon-button'
 import { Pressable } from './ui/pressable'
@@ -27,7 +26,6 @@ import {
 } from './ui/dropdown-menu'
 import {
   ChevronsUpDownIcon,
-  CirclePlusIcon,
   DesktopIcon,
   ExportIcon,
   GearIcon,
@@ -35,13 +33,8 @@ import {
   LogOutIcon,
   MailIcon,
   MegaphoneIcon,
-  RocketIcon,
   ShieldIcon,
 } from './ui/icons'
-import { ServerModal } from './ServerSettings'
-import { canChooseServer, serverErrorMessage } from '../lib/desktopServer'
-import { switchTeamServer, useTeamServers } from '../lib/teamServers'
-import { openUpgrade } from '../lib/upgrade'
 import { offersFeedback, openFeedback } from '../lib/feedback'
 import { PRIORITY_SUPPORT } from '../../shared/billing'
 import { DOWNLOAD_URL, WEBSITE_URL } from '../lib/siteLinks'
@@ -69,17 +62,6 @@ export function AccountMenu({
   const t = useT()
   const name = session?.user.name ?? ''
   const image = avatarUrl(session?.user.image)
-  const teams = useTeamServers(me)
-  /* "Connect another server…", or a Teams pick the shell refused, with why */
-  const [serverModal, setServerModal] = React.useState<{ address: string; error: string } | 'new' | null>(null)
-  const switchTo = (url: string) => {
-    if (url === teams.current.url) return
-    switchTeamServer(url).catch((error: unknown) =>
-      setServerModal({ address: url, error: serverErrorMessage(error, t('auth.serverFailed')) }),
-    )
-  }
-  /* one instance and no way to add another: nothing to switch between */
-  const showTeams = teams.servers.length > 1 || canChooseServer()
 
   return (
     <>
@@ -148,44 +130,6 @@ export function AccountMenu({
               detail={me?.email ?? session?.user.email}
             />
           </DropdownMenuLabel>
-          {me && (
-            <div className="mx-2.5 mb-2 flex items-center gap-[7px] text-caption text-ink-soft">
-              {!me.billing || me.plan === 'team' ? (
-                <>
-                  <Badge tone="accent">pro</Badge> {t(me.billing ? 'plans.proPlan' : 'plans.selfHostedMenu')}
-                </>
-              ) : (
-                <>
-                  <Badge>free</Badge> {t('plans.freePlan')}
-                </>
-              )}
-            </div>
-          )}
-          {offersUpgrade(me) && (
-            <DropdownMenuItem onSelect={() => openUpgrade({ source: 'account-menu' })}>
-              <RocketIcon size="rail" /> {t('plans.upgradeToPro')}
-            </DropdownMenuItem>
-          )}
-          {showTeams && (
-            <>
-              <DropdownMenuSeparator />
-              {/* each team's own Doop server, with its own sign-in: the
-                desktop app restarts onto a pick, a browser goes there */}
-              <DropdownMenuCaption>{t('shell.teams')}</DropdownMenuCaption>
-              <DropdownMenuRadioGroup value={teams.current.url} onValueChange={switchTo}>
-                {teams.servers.map((server) => (
-                  <DropdownMenuRadioItem key={server.url} value={server.url}>
-                    {server.name}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              {canChooseServer() && (
-                <DropdownMenuItem onSelect={() => setServerModal('new')}>
-                  <CirclePlusIcon size="rail" /> {t('shell.teamsConnect')}
-                </DropdownMenuItem>
-              )}
-            </>
-          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => navigate('/settings')}>
             <GearIcon size="rail" /> {t('shell.settings')}
@@ -255,9 +199,6 @@ export function AccountMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {serverModal && (
-        <ServerModal onClose={() => setServerModal(null)} initial={serverModal === 'new' ? undefined : serverModal} />
-      )}
     </>
   )
 }

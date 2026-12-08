@@ -114,6 +114,10 @@ export const canvas = {
   openInBrowser: 'Open in browser',
   closeOtherTabs: 'Close other tabs',
   closeAllTabs: 'Close all tabs',
+  tabGroupPersonal: 'Personal',
+  tabGroupOtherTeam: 'Another team',
+  tabGroupCollapse: 'Fold {name}',
+  tabGroupExpand: 'Open {name}',
 
   /* zoom */
   zoomIn: 'Zoom in',
