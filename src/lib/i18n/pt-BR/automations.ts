@@ -213,7 +213,7 @@ export const automations: Catalog['automations'] = {
   linearLede: 'Escolha como o Doop trabalha com o seu workspace do Linear.',
   linearDelegate: 'Delegue uma issue ao Doop no Linear. O design e o link do canvas chegam automaticamente.',
   linearInstallBody:
-    'Instale o Doop em um workspace do Linear que você administra. Tickets delegados criam canvases privados na sua conta do Doop e rodam na sua conta de modelo conectada ou na sua cota de tarefas. Membros do workspace que podem delegar ao Doop podem iniciar essas execuções.',
+    'Instale o Doop em um workspace do Linear que você administra. Tickets delegados criam canvases na sua conta do Doop, no time que você escolher, e rodam na sua conta de modelo conectada ou na sua cota de tarefas. Membros do workspace que podem delegar ao Doop podem iniciar essas execuções.',
   installAgent: 'Instalar agente do Doop',
   linearNeedsApp:
     'A captura automática de design precisa de um app do Linear configurado pelo administrador deste servidor.',
@@ -228,6 +228,12 @@ export const automations: Catalog['automations'] = {
   linearKeyStays: 'Sua chave atual continua conectada até a substituta ser verificada.',
   linearDisconnectCopy:
     'Interrompe a captura automática e o trabalho de design pendente do Linear, e remove o acesso aos tickets. Os canvases existentes continuam. Para remover o agente do Doop do Linear também, desinstale o app nas configurações do Linear.',
+
+  designsGoTo: 'Os designs vão para',
+  designsPersonal: 'Seu espaço pessoal',
+  designsTeam: 'Time: {name}',
+  designsHint: 'Todo mundo do time abre o que o Doop desenhar. O seu espaço pessoal deixa só com você.',
+  designsSaveFailed: 'Não foi possível mudar para onde vão os designs.',
 
   slackWorkspace: 'Workspace do Slack',
   slackPitch: 'Mencione @Doop com um briefing de design',

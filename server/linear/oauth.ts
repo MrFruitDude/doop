@@ -137,3 +137,13 @@ export async function agentToken(organizationId: string): Promise<string> {
     return `Bearer ${tokens.accessToken}`
   })
 }
+
+/** Point the agent's designs at a team (null: the installer's own rule). False: not installed. */
+export async function setDesignsWorkspace(userId: string, workspaceId: string | null): Promise<boolean> {
+  const rows = await db
+    .update(linearInstallations)
+    .set({ workspaceId })
+    .where(eq(linearInstallations.userId, userId))
+    .returning({ userId: linearInstallations.userId })
+  return rows.length > 0
+}

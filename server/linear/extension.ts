@@ -2,7 +2,8 @@ import express from 'express'
 import { z } from 'zod'
 import type { ServerExtension } from '../extensions.ts'
 import { connect, connectionStatus, disconnect, getConnection } from './connection.ts'
-import { agentEnabled, agentToken, finishInstall, getInstallation, startInstall } from './oauth.ts'
+import { agentEnabled, agentToken, finishInstall, getInstallation, setDesignsWorkspace, startInstall } from './oauth.ts'
+import { designsStatus, validPick } from '../designHome.ts'
 import { disconnectAgent, startLinearWorker } from './jobs.ts'
 import { linearWebhookRouter } from './webhook.ts'
 import { getIssue, LinearError, listIssues, listIssuesInput } from './client.ts'
@@ -25,7 +26,12 @@ export const linearExtension: ServerExtension = {
       connected: personal.connected || !!agent,
       agentConfigured: agentEnabled(),
       agent: agent
-        ? { connected: true, workspaceName: agent.name, connectedAt: agent.connectedAt }
+        ? {
+            connected: true,
+            workspaceName: agent.name,
+            connectedAt: agent.connectedAt,
+            designs: await designsStatus(userId, agent.workspaceId),
+          }
         : { connected: false },
     }
   },
@@ -43,6 +49,17 @@ export const linearExtension: ServerExtension = {
   },
   connectRouter: ({ respondWithStatus }) => {
     const router = express.Router()
+    router.put('/designs', async (req, res, next) => {
+      try {
+        const pick = await validPick(req.user!.id, req.body?.workspaceId)
+        if (pick === undefined) return res.status(400).json({ error: 'Pick a team you can add canvases to.' })
+        if (!(await setDesignsWorkspace(req.user!.id, pick)))
+          return res.status(404).json({ error: 'Install the Linear agent first.' })
+        await respondWithStatus(req, res)
+      } catch (error) {
+        next(error)
+      }
+    })
     router.get('/teams', async (req, res, next) => {
       try {
         res.json(await automationTeams(req.user!.id))

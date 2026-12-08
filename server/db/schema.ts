@@ -1195,6 +1195,8 @@ export const linearInstallations = pgTable('linear_installations', {
   refreshToken: sealedText('refresh_token').notNull(),
   expiresAt: bigint('expires_at', { mode: 'number' }).notNull(),
   connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
+  /** the team the agent's designs go in; null follows the installer's own rule (server/designHome.ts) */
+  workspaceId: text('workspace_id'),
 })
 
 export const linearOAuthStates = pgTable('linear_oauth_states', {
@@ -1238,6 +1240,8 @@ export const slackInstallations = pgTable('slack_installations', {
   name: text('name').notNull(),
   botToken: sealedText('bot_token').notNull(),
   connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
+  /** the team the agent's designs go in; null follows the installer's own rule (server/designHome.ts) */
+  workspaceId: text('workspace_id'),
 })
 
 export const slackOAuthStates = pgTable('slack_oauth_states', {

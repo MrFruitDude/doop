@@ -4,7 +4,8 @@ import type { ClientIntegration, SettingsCardProps } from '../index'
 import { ApiError, req, type IntegrationsStatus } from '../../lib/api'
 import { Button } from '../../components/ui/button'
 import { Note } from '../../components/ui/note'
-import { DisconnectButton, IntegrationCard } from '../ui'
+import { DesignsHomeField, DisconnectButton, IntegrationCard } from '../ui'
+import type { DesignsStatus } from '../../../shared/designHome'
 import { BrandMark } from '@/components/ui/brand-mark'
 import { useT } from '@/lib/i18n'
 
@@ -13,6 +14,7 @@ interface SlackStatus {
   agentConfigured?: boolean
   workspaceName?: string
   connectedAt?: number
+  designs?: DesignsStatus
 }
 
 function statusOf(status: IntegrationsStatus): SlackStatus {
@@ -23,7 +25,7 @@ function SlackTile({ size = 24, className }: { size?: number; className?: string
   return <BrandMark brand="slack" size={size} className={className} />
 }
 
-function SlackSettingsCard({ status, busy, setBusy, requestDisconnect }: SettingsCardProps) {
+function SlackSettingsCard({ status, busy, setBusy, setStatus, requestDisconnect }: SettingsCardProps) {
   const t = useT()
   const slack = statusOf(status)
   const [error, setError] = useState<string | null>(null)
@@ -67,6 +69,15 @@ function SlackSettingsCard({ status, busy, setBusy, requestDisconnect }: Setting
         )
       }
     >
+      {slack.connected && slack.designs && (
+        <DesignsHomeField
+          integration="slack"
+          designs={slack.designs}
+          busy={busy}
+          setBusy={setBusy}
+          setStatus={setStatus}
+        />
+      )}
       {error && (
         <Note role="alert" tone="error">
           {error}

@@ -114,6 +114,24 @@ describe('Slack installation', () => {
     expect(await status(stranger)).toMatchObject({ connected: false })
   })
 
+  it('files designs in a team the installer picks, and only one they can add canvases to', async () => {
+    const lumo = ((await (await owner.post('/api/workspaces', { name: 'Lumo' })).json()) as { id: string }).id
+    const theirs = ((await (await stranger.post('/api/workspaces', { name: 'Elsewhere' })).json()) as { id: string }).id
+    expect(await status(owner)).toMatchObject({
+      designs: { workspaceId: null, personal: true, teams: [{ id: lumo, name: 'Lumo' }] },
+    })
+    const picked = await owner.put('/api/integrations/slack/designs', { workspaceId: lumo })
+    expect(picked.status).toBe(200)
+    expect(((await picked.json()) as { slack: { designs: unknown } }).slack.designs).toMatchObject({
+      workspaceId: lumo,
+    })
+    expect((await owner.put('/api/integrations/slack/designs', { workspaceId: theirs })).status).toBe(400)
+    expect((await stranger.put('/api/integrations/slack/designs', { workspaceId: null })).status).toBe(404)
+    expect(await status(owner)).toMatchObject({ designs: { workspaceId: lumo } })
+    const back = await owner.put('/api/integrations/slack/designs', { workspaceId: null })
+    expect(((await back.json()) as { slack: { designs: unknown } }).slack.designs).toMatchObject({ workspaceId: null })
+  })
+
   it('disconnect is isolated by user and idempotent', async () => {
     expect((await stranger.delete('/api/integrations/slack')).status).toBe(200)
     expect(await status(owner)).toMatchObject({ connected: true })
