@@ -16,8 +16,11 @@
 # the merge job joins the two into one multi-architecture tag. GitHub-hosted, not Blacksmith: forks have no
 # Blacksmith runners.
 #
-# The image carries no per-instance setting: the only build-time values are the VITE_POSTHOG_* args, left unset here,
-# so self-hosted servers send no analytics to doop.design's project.
+# The image carries no per-instance setting besides the VITE_POSTHOG_* args, which Vite bakes into the web client.
+# They come from this repository's variables of the same names (Settings → Secrets and variables → Actions →
+# Variables): unset, the client ships with analytics off; set, it reports to that PostHog project through the
+# server's same-origin /relay. The project key is a public, write-only token that every visitor's browser holds
+# anyway, so a public image carrying it gives nothing away. Server-side events read POSTHOG_KEY at runtime instead.
 name: Server Image
 
 on:
@@ -101,6 +104,9 @@ jobs:
             org.opencontainers.image.version=${{ inputs.tag }}
             org.opencontainers.image.revision=${{ steps.image.outputs.revision }}
             org.opencontainers.image.licenses=AGPL-3.0-only
+          build-args: |
+            VITE_POSTHOG_KEY=${{ vars.VITE_POSTHOG_KEY }}
+            VITE_POSTHOG_INTERNAL_DOMAINS=${{ vars.VITE_POSTHOG_INTERNAL_DOMAINS }}
           outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=server-image-${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=server-image-${{ matrix.platform }}
