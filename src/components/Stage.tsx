@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { roleOf, toolAllowed, useStore, type Viewport } from '../lib/store'
+import { takeResumedCamera } from '../lib/updateResume'
 import { usePaper, type Paper } from '../lib/paper'
 import { roleAllows } from '../../shared/canvasRole'
 import { onViewCommand } from '../lib/viewMenu'
@@ -713,7 +714,9 @@ export function Stage({
     }
     if (cameraPage.current === activePageId) return
     cameraPage.current = activePageId
-    const saved = pageCameras.current.get(activePageId)
+    /* the camera the app had before restarting into an update comes first */
+    const resumed = state.canvas ? takeResumedCamera(state.canvas.id, activePageId) : null
+    const saved = resumed ?? pageCameras.current.get(activePageId)
     if (saved) setViewport(saved)
     else fitFrames(canvas.frames, true)
   }, [canvas, activePageId, pageLoading, fitFrames, focusFrame, focusPoint, linkSearch, setViewport])

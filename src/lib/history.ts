@@ -85,6 +85,11 @@ export function trackSave(p: Promise<unknown>) {
   inflight = inflight.then(() => p.catch(() => undefined))
 }
 
+/** Settles once every save tracked so far has, whatever its outcome. */
+export function savesSettled(): Promise<unknown> {
+  return inflight
+}
+
 /* bumped by every clearHistory, so a save that finishes later can tell the
    history it was made under is gone (another canvas, or a fresh visit) */
 let epoch = 0

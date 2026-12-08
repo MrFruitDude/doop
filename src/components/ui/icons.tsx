@@ -62,6 +62,7 @@ import {
   Timer,
   Copy,
   CreditCard,
+  CircleArrowUp,
   Download,
   Ellipsis,
   Eye,
@@ -346,6 +347,8 @@ export const FingerprintIcon = icon(FingerprintPattern)
 export const LockOpenIcon = icon(LockOpen)
 export const DesktopIcon = icon(Monitor)
 export const DownloadIcon = icon(Download)
+/** A newer version of the desktop app is ready (the tab strip's update badge). */
+export const UpdateIcon = icon(CircleArrowUp)
 export const PuzzleIcon = icon(Puzzle)
 /* the theme switch: sun for light, moon for dark */
 export const SunIcon = icon(Sun)

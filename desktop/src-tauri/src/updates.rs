@@ -1,11 +1,13 @@
 //! Self-update through tauri-plugin-updater. Official release builds read the
 //! signed feed named in tauri.conf.json (`plugins.updater`) shortly after
-//! launch and then once a day, download a newer shell in the background and
-//! offer to restart into it. On macOS the app menu's Check for Updates… runs
+//! launch and then every hour, so a release is offered within the hour it is
+//! published, download a newer shell in the background and offer to restart
+//! into it. On macOS the app menu's Check for Updates… runs
 //! the same check on demand and reports every outcome; background checks
 //! stay silent unless an update is ready.
 //!
-//! A page that draws its own update card (src/components/UpdateCard.tsx)
+//! A page that draws its own update offer (the tab strip's badge,
+//! src/components/UpdateBadge.tsx)
 //! says so through `update_card_ready` once it listens for `update-ready`;
 //! the offer then goes to it and comes back as `update_restart`. Every page
 //! load forgets that, so a page that never says so (an older web build, the
@@ -23,7 +25,9 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const FIRST_CHECK: Duration = Duration::from_secs(15);
-const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+/// The feed is one small file (latest.json); a check that finds nothing new
+/// downloads nothing else, and a download already kept is not fetched again.
+const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
 /// How long the feed or a download may go silent before it is given up. Not
 /// a deadline: a slow connection that keeps delivering never hits it, while
 /// a dead one no longer holds `busy` (and every later check) until restart.

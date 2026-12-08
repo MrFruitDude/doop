@@ -137,13 +137,22 @@ in `.github/actions/setup-desktop`:
   emits signed updater packages, and the `release` job writes `latest.json`, attaches it and copies
   it onto the fixed `desktop-updates` prerelease, which `doop.design/desktop/latest.json`
   redirects to (served by the hosted deployment). A tag fails without the key. Installed official
-  shells check at launch and daily, download in the background and offer a restart: in the
-  page's "Update available" card (`src/components/UpdateCard.tsx`, `src/lib/desktopUpdate.ts`;
-  bottom right above the zoom pill, shaped like the canvas's getting-started card),
-  which claims the offer through `update_card_ready` once it listens for `update-ready` and answers
-  with `update_restart`, or in a native dialog while no page has claimed it (each page load resets
-  the claim, so an older web build still gets the dialog). Its ✕ (Not now) keeps the download for the
-  next check and, on macOS, installs it on quit. The key
+  shells check at launch and then hourly (shells before 0.16.2: daily), download in the background
+  and offer a restart. The offer is the blue badge beside the Doop mark in the tab strip
+  (`src/components/UpdateBadge.tsx`, `src/lib/desktopUpdate.ts`), which never pops up on its own:
+  the page claims the offer through `update_card_ready` once it listens for `update-ready`
+  (`watchForUpdates`, once per page in `main.tsx`), or a native dialog shows it while no page has
+  claimed it (each page load resets the claim, so an older web build still gets the dialog). The
+  badge's Restart to update (`src/lib/updateRestart.ts`) loses no work: it blurs what is being typed,
+  waits for every write in flight (`src/lib/pendingWrites.ts`, counted in `reportedFetch`), queued
+  frame saves and exports, waits for an agent run on this computer to finish (restarting would stop
+  it), stops on a change that failed to save (Restart anyway overrides) or a server it cannot reach,
+  and only then calls `update_restart`. It leaves a one-shot note (`src/lib/updateResume.ts`: path
+  without link parameters, canvas page and camera, account, ten minutes), which the relaunched app
+  (opened on `/auth`) takes once signed in to reopen that screen and camera; tabs persist anyway. A
+  restart that fails takes the note back. Not now keeps the download for the next check and, on
+  macOS, installs it on quit. Tests: `updateRestart.test.ts`, `updateResume.test.ts`,
+  `pendingWrites.test.ts`, `updateBadge.test.tsx`, `desktopUpdate.test.ts`. The key
   pair lives in the signing backup; its public half is `plugins.updater.pubkey`.
 - `workflow_dispatch` or a PR touching the workflow file itself -> same builds, uploaded as
   workflow artifacts instead (keeps the pipeline validated without cutting a release).

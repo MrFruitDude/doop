@@ -28,6 +28,7 @@ import { NEW_CANVAS_SHORTCUT } from '../lib/actions/registry'
 import { hasInsetTrafficLights, isDesktopShell } from '../lib/shell'
 import { useWindowFrame } from '../lib/windowFrame'
 import { WindowControls } from './WindowControls'
+import { UpdateBadge } from './UpdateBadge'
 import type { CanvasTab } from '../lib/desktop'
 import { useT } from '../lib/i18n'
 
@@ -219,6 +220,7 @@ export function DesktopTabs({ path }: { path: string }) {
       >
         <Logo className="size-[18px]" />
       </Pressable>
+      <UpdateBadge />
       <div
         ref={listRef}
         role="tablist"

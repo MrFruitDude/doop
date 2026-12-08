@@ -67,7 +67,7 @@ type StarCardViewProps = {
 
 export function StarCardView({ onStar, onLater, onDismiss, className }: StarCardViewProps) {
   const t = useT()
-  /* the update card's shape (UpdateCard.tsx): a titled panel, its dismiss in the header */
+  /* a titled panel, its dismiss in the header */
   return (
     <section
       aria-labelledby="star-card-title"
