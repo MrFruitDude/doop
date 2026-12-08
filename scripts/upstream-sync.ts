@@ -3,6 +3,7 @@
  *
  *   node scripts/upstream-sync.ts resolve        after `git merge upstream/main` stopped or finished
  *   node scripts/upstream-sync.ts check <ref>    the migration journal still holds every entry of <ref>
+ *   node scripts/upstream-sync.ts notes [<ref>]  upstream's changes for the sync commit's message
  *
  * `resolve` settles the parts of a merge that follow a rule, and leaves the rest to a person:
  *
@@ -14,6 +15,12 @@
  *   keep upstream's names. Each one's snapshot is upstream's, plus the tables the fork added since the
  *   two split, chained onto the fork's last snapshot, so `drizzle-kit generate` still sees the schema.
  * - Versions. Each repository releases on its own, so the fork keeps its own versions and changelogs.
+ *
+ * `notes` lists upstream's conventional commits that no release of the fork has had, one per paragraph,
+ * for the bottom of the sync commit's message. release-please reads each as a change of its own (its
+ * README, "What if my PR contains multiple fixes or features?"). It needs them there: it walks history
+ * newest first and stops at the last release, and upstream's commits are usually older than that, so
+ * it never reaches them, and a sync with only its own chore commit would never be released.
  *
  * Exit codes: 0 settled, 2 usage, 3 conflicts left for a person, 4 a rule could not be applied.
  */
@@ -113,6 +120,27 @@ export function journalProblems(base: Journal, head: Journal): string[] {
       problems.push(`${entry.tag} (${entry.when}) is not later than ${previous.tag} (${previous.when})`)
   })
   return problems
+}
+
+const CONVENTIONAL = /^(?:feat|fix|perf|revert|docs|refactor|chore|ci|build|test|style)(?:\([^)]*\))?!?: \S/
+
+/**
+ * Upstream's conventional commit subjects for the sync commit's message, oldest first, without the ones
+ * the fork's history since its last release already carries. A pull request number becomes upstream's,
+ * so the release notes link there and not to this repository's PR of the same number.
+ */
+export function upstreamNotes(subjects: string[], alreadyNoted: string, upstream: string): string {
+  const seen = new Set(alreadyNoted.split('\n').map((line) => line.trim()))
+  return subjects
+    .filter(
+      (subject) => CONVENTIONAL.test(subject) && !seen.has(subject) && !seen.has(withUpstreamRefs(subject, upstream)),
+    )
+    .map((subject) => withUpstreamRefs(subject, upstream))
+    .join('\n\n')
+}
+
+function withUpstreamRefs(subject: string, upstream: string): string {
+  return subject.replace(/\(#(\d+)\)/g, `(${upstream}#$1)`)
 }
 
 /** Each conflict hunk that only disagrees about a version line, settled as the fork has it. */
@@ -232,6 +260,19 @@ function keepReleaseState(): void {
 
 class RuleError extends Error {}
 
+/** `<ref>` defaults to MERGE_HEAD during a merge, else upstream/main. */
+function notes(ref: string | undefined): number {
+  const upstreamRef =
+    ref ?? (existsSync(git('rev-parse', '--git-path', 'MERGE_HEAD').trim()) ? 'MERGE_HEAD' : 'upstream/main')
+  const release = git('describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD').trim()
+  const from = git('merge-base', release, upstreamRef).trim()
+  const subjects = git('log', '--no-merges', '--reverse', '--format=%s', `${from}..${upstreamRef}`).split('\n')
+  /* the fork's own commits since the release: upstream's are in this history too, and are not notes */
+  const alreadyNoted = git('log', '--format=%B', `${release}..HEAD`, '--not', upstreamRef)
+  console.log(upstreamNotes(subjects, alreadyNoted, 'doop-design/doop'))
+  return 0
+}
+
 async function resolve(): Promise<number> {
   if (!existsSync(git('rev-parse', '--git-path', 'MERGE_HEAD').trim())) {
     console.error('No merge in progress: run `git merge --no-commit upstream/main` first.')
@@ -282,8 +323,9 @@ if (import.meta.main) {
   const [command, ref] = process.argv.slice(2)
   if (command === 'resolve') process.exitCode = await resolve()
   else if (command === 'check') process.exitCode = check(ref)
+  else if (command === 'notes') process.exitCode = notes(ref)
   else {
-    console.error('Usage: node scripts/upstream-sync.ts resolve | check <base-ref>')
+    console.error('Usage: node scripts/upstream-sync.ts resolve | check <base-ref> | notes [<ref>]')
     process.exitCode = 2
   }
 }

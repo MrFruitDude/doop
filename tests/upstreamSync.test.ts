@@ -7,6 +7,7 @@ import {
   keepOurVersionLines,
   planJournal,
   rebaseSnapshot,
+  upstreamNotes,
   withVersionOf,
   type Journal,
   type JournalEntry,
@@ -119,6 +120,22 @@ describe('version lines', () => {
     expect(withVersionOf('[package]\nversion = "0.15.2"\n', '[package]\nversion = "0.16.0"\n')).toBe(
       '[package]\nversion = "0.16.0"\n',
     )
+  })
+})
+
+describe('upstreamNotes', () => {
+  it('lists upstream’s conventional commits for release-please, linking upstream’s PRs', () => {
+    const subjects = ['feat(cli): import Paper designs (#832)', 'Merge branch main', 'fix(desktop): drops on Windows']
+    expect(upstreamNotes(subjects, '', 'doop-design/doop')).toBe(
+      'feat(cli): import Paper designs (doop-design/doop#832)\n\nfix(desktop): drops on Windows',
+    )
+  })
+
+  it('leaves out what an earlier sync since the last release already noted', () => {
+    const earlier =
+      'chore(sync): merge doop-design/doop main\n\nfeat(cli): import Paper designs (doop-design/doop#832)\n'
+    const subjects = ['feat(cli): import Paper designs (#832)', 'fix(server): new since']
+    expect(upstreamNotes(subjects, earlier, 'doop-design/doop')).toBe('fix(server): new since')
   })
 })
 

@@ -72,6 +72,10 @@ The rules (`scripts/upstream-sync.ts`):
   lines of the package and desktop manifests stay the fork's: each repository releases on its own,
   and upstream's numbers (v0.17.0) are not the fork's (v0.20.x). The upstream commits a sync brings in
   are in the fork's next release notes.
+- Release notes. The sync commit's message ends with upstream's conventional commits that no fork
+  release has had yet (`node scripts/upstream-sync.ts notes`; `(#n)` becomes `(doop-design/doop#n)`).
+  release-please reads each as a change of its own. Without them it never releases a sync: it walks
+  history newest first and stops at the last release, and upstream's commits are older than that.
 
 The first sync (32 commits, 2026-12-08) met the case the migration rule is for: upstream's
 `0069_activity_canvas_at` and `0070_tasks_by_canvas` were older than the fork's `0069_touch_id_devices`,
