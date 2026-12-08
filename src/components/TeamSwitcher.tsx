@@ -21,7 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-import { ChevronDownIcon, CirclePlusIcon, RocketIcon, ServerIcon } from './ui/icons'
+import { ChevronDownIcon, CirclePlusIcon, GearIcon, RocketIcon, ServerIcon } from './ui/icons'
 import { IconButton } from './ui/icon-button'
 import { Pressable } from './ui/pressable'
 
@@ -39,9 +39,9 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
 /**
  * The team switcher at the top of the rail, in place of the Doop logo, as Paper's sidebar opens with its
  * team: the team in view (its picture, its name on hover and for screen readers, its plan beside it) is the
- * trigger, and its menu upgrades the team, switches to another team or the
+ * trigger, and its menu upgrades the team, opens its settings, switches to another team or the
  * person's own space and makes a new team; the plan badge beside it opens the
- * upgrade too, and the team's people and settings are rows of the rail. Other
+ * upgrade too, and Team settings opens the team's people and settings. Other
  * Doop servers (each with its own sign-in) are listed below the teams, since
  * to the person they are more teams.
  */
@@ -50,12 +50,15 @@ export function TeamSwitcher({
   teams,
   onPick,
   onCreate,
+  onSettings,
   compact = false,
 }: {
   current: TeamPick
   teams: readonly WorkspaceSummary[]
   onPick: (team: TeamPick) => void
   onCreate: () => void
+  /** open the team's page (its people, fonts, agents, libraries, plan and settings); none for Personal */
+  onSettings?: () => void
   /** the narrow rail: the picture alone, without the chevron */
   compact?: boolean
 }) {
@@ -134,6 +137,14 @@ export function TeamSwitcher({
             <>
               <DropdownMenuItem onSelect={() => openUpgrade({ source: 'team-switcher' })}>
                 <RocketIcon size="rail" /> {t('plans.upgradeToPro')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          {onSettings && (
+            <>
+              <DropdownMenuItem onSelect={onSettings}>
+                <GearIcon size="rail" /> {t('rail.teamSettings')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>

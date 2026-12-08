@@ -205,3 +205,12 @@ it('takes the Doop logo’s place at the top of the rail', async () => {
   expect(row.querySelector('[aria-label="Doop home"]')).toBeNull()
   expect(row.querySelector('[aria-label="Team: Acme"]')).not.toBeNull()
 })
+
+it('opens a team’s settings from its menu, and offers none for Personal', async () => {
+  const onSettings = vi.fn()
+  await openSwitcher({ current: 'acme', onSettings })
+  await pick(items('menuitem').find((r) => r.text === 'Team settings')!.row)
+  expect(onSettings).toHaveBeenCalled()
+  await openSwitcher({ current: 'personal' })
+  expect(items('menuitem').map((r) => r.text)).not.toContain('Team settings')
+})
