@@ -7,7 +7,7 @@ per package, driven by conventional commits (`release-please-config.json`,
 `.release-please-manifest.json`):
 
 - `.` (the web app) -> "chore(main): release x.y.z" bumps `package.json` + `CHANGELOG.md`;
-  merging it creates the `vX.Y.Z` tag and a GitHub Release. Tag, notes and a Discord post
+  merging it creates the `vX.Y.Z` tag and a GitHub Release. Tag, notes and a Slack post
   (below) only - nothing is built or deployed from it.
 - `desktop/` -> "chore(main): release desktop x.y.z" bumps `desktop/package.json`,
   `src-tauri/tauri.conf.json`, `Cargo.toml` + `desktop/CHANGELOG.md`. It cannot bump
@@ -28,22 +28,25 @@ per package, driven by conventional commits (`release-please-config.json`,
 Both packages are 0.x, so breaking changes bump the minor, not the major. With the default
 `GITHUB_TOKEN` the release PR gets no CI run; a `RELEASE_PLEASE_TOKEN` PAT secret fixes that.
 
-### Discord announcements
+### Slack announcements
 
-Every web and desktop release is posted to Discord by `scripts/discord-release.ts`: one embed,
-titled and linked to the GitHub Release, holding the version's `CHANGELOG.md` section with the PR
-and commit links dropped, cut at Discord's 4,096-character limit with a count of the entries left
-out, and no mentions allowed. The web release is posted by the `announce` job in
+Every web and desktop release is posted to Slack by `scripts/slack-release.ts`: one message with
+the release as its header, the version's `CHANGELOG.md` section with the PR and commit links dropped
+(Slack's own markup, `<`, `>` and `&` escaped, so a note can never ping `@channel` or a person), cut
+at Slack's 3,000-character section limit with a count of the entries left out, and a link to the
+GitHub Release. The web release is posted by the `announce` job in
 `release-please.yml`, run when release-please cuts the release; the desktop release by the
 `announce` job in `desktop-release.yml`, once `release` has attached the installers. Each is its own
 job, so a failed post re-runs alone. Neither can hang off `release: published`: a release made
 with `GITHUB_TOKEN` starts no other workflow.
 
-The channel is the `DISCORD_RELEASE_WEBHOOK_URL` repo secret, a webhook made under the channel's
-settings → Integrations → Webhooks, whose name and avatar the posts wear. Without it the jobs print
-the message and post nothing. To preview a post, or to announce a release by hand, run
-`node scripts/discord-release.ts --title 'Doop v0.15.0' --url <release page> --changelog CHANGELOG.md
---version 0.15.0`, with the variable set to post. Tests: `discordRelease.test.ts`.
+The channel is the `SLACK_RELEASE_WEBHOOK_URL` repo secret: the incoming webhook of a Slack app
+(api.slack.com/apps, Incoming Webhooks on, added to the channel), whose name and icon the posts
+wear. Without it the jobs print the message and post nothing. To preview a post, or to announce a
+release by hand, run `node scripts/slack-release.ts --title 'Doop v0.15.0' --url <release page>
+--changelog CHANGELOG.md --version 0.15.0`, with the variable set to post. Tests:
+`slackRelease.test.ts`. The upstream project announced in Discord; this fork posts in Lumo's Slack
+instead.
 
 ## Self-hosted server (Docker)
 

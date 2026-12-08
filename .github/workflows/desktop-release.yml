@@ -22,9 +22,9 @@
 # AZURE_TENANT_ID repo variables exist (see desktop/README.md); PR builds and
 # repos without them stay unsigned.
 #
-# Discord: once a tag's release is published, the announce job posts its
+# Slack: once a tag's release is published, the announce job posts its
 # desktop/CHANGELOG.md section to the channel behind the
-# DISCORD_RELEASE_WEBHOOK_URL secret (scripts/discord-release.ts), as
+# SLACK_RELEASE_WEBHOOK_URL secret (scripts/slack-release.ts), as
 # release-please.yml does for web releases.
 #
 # A fork releases a shell for its own server by setting the repository
@@ -356,14 +356,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      - name: Announce the release in Discord
+      - name: Announce the release in Slack
         env:
-          DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+          SLACK_RELEASE_WEBHOOK_URL: ${{ secrets.SLACK_RELEASE_WEBHOOK_URL }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           version="${TAG#desktop-v}"
-          node scripts/discord-release.ts --title "Doop desktop v$version" \
+          node scripts/slack-release.ts --title "Doop desktop v$version" \
             --url "https://github.com/$REPO/releases/tag/$TAG" --changelog desktop/CHANGELOG.md --version "$version"
 
   # a fork's release: install it the way people do, on all three systems, from the server it was built for

@@ -3,7 +3,7 @@
 # On every push to main, release-please opens (or refreshes) a "chore(main):
 # release x.y.z" PR that bumps package.json, updates CHANGELOG.md, and lists
 # the feat/fix commits since the last release. Merging that PR creates the
-# `vX.Y.Z` tag and a GitHub Release with those notes, a Discord post, and the
+# `vX.Y.Z` tag and a GitHub Release with those notes, a Slack post, and the
 # server's Docker image (the image job, server-image.yml), which self-hosted
 # servers pull on their own (scripts/self-host/doop-update.sh).
 #
@@ -24,9 +24,9 @@
 # a pending merged PR makes every later run abort with "untagged, merged
 # release PRs outstanding".
 #
-# Discord: when a run cuts the web release, the announce job posts its
-# CHANGELOG.md section to the channel behind the DISCORD_RELEASE_WEBHOOK_URL
-# secret (scripts/discord-release.ts; without the secret it prints the message
+# Slack: when a run cuts the web release, the announce job posts its
+# CHANGELOG.md section to the channel behind the SLACK_RELEASE_WEBHOOK_URL
+# secret (scripts/slack-release.ts; without the secret it prints the message
 # and posts nothing). It is its own job so a failed post can be re-run alone.
 # Desktop releases are announced by desktop-release.yml once their installers
 # are attached.
@@ -127,10 +127,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      - name: Announce the release in Discord
+      - name: Announce the release in Slack
         env:
-          DISCORD_RELEASE_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+          SLACK_RELEASE_WEBHOOK_URL: ${{ secrets.SLACK_RELEASE_WEBHOOK_URL }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
           VERSION: ${{ needs.release-please.outputs.version }}
           URL: ${{ needs.release-please.outputs.html_url }}
-        run: node scripts/discord-release.ts --title "Doop $TAG" --url "$URL" --changelog CHANGELOG.md --version "$VERSION"
+        run: node scripts/slack-release.ts --title "Doop $TAG" --url "$URL" --changelog CHANGELOG.md --version "$VERSION"

@@ -1,12 +1,12 @@
 /**
- * Announces a release in Discord: the release's section of a CHANGELOG.md that release-please wrote, shortened to fit
- * one embed and posted to a channel webhook. release-please.yml runs it when it cuts a web release, and
+ * Announces a release in Slack: the release's section of a CHANGELOG.md that release-please wrote, shortened to fit
+ * one message and posted to a channel's incoming webhook. release-please.yml runs it when it cuts a web release, and
  * desktop-release.yml once a desktop release has its installers.
  *
- * DISCORD_RELEASE_WEBHOOK_URL is the channel's webhook (Discord: the channel's settings, Integrations, Webhooks).
- * Without it the message is printed and nothing is posted, so a fork or a dry run needs no secret.
+ * SLACK_RELEASE_WEBHOOK_URL is the channel's incoming webhook (a Slack app with Incoming Webhooks turned on, added to
+ * the channel). Without it the message is printed and nothing is posted, so a fork or a dry run needs no secret.
  *
- * Usage: node scripts/discord-release.ts --title 'Doop v0.16.0' --url <release page> --changelog CHANGELOG.md --version 0.16.0
+ * Usage: node scripts/slack-release.ts --title 'Doop v0.16.0' --url <release page> --changelog CHANGELOG.md --version 0.16.0
  */
 
 import { readFileSync } from 'node:fs'
@@ -17,16 +17,26 @@ export interface ChangelogSection {
   entries: string[]
 }
 
-export interface DiscordMessage {
-  allowed_mentions: { parse: never[] }
-  embeds: { title: string; url: string; color: number; description?: string }[]
+type TextObject = { type: 'plain_text' | 'mrkdwn'; text: string }
+type Block =
+  | { type: 'header'; text: TextObject }
+  | { type: 'section'; text: TextObject }
+  | { type: 'context'; elements: TextObject[] }
+
+export interface SlackMessage {
+  /** what a notification and a client without blocks show */
+  text: string
+  blocks: Block[]
+  unfurl_links: false
+  unfurl_media: false
 }
 
-/** Discord's cap on an embed's description */
-export const DESCRIPTION_LIMIT = 4096
-const BRAND = 0x0177d3
+/** Slack's cap on a section block's text */
+export const NOTES_LIMIT = 3000
+/** Slack's cap on a header block's text */
+const HEADER_LIMIT = 150
 const USAGE =
-  'Usage: node scripts/discord-release.ts --title <title> --url <release page> --changelog <file> --version <x.y.z>'
+  'Usage: node scripts/slack-release.ts --title <title> --url <release page> --changelog <file> --version <x.y.z>'
 
 /** What release-please wrote for `version`, a section per `###` heading in the file's order; [] when it has no entry. */
 export function changelogSection(markdown: string, version: string): ChangelogSection[] {
@@ -44,13 +54,19 @@ export function changelogSection(markdown: string, version: string): ChangelogSe
   return sections.filter(({ entries }) => entries.length > 0)
 }
 
-/** The webhook body: one embed titled and linked to the release, its notes as short as Discord needs them. */
-export function discordMessage(release: { title: string; url: string; sections: ChangelogSection[] }): DiscordMessage {
-  const description = describe(release.sections, release.url)
+/** The webhook body: the title as a header, the notes as short as Slack needs them, and a link to the release. */
+export function slackMessage(release: { title: string; url: string; sections: ChangelogSection[] }): SlackMessage {
+  const url = escape(release.url)
+  const notes = describe(release.sections, url)
   return {
-    // a release note naming @everyone or a role must not ping anyone
-    allowed_mentions: { parse: [] },
-    embeds: [{ title: release.title, url: release.url, color: BRAND, ...(description ? { description } : {}) }],
+    text: `${escape(release.title)}: <${url}|release notes>`,
+    blocks: [
+      { type: 'header', text: { type: 'plain_text', text: release.title.slice(0, HEADER_LIMIT) } },
+      ...(notes ? [{ type: 'section' as const, text: { type: 'mrkdwn' as const, text: notes } }] : []),
+      { type: 'context', elements: [{ type: 'mrkdwn', text: `<${url}|Release notes and downloads on GitHub>` }] },
+    ],
+    unfurl_links: false,
+    unfurl_media: false,
   }
 }
 
@@ -67,22 +83,32 @@ function plainEntry(entry: string): string {
   return text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim()
 }
 
+/** Slack's three control characters, so a note naming <!channel> or a user can never ping anyone. */
+function escape(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/** A changelog entry in Slack's markup: escaped, and its `**bold**` scope as Slack's `*bold*`. */
+function mrkdwn(entry: string): string {
+  return escape(entry).replace(/\*\*([^*]+)\*\*/g, '*$1*')
+}
+
 /** The sections as bold headings over bullets; past the limit, whole entries in order and a count of the rest. */
 function describe(sections: ChangelogSection[], url: string): string {
   const total = sections.reduce((count, { entries }) => count + entries.length, 0)
   const block = ({ heading, entries }: ChangelogSection) =>
-    [`**${heading}**`, ...entries.map((e) => `- ${e}`)].join('\n')
+    [`*${escape(heading)}*`, ...entries.map((e) => `• ${mrkdwn(e)}`)].join('\n')
   const whole = sections.map(block).join('\n\n')
-  if (whole.length <= DESCRIPTION_LIMIT) return whole
+  if (whole.length <= NOTES_LIMIT) return whole
 
-  const room = DESCRIPTION_LIMIT - `\n\n${moreLine(total, url)}`.length
+  const room = NOTES_LIMIT - `\n\n${moreLine(total, url)}`.length
   let text = ''
   let shown = 0
   for (const { heading, entries } of sections) {
-    let candidate = text ? `${text}\n\n**${heading}**` : `**${heading}**`
+    let candidate = text ? `${text}\n\n*${escape(heading)}*` : `*${escape(heading)}*`
     let fits = 0
     for (const entry of entries) {
-      const next = `${candidate}\n- ${entry}`
+      const next = `${candidate}\n• ${mrkdwn(entry)}`
       if (next.length > room) break
       candidate = next
       fits += 1
@@ -97,7 +123,7 @@ function describe(sections: ChangelogSection[], url: string): string {
 }
 
 function moreLine(count: number, url: string): string {
-  return `…and ${count} more in the [release notes](${url}).`
+  return `…and ${count} more in the <${url}|release notes>.`
 }
 
 async function main(): Promise<void> {
@@ -116,11 +142,11 @@ async function main(): Promise<void> {
   }
   const sections = changelogSection(readFileSync(changelog, 'utf8'), version.replace(/^v/, ''))
   if (sections.length === 0) console.log(`::warning::${changelog} has no notes for ${version}; posting the link alone`)
-  const message = discordMessage({ title, url, sections })
+  const message = slackMessage({ title, url, sections })
 
-  const webhook = process.env.DISCORD_RELEASE_WEBHOOK_URL
+  const webhook = process.env.SLACK_RELEASE_WEBHOOK_URL
   if (!webhook) {
-    console.log('DISCORD_RELEASE_WEBHOOK_URL is not set, so nothing is posted. The message would be:')
+    console.log('SLACK_RELEASE_WEBHOOK_URL is not set, so nothing is posted. The message would be:')
     console.log(JSON.stringify(message, null, 2))
     return
   }
@@ -129,8 +155,8 @@ async function main(): Promise<void> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(message),
   })
-  if (!response.ok) throw new Error(`Discord answered ${response.status}: ${await response.text()}`)
-  console.log(`Posted "${title}" to Discord`)
+  if (!response.ok) throw new Error(`Slack answered ${response.status}: ${await response.text()}`)
+  console.log(`Posted "${title}" to Slack`)
 }
 
 if (import.meta.main) await main()
