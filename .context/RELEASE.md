@@ -146,8 +146,10 @@ in `.github/actions/setup-desktop`:
   badge's Restart to update (`src/lib/updateRestart.ts`) loses no work: it blurs what is being typed,
   waits for every write in flight (`src/lib/pendingWrites.ts`, counted in `reportedFetch`), queued
   frame saves and exports, waits for an agent run on this computer to finish (restarting would stop
-  it), stops on a change that failed to save (Restart anyway overrides) or a server it cannot reach,
-  and only then calls `update_restart`. It leaves a one-shot note (`src/lib/updateResume.ts`: path
+  it), stops on a change that failed to save (Restart anyway overrides) or a server that does not
+  answer within 5 s, and only then calls `update_restart`. The click is answered at once
+  (Restarting…), and any wait, undo-history saves included, is named with a Cancel, so the panel is
+  never left looking untouched (a live 0.16.1 → 0.17.0 test once sat two minutes that way). It leaves a one-shot note (`src/lib/updateResume.ts`: path
   without link parameters, canvas page and camera, account, ten minutes), which the relaunched app
   (opened on `/auth`) takes once signed in to reopen that screen and camera; tabs persist anyway. A
   restart that fails takes the note back. Not now keeps the download for the next check and, on

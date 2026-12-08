@@ -60,9 +60,17 @@ const SETTLE_MS = 400
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** How long the server gets to answer before the restart is called off. */
+const SERVER_TIMEOUT_MS = 5000
+
+/** Whether the undo history's saves have all landed, given one poll to do so. */
+async function historySettles(): Promise<boolean> {
+  return Promise.race([savesSettled().then(() => true), pause(POLL_MS).then(() => false)])
+}
+
 async function serverAnswers(): Promise<boolean> {
   try {
-    const res = await fetch('/api/locale-config', { cache: 'no-store' })
+    const res = await fetch('/api/locale-config', { cache: 'no-store', signal: AbortSignal.timeout(SERVER_TIMEOUT_MS) })
     return res.ok
   } catch {
     return false
@@ -93,14 +101,17 @@ export async function restartWhenSafe(options: {
   force?: boolean
 }): Promise<void> {
   const { userId, onStatus, signal, force = false } = options
+  /* answer the click at once: every step below can take a while, and a
+     button that looks untouched for minutes reads as one that did nothing */
+  onStatus({ phase: 'restarting' })
   /* end a text edit or a field in progress: their saves start on blur */
   const active = document.activeElement
   if (active instanceof HTMLElement) active.blur()
   await pause(SETTLE_MS)
   for (;;) {
     if (signal.aborted) return onStatus({ phase: 'idle' })
-    await savesSettled()
-    const hold = restartHold(workNow())
+    const historyIdle = await historySettles()
+    const hold = historyIdle ? restartHold(workNow()) : (restartHold(workNow()) ?? 'saving')
     if (hold === 'saveFailed' && !force) return onStatus({ phase: 'stopped', problem: 'saveFailed' })
     if (hold === null || hold === 'saveFailed') break
     onStatus({ phase: 'waiting', reason: hold })

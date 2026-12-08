@@ -5,11 +5,12 @@ import { create } from 'zustand'
 const shell = vi.hoisted(() => ({ restart: vi.fn<() => Promise<void>>() }))
 const agent = vi.hoisted(() => ({ running: false }))
 const exports = vi.hoisted(() => ({ count: 0 }))
+const undo = vi.hoisted(() => ({ settled: Promise.resolve() as Promise<unknown> }))
 
 vi.mock('../src/lib/desktopUpdate', () => ({ restartToUpdate: () => shell.restart() }))
 vi.mock('../src/lib/localAgent', () => ({ useLocalAgent: { getState: () => ({ running: agent.running }) } }))
 vi.mock('../src/lib/frameExport', () => ({ exportsInFlight: () => exports.count }))
-vi.mock('../src/lib/history', () => ({ savesSettled: () => Promise.resolve() }))
+vi.mock('../src/lib/history', () => ({ savesSettled: () => undo.settled }))
 vi.mock('../src/lib/store', () => ({
   useStore: create(() => ({
     canvas: { id: 'c1' },
@@ -30,6 +31,7 @@ beforeEach(() => {
   localStorage.clear()
   agent.running = false
   exports.count = 0
+  undo.settled = Promise.resolve()
   shell.restart.mockReset()
   history.replaceState(null, '', '/c/c1?page=p2&frame=f9')
   vi.stubGlobal(
@@ -120,6 +122,28 @@ it('stops waiting when cancelled', async () => {
   agent.running = true
   const { statuses, done, controller } = run()
   await vi.waitFor(() => expect(statuses).toContain('agentRunning'))
+  controller.abort()
+  await done
+  expect(statuses.at(-1)).toBe('idle')
+  expect(shell.restart).not.toHaveBeenCalled()
+})
+
+it('answers the click at once, and says it is saving while an undo step is still on its way', async () => {
+  let land!: () => void
+  undo.settled = new Promise<void>((resolve) => (land = resolve))
+  shell.restart.mockReturnValue(new Promise(() => {}))
+  const { statuses } = run()
+  expect(statuses).toEqual(['restarting'])
+  await vi.waitFor(() => expect(statuses).toContain('saving'))
+  expect(shell.restart).not.toHaveBeenCalled()
+  land()
+  await vi.waitFor(() => expect(shell.restart).toHaveBeenCalledOnce())
+})
+
+it('can be cancelled while an undo step never lands', async () => {
+  undo.settled = new Promise(() => {})
+  const { statuses, done, controller } = run()
+  await vi.waitFor(() => expect(statuses).toContain('saving'))
   controller.abort()
   await done
   expect(statuses.at(-1)).toBe('idle')
