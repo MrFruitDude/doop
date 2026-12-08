@@ -412,14 +412,13 @@ export function Home() {
       folderId
         ? c.folderId === folderId
         : c.workspaceId === ws && (!c.folderId || (!!folderList && !known.has(c.folderId)))
-    /* Personal (all, mine, shared) is what is not in one of the person's
-       teams: a team's canvases are under that team in the switcher. A canvas
-       of a workspace they are not in (one they were invited to) stays here. */
+    /* Personal's All canvases is what is not in one of the person's teams: a
+       team's canvases are under that team in the switcher. A canvas of a
+       workspace they are not in (one they were invited to) stays here. Owned
+       by me and Shared with me reach across every team. */
     const teamIds = new Set(workspaces.map((w) => w.id))
     const list = (canvases ?? []).filter((c) =>
-      ws
-        ? inView(c)
-        : isPersonalCanvas(c, teamIds) && (scope === 'mine' ? !c.shared : scope === 'shared' ? !!c.shared : true),
+      ws ? inView(c) : scope === 'mine' ? !c.shared : scope === 'shared' ? !!c.shared : isPersonalCanvas(c, teamIds),
     )
     if (sort === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name))
     if (sort === 'created') return [...list].sort((a, b) => b.createdAt - a.createdAt)

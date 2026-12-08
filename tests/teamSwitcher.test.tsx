@@ -65,7 +65,10 @@ const pick = (row: HTMLElement) =>
 it('switches between the person’s own space and their teams, the one in view checked', async () => {
   state.me = {}
   const { onPick, onCreate } = await openSwitcher({ current: 'acme' })
-  expect(container.textContent).toContain('Acme')
+  /* the trigger is the team's picture alone: its name is for hover and screen readers */
+  const trigger = container.querySelector('[aria-label="Team: Acme"]')!
+  expect(trigger.getAttribute('title')).toBe('Acme')
+  expect(trigger.textContent).not.toContain('Acme')
   /* each row is a face and a name: the name is its last part */
   expect(items('menuitemradio').map((r) => [r.row.querySelector('.truncate')?.textContent, r.checked])).toEqual([
     ['Personal', false],
@@ -123,5 +126,5 @@ it('takes the Doop logo’s place at the top of the rail', async () => {
   )
   const row = container.querySelector('[data-slot="dash-sidebar-brand"]')!
   expect(row.querySelector('[aria-label="Doop home"]')).toBeNull()
-  expect(row.querySelector('[aria-label="Team: Acme"]')?.textContent).toContain('Acme')
+  expect(row.querySelector('[aria-label="Team: Acme"]')).not.toBeNull()
 })
