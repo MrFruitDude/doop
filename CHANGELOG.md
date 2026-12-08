@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/MrFruitDude/doop/compare/v0.24.2...v0.25.0) (2026-12-08)
+
+
+### Features
+
+* **images:** AI image editing with Nano Banana 3, on a Gemini key or Google Cloud ([#42](https://github.com/MrFruitDude/doop/issues/42)) ([5b8ea4f](https://github.com/MrFruitDude/doop/commit/5b8ea4f7317705d1409bf83dbc052100f6d97922))
+
 ## [0.24.2](https://github.com/MrFruitDude/doop/compare/v0.24.1...v0.24.2) (2026-12-08)
 
 
