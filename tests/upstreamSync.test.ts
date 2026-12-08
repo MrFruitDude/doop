@@ -1,0 +1,131 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  forkOnlyParts,
+  journalProblems,
+  keepOurVersionLines,
+  planJournal,
+  rebaseSnapshot,
+  withVersionOf,
+  type Journal,
+  type JournalEntry,
+  type Snapshot,
+} from '../scripts/upstream-sync.ts'
+
+const entry = (idx: number, tag: string, when: number): JournalEntry => ({
+  idx,
+  version: '7',
+  when,
+  tag,
+  breakpoints: true,
+})
+const journal = (...entries: JournalEntry[]): Journal => ({ version: '7', dialect: 'postgresql', entries })
+
+describe('planJournal', () => {
+  const shared = [entry(0, '0000_base', 100), entry(1, '0001_shared', 200)]
+
+  it('appends what upstream wrote before the fork’s own migration after it, later than it', () => {
+    const fork = journal(...shared, entry(2, '0002_fork_own', 500))
+    const upstream = journal(...shared, entry(2, '0002_upstream_a', 300), entry(3, '0003_upstream_b', 400))
+
+    const { journal: planned, added } = planJournal(fork, upstream)
+
+    expect(planned.entries.map((e) => [e.idx, e.tag, e.when])).toEqual([
+      [0, '0000_base', 100],
+      [1, '0001_shared', 200],
+      [2, '0002_fork_own', 500],
+      [3, '0002_upstream_a', 501],
+      [4, '0003_upstream_b', 502],
+    ])
+    expect(added.map((a) => a.upstreamIdx)).toEqual([2, 3])
+  })
+
+  it('keeps upstream’s entries as they are when the fork has none of its own', () => {
+    const upstream = journal(...shared, entry(2, '0002_upstream', 300))
+    const { journal: planned } = planJournal(journal(...shared), upstream)
+    expect(planned).toEqual(upstream)
+  })
+
+  it('numbers past a gap in the journal', () => {
+    const fork = journal(entry(0, '0000_base', 100), entry(2, '0002_after_gap', 200))
+    const { journal: planned } = planJournal(fork, journal(...fork.entries, entry(3, '0003_new', 300)))
+    expect(planned.entries.at(-1)).toMatchObject({ idx: 3, tag: '0003_new', when: 300 })
+  })
+})
+
+describe('journalProblems', () => {
+  const base = journal(entry(0, '0000_base', 100), entry(1, '0001_fork_own', 500))
+
+  it('passes a journal that only grew at its end', () => {
+    expect(journalProblems(base, journal(...base.entries, entry(2, '0001_upstream', 501)))).toEqual([])
+  })
+
+  it('refuses an upstream migration placed before one a database already ran', () => {
+    const head = journal(entry(0, '0000_base', 100), entry(1, '0001_upstream', 300), entry(2, '0001_fork_own', 500))
+    expect(journalProblems(base, head)).toContain('entry 1 was 0001_fork_own (500), now 0001_upstream (300)')
+  })
+
+  it('refuses an entry no later than the one before it', () => {
+    const head = journal(...base.entries, entry(2, '0002_upstream', 400))
+    expect(journalProblems(base, head)).toEqual(['0002_upstream (400) is not later than 0001_fork_own (500)'])
+  })
+})
+
+describe('snapshots', () => {
+  const snapshot = (id: string, prevId: string, tables: Record<string, unknown>): Snapshot => ({
+    id,
+    prevId,
+    tables,
+    enums: {},
+  })
+
+  it('finds the tables the fork added since the two split', () => {
+    const base = snapshot('b', 'a', { 'public.user': { columns: 1 } })
+    const fork = snapshot('f', 'b', { 'public.user': { columns: 1 }, 'public.touch_id_devices': { columns: 4 } })
+    expect(forkOnlyParts(fork, base)).toEqual({
+      parts: { tables: { 'public.touch_id_devices': { columns: 4 } } },
+      unsupported: [],
+    })
+  })
+
+  it('reports a shared table the fork changed, which has no rule', () => {
+    const base = snapshot('b', 'a', { 'public.user': { columns: 1 } })
+    const fork = snapshot('f', 'b', { 'public.user': { columns: 2 } })
+    expect(forkOnlyParts(fork, base).unsupported).toEqual(['tables public.user: changed by the fork'])
+  })
+
+  it('adds the fork’s tables to upstream’s snapshot and chains it', () => {
+    const upstream = snapshot('u', 'b', { 'public.tasks': { columns: 9 } })
+    const rebased = rebaseSnapshot(upstream, { tables: { 'public.touch_id_devices': {} } }, 'new', 'f')
+    expect(rebased).toEqual(snapshot('new', 'f', { 'public.tasks': { columns: 9 }, 'public.touch_id_devices': {} }))
+  })
+})
+
+describe('version lines', () => {
+  it('settles a conflict that is only about the version as the fork has it', () => {
+    const text =
+      '{\n  "name": "doop",\n<<<<<<< HEAD\n  "version": "0.20.1",\n=======\n  "version": "0.17.0",\n>>>>>>> upstream/main\n}\n'
+    expect(keepOurVersionLines(text)).toBe('{\n  "name": "doop",\n  "version": "0.20.1",\n}\n')
+  })
+
+  it('leaves any other conflict for a person', () => {
+    const text =
+      '<<<<<<< HEAD\n  "version": "0.20.1",\n  "a": 1,\n=======\n  "version": "0.17.0",\n>>>>>>> upstream/main\n'
+    expect(keepOurVersionLines(text)).toBe(text)
+  })
+
+  it('puts the fork’s version back where upstream’s merged in cleanly', () => {
+    expect(withVersionOf('[package]\nversion = "0.15.2"\n', '[package]\nversion = "0.16.0"\n')).toBe(
+      '[package]\nversion = "0.16.0"\n',
+    )
+  })
+})
+
+describe('this repository’s migration journal', () => {
+  it('lists every migration later than the one before it, so no database skips one', () => {
+    const file = path.resolve(import.meta.dirname, '../server/db/migrations/meta/_journal.json')
+    const current = JSON.parse(readFileSync(file, 'utf8')) as Journal
+    expect(journalProblems(journal(), current)).toEqual([])
+  })
+})
