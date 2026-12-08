@@ -86,6 +86,12 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   something matches; six-hour in-memory cache for the free plan's 1,000 requests a day. Every
   result credits One Page Love and the authors with the entry's link (their terms). Tests:
   `inspiration.test.ts`.
+- Tango (`.context/specs/tango.md`, guide topic `tango` in `server/guide.ts`): a person's agent
+  with Doop's and Tango's MCP servers round-trips frames through Tango, a Mac prototyping app,
+  to tune motion, then carries the changes back as tokens, frame edits and component updates. No
+  server code: Tango's server is local to the person's Mac. Springs come back as a `linear()`
+  curve from `TANGO_SPRING_CSS` plus an inert `--tango-spring` property for the next trip. Tests:
+  `tangoGuide.test.ts`.
 - Icons and stock photos from Doop's origin (`server/hostedCopies.ts`, `server/iconProxy.ts`,
   `server/photoProxy.ts`): `search_icons` hands out `/icons/iconify/<prefix>/<name>.svg` and `search_images`
   `/photos/pexels/<id>.jpeg?w=&h=` (the provider in the path, so another source can sit beside it), which the server fetches from Iconify or Pexels the first time

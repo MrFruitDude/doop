@@ -55,6 +55,9 @@ lists every file in this folder.
 - [board-import.md](board-import.md) - Board import: Figma and Paper boards as editable frames
   through a neutral board document (layer tree or HTML, images, tokens, prototype links), pulled
   on the person's machine from the tool's MCP server and landed by MCP `import_board`.
+- [tango.md](tango.md) - Tango (a Mac prototyping app with a local MCP server): frames round-tripped
+  through it by the person's agent to tune motion, taught by the `tango` guide topic (springs as
+  `linear()` plus `--tango-spring`); a Tango import, a CLI push and upstream asks not yet built.
 - [canvas-performance.md](canvas-performance.md) - Big canvases that follow the hand, in the browser: the problem
   measured in November, Kevin's canvas as the reference, improvement without targets, one cause per change, Chromium
   only, the product rules, and what "worse" means against the benchmark's noise.

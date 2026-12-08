@@ -67,7 +67,7 @@ const COMMANDS: Record<string, Command> = {
   guide: {
     run: guide,
     summary: 'how to design in Doop: read this first',
-    usage: ['doop guide [components|images|prototypes|redesigns|comments-and-agents|export|imported-frames]'],
+    usage: ['doop guide [components|images|prototypes|redesigns|comments-and-agents|export|imported-frames|tango]'],
   },
   frames: { run: frames, summary: 'the frames on the canvas', usage: ['doop frames [--ready]'] },
   pull: {
