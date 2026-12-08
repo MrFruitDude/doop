@@ -12,6 +12,7 @@ vi.mock('../src/lib/shell', () => ({ isDesktopShell: () => false }))
 vi.mock('../src/lib/upgrade', () => ({ openUpgrade: state.upgrade }))
 import { TeamSwitcher } from '../src/components/TeamSwitcher'
 import { AccountMenu } from '../src/components/DashShell'
+import { DashSidebarBrand } from '../src/components/ui/dash'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 type Bridge = { __DOOP_SERVER_CHOOSE__?: boolean; __DOOP_SERVERS__?: boolean; __TAURI__?: unknown }
@@ -187,4 +188,17 @@ it('on an older shell still switches, through the trust prompt it always had', a
   expect(invoke).not.toHaveBeenCalledWith('servers_list')
   await pick(serverRows()[0]!.row)
   expect(invoke).toHaveBeenCalledWith('server_choose', { url: 'https://doop.frontlineiq.com' })
+})
+
+it('takes the Doop logo’s place at the top of the rail', async () => {
+  await act(async () => root.render(<DashSidebarBrand />))
+  expect(container.querySelector('[aria-label="Doop home"]')).not.toBeNull()
+  await act(async () =>
+    root.render(
+      <DashSidebarBrand lead={<TeamSwitcher current="acme" teams={[acme]} onPick={vi.fn()} onCreate={vi.fn()} />} />,
+    ),
+  )
+  const row = container.querySelector('[data-slot="dash-sidebar-brand"]')!
+  expect(row.querySelector('[aria-label="Doop home"]')).toBeNull()
+  expect(row.querySelector('[aria-label="Team: Acme"]')?.textContent).toContain('Acme')
 })
