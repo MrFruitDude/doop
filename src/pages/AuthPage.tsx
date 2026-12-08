@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useId, useState } from 'react'
 import { authClient } from '../lib/auth'
 import { authErrorCode, authErrorMessage } from '../lib/authError'
 import { BrandMark } from '../components/ui/brand-mark'
@@ -279,6 +279,10 @@ export function AuthPage({
   const [name, setNameField] = useState('')
   const [email, setEmail] = useState(invitedEmail ?? '')
   const [password, setPassword] = useState('')
+  /* Password managers find a login by its fields' names and autocomplete hints and tie each label to its
+     field, so every field has a name, an id its label points at, and the hint the HTML spec gives it:
+     the address is the account's username, the password current on sign-in and new everywhere else. */
+  const fieldId = useId()
   const [emailChange] = useState(() => emailChangeLine(t))
   const [error, setError] = useState<string | null>(() => {
     if (emailChange?.failed) return emailChange.text
@@ -636,8 +640,10 @@ export function AuthPage({
             </>
           )}
         {mode === 'signup' && (
-          <Field label={t('auth.nameLabel')} labelVariant="form">
+          <Field label={t('auth.nameLabel')} labelVariant="form" htmlFor={`${fieldId}-name`}>
             <Input
+              id={`${fieldId}-name`}
+              name="name"
               variant="well"
               value={name}
               onChange={(e) => setNameField(e.target.value)}
@@ -647,21 +653,31 @@ export function AuthPage({
           </Field>
         )}
         {mode !== 'reset' && (
-          <Field label={t('auth.emailLabel')} labelVariant="form">
+          <Field label={t('auth.emailLabel')} labelVariant="form" htmlFor={`${fieldId}-email`}>
             <Input
+              id={`${fieldId}-email`}
+              name="email"
               variant="well"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('auth.emailPlaceholder')}
-              autoComplete="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
             />
           </Field>
         )}
         {mode !== 'forgot' && (
-          <Field label={t(mode === 'reset' ? 'auth.newPasswordLabel' : 'auth.passwordLabel')} labelVariant="form">
+          <Field
+            label={t(mode === 'reset' ? 'auth.newPasswordLabel' : 'auth.passwordLabel')}
+            labelVariant="form"
+            htmlFor={`${fieldId}-password`}
+          >
             <Input
+              id={`${fieldId}-password`}
+              name={mode === 'signin' ? 'password' : 'new-password'}
               variant="well"
               type="password"
               required

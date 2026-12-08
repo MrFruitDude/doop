@@ -72,7 +72,7 @@ describe.skipIf(!findBrowserPath())('shared canvas guest authentication', () => 
     await page.goto(url)
     await page.locator('#guest-account-actions button::-p-text(Sign up)').click()
     await page.type('[autocomplete="name"]', 'Reader')
-    await page.type('[autocomplete="email"]', 'reader@example.test')
+    await page.type('[autocomplete="username"]', 'reader@example.test')
     await page.type('[autocomplete="new-password"]', 'reading-is-great')
     await page.keyboard.down('Meta')
     await page.keyboard.press('k')
@@ -83,7 +83,7 @@ describe.skipIf(!findBrowserPath())('shared canvas guest authentication', () => 
     expect(await page.$$('[role="dialog"]')).toHaveLength(1)
     await page.setViewport({ width: 1080, height: 820 })
     await page.waitForSelector('[data-guest-auth="signup"]', { visible: true })
-    expect(await page.$eval('input[autocomplete="email"]', (input) => input.value)).toBe('reader@example.test')
+    expect(await page.$eval('input[autocomplete="username"]', (input) => input.value)).toBe('reader@example.test')
 
     await page.setRequestInterception(true)
     page.on('request', (request) => {
@@ -108,7 +108,7 @@ describe.skipIf(!findBrowserPath())('shared canvas guest authentication', () => 
     )
     await pending.continue()
     expect(await (await checked).json()).toBeNull()
-    expect(await page.$('[role="dialog"] input[autocomplete="email"]')).toBeTruthy()
+    expect(await page.$('[role="dialog"] input[autocomplete="username"]')).toBeTruthy()
     await page.keyboard.press('Escape')
     await page.waitForSelector('[role="dialog"]', { hidden: true })
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-guest-auth') === 'signup')

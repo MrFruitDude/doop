@@ -35,7 +35,7 @@ describe.skipIf(!findBrowserPath())('sign-up form error handling', { timeout: 30
     await page.evaluate((response) => window.setSignUpResponse(response.status, response.body), { status, body })
     await clickButton('No account yet? Sign up')
     await type('input[autocomplete="name"]', 'New Person')
-    await type('input[autocomplete="email"]', 'newcomer@example.test')
+    await type('input[autocomplete="username"]', 'newcomer@example.test')
     await type('input[autocomplete="new-password"]', 'password12345')
     await clickButton('Sign up')
     /* settled: the form has something to say, or submitting threw */
@@ -172,5 +172,62 @@ describe.skipIf(!findBrowserPath())('sign-in policy', { timeout: 30_000 }, () =>
     await page.waitForSelector('[data-slot="callout"]')
     expect(await buttonLabels()).toContain('Sign in with Zitadel')
     expect(await page.evaluate(() => window.oauthStarts.length)).toBe(0)
+  })
+})
+
+/* Password managers (Chrome, Safari, 1Password, Bitwarden) find a login by the fields' autocomplete hints,
+   names and labels, so each of the form's three states has to carry them. */
+describe.skipIf(!findBrowserPath())('fields password managers read', { timeout: 30_000 }, () => {
+  const pages = pagePerTest()
+  let page: Page
+
+  beforeEach(async () => {
+    page = await pages.open()
+    await page.setViewport({ width: 900, height: 900 })
+    page.setDefaultTimeout(5_000)
+    await page.goto(fixtureUrl('authForm.html'))
+    await page.waitForSelector('[data-slot="auth-card-text"]')
+  })
+
+  /** Every input of the form: its type, name, autocomplete hint and the text of the label that names it. */
+  function fields() {
+    return page.$$eval('form input', (inputs) =>
+      (inputs as HTMLInputElement[]).map((input) => ({
+        type: input.type,
+        name: input.name,
+        autocomplete: input.getAttribute('autocomplete'),
+        label: input.labels?.[0]?.textContent?.trim() ?? null,
+      })),
+    )
+  }
+
+  async function clickButton(label: string) {
+    await page.evaluate((label) => {
+      ;[...document.querySelectorAll('button')].find((b) => b.textContent?.includes(label))?.click()
+    }, label)
+  }
+
+  it('signs in with a username and the current password', async () => {
+    expect(await fields()).toEqual([
+      { type: 'email', name: 'email', autocomplete: 'username', label: 'Email' },
+      { type: 'password', name: 'password', autocomplete: 'current-password', label: 'Password' },
+    ])
+    expect(await page.$eval('input[name="email"]', (el) => el.getAttribute('autocapitalize'))).toBe('none')
+  })
+
+  it('signs up with a name, a username and a new password', async () => {
+    await clickButton('No account yet? Sign up')
+    await page.waitForSelector('input[name="name"]')
+    expect(await fields()).toEqual([
+      { type: 'text', name: 'name', autocomplete: 'name', label: 'Name' },
+      { type: 'email', name: 'email', autocomplete: 'username', label: 'Email' },
+      { type: 'password', name: 'new-password', autocomplete: 'new-password', label: 'Password' },
+    ])
+  })
+
+  it('asks only for the username to reset a password', async () => {
+    await clickButton('Forgot password')
+    await page.waitForFunction(() => !document.querySelector('input[type="password"]'))
+    expect(await fields()).toEqual([{ type: 'email', name: 'email', autocomplete: 'username', label: 'Email' }])
   })
 })
