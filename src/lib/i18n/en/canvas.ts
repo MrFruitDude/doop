@@ -116,8 +116,8 @@ export const canvas = {
   closeAllTabs: 'Close all tabs',
   tabGroupPersonal: 'Personal',
   tabGroupOtherTeam: 'Another team',
-  tabGroupCollapse: 'Fold {name}',
-  tabGroupExpand: 'Open {name}',
+  tabGroupCollapse: 'Collapse {name}',
+  tabGroupExpand: 'Expand {name}',
 
   /* zoom */
   zoomIn: 'Zoom in',

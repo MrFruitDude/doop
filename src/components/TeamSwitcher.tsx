@@ -86,16 +86,17 @@ export function TeamSwitcher({
           <DropdownMenuTrigger asChild>
             {compact ? (
               <IconButton aria-label={t('rail.teamMenu', { name })} title={name}>
-                {face(20)}
+                {face(26)}
               </IconButton>
             ) : (
               <Pressable
                 focus="ring"
                 aria-label={t('rail.teamMenu', { name })}
                 title={name}
-                className="group flex flex-none items-center gap-1 rounded-row px-1 py-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+                className="group -ml-1 flex flex-none items-center gap-1 rounded-row px-1 py-0.5 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
               >
-                {face(22)}
+                {/* the Doop logo's size and place, so the picture lines up as the logo did */}
+                {face(26)}
                 <ChevronDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
               </Pressable>
             )}

@@ -116,7 +116,7 @@ export const canvas: Catalog['canvas'] = {
   tabGroupPersonal: 'Pessoal',
   tabGroupOtherTeam: 'Outra equipe',
   tabGroupCollapse: 'Recolher {name}',
-  tabGroupExpand: 'Abrir {name}',
+  tabGroupExpand: 'Expandir {name}',
 
   zoomIn: 'Aumentar zoom',
   zoomOut: 'Diminuir zoom',

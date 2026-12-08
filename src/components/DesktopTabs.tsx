@@ -30,7 +30,7 @@ import { useWindowFrame } from '../lib/windowFrame'
 import { WindowControls } from './WindowControls'
 import type { CanvasTab } from '../lib/desktop'
 import { useT } from '../lib/i18n'
-import { groupTabs, showsTabGroups, type TabGroup } from '../lib/tabGroups'
+import { groupTabs, readCollapsed, showsTabGroups, tabGroupKey, writeCollapsed, type TabGroup } from '../lib/tabGroups'
 import { useTeamsLoaded } from '../lib/teams'
 import { authClient } from '../lib/auth'
 import { avatarUrl } from '../../shared/avatar'
@@ -56,8 +56,44 @@ export function DesktopTabs({ path }: { path: string }) {
   /* tabs of two teams open: each team's run wears a chip, as Chrome's tab groups do */
   const grouped = showsTabGroups(tabs)
   const teams = useTeamsLoaded([...new Set(tabs.flatMap((tab) => (tab.team ? [tab.team] : [])))], grouped)
-  /* groups folded to their chip (the tab you are on stays out), for this window's life */
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  /* groups collapsed to their chip, as Chrome collapses a tab group: kept across restarts */
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => withoutGroupOf(readCollapsed(), activeId))
+  useEffect(() => writeCollapsed(collapsed), [collapsed])
+  function withoutGroupOf(keys: ReadonlySet<string>, id: string | null): ReadonlySet<string> {
+    const tab = id ? tabs.find((t) => t.id === id) : undefined
+    const key = tab ? tabGroupKey(tab) : null
+    if (!key || !keys.has(key)) return keys
+    const next = new Set(keys)
+    next.delete(key)
+    return next
+  }
+
+  /* opening a tab of a collapsed group expands it, as Chrome does: adjusted
+     while rendering, the moment the canvas in view changes */
+  const [seenActive, setSeenActive] = useState(activeId)
+  if (seenActive !== activeId) {
+    setSeenActive(activeId)
+    const shown = withoutGroupOf(collapsed, activeId)
+    if (shown !== collapsed) setCollapsed(shown)
+  }
+
+  /* Collapse or expand a group. Collapsing the group of the tab you are on
+     moves you to the nearest tab still showing, the next one first, else the
+     dashboard: Chrome opens a new tab when no other is left. */
+  function toggleGroup(key: string) {
+    const next = new Set(collapsed)
+    if (next.delete(key)) return setCollapsed(next)
+    next.add(key)
+    const on = tabs.findIndex((t) => t.id === activeId)
+    if (on >= 0 && tabGroupKey(tabs[on]!) === key) {
+      const shows = (t: CanvasTab) => !next.has(tabGroupKey(t))
+      const after = tabs.slice(on + 1).find(shows)
+      const before = tabs.slice(0, on).reverse().find(shows)
+      const to = after ?? before
+      navigate(to ? `/c/${to.id}` : '/')
+    }
+    setCollapsed(next)
+  }
 
   /* deep links and back/forward can land on a canvas the strip never opened */
   useEffect(() => {
@@ -254,20 +290,14 @@ export function DesktopTabs({ path }: { path: string }) {
                 teams={teams}
                 color={color}
                 folded={folded}
-                onToggle={() =>
-                  setCollapsed((prev) => {
-                    const next = new Set(prev)
-                    if (!next.delete(group.key)) next.add(group.key)
-                    return next
-                  })
-                }
+                onToggle={() => toggleGroup(group.key)}
               />
             ) : null,
             ...group.tabs.map((tab) => {
               const index = tabs.indexOf(tab)
               const on = tab.id === activeId
-              /* a folded group keeps only the tab you are on */
-              if (folded && !on) return null
+              /* a collapsed group shows only its chip */
+              if (folded) return null
               return (
                 <ContextMenu key={tab.id}>
                   <ContextMenuTrigger asChild>
@@ -327,8 +357,8 @@ export function DesktopTabs({ path }: { path: string }) {
 }
 
 /** The chip that leads a team's group of tabs: its picture and name, in the
- *  team's colour, as Chrome's tab groups lead with theirs. A click folds the
- *  group to its chip (the tab you are on stays) and opens it again. */
+ *  team's colour, as Chrome's tab groups lead with theirs. A click collapses
+ *  the group to its chip and expands it again. */
 function TabGroupChip({
   group,
   teams,
@@ -369,7 +399,6 @@ function TabGroupChip({
         />
       )}
       <span className="min-w-0 truncate">{name}</span>
-      {folded && <span className="flex-none font-mono text-caption text-ink-soft">{group.tabs.length}</span>}
     </Pressable>
   )
 }

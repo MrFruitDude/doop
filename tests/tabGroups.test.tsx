@@ -79,6 +79,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
+  localStorage.removeItem('doop-tab-groups-collapsed')
 })
 
 it('opens a canvas into the end of its team’s group, and moves a tab whose canvas changed team', () => {
@@ -115,13 +116,67 @@ it('leads each team’s run of tabs with a chip naming it, and folds a group to 
   const tabNames = () => [...container.querySelectorAll('[role="tab"]')].map((t) => t.textContent)
   expect(tabNames()).toEqual(['Checkout', 'Pricing', 'Moodboard', 'Sketches'])
 
-  /* folding Acme keeps the tab you are on (Pricing), and its chip counts the group */
+  /* collapsing Acme, as Chrome does: every one of its tabs goes behind the chip, and since
+     you were on one of them you move to the next tab still showing */
+  vi.mocked(navigate).mockClear()
   await act(async () => chips()[0]!.click())
-  expect(tabNames()).toEqual(['Pricing', 'Moodboard', 'Sketches'])
-  expect(chips()[0]!.textContent).toBe('Acme2')
+  expect(tabNames()).toEqual(['Moodboard', 'Sketches'])
+  expect(chips()[0]!.textContent).toBe('Acme')
   expect(chips()[0]!.getAttribute('aria-expanded')).toBe('false')
+  expect(navigate).toHaveBeenCalledWith('/c/2')
   await act(async () => chips()[0]!.click())
   expect(tabNames()).toEqual(['Checkout', 'Pricing', 'Moodboard', 'Sketches'])
+
+  /* collapsing a group you are not in leaves you where you are */
+  vi.mocked(navigate).mockClear()
+  await act(async () => chips()[1]!.click())
+  expect(tabNames()).toEqual(['Checkout', 'Pricing', 'Sketches'])
+  expect(navigate).not.toHaveBeenCalled()
+})
+
+it('keeps groups collapsed across restarts, and expands one when a tab of it opens', async () => {
+  localStorage.removeItem('doop-tab-groups-collapsed')
+  useTabs.setState({
+    tabs: [
+      { id: '1', name: 'Checkout', team: 'acme' },
+      { id: '2', name: 'Moodboard', team: 'studio' },
+      { id: '4', name: 'Sketches', team: null },
+    ],
+  })
+  await act(async () => root.render(<DesktopTabs path="/c/4" />))
+  await act(async () => {})
+  const tabNames = () => [...container.querySelectorAll('[role="tab"]')].map((t) => t.textContent)
+  const chip = (key: string) => container.querySelector<HTMLElement>(`[data-tab-group="${key}"]`)!
+  await act(async () => chip('ws:studio').click())
+  expect(tabNames()).toEqual(['Checkout', 'Sketches'])
+
+  /* a new window starts with Northwind Studio still collapsed */
+  act(() => root.unmount())
+  root = createRoot(container)
+  await act(async () => root.render(<DesktopTabs path="/c/4" />))
+  await act(async () => {})
+  expect(tabNames()).toEqual(['Checkout', 'Sketches'])
+
+  /* a window that opens on one of its canvases shows it expanded */
+  act(() => root.unmount())
+  root = createRoot(container)
+  await act(async () => root.render(<DesktopTabs path="/c/2" />))
+  expect(tabNames()).toEqual(['Checkout', 'Moodboard', 'Sketches'])
+  await act(async () => root.render(<DesktopTabs path="/c/4" />))
+  await act(async () => chip('ws:studio').click())
+
+  /* going to one of its canvases (a link, ⌘2) expands it */
+  await act(async () => root.render(<DesktopTabs path="/c/2" />))
+  expect(tabNames()).toEqual(['Checkout', 'Moodboard', 'Sketches'])
+  expect(chip('ws:studio').getAttribute('aria-expanded')).toBe('true')
+
+  /* collapsing the last group that shows a tab you are on goes to the dashboard */
+  await act(async () => chip('ws:acme').click())
+  await act(async () => chip('personal').click())
+  vi.mocked(navigate).mockClear()
+  await act(async () => chip('ws:studio').click())
+  expect(tabNames()).toEqual([])
+  expect(navigate).toHaveBeenCalledWith('/')
 })
 
 it('draws no chips, and reads no team list, while every tab is of one team', async () => {

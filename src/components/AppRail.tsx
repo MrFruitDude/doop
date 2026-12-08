@@ -493,7 +493,7 @@ export function AppRail({
       )}
     >
       {/* the team in view, where the Disc-D was: its picture and name open the team menu */}
-      <DashSidebarBrand className="px-[5px]" lead={switcher(false)}>
+      <DashSidebarBrand lead={switcher(false)}>
         <span className="ml-auto flex flex-none items-center gap-2.5 text-ink-soft">
           <IconButton size="sm" aria-label={t('rail.searchCanvasesShortcut')} onClick={openSearch}>
             <SearchIcon width={15} height={15} />
