@@ -89,30 +89,31 @@ beforeAll(async () => {
   const asset = await createAsset(source, { canvasId, uploadedBy: 'alice' })
   sourceId = asset.id
   sourceUrl = `${env.BETTER_AUTH_URL}/a/${asset.id}.${asset.ext}`
-  store.canvases.set(canvasId, {
-    id: canvasId,
-    ownerId: 'alice',
-    name: 'Ops',
-    pages: [],
-    frames: [
-      {
-        id: 'frame-1',
-        canvasId,
-        name: 'Hero',
-        x: 0,
-        y: 0,
-        width: 400,
-        height: 300,
-        html: `<!doctype html><html><body><img data-doop-id="pic" src="/a/${asset.id}.${asset.ext}"><div data-doop-id="bg" style="background-image: url('/a/${asset.id}.${asset.ext}')"></div><p data-doop-id="words">hi</p></body></html>`,
-        createdAt: 0,
-        updatedAt: 0,
-        updatedBy: 'alice',
-      },
-    ],
-    createdAt: 0,
-    updatedAt: 0,
-  })
-  store.frameIndex.set('frame-1', canvasId)
+  store.init([
+    {
+      id: canvasId,
+      ownerId: 'alice',
+      name: 'Ops',
+      pages: [],
+      frames: [
+        {
+          id: 'frame-1',
+          canvasId,
+          name: 'Hero',
+          x: 0,
+          y: 0,
+          width: 400,
+          height: 300,
+          html: `<!doctype html><html><body><img data-doop-id="pic" src="/a/${asset.id}.${asset.ext}"><div data-doop-id="bg" style="background-image: url('/a/${asset.id}.${asset.ext}')"></div><p data-doop-id="words">hi</p></body></html>`,
+          createdAt: 0,
+          updatedAt: 0,
+          updatedBy: 'alice',
+        },
+      ],
+      createdAt: 0,
+      updatedAt: 0,
+    },
+  ])
 }, 30_000)
 
 beforeEach(() => {
