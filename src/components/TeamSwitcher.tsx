@@ -38,7 +38,7 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
 
 /**
  * The team switcher at the top of the rail, in place of the Doop logo, as Paper's sidebar opens with its
- * team: the team in view (its picture and name, its plan beside them) is the
+ * team: the team in view (its picture, its name on hover and for screen readers, its plan beside it) is the
  * trigger, and its menu upgrades the team, switches to another team or the
  * person's own space and makes a new team; the plan badge beside it opens the
  * upgrade too, and the team's people and settings are rows of the rail. Other
@@ -56,7 +56,7 @@ export function TeamSwitcher({
   teams: readonly WorkspaceSummary[]
   onPick: (team: TeamPick) => void
   onCreate: () => void
-  /** the narrow rail: the picture alone */
+  /** the narrow rail: the picture alone, without the chevron */
   compact?: boolean
 }) {
   const t = useT()
@@ -105,10 +105,10 @@ export function TeamSwitcher({
               <Pressable
                 focus="ring"
                 aria-label={t('rail.teamMenu', { name })}
-                className="group flex min-w-0 items-center gap-2 rounded-row px-1.5 py-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+                title={name}
+                className="group flex flex-none items-center gap-1 rounded-row px-1 py-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
               >
                 {face(22)}
-                <span className="min-w-0 truncate text-body font-medium text-ink">{name}</span>
                 <ChevronDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
               </Pressable>
             )}

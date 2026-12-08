@@ -74,7 +74,7 @@ const ROLE_LABEL = {
   member: 'workspace.roleMember',
 } as const satisfies Record<WorkspaceRole, PlainMessageKey>
 
-/* the phone's pane switcher, where billing has room for one word */
+/* the page's pane switcher (the rail has one Team settings row), where billing has room for one word */
 const TAB_LABEL = {
   members: 'workspace.people',
   groups: 'folders.groupsTitle',
@@ -218,7 +218,7 @@ export function Workspace({ workspaceId }: { workspaceId: string }) {
 
   return (
     <DashLayout className={railLayout}>
-      {/* the app rail, lit on this workspace, with its panes open under its row */}
+      {/* the app rail, lit on this workspace, its Team settings row lit on every pane */}
       <AppRail active={`ws:${workspaceId}`} workspaces={spaces} workspacePane={pane} onWorkspacePane={setPane} />
 
       <DashMain className="[background:var(--paper)]">
@@ -251,7 +251,7 @@ export function Workspace({ workspaceId }: { workspaceId: string }) {
             </div>
           </div>
 
-          <Tabs value={pane} onValueChange={(next) => setPane(next as Pane)} className="mt-4 flex md:hidden">
+          <Tabs value={pane} onValueChange={(next) => setPane(next as Pane)} className="mt-4 flex">
             <TabsList variant="card">
               {panes.map((p) => (
                 <TabsTrigger key={p} value={p}>
