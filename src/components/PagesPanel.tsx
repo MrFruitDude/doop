@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { nanoid } from 'nanoid'
 import { canvasPages } from '../../shared/pages'
 import type { CanvasPageInfo } from '../../shared/types'
@@ -240,7 +240,7 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
       {pages.map((page, index) => {
         const Glyph = pageGlyph(page.icon)
         return (
-          <div key={page.id} className="contents">
+          <Fragment key={page.id}>
             {showsDividerAbove(pages, index) && (
               <div role="separator" data-slot="page-divider" className="mx-2.5 my-1.5 h-px bg-line-soft" />
             )}
@@ -371,7 +371,7 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
                 )}
               </ContextMenuContent>
             </ContextMenu>
-          </div>
+          </Fragment>
         )
       })}
     </>
