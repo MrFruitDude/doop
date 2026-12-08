@@ -100,9 +100,11 @@ version in the background and asks to restart into it. **Later** keeps the
 download: macOS installs it when the app quits, Windows and Linux ask again at
 the next check. On macOS, **doop → Check for Updates…** runs the same check on demand
 and also reports "up to date" and failures; Windows and Linux have no menu bar and rely
-on the scheduled checks. Debug builds and custom `DOOP_APP_URL` builds never
-update (replacing a self-hosted shell with the official one would change its
-server).
+on the scheduled checks. Debug builds never update, and neither does a custom
+`DOOP_APP_URL` build (replacing a self-hosted shell with the official one would
+change its server), unless it was built with a feed of its own
+(`DOOP_UPDATE_FEED`, see [A fork's own releases](#a-forks-own-releases)): every
+package on that feed opens the same server.
 
 The feed and its packages are produced by `desktop-release.yml`:
 
@@ -443,6 +445,32 @@ variables build unsigned, and SmartScreen shows "Windows protected your PC" on
 those ("More info" → "Run anyway"). A signed build shows the verified publisher
 straight away; SmartScreen may still warn on the first downloads of a new
 version until it has built reputation.
+
+### A fork's own releases
+
+A fork can release a shell for its own server through the same pipeline, with
+no Blacksmith account, Apple membership or Azure tenant. It sets these on the
+repository (Settings → Secrets and variables → Actions); with none of the
+variables set the workflow builds the official app as before.
+
+| Variable                 | Example                       | What it does                                                                                                                     |
+| ------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `DESKTOP_APP_URL`        | `https://doop.example.com`    | The server the app opens (`DOOP_APP_URL`)                                                                                        |
+| `DESKTOP_COOKIE_STORE`   | `mock`                        | Cookies under Chromium's mock key: the macOS app never asks for the login keychain (see [Your own build](#your-own-build-macos)) |
+| `DESKTOP_UPDATER_PUBKEY` | contents of `updater.key.pub` | The app trusts this key and reads this repository's feed, `releases/download/desktop-updates/latest.json` (`DOOP_UPDATE_FEED`)   |
+| `DESKTOP_MACOS_RUNNER`   | `macos-15`                    | GitHub-hosted runner in place of Blacksmith's                                                                                    |
+| `DESKTOP_LINUX_RUNNER`   | `ubuntu-22.04`                | The same, for Linux (the oldest image, for a low glibc floor)                                                                    |
+
+| Secret                                                                      | What it holds                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`           | The fork's updater key (`tauri signer generate -w updater.key -p …`), whose public half is `DESKTOP_UPDATER_PUBKEY`                                                                                                                                                                                                                                                                                                   |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | A code-signing identity as a base64 `.p12` and its name. A self-signed one is enough: it keeps the app's designated requirement the same from release to release, so its keychain item for Touch ID stays readable. Downloaders still approve the first install under Privacy & Security, since it is not a Developer ID; updates install without asking. Leave `APPLE_ID` unset, as such a build cannot be notarized |
+
+`scripts/build-flavour.sh` turns the variables into the build's environment,
+and `scripts/updater-config.sh` gives both builds (`macos-universal.sh`
+included) the feed and the key. Keep the private updater key and the `.p12`
+backed up: an app installed from the fork accepts updates signed with that key
+alone.
 
 ### Windows signing (Azure Artifact Signing)
 

@@ -136,6 +136,14 @@ in `.github/actions/setup-desktop`:
   (`check_on_launch`, every platform); macOS also has "Use doop.design…" in the app menu. Official builds
   keep updating from the doop.design feed whatever server is chosen. Tests: the Rust unit tests in
   `server.rs`, `serverSettings.test.tsx`.
+- A fork releases a shell for its own server through the same workflow, without Blacksmith, Apple or Azure:
+  repository variables name the server (`DESKTOP_APP_URL`), the cookie store (`DESKTOP_COOKIE_STORE=mock`), its
+  updater key (`DESKTOP_UPDATER_PUBKEY`, which points the app at the fork's own `desktop-updates` feed through
+  `DOOP_UPDATE_FEED`) and GitHub-hosted runners (`DESKTOP_MACOS_RUNNER`, `DESKTOP_LINUX_RUNNER`); a self-signed
+  identity in the `APPLE_*` secrets keeps the macOS app's designated requirement stable. `scripts/build-flavour.sh`
+  and `scripts/updater-config.sh` apply them; with none set the official app is built as before. Steps:
+  `desktop/README.md` ("A fork's own releases"). Tests: `a_shell_follows_the_official_feed_or_its_own` in
+  `updates.rs`.
 - The shell tells the page its platform via `window.__DOOP_DESKTOP_PLATFORM__` (read in
   `src/lib/shell.ts`); only macOS gets the overlay title bar / traffic-light inset.
 - Tab shortcuts (`TAB_SHORTCUTS` / `tabShortcutTarget` in `src/lib/desktop.ts`), shell only: ⌘1
