@@ -41,6 +41,20 @@ bun scripts/universal-app.mjs \
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# codesign --timestamp asks Apple's timestamp server to countersign, and that server sometimes does not
+# answer: desktop-v0.16.0's first build failed on one of the framework's libraries with "A timestamp was
+# expected but was not found", an hour after the same certificate signed the same files. A few tries,
+# further apart each time, before a release fails for it.
+codesign_retrying() {
+  local attempt
+  for attempt in 1 2 3 4; do
+    codesign "$@" && return 0
+    [ "$attempt" = 4 ] && return 1
+    echo "codesign failed (try $attempt of 4); trying again in $((attempt * 15))s" >&2
+    sleep $((attempt * 15))
+  done
+}
+
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
   keychain_args=()
   if [ -n "${APPLE_CERTIFICATE:-}" ]; then
@@ -71,7 +85,7 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
 </plist>
 PLIST
   sign() {
-    codesign --force --timestamp --options runtime --entitlements "$work/entitlements.plist" \
+    codesign_retrying --force --timestamp --options runtime --entitlements "$work/entitlements.plist" \
       ${keychain_args[@]+"${keychain_args[@]}"} --sign "$APPLE_SIGNING_IDENTITY" "$1"
   }
 
@@ -111,7 +125,7 @@ create-dmg \
   --hide-extension doop.app \
   "$dmg" "$work/dmg"
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  codesign --force --timestamp ${keychain_args[@]+"${keychain_args[@]}"} --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
+  codesign_retrying --force --timestamp ${keychain_args[@]+"${keychain_args[@]}"} --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
 fi
 
 # the updater package: the app as a tar.gz with doop.app at its root, signed
