@@ -380,7 +380,8 @@ export function AppRail({
         toggled && 'animate-[fade-in_0.25s_ease] motion-reduce:animate-none',
       )}
     >
-      <DashSidebarBrand onHome={() => go('/')} />
+      {/* the team in view, where the Disc-D was: its picture opens the team menu */}
+      <DashSidebarBrand className="px-0" lead={switcher(true)} />
       <IconButton aria-label={t('rail.showSidebar')} onClick={() => setRail(true)}>
         <PanelExpandIcon width={15} height={15} />
       </IconButton>
@@ -388,7 +389,6 @@ export function AppRail({
         <SearchIcon width={15} height={15} />
       </IconButton>
       <Rule />
-      {switcher(true)}
       {teamSpace ? (
         <>
           <IconButton
@@ -481,8 +481,9 @@ export function AppRail({
         toggled && 'animate-[fade-in_0.25s_ease] motion-reduce:animate-none',
       )}
     >
-      <DashSidebarBrand onHome={() => go('/')}>
-        <span className="ml-auto flex items-center gap-2.5 text-ink-soft">
+      {/* the team in view, where the Disc-D was: its picture and name open the team menu */}
+      <DashSidebarBrand className="px-[5px]" lead={switcher(false)}>
+        <span className="ml-auto flex flex-none items-center gap-2.5 text-ink-soft">
           <IconButton size="sm" aria-label={t('rail.searchCanvasesShortcut')} onClick={openSearch}>
             <SearchIcon width={15} height={15} />
           </IconButton>
@@ -496,7 +497,6 @@ export function AppRail({
         </span>
       </DashSidebarBrand>
 
-      <div className="px-[5px] pb-1.5">{switcher(false)}</div>
       {teamSpace ? (
         <nav aria-label={teamSpace.name} className="flex flex-col gap-0.5">
           <DashNavItem

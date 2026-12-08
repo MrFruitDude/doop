@@ -12,6 +12,7 @@ vi.mock('../src/lib/shell', () => ({ isDesktopShell: () => false }))
 vi.mock('../src/lib/upgrade', () => ({ openUpgrade: state.upgrade }))
 import { TeamSwitcher } from '../src/components/TeamSwitcher'
 import { AccountMenu } from '../src/components/DashShell'
+import { DashSidebarBrand } from '../src/components/ui/dash'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let root: Root
@@ -110,4 +111,17 @@ it('keeps the plan and upgrade out of the account menu', async () => {
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   })
   expect(document.body.textContent).not.toContain('Upgrade to Pro')
+})
+
+it('takes the Doop logo’s place at the top of the rail', async () => {
+  await act(async () => root.render(<DashSidebarBrand />))
+  expect(container.querySelector('[aria-label="Doop home"]')).not.toBeNull()
+  await act(async () =>
+    root.render(
+      <DashSidebarBrand lead={<TeamSwitcher current="acme" teams={[acme]} onPick={vi.fn()} onCreate={vi.fn()} />} />,
+    ),
+  )
+  const row = container.querySelector('[data-slot="dash-sidebar-brand"]')!
+  expect(row.querySelector('[aria-label="Doop home"]')).toBeNull()
+  expect(row.querySelector('[aria-label="Team: Acme"]')?.textContent).toContain('Acme')
 })

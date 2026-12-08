@@ -33,7 +33,7 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
 }
 
 /**
- * The team switcher at the top of the rail, as Paper's sidebar opens with its
+ * The team switcher at the top of the rail, in place of the Doop logo, as Paper's sidebar opens with its
  * team: the team in view (its picture and name, its plan beside them) is the
  * trigger, and its menu upgrades the team, switches to another team or the
  * person's own space and makes a new team; the plan badge beside it opens the
