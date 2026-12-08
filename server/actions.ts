@@ -3129,6 +3129,17 @@ export const setCanvasPages = atomic(function setCanvasPages(
   return next
 })
 
+/** Remove the confirmed frames and their page in one mutation boundary. */
+export const deletePopulatedPage = atomic(function deletePopulatedPage(
+  canvasId: string,
+  remaining: import('../shared/types.ts').CanvasPageInfo[],
+  frameIds: string[],
+  actor: Actor,
+) {
+  for (const id of frameIds) deleteFrame(id, actor)
+  return setCanvasPages(canvasId, remaining, actor)
+})
+
 /** Add one page at the end of the canvas, named `name`, with a fresh id; peers
  *  get the page list. Returns the new page and the whole list. */
 export function createCanvasPage(canvasId: string, name: string, actor: Actor) {

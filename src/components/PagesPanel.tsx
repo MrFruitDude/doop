@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { nanoid } from 'nanoid'
-import { canvasPages } from '../../shared/pages'
+import { ConfirmDialog } from './ui/alert-dialog'
+import { canvasPages, framePageId, samePages } from '../../shared/pages'
 import type { CanvasPageInfo } from '../../shared/types'
 import { canEditOpenCanvas, useStore } from '../lib/store'
 import { savePages, duplicatePage, moveFramesToPage, setPageDividers, setPageIcon } from '../lib/pageEdits'
 import { copyPageLink } from '../lib/pageUrl'
-import { ApiError } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Pressable } from './ui/pressable'
@@ -57,6 +58,7 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
   const selectedIds = useStore((s) => s.selectedIds)
   /* view and comment links switch pages; they add, rename and move none */
   const readOnly = useStore((s) => !canEditOpenCanvas(s))
+  const [deleting, setDeleting] = useState<{ canvasId: string; page: CanvasPageInfo; ids: string[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -127,6 +129,30 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
     })
     saveQueue.current = task.then(() => undefined)
     return task
+  }
+
+  async function confirmDelete() {
+    if (!deleting || !canvas || deleting.canvasId !== canvas.id) return
+    setBusy(true)
+    try {
+      const saved = await api.deletePage(canvas.id, deleting.page.id, deleting.ids)
+      const state = useStore.getState()
+      if (state.canvas?.id !== canvas.id) return
+      if (samePages(canvasPages(state.canvas), canvasPages(canvas))) state.setPages(saved, canvas.id)
+      for (const id of deleting.ids)
+        if (useStore.getState().canvas?.frames.some((f) => f.id === id)) state.removeFrame(id)
+    } catch (error) {
+      if (useStore.getState().canvas?.id === canvas.id)
+        useStore
+          .getState()
+          .pushNotice(
+            error instanceof ApiError && typeof error.body.error === 'string'
+              ? error.body.error
+              : t('panels.pagesSaveFailed'),
+          )
+    } finally {
+      setBusy(false)
+    }
   }
 
   function startRename(page: CanvasPageInfo) {
@@ -454,9 +480,11 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
               <ContextMenuItem
                 tone="danger"
                 disabled={busy || pages.length === 1}
-                onSelect={() =>
-                  void save((current) => (current.length > 1 ? current.filter((p) => p.id !== page.id) : null))
-                }
+                onSelect={() => {
+                  const ids = canvas.frames.filter((f) => framePageId(canvas, f) === page.id).map((f) => f.id)
+                  if (ids.length) setDeleting({ canvasId: canvas.id, page, ids })
+                  else void save((current) => (current.length > 1 ? current.filter((p) => p.id !== page.id) : null))
+                }}
               >
                 {t('panels.pagesDelete')}
               </ContextMenuItem>
@@ -504,6 +532,17 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
           </Select>
         </div>
       )}
+      <ConfirmDialog
+        open={!!deleting && deleting.canvasId === canvas.id}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title={t('panels.pagesDeleteNamed', { name: deleting?.page.name ?? '' })}
+        description={t('panels.pagesDeleteContent', { count: deleting?.ids.length ?? 0 })}
+        confirmLabel={t('panels.pagesDelete')}
+        destructive
+        onConfirm={() => void confirmDelete()}
+      />
       <PagesSplitHandle minPx={minPx} onChange={setPagesPct} />
     </div>
   )

@@ -2897,6 +2897,22 @@ app.put('/api/canvases/:id/pages', async (req, res) => {
   res.json(actions.setCanvasPages(canvas.id, clean, actor, dividers))
 })
 
+app.delete('/api/canvases/:id/pages/:pageId', async (req, res) => {
+  const canvas = await requireCanvas(req, res, req.params.id, 'edit')
+  if (!canvas) return
+  const pages = canvasPages(canvas)
+  const remaining = pages.filter((p) => p.id !== req.params.pageId)
+  if (remaining.length === pages.length) return res.status(404).json({ error: 'Page not found.' })
+  if (!remaining.length) return res.status(400).json({ error: 'Keep at least one page.' })
+  const ids = pageFrames(canvas, req.params.pageId).map((frame) => frame.id)
+  const expected = req.body?.expectedFrameIds
+  if (!Array.isArray(expected)) return res.status(400).json({ error: 'Confirm the frames to delete.' })
+  const confirmed = new Set(expected)
+  if (ids.length !== expected.length || ids.some((id) => !confirmed.has(id)))
+    return res.status(409).json({ error: 'The frames on this page changed. Review the page and try again.' })
+  res.json(actions.deletePopulatedPage(canvas.id, remaining, ids, userActor(req)))
+})
+
 /* a page's own canvas colour (`#rrggbb`); null puts the theme paper back */
 app.put('/api/canvases/:id/pages/:pageId/background', async (req, res) => {
   const canvas = await requireCanvas(req, res, req.params.id, 'edit')

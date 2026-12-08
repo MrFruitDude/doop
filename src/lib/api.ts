@@ -836,6 +836,14 @@ export const api = {
     }),
   deleteGuide: (canvasId: string, guideId: string) =>
     req<{ ok: true }>(`/api/canvases/${canvasId}/guides/${guideId}`, { method: 'DELETE' }),
+  deletePage: (canvasId: string, pageId: string, expectedFrameIds: string[]) =>
+    req<import('../../shared/types').CanvasPageInfo[]>(
+      `/api/canvases/${canvasId}/pages/${encodeURIComponent(pageId)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ expectedFrameIds }),
+      },
+    ),
   duplicatePage: (canvasId: string, pageId: string) =>
     req<{
       page: import('../../shared/types').CanvasPageInfo

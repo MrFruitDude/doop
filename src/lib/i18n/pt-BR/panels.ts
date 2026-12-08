@@ -28,6 +28,11 @@ export const panels: Catalog['panels'] = {
   pagesName: 'Nome da página',
   pagesRename: 'Renomear',
   pagesDuplicate: 'Duplicar página',
+  pagesDeleteNamed: 'Excluir “{name}”?',
+  pagesDeleteContent: {
+    one: 'A página e seu {count} frame serão excluídos permanentemente.',
+    other: 'A página e seus {count} frames serão excluídos permanentemente.',
+  },
   pagesDelete: 'Excluir página',
   pagesCopyLink: 'Copiar link da página',
   pagesLinkCopied: 'Link da página copiado',

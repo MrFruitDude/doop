@@ -28,6 +28,11 @@ export const panels = {
   pagesName: 'Page name',
   pagesRename: 'Rename',
   pagesDuplicate: 'Duplicate page',
+  pagesDeleteNamed: 'Delete “{name}”?',
+  pagesDeleteContent: {
+    one: 'This permanently deletes the page and its {count} frame.',
+    other: 'This permanently deletes the page and its {count} frames.',
+  },
   pagesDelete: 'Delete page',
   pagesCopyLink: 'Copy link to page',
   pagesLinkCopied: 'Page link copied',
