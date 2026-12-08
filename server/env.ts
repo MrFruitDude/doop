@@ -49,6 +49,13 @@ const origin = makeExactValidator<string>((input) => {
   return input.replace(/\/+$/, '')
 })
 
+/** A GitHub repository as `owner/name`. */
+const githubRepo = makeExactValidator<string>((input) => {
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(input))
+    throw new TypeError(`Invalid repository (expected owner/name): "${input}"`)
+  return input
+})
+
 /** Comma-separated values, trimmed, empties dropped. */
 const list = makeExactValidator<string[]>((input) =>
   input
@@ -108,6 +115,9 @@ const schema = {
   NODE_ENV: str({ choices: ['development', 'test', 'production'], default: 'development' }),
   PORT: port({ default: 4400 }),
   HOST: str({ default: undefined }),
+  /* the GitHub repository whose desktop-v* releases this server hands out (/download, /install.sh,
+     /install.ps1; server/desktopDownloads.ts). Unset: the download links go to doop.design */
+  DESKTOP_RELEASES_REPO: githubRepo({ default: undefined }),
   /* the interface language for anyone who has not picked one in Settings */
   DEFAULT_LOCALE: str({ choices: LOCALES, default: FALLBACK_LOCALE }),
   /* unset = embedded Postgres (PGlite) under ./data/pg */

@@ -1950,6 +1950,19 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   deletion drops them. Shells advertise it with `__DOOP_TOUCH_ID__`. Desktop details in `desktop/README.md`.
   Tests: `touchId.server.test.ts`.
 
+- Desktop downloads (`server/desktopDownloads.ts`, `server/desktopInstall/`): with `DESKTOP_RELEASES_REPO`
+  (`owner/repo`) a server hands out the desktop app that repository releases, the one built to open it (desktop/README.md,
+  "A fork's own releases"): `/download` (a page with the one-line installs and the installers), `/download/:asset`
+  (`mac`, `mac-app`, `windows`, `linux`, `linux-deb`, `linux-rpm`: a redirect to that file of the newest release, read from
+  the repository's `desktop-updates/latest.json`, the feed installed apps update from, kept five minutes), and
+  `/install.sh` (macOS: the `.app.tar.gz` into `/Applications`, else `~/Applications`, where the updater can rewrite it;
+  Linux: the AppImage under `~/.local/share/doop`, a `doop-desktop` link and a menu entry) and `/install.ps1` (Windows:
+  the NSIS setup, silent and per user), each with the server's address filled in. A download by `curl` or
+  `Invoke-WebRequest` carries no quarantine or Mark of the Web, so neither Gatekeeper nor SmartScreen asks. Unset,
+  `/download` and `/download/*` redirect to doop.design. The app's download links (`DOWNLOAD_URL`, `nativeAppUrl`) are
+  this server's. `desktop-install-smoke.yml` runs the one-liners on fresh macOS, Windows and Linux runners after a
+  fork's desktop release. Tests: `desktopDownloads.server.test.ts`.
+
 - Email change (`server/emailChange.ts`, `shared/emailChange.ts`, `src/components/ChangeEmail.tsx`): Settings →
   Your account → Email offers Change email… to an account with a password and a verified address. It is
   better-auth's `user.changeEmail` behind before hooks: `POST /api/auth/change-email` also takes the `password` and

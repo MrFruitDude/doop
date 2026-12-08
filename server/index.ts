@@ -125,6 +125,7 @@ import * as mcpConnections from './mcpConnections.ts'
 import { mountEditorPublicRoutes, mountEditorSessionRoutes } from './editorConnect.ts'
 import { mountTouchIdPublicRoutes, mountTouchIdSessionRoutes } from './touchId.ts'
 import { mountCliPublicRoutes, mountCliSessionRoutes } from './cliConnect.ts'
+import { mountDesktopDownloadRoutes } from './desktopDownloads.ts'
 import * as backgrounds from './backgrounds.ts'
 import { serveIcon } from './iconProxy.ts'
 import { servePhoto } from './photoProxy.ts'
@@ -1116,6 +1117,7 @@ app.use(emptyBodyByDefault)
 mountEditorPublicRoutes(app)
 mountCliPublicRoutes(app)
 mountTouchIdPublicRoutes(app)
+mountDesktopDownloadRoutes(app)
 /* agent keys, not browser sessions: ahead of the session gate on /api */
 mountAgentApi(app)
 app.all('/gemini-cloud/mcp/:id', (req, res, next) => {
