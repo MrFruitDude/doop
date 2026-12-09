@@ -27,6 +27,7 @@ import { Automations } from './pages/Automations'
 import { AutomationEditor } from './pages/AutomationEditor'
 import { Integrations } from './pages/Integrations'
 import { Workspace } from './pages/Workspace'
+import { Launch } from './pages/Launch'
 import { UpgradeHost } from './components/UpgradeHost'
 import { FeedbackHost } from './components/FeedbackModal'
 import { authClient } from './lib/auth'
@@ -244,6 +245,8 @@ export function App() {
     <CliDevice email={session.user.email} />
   ) : path === '/oauth/consent' ? (
     <OAuthConsent email={session.user.email} />
+  ) : path === '/launch' || path.startsWith('/launch/') ? (
+    <Launch email={session.user.email} launchId={path.split('/')[2] || null} key={path} />
   ) : path.startsWith('/admin') ? (
     <Admin />
   ) : path.startsWith('/settings') ? (

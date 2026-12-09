@@ -187,7 +187,8 @@ export function AppRail({
     return () => desktop.removeEventListener('change', onChange)
   }, [setDrawer])
   const [searching, setSearching] = useState(false)
-  const [connecting, setConnecting] = useState(false)
+  /* `?connect` opens it on arrival: the Launch page's Ready screen links agents here */
+  const [connecting, setConnecting] = useState(() => new URLSearchParams(window.location.search).has('connect'))
   /* a clock the render can read: an agent that just worked shows as live */
   const [now, setNow] = useState(0)
   useEffect(() => {

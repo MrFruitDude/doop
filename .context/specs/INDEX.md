@@ -6,6 +6,10 @@ lists every file in this folder.
 
 ## Active
 
+- [launch.md](launch.md) - Launch a team server: a launch host's six-screen wizard starts a team's own Doop server on
+  this computer, any Docker machine, Google Cloud, AWS or Railway with one sign-in and no keys; the server makes its
+  own secrets and claims its configuration, reaches its address through a Cloudflare Tunnel, and signs people in
+  through the launch host's OpenID provider. `server/launch/`, `server/bootstrapEnv.ts`, `src/pages/Launch.tsx`.
 - [ai-image-editing.md](ai-image-editing.md) - AI image editing on the canvas and for agents: edit in place,
   regions by mask, references, cutouts, layer splitting, flat designs made editable with live text and upscaling, with Nano Banana 3
   as the first model that does all of it; model capabilities, `server/imageOps.ts`, jobs, landing results, `edit_image`.

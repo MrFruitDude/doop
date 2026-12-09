@@ -189,6 +189,47 @@ const schema = {
   /** other instances to offer there: `Name=https://address`, comma-separated (shared/teamServers.ts) */
   DOOP_TEAM_SERVERS: str({ default: undefined }),
 
+  /* ------------------------------------------- launched team servers */
+  /* A server a launch host started (.context/specs/launch.md): where to claim its configuration, once, on its first
+     start (server/bootstrapEnv.ts writes the answer to data/instance.env; the variables below come from there) */
+  DOOP_LAUNCH_URL: origin({ default: undefined }),
+  DOOP_LAUNCH_CODE: str({ default: undefined }),
+  /** when this server claimed its launch code; set by the claim, never by hand */
+  DOOP_LAUNCH_CLAIMED: str({ default: undefined }),
+  /** the launch this server was made by, as its launch host knows it */
+  DOOP_LAUNCH_ID: str({ default: undefined }),
+  /** the code in the team's join link (/join/<code>): whoever opens it may sign up and joins the team */
+  DOOP_LAUNCH_JOIN_CODE: str({ default: undefined }),
+  /** anyone signing in with an address at this domain joins the team without an invite */
+  DOOP_LAUNCH_JOIN_DOMAIN: str({ default: undefined }),
+  /** whether people may also sign up with an email and a password (the launch's sign-in choice) */
+  DOOP_LAUNCH_EMAIL_SIGNUP: bool({ default: false }),
+  /** `launch` sends this server's mail through its launch host (POST /api/launch/relay/mail) */
+  DOOP_MAIL_RELAY: str({ choices: ['launch'], default: undefined }),
+  /** a Cloudflare Tunnel run token: the server starts cloudflared with it (server/tunnel.ts) */
+  TUNNEL_TOKEN: str({ default: undefined }),
+
+  /* --------------------------------------------------- launch host */
+  /* This server is a launch host: it serves /launch and starts team servers for people who sign in to it */
+  DOOP_LAUNCH_HOST: bool({ default: false }),
+  /** the domain team addresses go under, as `<team><LAUNCH_NAME_SUFFIX>.<domain>`; a zone on LAUNCH_CLOUDFLARE_* */
+  LAUNCH_SHARED_DOMAIN: str({ default: undefined }),
+  LAUNCH_NAME_SUFFIX: str({ default: '-doop' }),
+  /** a Cloudflare API token allowed to edit that zone's DNS, its custom hostnames and the account's tunnels */
+  LAUNCH_CLOUDFLARE_API_TOKEN: str({ default: undefined }),
+  LAUNCH_CLOUDFLARE_ACCOUNT_ID: str({ default: undefined }),
+  LAUNCH_CLOUDFLARE_ZONE_ID: str({ default: undefined }),
+  /** the server image team servers run */
+  LAUNCH_IMAGE: str({ default: 'ghcr.io/mrfruitdude/doop:latest' }),
+  /** the public S3 URL the template from /launch/aws-template.yaml was uploaded to; unset = AWS is not offered */
+  LAUNCH_AWS_TEMPLATE_URL: str({ default: undefined }),
+  /** a launch host this server's team switcher offers "Launch a team server…" on; unset = not offered (a launch
+      host offers its own) */
+  DOOP_LAUNCHER_URL: origin({ default: undefined }),
+  /** Railway OAuth app, for the Railway target; unset = Railway is not offered */
+  RAILWAY_CLIENT_ID: str({ default: undefined }),
+  RAILWAY_CLIENT_SECRET: str({ default: undefined }),
+
   /* ------------------------------------------------------ webhooks */
   WEBHOOK_ALLOW_PRIVATE_URLS: bool({ default: false }),
 

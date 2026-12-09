@@ -262,7 +262,7 @@ async function listFor(userId: string): Promise<WorkspaceSummary[]> {
 
 /* ---- writes ---- */
 
-async function createWorkspace(name: string, ownerId: string): Promise<WorkspaceRecord> {
+export async function createWorkspace(name: string, ownerId: string): Promise<WorkspaceRecord> {
   const now = Date.now()
   const ws: WorkspaceRecord = {
     id: nanoid(10),

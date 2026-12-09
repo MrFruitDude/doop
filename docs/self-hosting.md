@@ -1,5 +1,11 @@
 # Self-hosting Doop for a team
 
+> **The quick way.** A launch host (ours is `https://launch.advancedimagination.ca`) starts a team's server in about
+> three minutes: open `/launch` there, or pick **Launch a team server…** in any team switcher, name the team, pick where
+> it runs and sign in to it. The server makes its own secrets, gets its address and sign-in from the launch host, and
+> needs no environment file. [Running a launch host](#running-a-launch-host) is at the end of this page. The steps
+> below are the manual way, and what a launch host itself runs on.
+
 This is how Lumo's instance, `https://doop.lumomeals.com`, was set up on 2026-12-07, written so the same steps
 stand up another team's instance (FrontlineIQ, say) in an afternoon. Every command here is the one that ran;
 steps 1, 3 and 11 (the released image, compose and the updater) were applied the same evening, when Lumo's
@@ -436,3 +442,28 @@ pauses scheduled workflows in a repository with no commits for 60 days; a commit
 
 Two instances on one host are independent: separate accounts, workspaces and data. Someone in both teams has an
 account on each.
+
+## Running a launch host
+
+A launch host is a Doop server like any other, with the variables below (`.context/specs/launch.md` has the design). It
+holds no team's data: it keeps who launched what, makes each team's tunnel and name, and vouches for who signs in.
+
+| Variable                          | What it is                                                                                                      |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `DOOP_LAUNCH_HOST=true`           | serves `/launch` and the team servers' claim, relay and installer routes                                        |
+| `LAUNCH_SHARED_DOMAIN`            | the zone team names go under, one label down: `<team>-doop.<domain>`, which its free certificate covers         |
+| `LAUNCH_NAME_SUFFIX`              | `-doop` unless set                                                                                              |
+| `LAUNCH_CLOUDFLARE_API_TOKEN`     | Account · Cloudflare Tunnel · Edit, Zone · DNS · Edit and Zone · SSL and Certificates · Edit on that zone       |
+| `LAUNCH_CLOUDFLARE_ACCOUNT_ID`    | the account the tunnels are made in                                                                             |
+| `LAUNCH_CLOUDFLARE_ZONE_ID`       | the shared domain's zone; turn on Cloudflare for SaaS there (Free: 100 custom hostnames) for teams' own domains |
+| `GOOGLE_CLIENT_ID` / `_SECRET`    | the launch host's Google sign-in; add the `cloud-platform` and `gmail.send` scopes to its consent screen        |
+| `MICROSOFT_CLIENT_ID` / `_SECRET` | optional, for "Continue with Microsoft"                                                                         |
+| `LAUNCH_AWS_TEMPLATE_URL`         | the S3 URL `/launch/aws-template.yaml` was uploaded to (AWS takes a template only from S3); unset = no AWS      |
+| `RAILWAY_CLIENT_ID` / `_SECRET`   | a Login with Railway app with the redirect `<launch host>/api/launch/oauth/callback`; unset = no Railway        |
+| `SMTP_*`, `EMAIL_FROM`            | the mail the host sends for teams ("FrontlineIQ on Doop", replies to the team's admin)                          |
+
+Turn email-and-password sign-up off in Admin → Sign-in, so people come in with Google or Microsoft. Google's
+`cloud-platform` and `gmail.send` scopes are sensitive: until Google verifies the app, it shows the "unverified app"
+screen and takes at most 100 people.
+
+Every other server can offer the launch host in its team switcher with `DOOP_LAUNCHER_URL=https://<launch host>`.

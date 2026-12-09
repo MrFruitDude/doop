@@ -39,6 +39,8 @@ const LATER_TABLES = [
   'user_groups',
   /* the fork's 0074 */
   'image_generations',
+  /* the fork's 0081 */
+  'launches',
 ]
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */

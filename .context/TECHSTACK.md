@@ -162,6 +162,28 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   memory (one process). Built by `scripts/build-vscode-extension.mjs` (`--vsix` packs it), published on a `vscode-v*`
   tag by `.github/workflows/vscode-extension.yml`. Tests: `editorConnect.test.ts`, `editorConnectHttp.test.ts`,
   `vscodeToml.test.ts`.
+- Launch a team server (`.context/specs/launch.md`, `server/launch/`, `server/bootstrapEnv.ts`, `server/tunnel.ts`,
+  `server/launchedTeam.ts`, `src/pages/Launch.tsx`): a server with `DOOP_LAUNCH_HOST` serves `/launch`, six screens
+  (team, where it runs, address, sign-in and invites, launching, ready) that start a team's own server with one sign-in
+  and no keys. The launch host keeps `launches` (migration 0081), makes one remotely managed Cloudflare Tunnel and the
+  name `<slug><LAUNCH_NAME_SUFFIX>.<LAUNCH_SHARED_DOMAIN>` per team on its own Cloudflare account (`LAUNCH_CLOUDFLARE_*`;
+  a team's own domain is a Cloudflare for SaaS custom hostname behind one CNAME), and hands the target adapter
+  (`server/launch/targets/`: installer for this computer and any Docker machine, Google Cloud with the person's
+  `cloud-platform` grant, AWS as a CloudFormation quick-create link whose template it serves at
+  `/launch/aws-template.yaml` for `LAUNCH_AWS_TEMPLATE_URL`, Railway with Login with Railway; Cloudflare faded, its
+  containers keep no disk) a one-time code. A team server started with `DOOP_LAUNCH_URL` and `DOOP_LAUNCH_CODE` makes
+  its own secrets, claims the code once (`POST /api/launch/claim`, ahead of the session gate) and keeps what it was
+  answered in `data/instance.env` (0600), read before `server/env.ts` parses (`server/bootstrap.ts`, the first import of
+  `server/index.ts`); the image carries `cloudflared`, started with `TUNNEL_TOKEN`. Sign-in is the launch host's own
+  OpenID provider (the MCP one): each team server is an `oauth_client` with `skip_consent`, its secret handed over in
+  the claim and kept here only as a hash, so "Continue with Google or Microsoft" needs no OAuth client per team; the team
+  server decides who joins (`server/launchedTeam.ts`: the admin, the join domain, invites, the `/join/<code>` link) and
+  goes straight to the relay unless email and password are on. Mail goes through `POST /api/launch/relay/mail`
+  (`DOOP_MAIL_RELAY=launch`), sent in the team's name or from the admin's Gmail. Other servers offer "Launch a team
+  server…" in the team switcher with `DOOP_LAUNCHER_URL`. Tests: `bootstrapEnv.test.ts`, `launchInstaller.test.ts`
+  (the script run against a stand-in Docker), `launchCloudflare.test.ts`, `launchOrchestrator.test.ts`,
+  `launchedTeam.test.ts`, `launchShared.test.ts`, `launchGcp.test.ts`, `launchAws.test.ts`, `launchRailway.test.ts`,
+  `launch.browser.test.ts` (fixture `tests/fixtures/launch.html`).
 - Agent API (`server/agentApi.ts`, mounted at `/api/v1` ahead of the session gate): frames as files over
   HTTP for a process holding an agent key, which is the only credential it takes (a browser session gets 401).
   `GET /frames/:id/html` answers the frame as agents edit it (`?form=rendered`: composed, as it renders),

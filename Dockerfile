@@ -45,6 +45,21 @@ RUN apt-get update \
     fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
   && rm -rf /var/lib/apt/lists/*
 
+# cloudflared, for a launched team server's address (server/tunnel.ts starts it when TUNNEL_TOKEN is set):
+# the server dials out to Cloudflare, so a laptop or a VM needs no open port. Pinned and checked by digest.
+ARG TARGETARCH
+ARG CLOUDFLARED_VERSION=2025.11.1
+RUN set -eu; \
+  case "${TARGETARCH:-amd64}" in \
+    amd64) digest=991dffd8889ee9f0147b6b48933da9e4407e68ea8c6d984f55fa2d3db4bb431d ;; \
+    arm64) digest=9979dc152097a29b6de4d1ef13e2f1821c67a6f096f88cc18f0fd25106305d3a ;; \
+    *) echo "no cloudflared for ${TARGETARCH}"; exit 1 ;; \
+  esac; \
+  node -e "fetch(process.argv[1]).then(async(r)=>{if(!r.ok)throw new Error(r.status);require('fs').writeFileSync('/usr/local/bin/cloudflared',Buffer.from(await r.arrayBuffer()))})" \
+    "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-${TARGETARCH:-amd64}"; \
+  echo "${digest}  /usr/local/bin/cloudflared" | sha256sum -c -; \
+  chmod 755 /usr/local/bin/cloudflared
+
 ENV NODE_ENV=production \
     CHROME_PATH=/usr/bin/chromium \
     CHROME_NO_SANDBOX=1 \

@@ -1,3 +1,5 @@
+/* first: fills process.env from the server's own data/instance.env before env.ts parses it */
+import './bootstrap.ts'
 import { env } from './env.ts'
 import {
   componentDetail,
@@ -35,6 +37,10 @@ import { activeComponents, wireComponent, withWireComponents } from '../shared/c
 import type { ComponentDef } from '../shared/components.ts'
 import { PRO_UPLOAD_BYTES } from '../shared/billing.ts'
 import { parseTeamServers } from '../shared/teamServers.ts'
+import { startTunnel, stopTunnel } from './tunnel.ts'
+import { launchPublicRouter, launchRouter } from './launch/routes.ts'
+import { startLaunchTicker } from './launch/orchestrator.ts'
+import { joinRoute } from './launchedTeam.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { canvasPages, framePageId, openingPageId, pageFrames, samePages } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
@@ -350,6 +356,8 @@ function shutDown(): void {
     process.exit(0)
   }, env.SHUTDOWN_LIMIT_MS)
   stopIntake()
+  /* the address goes with the server, so it stops answering at once rather than with errors */
+  stopTunnel()
   const getFrame = (id: string) => store.getFrame(id)
   /* what the requests that finish meanwhile changed is written by a second flush after them */
   Promise.all([persist.flush(getFrame), requestsFinished()])
@@ -1381,6 +1389,11 @@ app.post('/api/account-exists', async (req, res) => {
 /* Public: is SSO configured, and what should the login button say? Static
    build shared across self-hosted deploys can't know this at build time —
    see server/auth.ts loginProvidersConfig for what's safe to expose here. */
+/* a launch host's routes for team servers and installers (claim, relay mail, run.sh): ahead of the session gate */
+if (env.DOOP_LAUNCH_HOST) app.use(launchPublicRouter)
+/* a launched team's join link (server/launchedTeam.ts) */
+if (env.DOOP_LAUNCH_ID) app.get('/join/:code', joinRoute)
+
 app.get('/api/oidc-config', (req, res) => {
   const providers = loginProvidersConfig()
   res.json({ ...providers, ...loginPolicy(providers.enabled) })
@@ -1657,7 +1670,12 @@ app.get('/api/me', async (req, res) => {
     /* whether the sign-in email can be changed: its links need somewhere to go */
     emailChange: emailChangeAvailable(),
     /* the account menu's Teams list: this instance's name and the others to switch to */
-    team: { name: env.DOOP_TEAM_NAME ?? null, servers: parseTeamServers(env.DOOP_TEAM_SERVERS) },
+    team: {
+      name: env.DOOP_TEAM_NAME ?? null,
+      servers: parseTeamServers(env.DOOP_TEAM_SERVERS),
+      /* where "Launch a team server…" goes: this server's own wizard, or the launch host it names */
+      launch: env.DOOP_LAUNCH_HOST ? '/launch' : env.DOOP_LAUNCHER_URL ? `${env.DOOP_LAUNCHER_URL}/launch` : null,
+    },
     /* the SPA cannot infer this: impersonation swaps the session cookie
        outright, so everything else on this response describes the person
        being viewed, not the admin doing the viewing */
@@ -1838,6 +1856,7 @@ app.use('/api/webhooks', webhooksRouter)
 app.use('/api/fonts', fontsRouter)
 app.use('/api/agents', customAgentsRouter)
 app.use('/api/skills', skillsRouter)
+if (env.DOOP_LAUNCH_HOST) app.use('/api/launch', launchRouter)
 
 /* the custom agents a canvas's team has: its workspace's, or its owner's (the
    automation editor asks for a step's canvas) */
@@ -4815,6 +4834,10 @@ wss.on('connection', (ws, upgradeReq) => {
 server.listen({ port: PORT, host: HOST }, () => {
   const displayHost = HOST?.includes(':') ? `[${HOST}]` : (HOST ?? 'localhost')
   console.log(`⟡ doop server     http://${displayHost}:${PORT}`)
+  /* a launched server's address: cloudflared, once there is something for it to reach */
+  startTunnel()
+  /* a launch host follows the launches in flight */
+  if (env.DOOP_LAUNCH_HOST) startLaunchTicker()
   /* frame HTML is loaded per canvas; a canvas nobody has used for
      CANVAS_IDLE_MS gives it back, unless a room, agent or stream is on it.
      Started here, once the room state it asks about exists. */
