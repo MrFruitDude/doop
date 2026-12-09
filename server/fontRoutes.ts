@@ -2,6 +2,8 @@ import { reportError } from './errorReports.ts'
 import express, { Router, type Request, type Response } from 'express'
 import { MAX_FONT_BYTES, type FontScope } from '../shared/fonts.ts'
 import { FontInputError, FontLimitError, addFont, canUseScope, deleteFont, listFonts } from './fonts.ts'
+import { getAsset } from './assets.ts'
+import { readFontDetails, type FontDetails } from './fontFile.ts'
 
 /** /api/fonts: the font libraries Settings and Workspace manage. `?workspace=`
  *  names a workspace's library (members only); without it the library is the
@@ -20,6 +22,32 @@ function scopeOf(req: Request, res: Response): FontScope | null {
 fontsRouter.get('/', (req, res) => {
   const scope = scopeOf(req, res)
   if (scope) res.json(listFonts(scope, req.user!.id))
+})
+
+/* A face's variable axes and OpenType features, for the Design panel's type
+   controls. Fonts are immutable /a/ assets that anyone holding the URL may
+   download already, so the URL is the whole key; read once and kept. */
+const FONT_DETAILS_KEPT = 256
+const fontDetails = new Map<string, FontDetails>()
+
+fontsRouter.get('/details', async (req, res) => {
+  const url = typeof req.query.url === 'string' ? req.query.url : ''
+  const id = /^\/a\/([\w-]+)\.(?:woff2|woff|ttf|otf)$/.exec(url)?.[1]
+  if (!id) return res.status(400).json({ error: 'not a font asset URL' })
+  const kept = fontDetails.get(id)
+  if (kept) return res.json(kept)
+  try {
+    const asset = await getAsset(id)
+    if (!asset || !/^(font\/|application\/(font|x-font|vnd\.ms-opentype))/.test(asset.meta.mime))
+      return res.status(404).json({ error: 'font not found' })
+    const details = readFontDetails(asset.buf)
+    if (fontDetails.size >= FONT_DETAILS_KEPT) fontDetails.delete(fontDetails.keys().next().value!)
+    fontDetails.set(id, details)
+    res.json(details)
+  } catch (e) {
+    reportError(e, { where: 'fonts.details', req })
+    res.status(500).json({ error: 'the font could not be read' })
+  }
 })
 
 /* raw font bytes in; the file name rides a header since the body is the file */

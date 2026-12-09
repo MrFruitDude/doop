@@ -3,6 +3,8 @@ import { isLocked, styleTarget } from './dom'
 import { colorAlphaOf, px } from './cssValues'
 import { designRect, elementGeometry, renderedBox, renderScale } from './geometry'
 import { imageFill } from './images'
+import { backgroundLayers } from './backgrounds'
+import { placementOf } from './placement'
 import { isTextBlock, textStyleSummary } from './text'
 import { vectorInfo } from './vector'
 
@@ -142,6 +144,7 @@ export function inspect(selector: unknown): ElementInfo | null {
     clipsContent: /^(hidden|clip)$/.test(cs.overflowX) && /^(hidden|clip)$/.test(cs.overflowY),
     backgroundColor: cs.backgroundColor,
     image: imageFill(el, cs),
+    background: backgroundLayers(cs),
     /* rounded: the crisp-render zoom snaps hairlines to device pixels */
     borderWidths: [
       Math.round(Number(px(cs.borderTopWidth))),
@@ -161,6 +164,48 @@ export function inspect(selector: unknown): ElementInfo | null {
     fontFamilies,
     textAlign: cs.textAlign,
     direction: cs.direction,
+    placement: placementOf(el, cs),
+    effects: {
+      radii: [
+        Number(px(cs.borderTopLeftRadius) ?? 0),
+        Number(px(cs.borderTopRightRadius) ?? 0),
+        Number(px(cs.borderBottomRightRadius) ?? 0),
+        Number(px(cs.borderBottomLeftRadius) ?? 0),
+      ],
+      mixBlendMode: cs.mixBlendMode,
+      boxShadow: cs.boxShadow,
+      filter: cs.filter,
+      backdropFilter: cs.backdropFilter || cs.getPropertyValue('-webkit-backdrop-filter') || 'none',
+      outlineWidth: cs.outlineStyle === 'none' ? 0 : Number(px(cs.outlineWidth) ?? 0),
+      outlineStyle: cs.outlineStyle,
+      outlineColor: cs.outlineColor,
+      outlineOffset: Number(px(cs.outlineOffset) ?? 0),
+      borderStyles: [cs.borderTopStyle, cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle],
+      lineHeight: cs.lineHeight,
+      letterSpacing: cs.letterSpacing,
+      textTransform: cs.textTransform,
+      textDecorationLine: cs.textDecorationLine,
+      textDecorationStyle: cs.textDecorationStyle,
+      fontStyle: cs.fontStyle,
+      textWrap: cs.getPropertyValue('text-wrap-style') || cs.getPropertyValue('text-wrap') || 'auto',
+      lineClamp: cs.getPropertyValue('-webkit-line-clamp') || 'none',
+      whiteSpace: cs.whiteSpace,
+      typography: {
+        fontFeatureSettings: cs.fontFeatureSettings,
+        fontVariantNumeric: cs.fontVariantNumeric,
+        fontVariantLigatures: cs.fontVariantLigatures,
+        fontVariantCaps: cs.fontVariantCaps,
+        fontVariantPosition: cs.getPropertyValue('font-variant-position') || 'normal',
+        fontKerning: cs.fontKerning,
+        fontVariationSettings: cs.fontVariationSettings,
+        fontStretch: cs.fontStretch,
+        fontOpticalSizing: cs.getPropertyValue('font-optical-sizing') || 'auto',
+        textDecorationColor: cs.textDecorationColor,
+        textDecorationThickness: cs.textDecorationThickness,
+        textUnderlineOffset: cs.textUnderlineOffset,
+        textDecorationSkipInk: cs.getPropertyValue('text-decoration-skip-ink') || 'auto',
+      },
+    },
   }
 }
 
@@ -185,6 +230,7 @@ export function rootFill(): FrameFill {
     selector: el === body ? 'body' : 'html',
     backgroundColor: cs.backgroundColor,
     image: imageFill(el, cs),
+    background: backgroundLayers(cs),
     /* a gradient or layered image over the colour, which a colour edit replaces */
     overlay: cs.backgroundImage !== 'none' && !imageFill(el, cs),
     inline,

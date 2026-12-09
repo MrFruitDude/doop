@@ -79,7 +79,7 @@ export const stage = {
   copyLink: 'Copy link',
   copyLinkToElement: 'Copy link to element',
   linkCopied: 'Link copied',
-  copyPasteAs: 'Copy/Paste as',
+  copyAs: 'Copy as…',
   moveToPage: 'Move to page',
   deleteElement: 'Delete element',
   deleteFrame: 'Delete frame',

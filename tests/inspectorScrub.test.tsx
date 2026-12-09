@@ -52,6 +52,8 @@ function pointer(type: string, clientX: number, init: PointerEventInit = {}) {
 
 beforeEach(() => {
   clearHistory()
+  /* the HTML editor tests below need it open; it is shut by default */
+  localStorage.setItem('doop:inspector-html', '1')
   useStore.getState().setCanvas({ id: 'c', name: 'Canvas', frames: [frame], createdAt: 1, updatedAt: 10 })
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -61,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
+  localStorage.removeItem('doop:inspector-html')
   vi.restoreAllMocks()
 })
 
@@ -233,11 +236,22 @@ it('scrubs rotation as one save, undoes to zero, and cancels without saving', as
   expect(update).not.toHaveBeenCalled()
 })
 
-it('shows the HTML editor with the frame in it, with nothing to open and nothing to hide it', () => {
-  const editor = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Edit the HTML"]')
-  expect(editor?.value).toBe('<h1>Checkout</h1>')
-  /* the old fold: "Code" was a toggle titled to open or hide the editor */
-  expect(container.querySelector('[title="Edit the HTML"], [title="Hide the HTML editor"]')).toBeNull()
+it('keeps the HTML editor shut until Edit opens it, and remembers it open', () => {
+  localStorage.removeItem('doop:inspector-html')
+  act(() => root.unmount())
+  root = createRoot(container)
+  act(() => root.render(<Panel />))
+  const editor = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Edit the HTML"]')
+  expect(editor()).toBeNull()
+  const toggle = container.querySelector<HTMLButtonElement>('button[title="Edit the HTML"]')!
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  act(() => toggle.click())
+  expect(editor()?.value).toBe('<h1>Checkout</h1>')
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  expect(localStorage.getItem('doop:inspector-html')).toBe('1')
+  act(() => toggle.click())
+  expect(editor()).toBeNull()
+  expect(localStorage.getItem('doop:inspector-html')).toBeNull()
 })
 
 it('pulls a stream of remote updates into the editor at a capped rate, ending on the last', async () => {

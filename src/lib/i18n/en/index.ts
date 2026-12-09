@@ -25,6 +25,7 @@ import { components } from './components'
 import { actions } from './actions'
 import { plans } from './plans'
 import { folders } from './folders'
+import { typeExport } from './typeExport'
 
 /** The source catalog, one namespace per area of the app. */
 export const en = {
@@ -55,4 +56,5 @@ export const en = {
   actions,
   plans,
   folders,
+  typeExport,
 }

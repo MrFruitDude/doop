@@ -47,6 +47,7 @@ import {
 import { currentPageCanvas } from '../lib/pages'
 import { pickedSelectors, useStore } from '../lib/store'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
+import { guideTrackRects } from '../../shared/layoutGuides'
 
 interface Preview {
   rect: DrawingRect
@@ -280,7 +281,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     let snapTargets: DrawingRect[] = [frame]
     const toSnapTargets = (rects: DrawingRect[] | undefined) => [
       frame,
-      ...(rects ?? []).map((r) => ({ ...r, x: frame.x + r.x, y: frame.y + r.y })),
+      /* the frame's column and row guides: a layer snaps to a track's edges */
+      ...[...(rects ?? []), ...guideTrackRects(frame.layoutGuides, frame.width, frame.height)].map((r) => ({
+        ...r,
+        x: frame.x + r.x,
+        y: frame.y + r.y,
+      })),
     ]
 
     /* while ⌥ is held a copy of every dragged layer shows at its origin, each

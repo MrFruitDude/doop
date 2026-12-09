@@ -882,6 +882,75 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
     expect(await frame.$eval('#modern', (el) => (el as HTMLElement).style.backgroundColor)).toContain('oklch')
   }, 20_000)
 
+  it('edits corners, blending, border sides, outline, shadows, filters and text details', async () => {
+    const frame = await seedPanel(
+      `<!doctype html><html><head><style>
+      #fx { width: 120px; height: 80px; border: 2px solid #111; font-size: 16px }
+    </style></head><body><div id="fx">Effects and text details</div></body></html>`,
+      '#fx',
+    )
+    const computed = (property: string) =>
+      frame.$eval('#fx', (el, p) => getComputedStyle(el).getPropertyValue(p), property)
+    const choose = async (label: string, value: string) => {
+      await page.select(`select[aria-label="${label}"]`, value)
+    }
+
+    await page.click('[aria-label="Individual corners"]')
+    await number('Top left radius', 10)
+    await expect.poll(() => computed('border-top-left-radius')).toBe('10px')
+    expect(await computed('border-top-right-radius')).toBe('0px')
+
+    await choose('Blend mode', 'multiply')
+    await expect.poll(() => computed('mix-blend-mode')).toBe('multiply')
+
+    await choose('Border style', 'dashed')
+    await expect.poll(() => computed('border-top-style')).toBe('dashed')
+    await choose('Border sides', 'bottom')
+    await expect.poll(() => computed('border-top-width')).toBe('0px')
+    expect(await computed('border-bottom-width')).toBe('2px')
+
+    await page.click('[aria-label="Add outline"]')
+    await expect.poll(() => computed('outline-style')).toBe('solid')
+    await number('Outline offset', 3)
+    await expect.poll(() => computed('outline-offset')).toBe('3px')
+    await page.click('[aria-label="Remove outline"]')
+    await expect.poll(() => computed('outline-style')).toBe('none')
+
+    await page.click('[aria-label="Add shadow"]')
+    await expect.poll(() => computed('box-shadow')).toBe('rgba(0, 0, 0, 0.2) 0px 2px 3px 0px')
+    await page.click('[aria-label="Add inner shadow"]')
+    await expect.poll(() => computed('box-shadow')).toContain('inset')
+    await page.waitForFunction(() => document.querySelectorAll('[aria-label="Blur"]').length === 2)
+    await page.click('input[aria-label="Blur"]', { count: 3 })
+    await page.keyboard.press('Backspace')
+    await page.type('input[aria-label="Blur"]', '12')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => computed('box-shadow')).toMatch(/^rgba\(0, 0, 0, 0\.2\) 0px 2px 12px 0px, .* inset$/)
+
+    await page.click('[aria-label="Add filter"]')
+    await expect.poll(() => computed('filter')).toBe('blur(4px)')
+    await choose('Applies to', 'backdrop-filter')
+    await expect.poll(() => computed('backdrop-filter')).toBe('blur(4px)')
+    expect(await computed('filter')).toBe('none')
+
+    await number('Letter spacing', 1.5)
+    await expect.poll(() => computed('letter-spacing')).toBe('1.5px')
+    await number('Line height', 24)
+    await expect.poll(() => computed('line-height')).toBe('24px')
+    await page.click('[aria-label="Italic"]')
+    await expect.poll(() => computed('font-style')).toBe('italic')
+    await page.click('[aria-label="Underline"]')
+    await expect.poll(() => computed('text-decoration-line')).toBe('underline')
+    await choose('Text case', 'uppercase')
+    await expect.poll(() => computed('text-transform')).toBe('uppercase')
+    await choose('Text wrap', 'balance')
+    await expect.poll(() => computed('text-wrap-style')).toBe('balance')
+    await number('Maximum lines', 2)
+    await expect.poll(() => computed('-webkit-line-clamp')).toBe('2')
+    await page.screenshot({ path: screenshotPath('doop-effect-sections.png'), fullPage: true })
+    await expect.poll(() => saved.html).toContain('mix-blend-mode: multiply')
+  }, 30_000)
+
   it('reads stylesheet sizes and switches between flex fill, fixed, and content sizing', async () => {
     const frame = await seedPanel(
       `<!doctype html><html><head><style>

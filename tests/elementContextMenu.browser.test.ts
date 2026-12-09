@@ -265,18 +265,21 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
     expect(await items()).toEqual([
       'Copy',
       'Cut',
-      'Copy/Paste as',
+      'Copy link',
+      'Copy as…',
       'Paste',
       'Paste to replace',
       'Duplicate',
+      'Copy properties',
+      'Paste properties',
       'Group selection',
       'Ungroup selection',
       'Add flex layout',
       'Create component',
       'Bring to front',
+      'Send to back',
       'Bring forward',
       'Send backward',
-      'Send to back',
       'Flip horizontal',
       'Flip vertical',
       'Hide',
@@ -294,7 +297,7 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
       return menu && getComputedStyle(menu).opacity === '1'
     })
     await page.screenshot({ path: screenshotPath('doop-element-context-menu.png') })
-    await chooseIn('Copy/Paste as', 'Copy HTML')
+    await chooseIn('Copy as…', 'Copy HTML')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('id="text"')
   })
 
@@ -325,7 +328,7 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
     await choose('Show')
     await expect.poll(() => saved.html).not.toContain('data-doop-hidden')
     await rightClick('#text')
-    await chooseIn('Copy/Paste as', 'Copy link to element')
+    await choose('Copy link')
     /* the copy waits for the stamp, so the clipboard is read once it has landed */
     await expect
       .poll(async () => new URL(await page.evaluate(() => navigator.clipboard.readText())).searchParams.get('element'))
@@ -449,7 +452,7 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
       el.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await rightClick('#text')
-    await chooseIn('Copy/Paste as', 'Copy HTML')
+    await chooseIn('Copy as…', 'Copy HTML')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Edited text')
   })
 
@@ -471,7 +474,7 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
       frameId: 'f',
       selector: '#text',
     })
-    await chooseIn('Copy/Paste as', 'Copy HTML')
+    await chooseIn('Copy as…', 'Copy HTML')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('id="text"')
   })
 

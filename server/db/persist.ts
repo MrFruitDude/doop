@@ -311,6 +311,7 @@ async function writeCanvasCopy(c: Canvas): Promise<void> {
           locked: frame.locked ?? null,
           z: frame.z ?? null,
           rotation: frame.rotation ?? null,
+          layoutGuides: frame.layoutGuides?.length ? frame.layoutGuides : null,
         })),
       )
     }
@@ -1018,6 +1019,7 @@ async function writePageCopy(c: Canvas, frames: Frame[]): Promise<void> {
         locked: frame.locked ?? null,
         z: frame.z ?? null,
         rotation: frame.rotation ?? null,
+        layoutGuides: frame.layoutGuides?.length ? frame.layoutGuides : null,
       })),
     )
     const refs = frames.flatMap((frame) =>
@@ -1123,6 +1125,7 @@ function frameRowOf(f: Frame) {
     locked: f.locked ?? null,
     z: f.z ?? null,
     rotation: f.rotation ?? null,
+    layoutGuides: f.layoutGuides?.length ? f.layoutGuides : null,
     approval: f.approval ?? null,
   }
 }
@@ -1192,6 +1195,7 @@ const frameMetaColumns = {
   locked: t.frames.locked,
   z: t.frames.z,
   rotation: t.frames.rotation,
+  layoutGuides: t.frames.layoutGuides,
   approval: t.frames.approval,
 }
 
@@ -2213,6 +2217,7 @@ export async function hydrate(): Promise<Hydrated> {
       locked: f.locked ?? undefined,
       z: f.z ?? undefined,
       rotation: f.rotation ?? undefined,
+      layoutGuides: f.layoutGuides ?? undefined,
     } as Frame
     unloadHtml(frame)
     byId.get(f.canvasId)?.frames.push(frame)

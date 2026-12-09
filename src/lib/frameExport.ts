@@ -1,11 +1,5 @@
 import { pdfRenderBudgetMs } from '../../shared/pdfLimits'
-import {
-  DEFAULT_EXPORT_SCALE,
-  exportScaleSuffix,
-  fitExportScale,
-  formatExportScale,
-  fullFrameRenderScale,
-} from '../../shared/exportScale'
+import { DEFAULT_EXPORT_SCALE, fitExportScale, formatExportScale, fullFrameRenderScale } from '../../shared/exportScale'
 import { MAX_LAYER_SELECTOR_CHARS } from '../../shared/elementId'
 import type { Frame } from '../../shared/types'
 import { isDesktopShell } from './shell'
@@ -15,6 +9,7 @@ import { clipToFrame, cropRaster, frameSvg, rasterizeFrame, type ClipRect } from
 import { useSyncExternalStore } from 'react'
 import { useStore } from './store'
 import { t } from './i18n'
+import { distinctFileNames, elementFormat, exportFileName, type ExportRow } from './exportSettings'
 
 export type FrameExportFormat = 'png' | 'jpg' | 'svg'
 /** the formats with a pixel density, which the server can render too */
@@ -223,10 +218,11 @@ async function fetchExport(
   format: FrameExportFormat,
   wanted: number,
   element?: ElementTarget,
+  suffix = '',
 ): Promise<Fetched> {
   const clip = element ? await measureElement(frame, element.selector) : undefined
   if (clip === null) return { ok: false, message: t('panels.exportElementMissing') }
-  if (format === 'svg') return svgExport(frame, element, clip)
+  if (format === 'svg') return svgExport(frame, element, clip, suffix)
   let scale = fitExportScale(frame, wanted)
   let blob = await rasterExport(frame, format, scale, clip)
   let fileName = ''
@@ -235,7 +231,7 @@ async function fetchExport(
     scale = target.scale
     const fetched = await fetchFile(target.url, FORMAT_LABEL[format], '')
     if (!fetched.ok) return fetched
-    fileName = element ? '' : fetched.fileName
+    fileName = element || suffix ? '' : fetched.fileName
     blob = fetched.blob
     if (target.clip) {
       try {
@@ -248,7 +244,7 @@ async function fetchExport(
   return {
     ok: true,
     blob,
-    fileName: fileName || `${exportName(frame, element)}${exportScaleSuffix(scale)}.${format}`,
+    fileName: fileName || exportFileName(exportName(frame, element), { format, suffix }, scale),
     note: scale === wanted ? undefined : t('panels.exportScaledDown', { scale: formatExportScale(scale) }),
   }
 }
@@ -259,10 +255,11 @@ async function svgExport(
   frame: Frame,
   element: ElementTarget | undefined,
   clip: ClipRect | undefined,
+  suffix = '',
 ): Promise<Fetched> {
   try {
     const blob = await frameSvg(frame, { clip, signal: AbortSignal.timeout(RASTER_TIMEOUT_MS) })
-    return { ok: true, blob, fileName: `${exportName(frame, element)}.svg` }
+    return { ok: true, blob, fileName: `${exportName(frame, element)}${suffix}.svg` }
   } catch {
     return { ok: false, message: t('panels.exportSvgFailed') }
   }
@@ -349,6 +346,43 @@ async function downloadExport(
   const outcome = await tracked([frame.id], () => {
     useStore.getState().pushNotice(t('panels.exportingFormat', { label: FORMAT_LABEL[format] }), { busy: true })
     return exportOutcome(fetchExport(frame, format, scale, element))
+  })
+  report(outcome)
+}
+
+/** Every export row of a frame (or of one element in it) in one action, as
+ *  Paper's Export button does: each row a file of its own, at its density,
+ *  in its format, named with its suffix (else its density), rendered one
+ *  after another and saved under names made distinct. A PDF row is the
+ *  frame's own print; an element reads it as PNG, as the single export does.
+ *  One toast at the end: the count saved, or the first failure. */
+export async function downloadExportRows(
+  frame: Frame,
+  rows: readonly ExportRow[],
+  element?: ElementTarget,
+): Promise<void> {
+  if (!rows.length) return
+  const outcome = await tracked([frame.id], async () => {
+    useStore.getState().pushNotice(t('typeExport.exportingFiles', { count: rows.length }), { busy: true })
+    const results: Fetched[] = []
+    for (const row of rows) {
+      if (row.format === 'pdf' && !element) {
+        const fetched = await fetchFile(framesPdfUrl(frame.canvasId, [frame]), 'PDF', '')
+        results.push(fetched.ok ? { ...fetched, fileName: exportFileName(exportName(frame), row, 1) } : fetched)
+      } else {
+        results.push(await fetchExport(frame, elementFormat(row.format), row.scale, element, row.suffix))
+      }
+    }
+    const saved = results.filter((r): r is Extract<Fetched, { ok: true }> => r.ok)
+    const names = distinctFileNames(saved.map((r) => r.fileName))
+    let count = 0
+    saved.forEach((r, i) => {
+      if (trySave(r.blob, names[i]!)) count += 1
+    })
+    const failed = results.find((r): r is Extract<Fetched, { ok: false }> => !r.ok)
+    if (failed) return failed.message
+    if (count < saved.length) return t('panels.exportSaveFailed', { name: names[count] ?? '' })
+    return isDesktopShell() ? null : t('typeExport.exportedFiles', { count })
   })
   report(outcome)
 }

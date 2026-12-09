@@ -31,6 +31,7 @@ import * as persist from './db/persist.ts'
 import { accessWrite } from './accessReads.ts'
 import * as thumbs from './thumbs.ts'
 import { colorFor } from '../shared/types.ts'
+import type { LayoutGuide } from '../shared/layoutGuides.ts'
 import { agentKeyOf, isAgentsTask } from '../shared/agentIdentity.ts'
 import type { AgentBrand } from '../shared/agentBrand.ts'
 import type { StackWrite } from '../shared/frameStack.ts'
@@ -3223,6 +3224,7 @@ export const createFrame = atomic(function createFrame(
     locked?: boolean
     z?: number
     rotation?: number
+    layoutGuides?: LayoutGuide[]
   },
   actor: Actor,
 ): Frame | undefined {
@@ -3273,7 +3275,21 @@ function refusesUnclosed(frameId: string, actor: Actor, replace: boolean): boole
 export const updateFrame = atomic(function updateFrame(
   frameId: string,
   patch: Partial<
-    Pick<Frame, 'name' | 'pageId' | 'x' | 'y' | 'width' | 'height' | 'html' | 'hidden' | 'locked' | 'z' | 'rotation'>
+    Pick<
+      Frame,
+      | 'name'
+      | 'pageId'
+      | 'x'
+      | 'y'
+      | 'width'
+      | 'height'
+      | 'html'
+      | 'hidden'
+      | 'locked'
+      | 'z'
+      | 'rotation'
+      | 'layoutGuides'
+    >
   >,
   actor: Actor,
   opts: { replace?: boolean } = {},

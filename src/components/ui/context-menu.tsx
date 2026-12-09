@@ -13,7 +13,22 @@ import type { VariantProps } from 'class-variance-authority'
    the canvas menus and the account menu stay one design.
 
    Content is portalled to the body, so it positions in screen coordinates and
-   the zoomed `.world` transform underneath never scales it. */
+   the zoomed `.world` transform underneath never scales it.
+
+   Sized to Paper's menu: 24px rows of 12px text inset 8px in a 4px pad, 6px
+   above and below a divider, spaced shortcut glyphs. It opens and highlights
+   with no animation or colour transition, so a right-click shows the menu
+   in the frame that handled it. */
+
+const PANEL = 'z-[70] min-w-[180px] rounded-card bg-surface p-1 shadow-pop animate-none'
+
+/* the shortcut reads as separate keys (⇧ ⌘ R); the negative margin takes the
+   last glyph's tracking back so the hint still ends on the row's padding */
+const HINTS =
+  '[&_[data-slot=menu-hint]]:pl-4 [&_[data-slot=menu-hint]]:text-[12px] [&_[data-slot=menu-hint]]:tracking-[0.25em] [&_[data-slot=menu-hint]]:-mr-[0.25em]'
+
+const ROW =
+  'h-6 gap-2 rounded-[6px] px-2 py-0 text-[12px] leading-none transition-none cursor-pointer outline-none data-[highlighted]:bg-sub data-[disabled]:pointer-events-none data-[disabled]:text-ink-faint'
 
 const ContextMenu = ContextMenuPrimitive.Root
 const ContextMenuTrigger = ContextMenuPrimitive.Trigger
@@ -24,11 +39,7 @@ function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof
       <ContextMenuPrimitive.Content
         data-slot="context-menu-content"
         collisionPadding={8}
-        className={cn(
-          'z-[70] min-w-[190px] rounded-[12px] bg-surface p-1.5 shadow-pop',
-          'animate-[chip-in_0.18s_ease] data-[state=closed]:animate-none',
-          className,
-        )}
+        className={cn(PANEL, HINTS, className)}
         {...props}
       />
     </ContextMenuPrimitive.Portal>
@@ -47,7 +58,7 @@ function ContextMenuItem({
         menuItemVariants({ tone }),
         /* Radix drives hover AND keyboard focus through data-highlighted, so
            the two states cannot drift apart */
-        'cursor-pointer outline-none data-[highlighted]:bg-sub data-[disabled]:pointer-events-none data-[disabled]:text-ink-faint',
+        ROW,
         tone === 'danger' && 'data-[highlighted]:bg-accent-ink/10',
         className,
       )}
@@ -60,7 +71,7 @@ function ContextMenuSeparator({ className, ...props }: React.ComponentProps<type
   return (
     <ContextMenuPrimitive.Separator
       data-slot="context-menu-separator"
-      className={cn('my-1.5 h-px bg-line-soft', className)}
+      className={cn('my-1.5 mr-1 ml-2 h-px bg-line-soft', className)}
       {...props}
     />
   )
@@ -68,7 +79,7 @@ function ContextMenuSeparator({ className, ...props }: React.ComponentProps<type
 
 const ContextMenuSub = ContextMenuPrimitive.Sub
 
-/* A row that opens a submenu to its side (Copy/Paste as, Move to page). */
+/* A row that opens a submenu to its side (Copy as…, Move to page). */
 function ContextMenuSubTrigger({
   className,
   children,
@@ -77,15 +88,11 @@ function ContextMenuSubTrigger({
   return (
     <ContextMenuPrimitive.SubTrigger
       data-slot="context-menu-sub-trigger"
-      className={cn(
-        menuItemVariants(),
-        'cursor-pointer outline-none data-[highlighted]:bg-sub data-[state=open]:bg-sub data-[disabled]:pointer-events-none data-[disabled]:text-ink-faint',
-        className,
-      )}
+      className={cn(menuItemVariants(), ROW, 'data-[state=open]:bg-sub', className)}
       {...props}
     >
       {children}
-      <ChevronRightIcon width={14} height={14} aria-hidden className="ml-auto text-ink-faint" />
+      <ChevronRightIcon width={14} height={14} aria-hidden className="-mr-1 ml-auto" />
     </ContextMenuPrimitive.SubTrigger>
   )
 }
@@ -95,9 +102,9 @@ function ContextMenuSubContent({ className, ...props }: React.ComponentProps<typ
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.SubContent
         data-slot="context-menu-sub-content"
-        sideOffset={6}
+        sideOffset={4}
         collisionPadding={8}
-        className={cn('z-[70] min-w-[190px] rounded-[12px] bg-surface p-1.5 shadow-pop', className)}
+        className={cn(PANEL, HINTS, className)}
         {...props}
       />
     </ContextMenuPrimitive.Portal>

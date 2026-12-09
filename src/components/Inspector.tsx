@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Frame } from '../../shared/types'
 import { useStore } from '../lib/store'
 import { frameHtmlReady } from '../lib/pages'
@@ -8,24 +8,33 @@ import {
   copyFramePng,
   downloadFrameExport,
   downloadFrameHtml,
+  downloadExportRows,
   downloadFramesPdf,
   useFrameExporting,
 } from '../lib/frameExport'
-import { setExportSettings, useExportSettings } from '../lib/exportSettings'
+import { exportRows, useExportSettings } from '../lib/exportSettings'
 import { fitExportScale, formatExportScale } from '../../shared/exportScale'
-import { ExportOptions, FRAME_FORMATS } from './ExportOptions'
+import { FRAME_FORMATS } from './ExportOptions'
+import { AddExportRowButton, CopyAsButtons, ExportRows } from './ExportRows'
 import { deleteFrameTracked, recordUpdate, trackSave } from '../lib/history'
 import { setFramesLocked } from '../lib/layerEdits'
 import { FrameHistoryModal } from './FrameHistoryModal'
 import { FrameApprovalControl } from './FrameApproval'
 import { cn } from '@/lib/utils'
 import { Panel, PanelClose, PanelHeader, type PanelSurface } from './ui/panel'
-import { CopyIcon, DownloadIcon, FrameIcon, LockIcon, RotationIcon } from './ui/icons'
+import { CodeIcon, CopyIcon, DownloadIcon, FrameIcon, LockIcon, RotationIcon } from './ui/icons'
 import { Button } from './ui/button'
 import { Spinner } from './ui/toast'
 import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
-import { NumberField, PropertyScrubContext, PropertySection, StaticField } from './ui/property-field'
+import {
+  NumberField,
+  PropertyScrubContext,
+  PropertySection,
+  SectionHeading,
+  StaticField,
+  useSectionFolded,
+} from './ui/property-field'
 import { normalizeRotation } from '../../shared/frameRotation'
 import { MIN_FRAME_SIZE } from '../lib/frameResize'
 import { t as translate, useT } from '../lib/i18n'
@@ -35,11 +44,15 @@ import {
   readFrameFill,
   styleElement,
   styleGesture,
+  inspectElement,
+  type ElementInfo,
   type FrameFill,
   type StylePatch,
 } from '../lib/frameBridge'
 import { isCanvasElement } from '../lib/drawing'
-import { FillSection } from './ElementPanel'
+import { DesignTab, FillSection } from './ElementPanel'
+import { LayoutGuidesSection } from './FrameLayoutGuides'
+import { FramePresetMenu, FrameTurnButtons } from './FrameSizeControls'
 
 /* the rail's filled buttons: a grey well, 28px, tall enough to hit on a phone */
 const fillBtn = 'h-7 rounded-row bg-sub px-2 text-label font-normal text-ink hover:bg-paper-deep max-md:min-h-10'
@@ -82,6 +95,11 @@ export function Inspector({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [htmlCopy, setHtmlCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  /* the HTML editor stays shut until asked for, then stays open from frame
+     to frame; the draft below keeps in step either way, so Copy and Export
+     take the latest */
+  const [codeOpen, setCodeOpen] = useState(readCodeOpen)
+  const editorId = useId()
   /* the frame's page is here and current: until then its HTML here is a blank
      or stale copy, which is neither shown nor edited (a draft of it would be
      saved over the real document once that arrives) */
@@ -306,7 +324,10 @@ export function Inspector({
               />
             </div>
           </InspectorGroup>
-          <InspectorGroup title={t('inspector.sectionLayout')}>
+          <InspectorGroup
+            title={t('inspector.sectionLayout')}
+            action={!frame.locked && <FramePresetMenu frame={frame} onChange={commitMeta} />}
+          >
             <div className="grid grid-cols-2 gap-1.5">
               <NumberField
                 key={frame.id}
@@ -338,14 +359,16 @@ export function Inspector({
                 className={boxField}
                 onCommit={(rotation) => editBox({ rotation: normalizeRotation(rotation) ?? 0 })}
               />
+              {!frame.locked && <FrameTurnButtons frame={frame} onChange={commitMeta} />}
             </div>
           </InspectorGroup>
         </PropertyScrubContext.Provider>
-        {!frame.locked && !isCanvasElement(frame.html) && <FrameFillSection frame={frame} />}
-        <InspectorGroup title={t('inspector.groupExport')}>
+        {!frame.locked && !isCanvasElement(frame.html) && <FrameRootDesign frame={frame} />}
+        {!frame.locked && !isCanvasElement(frame.html) && <LayoutGuidesSection frame={frame} />}
+        <InspectorGroup title={t('inspector.groupExport')} action={<AddExportRowButton />}>
           <div className="grid grid-cols-2 gap-1.5">
             <div className="col-span-2">
-              <ExportOptions value={exportSettings} onChange={setExportSettings} formats={FRAME_FORMATS} compact />
+              <ExportRows formats={FRAME_FORMATS} compact />
             </div>
             <Button
               variant="bare"
@@ -354,6 +377,12 @@ export function Inspector({
               disabled={exporting}
               aria-busy={exporting}
               onClick={() => {
+                const rows = exportRows(exportSettings)
+                if (rows.length > 1 || rows[0]?.suffix) {
+                  for (const row of rows) trackExport(row.format, 1, 'inspector')
+                  void downloadExportRows(frame, rows)
+                  return
+                }
                 trackExport(exportSettings.format, 1, 'inspector')
                 if (exportSettings.format === 'pdf') void downloadFramesPdf(frame.canvasId, [frame])
                 else void downloadFrameExport(frame, exportSettings.format, exportSettings.scale)
@@ -386,6 +415,7 @@ export function Inspector({
             >
               {copiedUrl ? t('common.copied') : t('inspector.copyImageUrl')}
             </Button>
+            <CopyAsButtons frame={frame} className={cn(fillBtn, 'col-span-2')} />
           </div>
         </InspectorGroup>
         <InspectorGroup title={t('inspector.groupMemory')}>
@@ -398,12 +428,12 @@ export function Inspector({
             {t('inspector.pinReference')}
           </Button>
         </InspectorGroup>
-        {/* a frame is its HTML: the editor is always there, last in the panel,
-            so nobody has to find a toggle to see or change the code */}
+        {/* the frame's HTML is one click away rather than always on screen:
+            Copy and Export take it as is, Edit opens the editor below */}
         <section className="flex min-h-0 flex-col">
-          <div className="border-b border-line-soft px-3 py-2">
+          <div className={cn('px-3 py-2', codeOpen && 'border-b border-line-soft')}>
             <h3 className="mb-1.5 flex h-5 items-center text-label font-normal text-ink-soft">{t('inspector.code')}</h3>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
               <Button
                 variant="bare"
                 className={cn(fillBtn, 'gap-1.5')}
@@ -423,26 +453,43 @@ export function Inspector({
                 <DownloadIcon className="size-3.5" />
                 {t('inspector.export')}
               </Button>
+              <Button
+                variant="bare"
+                className={cn(fillBtn, 'gap-1.5', codeOpen && 'bg-paper-deep')}
+                aria-expanded={codeOpen}
+                aria-controls={codeOpen ? editorId : undefined}
+                title={t('inspector.editHtml')}
+                onClick={() => {
+                  setCodeOpen(!codeOpen)
+                  writeCodeOpen(!codeOpen)
+                }}
+              >
+                <CodeIcon className="size-3.5" />
+                {t('inspector.editHtmlShort')}
+              </Button>
             </div>
             {htmlCopy === 'failed' && (
               <p className="pt-2 text-caption text-accent-ink">{t('inspector.copyHtmlFailed')}</p>
             )}
           </div>
-          <div className="relative flex min-h-0 flex-col">
-            <Textarea
-              ref={textareaRef}
-              aria-label={t('inspector.editHtml')}
-              variant="code"
-              className="h-[320px] flex-none max-md:h-auto max-md:min-h-[160px] max-md:flex-1"
-              value={htmlReady ? draft : ''}
-              readOnly={!htmlReady}
-              spellCheck={false}
-              placeholder={htmlReady ? '<!doctype html>…' : t('stage.pageLoading')}
-              onChange={(e) => onHtmlChange(e.target.value)}
-              onFocus={() => setEditing(true)}
-              onBlur={() => setEditing(false)}
-            />
-          </div>
+          {codeOpen && (
+            <div className="relative flex min-h-0 flex-col">
+              <Textarea
+                id={editorId}
+                ref={textareaRef}
+                aria-label={t('inspector.editHtml')}
+                variant="code"
+                className="h-[320px] flex-none max-md:h-auto max-md:min-h-[160px] max-md:flex-1"
+                value={htmlReady ? draft : ''}
+                readOnly={!htmlReady}
+                spellCheck={false}
+                placeholder={htmlReady ? '<!doctype html>…' : t('stage.pageLoading')}
+                onChange={(e) => onHtmlChange(e.target.value)}
+                onFocus={() => setEditing(true)}
+                onBlur={() => setEditing(false)}
+              />
+            </div>
+          )}
         </section>
       </div>
       <footer className="flex flex-none items-center justify-between gap-2 border-t border-line-soft py-2 pr-2 pl-3">
@@ -481,6 +528,8 @@ export function Inspector({
 
 /* a burst of render and font-load events shares one read, as the element panel's does */
 const FILL_READ_DELAY_MS = 120
+/* the element whose box is the frame: what the frame panel's style sections edit */
+const FRAME_ROOT = 'body'
 
 type FillRead = { frameId: string; fill: FrameFill }
 
@@ -533,12 +582,23 @@ function FrameFillSection({ frame }: { frame: Frame }) {
   const { selector } = fill
 
   function apply(styles: StylePatch) {
-    /* the colour is the fill: a gradient over it goes, and a token set
-       through the shorthand is unset before the longhand replaces it */
+    /* gradients and images over the colour are fills of their own in the
+       list (FillList.tsx), kept; a token set through the shorthand is unset
+       before the longhand replaces it */
+    const unset = !!fill?.shorthand && 'background-color' in styles
+    const layers = fill?.background
     const patch: StylePatch = {
-      ...(fill?.shorthand && 'background-color' in styles ? { background: null } : {}),
+      ...(unset ? { background: null } : {}),
+      /* the shorthand also held the layers: they stay, written out */
+      ...(unset && layers && layers.image !== 'none'
+        ? {
+            'background-image': layers.image,
+            'background-size': layers.size,
+            'background-position': layers.position,
+            'background-repeat': layers.repeat,
+          }
+        : {}),
       ...styles,
-      ...(fill?.overlay && 'background-color' in styles ? { 'background-image': 'none' } : {}),
     }
     styleElement(frame.id, selector, patch)
       .then(() => readFillInto(latest, frame.id, setRead))
@@ -557,19 +617,116 @@ function FrameFillSection({ frame }: { frame: Frame }) {
       <FillSection
         frame={frame}
         selector={selector}
-        info={{ backgroundColor: fill.backgroundColor, inline: fill.inline, vector: null, image: fill.image }}
+        info={{
+          backgroundColor: fill.backgroundColor,
+          inline: fill.inline,
+          vector: null,
+          image: fill.image,
+          background: fill.background,
+        }}
         apply={apply}
       />
     </PropertyScrubContext.Provider>
   )
 }
 
+type RootRead = { frameId: string; info: ElementInfo }
+
+/** The frame's own styles, as Paper gives an artboard every control a layer
+ *  has: the element panel's Design sections (auto layout, padding, gap,
+ *  radius, clip, stroke, outline, shadows, filters…) on the frame's root
+ *  element, the `<body>` whose box is the frame, with the frame's Fill in
+ *  place of the layer's. Position, size and text stay the frame's own above. */
+function FrameRootDesign({ frame }: { frame: Frame }) {
+  const [read, setRead] = useState<RootRead | null>(null)
+  const latest = useRef(0)
+  const info = read?.frameId === frame.id ? read.info : null
+
+  useEffect(() => {
+    let timer: number | null = null
+    const inspect = () => {
+      const ticket = ++latest.current
+      inspectElement(frame.id, FRAME_ROOT)
+        .then((next) => {
+          if (next && ticket === latest.current) setRead({ frameId: frame.id, info: next })
+        })
+        .catch(console.error)
+    }
+    const refresh = () => {
+      if (timer) window.clearTimeout(timer)
+      timer = window.setTimeout(inspect, FILL_READ_DELAY_MS)
+    }
+    inspect()
+    const off = onFrameChange(frame.id, refresh)
+    return () => {
+      latest.current += 1
+      off()
+      if (timer) window.clearTimeout(timer)
+    }
+  }, [frame.id, frame.html])
+
+  function land(request: Promise<ElementInfo | null>) {
+    const ticket = ++latest.current
+    request
+      .then((next) => {
+        if (next && ticket === latest.current) setRead({ frameId: frame.id, info: next })
+      })
+      .catch(console.error)
+  }
+
+  /* until the root answers, the Fill reads on its own */
+  if (!info) return <FrameFillSection frame={frame} />
+  return (
+    <PropertyScrubContext.Provider
+      value={{
+        onStart: () => land(styleGesture(frame.id, FRAME_ROOT, 'begin')),
+        onEnd: (cancel) => land(styleGesture(frame.id, FRAME_ROOT, cancel ? 'cancel' : 'commit')),
+      }}
+    >
+      <DesignTab
+        key={frame.id}
+        asFrame
+        frame={frame}
+        selector={FRAME_ROOT}
+        info={info}
+        apply={(styles) =>
+          land(styleElement(frame.id, FRAME_ROOT, typeof styles === 'function' ? styles(info) : styles))
+        }
+        editGeometry={() => {}}
+        fill={<FrameFillSection frame={frame} />}
+      />
+    </PropertyScrubContext.Provider>
+  )
+}
+
 /** One titled block of the rail: a 12px grey heading over its controls. */
-function InspectorGroup({ title, children }: { title: string; children: ReactNode }) {
+const CODE_OPEN_KEY = 'doop:inspector-html'
+
+function readCodeOpen(): boolean {
+  try {
+    return localStorage.getItem(CODE_OPEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeCodeOpen(open: boolean) {
+  try {
+    if (open) localStorage.setItem(CODE_OPEN_KEY, '1')
+    else localStorage.removeItem(CODE_OPEN_KEY)
+  } catch {
+    /* private mode: the editor just shuts again next time */
+  }
+}
+
+function InspectorGroup({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  /* the frame's groups fold like the Design panel's sections, kept apart from them */
+  const id = `frame:${title}`
+  const folded = useSectionFolded(id)
   return (
     <section className="border-b border-line-soft px-3 py-2">
-      <h3 className="mb-1.5 flex h-5 items-center text-label font-normal text-ink-soft">{title}</h3>
-      {children}
+      <SectionHeading id={id} title={title} action={action} className={folded ? undefined : 'mb-1.5'} />
+      {!folded && children}
     </section>
   )
 }

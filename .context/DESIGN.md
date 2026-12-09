@@ -88,6 +88,16 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   browser. `index.html` paints it before the bundle loads; `src/lib/theme.ts` owns it after that
   (`initTheme()` in `main.tsx`, `useTheme()` in components). Controls: Settings -> Appearance and
   the account menu.
+- Colour scheme (`src/lib/colorScheme.ts`, Settings -> Appearance -> Colour scheme): a second
+  choice beside light / dark, kept per browser under `doop-color-scheme` and painted by
+  `index.html` as `data-scheme` on `<html>`. `doop` (no attribute) is the palette above; `papyrus`
+  is a neutral grey chrome (`#f2f2f2` panels, controls a step lighter at `#f9f9f9` raised by a
+  hairline and a lit top edge, `#4688f4` selection, the system font, tighter corners), with a dark
+  palette carried over from it. A scheme is tokens only, so components never ask which one is on:
+  buttons and select triggers fill with `bg-control`, inspector fields with `bg-field` +
+  `shadow-field` and set values in `font-field`, and the named radii read `--r-*` overrides. The
+  light block is `:root[data-scheme='papyrus']:not(.dark)` so it never outranks the dark one.
+  Tests: `colorScheme.test.tsx`, `papyrusScheme.browser.test.ts`.
 - `--success` / `--success-ink` and `--warning` / `--warning-ink` are the status colours; use
   them (`bg-success`, `text-success-ink`) rather than literal greens. Text on an ink fill is
   `text-paper`, never `text-white`, so it flips with the theme. `text-white` is for brand and
@@ -205,7 +215,10 @@ Each has a story.
 - Editor chrome (`PropertyField`, `Toolbar`, `Panel`, `Menu`) - the canvas page's own set, still on
   exact pixel sizes until its pass. `Panel` has three surfaces: `floating` (an island over the
   board), `docked` (a flush column with a hairline on its canvas side, the Appearance setting's
-  docked layout) and `inline` (filling a phone sheet).
+  docked layout) and `inline` (filling a phone sheet). Every `PropertySection` (Design panel) and
+  frame Inspector group folds from its title (`SectionHeading`: a small chevron that turns aside),
+  kept per browser under `doop-property-sections` by section id (`src/lib/propertySections.ts`);
+  the header action stays reachable while folded and unfolds the section when used.
 - Sizing a primitive: a named step (`text-body`) where the box height is fixed or a `leading-*` sits
   beside it; a step with a leading modifier (`text-body/4`) where the box came from padding plus the
   browser's default leading, so putting it on the scale did not grow it.

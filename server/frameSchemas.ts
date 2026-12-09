@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { finite } from '../shared/schemaFields.ts'
+import { layoutGuidesSchema } from '../shared/layoutGuides.ts'
 
 /* The bodies of POST /api/canvases/:id/frames and PATCH /api/frames/:id, parsed by `validated`
    (server/validated.ts) before the route writes anything: a field of the wrong type is a 400
@@ -38,14 +39,16 @@ export const frameCreateSchema = z.object({
   html: orDefault(fields.html),
   z: orDefault(fields.z),
   rotation: orDefault(finite),
+  /** a deleted frame's guides, brought back by undo */
+  layoutGuides: orDefault(layoutGuidesSchema),
   ...coerced,
 })
 
 /** An edit of a frame: only the fields it sends change, and null is no value for any of them
- *  but `rotation`, where it straightens. The rest of the body is kept as sent: `expectedUpdatedAt`
+ *  but `rotation`, where it straightens, and `layoutGuides`, where it clears them. The rest of the body is kept as sent: `expectedUpdatedAt`
  *  is the route's. */
 export const framePatchSchema = z
-  .object({ ...fields, rotation: finite.nullable() })
+  .object({ ...fields, rotation: finite.nullable(), layoutGuides: layoutGuidesSchema.nullable() })
   .partial()
   .extend(coerced)
   .loose()

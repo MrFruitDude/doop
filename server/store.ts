@@ -43,6 +43,7 @@ import type {
   GuidelineDoc,
   MemoryReference,
 } from '../shared/types.ts'
+import type { LayoutGuide } from '../shared/layoutGuides.ts'
 
 export const MAX_PAGES = 100
 
@@ -1808,6 +1809,7 @@ class Store {
        *  in front of everything on the page when unset */
       z?: number
       rotation?: number
+      layoutGuides?: LayoutGuide[]
     },
     by: string,
   ): Frame | undefined {
@@ -1844,6 +1846,7 @@ class Store {
     if (input.hidden) frame.hidden = true
     if (input.locked) frame.locked = true
     if (input.rotation) frame.rotation = input.rotation
+    if (input.layoutGuides?.length) frame.layoutGuides = input.layoutGuides
     requireBoundary('store.createFrame')
     c.frames.push(frame)
     c.frames.sort(byStack)
@@ -1875,6 +1878,7 @@ class Store {
         | 'locked'
         | 'z'
         | 'rotation'
+        | 'layoutGuides'
         | 'approval'
       >
     >,

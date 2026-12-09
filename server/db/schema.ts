@@ -14,6 +14,7 @@ import {
 import { sql } from 'drizzle-orm'
 import { open, seal } from '../secretBox.ts'
 import type { CanvasGuide, CanvasPageInfo, FrameApproval } from '../../shared/types.ts'
+import type { LayoutGuide } from '../../shared/layoutGuides.ts'
 import type { AutomationRunState, AutomationTrigger, Schedule, Step } from '../../shared/automations.ts'
 import type { StorybookRunResult, StorybookSourceComponent } from '../../shared/storybookSource.ts'
 import type {
@@ -283,6 +284,8 @@ export const frames = pgTable(
     z: doublePrecision('z'),
     /** degrees clockwise about the centre (shared/frameRotation.ts); null = 0 */
     rotation: doublePrecision('rotation'),
+    /** column, row and grid guides drawn over the frame (shared/layoutGuides.ts); null = none */
+    layoutGuides: jsonb('layout_guides').$type<LayoutGuide[]>(),
     approval: jsonb('approval').$type<FrameApproval>(),
   },
   (t) => [index('frames_canvas_idx').on(t.canvasId)],

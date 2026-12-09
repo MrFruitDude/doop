@@ -62,11 +62,14 @@ export function compactBox(values: [number | null, number | null, number | null,
 }
 
 /** Preserve auto as distinct from explicitly hugging the content. */
-export type SizeMode = 'fixed' | 'fill' | 'hug' | 'auto'
+/** Paper's size intents: Fixed, Fit (`hug`), Fill and Relative (a share of
+ *  the parent), plus CSS's own auto. */
+export type SizeMode = 'fixed' | 'fill' | 'hug' | 'auto' | 'relative'
 export function sizeMode(value: string | undefined): SizeMode {
   if (!value || value === 'auto') return 'auto'
   if (value === 'fit-content' || value === 'max-content' || value === 'min-content') return 'hug'
-  return value.trim() === '100%' || /^calc\(100% - [\d.]+px\)$/.test(value.trim()) ? 'fill' : 'fixed'
+  if (value.trim() === '100%' || /^calc\(100% - [\d.]+px\)$/.test(value.trim())) return 'fill'
+  return /^[\d.]+%$/.test(value.trim()) ? 'relative' : 'fixed'
 }
 
 /** With `auto`, a loaded image/video's natural ratio takes precedence over

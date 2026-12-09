@@ -70,6 +70,7 @@ import { posthog } from '../lib/posthog'
 import { isResidentLimit } from './TeamAllowance'
 import { CommentComposer, CommentPin, CommentThread } from './CommentPopovers'
 import { PixelGrid } from './PixelGrid'
+import { LayoutGuidesOverlay } from './FrameLayoutGuides'
 import { FRAME_COMMENT_SELECTOR, isElementComment, isFrameComment, elementCommentPosition } from '../../shared/comments'
 import { elementIdSelector } from '../../shared/elementId'
 import { cn } from '@/lib/utils'
@@ -2701,6 +2702,10 @@ export const FrameView = memo(function FrameView({
             </div>
             {/* a standalone element is see-through: the paper's grid shows */}
             {!isCanvasElement(frame.html) && <PixelGrid layoutZoom={layoutZoom} />}
+            {/* the frame's layout guides: over its document, never in it */}
+            {!!frame.layoutGuides?.length && !isCanvasElement(frame.html) && (
+              <LayoutGuidesOverlay guides={frame.layoutGuides} width={frame.width} height={frame.height} />
+            )}
             {!frame.html && (
               <div className="absolute inset-0 grid place-items-center bg-[repeating-linear-gradient(45deg,transparent_0_10px,rgba(28,26,21,0.025)_10px_20px)] text-body text-ink-faint">
                 empty frame — add HTML

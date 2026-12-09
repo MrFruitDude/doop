@@ -142,17 +142,18 @@ describe.skipIf(!findBrowserPath())('frame fill', () => {
     await page.waitForFunction((sel) => (document.querySelector(sel) as HTMLInputElement).value === '#00aa00', {}, FILL)
   }, 30_000)
 
-  it('replaces a gradient with the colour picked for the fill', async () => {
+  it('keeps a gradient over the colour as a fill of its own when the colour changes', async () => {
     const frame = await open(
-      '<!doctype html><html><head></head><body style="background: linear-gradient(#ff0000, #0000ff)"><p id="content">Hi</p></body></html>',
+      '<!doctype html><html><head></head><body style="background: linear-gradient(#ff0000, #0000ff) #ffffff"><p id="content">Hi</p></body></html>',
     )
+    await page.waitForSelector('button[aria-label="Edit fill 1 gradient"]')
     await typeFill('00ff00')
     await frame.waitForFunction(
       () =>
-        getComputedStyle(document.body).backgroundImage === 'none' &&
+        getComputedStyle(document.body).backgroundImage.startsWith('linear-gradient(') &&
         getComputedStyle(document.body).backgroundColor === 'rgb(0, 255, 0)',
     )
-    await expect.poll(() => saved.html).toContain('background-image: none')
+    await expect.poll(() => saved.html).not.toContain('background-image: none')
   }, 30_000)
 
   it('offers the image fill of a frame painted with an image', async () => {
