@@ -1,0 +1,355 @@
+@keyframes zp-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes zp-glance {
+  0%,
+  15% {
+    transform: translate(0, 0);
+  }
+  22%,
+  40% {
+    transform: translate(-10px, 0);
+  }
+  55%,
+  75% {
+    transform: translate(3px, -2px);
+  }
+  85%,
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes zp-wide {
+  0%,
+  8% {
+    transform: scale(1);
+  }
+  16%,
+  60% {
+    transform: scale(1.2);
+  }
+  75%,
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes zp-pop {
+  0%,
+  8% {
+    transform: none;
+  }
+  16% {
+    transform: translateY(-16px) scale(0.96, 1.04);
+  }
+  26% {
+    transform: scale(1.05, 0.95);
+  }
+  34%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes zp-ponder {
+  0%,
+  100% {
+    transform: translate(-2px, -15px);
+  }
+  50% {
+    transform: translate(-9px, -12px);
+  }
+}
+@keyframes zp-tilt {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(-1deg);
+  }
+}
+@keyframes zp-dash {
+  0%,
+  30% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  42% {
+    transform: translateX(90px);
+    opacity: 0;
+  }
+  46% {
+    transform: translateX(-80px);
+    opacity: 0;
+  }
+  52% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateX(12px);
+  }
+  80%,
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes zp-stretch {
+  0%,
+  30% {
+    transform: none;
+  }
+  36%,
+  66% {
+    transform: scale(1.2, 0.85) skewX(-10deg);
+  }
+  74% {
+    transform: scale(0.93, 1.07);
+  }
+  82%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes zp-lines-in {
+  0%,
+  32% {
+    opacity: 0;
+  }
+  38%,
+  66% {
+    opacity: 1;
+  }
+  76%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes zp-bob {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes zp-focus {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.82);
+  }
+}
+@keyframes zp-hop {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.08, 0.92);
+  }
+  62% {
+    transform: translateY(-20px) scale(0.95, 1.05);
+  }
+  74% {
+    transform: scale(1.06, 0.94);
+  }
+  84% {
+    transform: none;
+  }
+}
+@keyframes zp-shake {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  60% {
+    transform: translateX(-7px) rotate(-4deg);
+  }
+  66% {
+    transform: translateX(7px) rotate(4deg);
+  }
+  72% {
+    transform: translateX(-4px) rotate(-2deg);
+  }
+  78% {
+    transform: translateX(3px);
+  }
+  84% {
+    transform: none;
+  }
+}
+@keyframes zp-breathe {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.04, 0.95);
+  }
+}
+@keyframes zp-float {
+  0% {
+    transform: translate(0, 10px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(10px, -18px);
+    opacity: 0;
+  }
+}
+.zp {
+  flex: none;
+  --zp-ink: currentColor;
+}
+.zp * {
+  transform-box: fill-box;
+}
+.zp-tile {
+  display: none;
+  fill: #ffc22e;
+}
+.zp[data-ground='tile'] .zp-tile {
+  display: block;
+}
+.zp-blob,
+.zp-pup {
+  fill: var(--zp-ink);
+}
+.zp-eye ellipse {
+  fill: #fff4dc;
+}
+.zp-eye {
+  transform-origin: 50% 50%;
+}
+.zp-body {
+  transform-origin: 50% 100%;
+}
+.zp-arcs,
+.zp-lines,
+.zp-shut {
+  fill: none;
+  stroke: #fff4dc;
+  stroke-width: 10;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.zp-speed,
+.zp-zz {
+  opacity: 0;
+}
+.zp-speed path,
+.zp-zz path {
+  fill: none;
+  stroke: var(--zp-ink);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zp[data-ground='tile'] .zp-speed,
+.zp[data-ground='tile'] .zp-zz {
+  display: none;
+}
+.zp[data-state='looking'] .zp-eye {
+  animation: zp-blink 4s ease-in-out infinite;
+}
+.zp[data-state='looking'] .zp-pup {
+  animation: zp-glance 4s ease-in-out infinite;
+}
+.zp[data-state='hello'] .zp-pup {
+  transform: translate(-6px, -5px);
+}
+.zp[data-state='hello'] .zp-eye {
+  animation: zp-wide 0.8s ease-out;
+}
+.zp[data-state='hello'] .zp-body {
+  animation: zp-pop 0.8s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.zp[data-state='thinking'] .zp-pup {
+  transform: translate(-2px, -15px);
+  animation: zp-ponder 3s ease-in-out infinite;
+}
+.zp[data-state='thinking'] .zp-body {
+  transform: rotate(-6deg);
+  animation: zp-tilt 3s ease-in-out infinite;
+}
+.zp[data-state='dash'] .zp-pup {
+  transform: translate(7px, 0);
+}
+.zp[data-state='dash'] .zp-speed {
+  animation: zp-lines-in 0.6s ease-out;
+}
+.zp[data-state='dash'] .zp-move {
+  animation: zp-dash 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.zp[data-state='dash'] .zp-body {
+  animation: zp-stretch 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.zp[data-state='working'] .zp-eye {
+  opacity: 0;
+}
+.zp[data-state='working'] .zp-lines {
+  opacity: 1;
+  animation: zp-focus 0.9s ease-in-out infinite;
+}
+.zp[data-state='working'] .zp-body {
+  animation: zp-bob 0.9s ease-in-out infinite;
+}
+.zp[data-state='pleased'] .zp-eye {
+  opacity: 0;
+}
+.zp[data-state='pleased'] .zp-arcs {
+  opacity: 1;
+}
+.zp[data-state='pleased'] .zp-body {
+  animation: zp-hop 0.7s ease-in-out;
+}
+.zp[data-state='stuck'] .zp-l .zp-pup {
+  transform: translate(3px, -9px);
+}
+.zp[data-state='stuck'] .zp-r .zp-pup {
+  transform: translate(-10px, 5px);
+}
+.zp[data-state='stuck'] .zp-body {
+  animation: zp-shake 0.5s ease-in-out;
+}
+.zp[data-state='asleep'] .zp-eye {
+  opacity: 0;
+}
+.zp[data-state='asleep'] .zp-shut {
+  opacity: 1;
+}
+.zp[data-state='asleep'] .zp-zz {
+  opacity: 1;
+}
+.zp[data-state='asleep'] .zp-body {
+  animation: zp-breathe 3.6s ease-in-out infinite;
+}
+.zp[data-state='asleep'] .zp-z1,
+.zp[data-state='asleep'] .zp-z2 {
+  animation: zp-float 3.6s ease-out infinite;
+}
+.zp[data-state='asleep'] .zp-z2 {
+  animation-delay: -1.8s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zp[data-state] * {
+    animation: none !important;
+  }
+}

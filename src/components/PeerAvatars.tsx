@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { LiveAgentFace } from './LiveAgentFace'
+import type { CSSProperties, ReactNode } from 'react'
 import type { Presence } from '../../shared/types'
 import { useStore } from '../lib/store'
 import { Avatar } from './ui/avatar'
@@ -14,6 +15,7 @@ export function isActiveAgent(p: Presence): boolean {
 /** One face in the presence stack — the shared Avatar, under the name the
  *  canvas chrome has always called it. */
 export function PresenceFace(props: {
+  children?: ReactNode
   name: string
   image?: string
   color: string
@@ -34,12 +36,10 @@ export function PresenceFace(props: {
  *  on through its idle spells (FollowFrame keeps it named while it is out of
  *  the stack). The stack is a fixed roster — working agents glaze in place. */
 export function PeerAvatars({ others }: { others: Presence[] }) {
-  /* the second, third… active agent offsets its sweep so they alternate */
-  const glazeOrder = new Map(others.filter(isActiveAgent).map((p, index) => [p.clientId, index]))
   return (
     <>
       {others.map((p) => (
-        <FollowAvatar key={p.clientId} presence={p} glazeDelay={((glazeOrder.get(p.clientId) ?? 0) % 2) * 1.3} />
+        <FollowAvatar key={p.clientId} presence={p} />
       ))}
     </>
   )
@@ -59,7 +59,7 @@ function presenceLabel(p: Presence, t: Translate) {
   return `${p.name}${p.kind === 'agent' ? ` (${agent})` : ''}${p.status ? ` — ${p.status}` : ''}`
 }
 
-function FollowAvatar({ presence: p, glazeDelay }: { presence: Presence; glazeDelay: number }) {
+function FollowAvatar({ presence: p }: { presence: Presence }) {
   const t = useT()
   const followed = useStore((s) => s.following === p.clientId)
   const setFollowing = useStore((s) => s.setFollowing)
@@ -85,11 +85,11 @@ function FollowAvatar({ presence: p, glazeDelay }: { presence: Presence; glazeDe
         color={p.color}
         kind={p.kind}
         brand={p.brand}
-        glaze={active}
-        glazeDelay={glazeDelay}
         /* a halo in their colour marks who we are following */
         style={followed ? { boxShadow: `0 0 0 2px var(--surface), 0 0 0 3.5px ${p.color}` } : undefined}
-      />
+      >
+        {p.kind === 'agent' ? <LiveAgentFace presence={p} /> : undefined}
+      </PresenceFace>
     </Pressable>
   )
 }

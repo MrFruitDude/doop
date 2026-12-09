@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from 'react'
 import { useStore } from '../lib/store'
-import { AgentIcon } from './AgentIcon'
+import { LiveAgentFace } from './LiveAgentFace'
 import { cn } from '@/lib/utils'
 import { useT } from '../lib/i18n'
 
@@ -31,8 +31,8 @@ export function WorkingNow({ style, className }: { style?: CSSProperties; classN
           title={`${p.name}${p.owner ? ` (${t('canvas.agentOf', { owner: p.owner })})` : ''}: ${p.status}`}
         >
           {p.kind === 'agent' ? (
-            <span className="grid size-[13px] flex-none place-items-center">
-              <AgentIcon name={p.name} brand={p.brand} size={13} />
+            <span className="grid size-6 flex-none place-items-center">
+              <LiveAgentFace presence={p} />
             </span>
           ) : (
             <span className="size-2 flex-none rounded-full" style={{ background: p.color }} />

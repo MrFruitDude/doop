@@ -1,74 +1,73 @@
-import { cn } from '@/lib/utils'
+import './zoop.css'
+export type ZoopState = 'still' | 'looking' | 'hello' | 'thinking' | 'dash' | 'working' | 'pleased' | 'stuck' | 'asleep'
 
-/** The Disc-D: a half-disc with a dot resting under its stem, reading as
- *  Doop's initial — the frame and the cursor beside it. (Identity round 10.)
- *
- *  The tile is part of the mark, so every call site gets the same lockup
- *  without having to supply its own background. */
-export function Logo({ className = 'size-[30px]' }: { className?: string }) {
+function Zoop({
+  className,
+  state,
+  color,
+  size,
+  tile = false,
+}: {
+  className?: string
+  state: ZoopState
+  color?: string
+  size?: number | 'fill'
+  tile?: boolean
+}) {
   return (
-    <svg className={className} viewBox="0 0 200 200" aria-hidden>
-      <rect width="200" height="200" rx="48" fill="#111110" />
-      <g fill="#fdfdfc" transform="translate(14,0)">
-        <path d="M78 36 A 64 64 0 0 1 78 164 Z" />
-        <circle cx="50" cy="146" r="19" />
+    <svg
+      className={['zp', className].filter(Boolean).join(' ')}
+      data-state={state}
+      data-ground={tile ? 'tile' : 'none'}
+      style={{ width: size === 'fill' ? '100%' : size, height: size === 'fill' ? '100%' : size, color }}
+      viewBox="0 0 200 200"
+      aria-hidden="true"
+    >
+      <rect className="zp-tile" width="200" height="200" rx="48"></rect>
+      <g className="zp-move">
+        <g className="zp-speed">
+          <path d="M4 78 H40 M-8 104 H30 M8 130 H38"></path>
+        </g>
+        <g className="zp-body">
+          <path
+            className="zp-blob"
+            d="M100 30 C 150 28 178 62 172 106 C 166 150 138 174 96 172 C 50 170 24 140 28 98 C 32 56 58 32 100 30 Z"
+          ></path>
+          <g className="zp-eye zp-l">
+            <ellipse cx="80" cy="96" rx="15" ry="20"></ellipse>
+            <circle className="zp-pup" cx="86" cy="101" r="8"></circle>
+          </g>
+          <g className="zp-eye zp-r">
+            <ellipse cx="124" cy="96" rx="15" ry="20"></ellipse>
+            <circle className="zp-pup" cx="130" cy="101" r="8"></circle>
+          </g>
+          <path className="zp-arcs" d="M64 102 Q80 88 96 102 M108 102 Q124 88 140 102"></path>
+          <path className="zp-lines" d="M66 100 L94 100 M110 100 L138 100"></path>
+          <path className="zp-shut" d="M66 104 Q80 114 94 104 M110 104 Q124 114 138 104"></path>
+        </g>
+        <g className="zp-zz">
+          <path className="zp-z1" d="M158 34 h16 l-16 18 h16"></path>
+          <path className="zp-z2" d="M182 6 h11 l-11 12 h11"></path>
+        </g>
       </g>
     </svg>
   )
 }
-
-/* the mark's own box, and the one the hop needs: 12 units of headroom above
-   the stem so the resting layout already leaves room for the dot's arc */
-const MARK_BOX = { x: 42, y: 32, w: 118, h: 137 }
-const HOP_HEADROOM = 12
-
-/** The bare Disc-D, no tile: the glyph that stands for a Doop agent inline
- *  next to text (presence chips, cursor pills, activity rows). Inherits the
- *  text colour unless a fill is given. The viewBox crops to the mark itself
- *  so it sits on the text baseline like a letter.
- *
- *  `animated` makes the dot hop (the loading mark, as the home greeting wears
- *  it; still under reduced motion). `size` is the height in px, or `fill` to
- *  take the box a parent sizes, for a mark that changes size across
- *  breakpoints. */
+export function Logo({ className = 'size-[30px]' }: { className?: string }) {
+  return <Zoop tile className={className} state="still" color="#3a1838" />
+}
 export function DoopMark({
   size = 13,
   color,
   animated = false,
+  state = animated ? 'looking' : 'still',
   className = 'mr-px inline-block align-[-2px]',
 }: {
   size?: number | 'fill'
   color?: string
   animated?: boolean
+  state?: ZoopState
   className?: string
 }) {
-  const top = animated ? MARK_BOX.y - HOP_HEADROOM : MARK_BOX.y
-  const height = animated ? MARK_BOX.h + HOP_HEADROOM : MARK_BOX.h
-  return (
-    <svg
-      className={cn(animated && 'overflow-visible', className)}
-      /* inline so Button's descendant-svg rule (16px unless a size- class) cannot override it */
-      style={
-        size === 'fill'
-          ? { width: '100%', height: '100%' }
-          : { width: Math.round((size * MARK_BOX.w) / height), height: size }
-      }
-      viewBox={`${MARK_BOX.x} ${top} ${MARK_BOX.w} ${height}`}
-      fill={color ?? 'currentColor'}
-      aria-hidden
-    >
-      <g transform="translate(14,0)">
-        <path d="M78 36 A 64 64 0 0 1 78 164 Z" />
-        <circle
-          className={cn(
-            animated &&
-              'origin-center animate-[disc-hop_2.4s_cubic-bezier(.5,0,.5,1)_infinite] [transform-box:fill-box] motion-reduce:animate-none',
-          )}
-          cx="50"
-          cy="146"
-          r="19"
-        />
-      </g>
-    </svg>
-  )
+  return <Zoop className={className} size={size} color={color} state={state} />
 }
