@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Actor, Presence } from '../shared/types'
-import { LiveAgentFace, MOMENT_MS } from '../src/components/LiveAgentFace'
+import { LiveAgentFace, MOMENT_MS, SETTLE_MS } from '../src/components/LiveAgentFace'
 import { useStore } from '../src/lib/store'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -65,6 +65,8 @@ it('hops when its stream ends, then settles', () => {
   pass(MOMENT_MS.hello)
   expect(state()).toBe('working')
   act(() => useStore.setState({ streams: {} }))
+  expect(state()).toBe('working')
+  pass(SETTLE_MS)
   expect(state()).toBe('pleased')
   pass(MOMENT_MS.pleased)
   expect(state()).toBe('thinking')
@@ -82,4 +84,18 @@ it('shakes when its task fails, and ignores other agents', () => {
   expect(state()).toBe('stuck')
   pass(MOMENT_MS.stuck)
   expect(state()).toBe('asleep')
+})
+
+it('keeps working, with no hop, when one stream hands straight on to the next', () => {
+  show({ ...claude, status: 'Sketching' })
+  act(() => useStore.setState({ streams: streamOf('Claude') }))
+  pass(MOMENT_MS.hello)
+  /* create_frame's playback ends, then append_frame_html starts the next stream */
+  act(() => useStore.setState({ streams: {} }))
+  pass(100)
+  expect(state()).toBe('working')
+  act(() => useStore.setState({ streams: streamOf('Claude') }))
+  expect(state()).toBe('working')
+  pass(SETTLE_MS * 2)
+  expect(state()).toBe('working')
 })
