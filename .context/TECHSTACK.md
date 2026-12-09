@@ -2420,7 +2420,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   not yet converted still render English.
 - Home (`src/pages/Home.tsx`, `src/components/HomeHero.tsx`): a 12.5px rail (canvases, workspaces,
   explore, resources, agents, an Ask Doop pill bound to ⌘/), Import + New canvas in the top bar, and
-  a hero over the brand's gradient wave: the hopping Disc-D, a greeting, a strip of suggestion chips
+  a hero over the brand's gradient wave: Zoop looking around, a greeting, a strip of suggestion chips
   (the "on" chip wears the drifting colour beam from `src/styles.css`) and a composer. A prompt makes
   a canvas named after it (`src/lib/homePrompt.ts`), queues it as the first board card asking for N
   drafts, and opens the canvas; a card that cannot queue rides along as the canvas composer's draft.
