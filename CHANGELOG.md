@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.31.0](https://github.com/MrFruitDude/doop/compare/v0.30.0...v0.31.0) (2026-12-09)
+
+
+### Features
+
+* **canvas:** store canvas previews and let people and agents set the thumbnail ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+
+
+### Bug Fixes
+
+* **access:** lock a deleted workspace before its canvases; hold the folder a new canvas goes in ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **canvas:** read for a preview whose frame was hidden; roll a thumbnail back on its own canvas ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **describe:** stop re-checking images no model can describe on every boot (doop-design/doop[#955](https://github.com/MrFruitDude/doop/issues/955)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **sync:** await the team summary upstream made async ([97f3234](https://github.com/MrFruitDude/doop/commit/97f323422c3a85338ad6183dff26613eb0f2043d))
+* **sync:** list the fork's paper-mono font route and Help's welcome guide ([f83471d](https://github.com/MrFruitDude/doop/commit/f83471de34bed92708041fe3d135be02610ec7a5))
+* **sync:** stop exporting five helpers only their own modules use ([4dffb63](https://github.com/MrFruitDude/doop/commit/4dffb635043aa571bb09b803ebf6f933df033274))
+* **sync:** take the fork's own later migrations back in the OAuth migration test ([77bd6a4](https://github.com/MrFruitDude/doop/commit/77bd6a4195261e56f401ae548abb58b076b2c1b8))
+
+
+### Performance
+
+* **server:** find and write changes to many canvases in Postgres (doop-design/doop[#925](https://github.com/MrFruitDude/doop/issues/925)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** notify open canvases from the open rooms, read counts and lists from Postgres (doop-design/doop[#928](https://github.com/MrFruitDude/doop/issues/928)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** read a person's canvas list from Postgres (doop-design/doop[#917](https://github.com/MrFruitDude/doop/issues/917)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** read other canvases' access and a library's consumers from Postgres (doop-design/doop[#926](https://github.com/MrFruitDude/doop/issues/926)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** remove store.allCanvases and canvasesOfWorkspace (doop-design/doop[#933](https://github.com/MrFruitDude/doop/issues/933)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+
+
+### Documentation
+
+* **sync:** the column rule and the cover-to-thumbnail migration ([97ca619](https://github.com/MrFruitDude/doop/commit/97ca619de05b9e84a4e49292932698a3a94fe639))
+
 ## [0.30.0](https://github.com/MrFruitDude/doop/compare/v0.29.0...v0.30.0) (2026-12-09)
 
 
