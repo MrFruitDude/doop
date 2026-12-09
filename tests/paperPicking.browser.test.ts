@@ -102,6 +102,27 @@ describe.skipIf(!findBrowserPath())('Paper-style picking', () => {
     expect((await hover(true)).hit?.selector).toBe(LABEL1)
   })
 
+  it("hands the hover its layer's own layers to dash, and none for text", async () => {
+    type HoverReply = Message & { hit: { selector: string; children: { y: number }[] } | null }
+    const hover = (at: { x: number; y: number }, selected: string[]) =>
+      ask<HoverReply>({ type: 'doop:hover', ...at, selected, deep: false }, 'doop:hover-result')
+    /* the card hovered: its two rows */
+    expect((await hover(ON_LABEL, [])).hit?.children.map((c) => c.y)).toEqual([20, 20 + 30 + 12])
+    /* with the first label picked, a hover on the second, a text layer, has nothing to dash */
+    const label = (await hover({ x: 110, y: 30 }, [LABEL1])).hit
+    expect(label?.selector).toBe(`${ROW1} > span:nth-of-type(2)`)
+    expect(label?.children).toEqual([])
+  })
+
+  it("gives a pick its laying-out parent's box, and none at the frame's top", async () => {
+    type ProbeReply = Message & { hit: { parentRect: { y: number; height: number } | null } | null }
+    const at = (selected: string[]) =>
+      ask<ProbeReply>({ type: 'doop:probe', ...ON_LABEL, grouped: true, selected }, 'doop:probe-result')
+    expect((await at([CARD])).hit?.parentRect).toMatchObject({ y: 0, height: 300 })
+    const row = await ask<ProbeReply>({ type: 'doop:select', selector: ROW1 }, 'doop:select-result')
+    expect(row.hit?.parentRect).toMatchObject({ y: 0 })
+  })
+
   it('measures a flex container for its spacing handles', async () => {
     const { box } = await ask({ type: 'doop:layout-box', selector: CARD }, 'doop:layout-box-result')
     expect(box).toMatchObject({
