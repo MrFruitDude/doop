@@ -367,6 +367,13 @@ export async function handleIngest(req: express.Request, res: express.Response) 
       const built = { canvasId: canvas.id, design: existing, html, baseUrl, width, height, actor }
       return res.json(await landBuiltCapture(res, built))
     }
+    /* a dev server captures on every hot update; inside the grace window that must not undo design work someone
+       has started on the fresh capture before any baseline exists (annotations keep `updatedBy`, so a comment's
+       element id does not count) */
+    if (STAMPED.test(html) && existing.updatedBy !== actor.name) {
+      res.set('X-Doop-Synced', '1')
+      return res.json({ ok: true, frameId: existing.id, frozen: true })
+    }
     if (Date.now() - existing.createdAt > FREEZE_AFTER_MS) {
       /* the header tells the snippet this screen is settled — it stops
          serializing it for good, not just until the content hash drifts */

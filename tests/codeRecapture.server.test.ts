@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { Frame } from '../shared/types.ts'
@@ -119,3 +119,44 @@ it('lands dev captures of a baselined screen in a built frame beside the design,
   expect(keys.find((k: { id: string }) => k.id === keyId).frames).toBe(1)
   expect((await frames()).length).toBe(2)
 }, 60_000)
+
+describe('before a baseline, inside the grace window', () => {
+  let open: Server
+  let person: Client
+
+  beforeAll(async () => {
+    open = await startServer({ SYNC_PAGE_INTERVAL_MS: '0' })
+    person = await new Client(open).signUp('code-recapture-window@test.dev', 'Designer')
+  }, 120_000)
+
+  afterAll(() => open?.stop())
+
+  it('a dev capture refreshes an untouched frame but never one someone has designed on', async () => {
+    const canvas = await (await person.post('/api/canvases', { name: 'Window' })).json()
+    const key = await (await person.post(`/api/canvases/${canvas.id}/sync-keys`, { name: 'dev' })).json()
+    const send = (html: string) =>
+      fetch(`${open.base}/ingest/${key.secret}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: '/home', html }),
+      })
+
+    const created = await (await send(stampedPage('v1'))).json()
+    expect(created.created).toBe(true)
+    /* nobody has touched it: the grace window still improves the capture */
+    expect((await (await send(stampedPage('v2'))).json()).updated).toBe(true)
+
+    const read = async (): Promise<Frame> =>
+      (await (await person.get(`/api/canvases/${canvas.id}`)).json()).frames.find(
+        (f: Frame) => f.id === created.frameId,
+      )
+    const designed = (await read()).html.replace('>v2</h1>', '>Designed</h1>')
+    expect((await person.patch(`/api/frames/${created.frameId}`, { html: designed })).status).toBe(200)
+    const before = (await read()).html
+
+    const hot = await send(stampedPage('v3'))
+    expect(hot.headers.get('x-doop-synced')).toBe('1')
+    expect((await hot.json()).frozen).toBe(true)
+    expect((await read()).html).toBe(before)
+  })
+})

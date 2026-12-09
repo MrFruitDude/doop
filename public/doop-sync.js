@@ -513,8 +513,22 @@
   }
 
   var capturing = false
+  /* a forced capture asked for while one is being prepared (a hot update mid-serialize) describes a newer DOM than
+     the one in flight: run it once the current one lets go, or the last of a burst of saves is never captured */
+  var again = false
+  function release() {
+    capturing = false
+    if (!again) return
+    again = false
+    setTimeout(function () {
+      capture(true)
+    }, 0)
+  }
   function capture(force) {
-    if (capturing) return
+    if (capturing) {
+      if (force) again = true
+      return
+    }
     var page = routeKey()
     var memo = readMemo(page)
     var poked = !force && interacted
@@ -546,13 +560,13 @@
           /* content unchanged — remember which DOM state we confirmed, so
              later triggers skip even the serialize (unless the snapshot was
              the stash: the live DOM was never compared) */
-          capturing = false
+          release()
           if (!usedPristine) capturedAtMutation[page] = mc
           return sendEdges(page)
         }
         edges = pendingEdges.splice(0, 20)
         return finalizeSnapshot(snap).then(function (html) {
-          capturing = false
+          release()
           if (html.length > MAX_BYTES) {
             console.warn('[doop-sync] snapshot too large (' + html.length + ' bytes) — not uploading')
             return
@@ -589,7 +603,7 @@
            instead of skipping. An edges-only failure keeps the memo — losing
            it would let a poked-at DOM slip past the gate above. */
         console.warn('[doop-sync] capture failed', err)
-        capturing = false
+        release()
         if (edges.length) pendingEdges = edges.concat(pendingEdges).slice(0, 20)
         if (sentSnapshot) {
           try {

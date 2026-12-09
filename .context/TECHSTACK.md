@@ -103,8 +103,9 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   Recapture: once a synced screen's frame has a baseline, a stamped capture of it (the dev server's) lands in a built
   frame below the design, at any age, and never over it (`landBuiltCapture` in `server/ingest.ts`; marked with a
   `doop-sync-built` meta naming the design frame, so the app's screens, their count and the flow map pass it by;
-  its own 5s floor). Every other capture keeps the freeze. On a stamped page the snippet treats a settled screen as
-  only spaced out (5s, a retry after a 429's `Retry-After`), and the plugin adds `virtual:doop-capture`, which asks
+  its own 5s floor). Before a baseline, a stamped capture never rewrites a frame someone else has written since
+  (`updatedBy` is no longer the key's). Every other capture keeps the freeze. On a stamped page the snippet treats a settled screen as
+  only spaced out (5s, a retry after a 429's `Retry-After`, and a forced capture asked for mid-capture runs after it), and the plugin adds `virtual:doop-capture`, which asks
   the snippet for a capture after each hot update. `get_code_changes` names the built frame.
   Tests: `sourceStamp.test.ts`, `codeChanges.test.ts`, `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts`,
   `codeRecapture.browser.test.ts` (fixture `tests/fixtures/syncStamped.html`: the real snippet against a real server).

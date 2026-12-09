@@ -91,8 +91,11 @@ Built in this order, each step usable alone (sizes S, M, L):
    over it would undo the design the code is being measured against. The built frame carries a `doop-sync-built`
    meta naming its design frame instead of the page marker, so it is not one of the app's screens (placement, the
    key's count, the flow map). A capture without stamps, or of a frame with no baseline, is handled as before, freeze
-   included, so production snippets are unchanged. The snippet on a stamped page treats "settled" as a 5s spacing
-   (the built frame's floor on the server) and retries a refused capture after its `Retry-After`; the Vite plugin
+   included, so production snippets are unchanged, with one guard: before a baseline exists, a stamped capture
+   (which a hot update now sends on every save) does not rewrite a frame someone has written since the capture
+   (`updatedBy` is no longer the sync key's), so design work started on a fresh capture is kept. The snippet on a stamped page treats "settled" as a 5s spacing
+   (the built frame's floor on the server), retries a refused capture after its `Retry-After`, and runs a forced
+   capture asked for while another is being prepared once that one is done; the Vite plugin
    adds a module that asks the snippet for a capture 1.5s after each hot update (`capture: false` turns it off).
    `get_code_changes` answers `built` (its id and capture time) so the agent can screenshot both. Not compared as
    markup: code that uses classes where the design used inline styles would never match, so "what remains" waits for

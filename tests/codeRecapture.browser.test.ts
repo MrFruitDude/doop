@@ -92,5 +92,47 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     const after = await frames()
     expect(after.find((f) => f.id === landed.frameId)!.html).toContain('Built by the code')
     expect(after.find((f) => f.id === design.frameId)!.html).toBe(designFrame.html)
+
+    /* a burst of saves: a capture asked for while the last one is still being prepared is not dropped, so the
+       built frame ends on the final state */
+    const lastWrite = page.waitForResponse(
+      async (response: HTTPResponse) =>
+        response.url().includes('/ingest/') &&
+        response.request().method() === 'POST' &&
+        (response.request().postData() ?? '').includes('The final save'),
+      { timeout: 15_000 },
+    )
+    /* an image the snippet inlines, answered slowly, holds the first capture in preparation while the second is
+       asked for */
+    await page.setRequestInterception(true)
+    page.on('request', (request) => {
+      if (!request.url().includes('slow=1')) return void request.continue()
+      setTimeout(() => {
+        void request.respond({
+          status: 200,
+          contentType: 'image/svg+xml',
+          headers: { 'Cache-Control': 'no-store' },
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>',
+        })
+      }, 1_500)
+    })
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const img = document.createElement('img')
+          img.src = 'raster/blue.svg?slow=1'
+          img.onload = () => resolve()
+          document.querySelector('main')!.appendChild(img)
+        }),
+    )
+    await page.evaluate(async () => {
+      const sync = (window as unknown as { doopSync: { capture(): void } }).doopSync
+      sync.capture()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      document.getElementById('heading')!.textContent = 'The final save'
+      sync.capture()
+    })
+    expect((await (await lastWrite).json()).built).toBe(true)
+    expect((await frames()).find((f) => f.id === landed.frameId)!.html).toContain('The final save')
   }, 60_000)
 })
