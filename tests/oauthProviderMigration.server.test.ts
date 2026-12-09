@@ -53,6 +53,11 @@ const LATER_UNDO = [
   'ALTER TABLE "canvases" DROP COLUMN "folder_id"',
   'ALTER TABLE "workspaces" DROP COLUMN "approvals"',
   'ALTER TABLE "workspaces" DROP COLUMN "personal_canvases"',
+  /* 0072's columns */
+  'ALTER TABLE "canvases" DROP COLUMN "thumbnail_frame_id"',
+  'ALTER TABLE "canvases" DROP COLUMN "preview_frame_id"',
+  /* 0073: why an image stays undescribed */
+  'ALTER TABLE "assets" DROP COLUMN "describe_skipped"',
 ]
 
 const HOUR = 60 * 60 * 1000

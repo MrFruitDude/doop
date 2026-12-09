@@ -84,6 +84,9 @@
     { "idx": 74, "version": "7", "when": 1796766952214, "tag": "0074_image_generations", "breakpoints": true },
     { "idx": 75, "version": "7", "when": 1796769607622, "tag": "0075_integration_design_home", "breakpoints": true },
     { "idx": 76, "version": "7", "when": 1796769607623, "tag": "0076_canvas_cover", "breakpoints": true },
-    { "idx": 77, "version": "7", "when": 1796833209396, "tag": "0077_frame_layout_guides", "breakpoints": true }
+    { "idx": 77, "version": "7", "when": 1796833209396, "tag": "0077_frame_layout_guides", "breakpoints": true },
+    { "idx": 78, "version": "7", "when": 1796833209397, "tag": "0072_canvas_previews", "breakpoints": true },
+    { "idx": 79, "version": "7", "when": 1796833209398, "tag": "0073_describe_skipped", "breakpoints": true },
+    { "idx": 80, "version": "7", "when": 1796835572347, "tag": "0080_cover_to_thumbnail", "breakpoints": true }
   ]
 }

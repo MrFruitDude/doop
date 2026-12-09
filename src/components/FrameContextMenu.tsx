@@ -20,6 +20,23 @@ import { FrameHistoryModal } from './FrameHistoryModal'
 import { trackPngCopy } from '../lib/exportEvents'
 import { copyElementLink, type LinkTarget } from '../lib/elementLink'
 
+/** "Set as thumbnail" (or back to the default): shown at once, put back if the save fails. */
+async function setThumbnail(frame: Frame, picked: boolean) {
+  const s = useStore.getState()
+  const before = s.canvas?.thumbnailFrameId ?? null
+  const next = picked ? frame.id : null
+  s.setThumbnailLocal(next)
+  try {
+    await api.setCanvasThumbnail(frame.canvasId, next)
+  } catch (err) {
+    /* only on the canvas it was changed on: another one opened meanwhile keeps its own */
+    const current = useStore.getState()
+    if (current.canvas?.id === frame.canvasId && (current.canvas.thumbnailFrameId ?? null) === next)
+      current.setThumbnailLocal(before)
+    s.pushNotice(errorMessage(err, translate('stage.thumbnailFailed')))
+  }
+}
+
 async function copyImageUrl(frame: Frame) {
   const notify = useStore.getState().pushNotice
   try {
@@ -102,6 +119,7 @@ function FrameMenuItems({
   /* a view or comment link keeps the items that only read the frame */
   const readOnly = useStore((s) => !canEditOpenCanvas(s))
   const approver = useStore(canApproveOpenCanvas)
+  const isThumbnail = useStore((s) => s.canvas?.thumbnailFrameId === frame.id)
   const groupIds = selectedIds.includes(frame.id) ? selectedIds : [frame.id]
   const groupSize = groupIds.length
   const pendingSave = useFrameSaves((s) => groupIds.some((id) => !!s.pending[id]))
@@ -207,6 +225,11 @@ function FrameMenuItems({
       <ContextMenuItem onSelect={() => void copyImageUrl(frame)}>{t('stage.copyImageUrl')}</ContextMenuItem>
       <ContextMenuItem onSelect={() => onExport(groupFrames())}>{t('stage.exportEllipsis')}</ContextMenuItem>
       <ContextMenuItem onSelect={onHistory}>{t('stage.versionHistory')}</ContextMenuItem>
+      {!readOnly && groupSize === 1 && (
+        <ContextMenuItem onSelect={() => void setThumbnail(frame, !isThumbnail)}>
+          {isThumbnail ? t('stage.removeThumbnail') : t('stage.setAsThumbnail')}
+        </ContextMenuItem>
+      )}
       {!readOnly && (
         <>
           <ContextMenuSeparator />
@@ -218,18 +241,6 @@ function FrameMenuItems({
             {groupSize > 1 && <MenuHint>{t('stage.framesCount', { count: groupSize })}</MenuHint>}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          {groupSize === 1 && (
-            <ContextMenuItem
-              onSelect={() =>
-                void api
-                  .setCanvasCover(frame.canvasId, frame.id)
-                  .then(() => useStore.getState().pushNotice(t('stage.coverSaved')))
-                  .catch((err) => useStore.getState().pushNotice(errorMessage(err, t('stage.coverFailed'))))
-              }
-            >
-              {t('stage.setCover')}
-            </ContextMenuItem>
-          )}
           <MoveToPageMenu frames={groupFrames()} />
           <ContextMenuItem onSelect={() => setFramesLocked(groupFrames(), !allLocked)}>
             {groupSize > 1

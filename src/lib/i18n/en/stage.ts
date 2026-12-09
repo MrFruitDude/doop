@@ -1,10 +1,6 @@
 /** The canvas stage: tools, frames on the canvas, their menus, comments and
  *  the drawing, path and resize furniture. */
 export const stage = {
-  setCover: 'Set as canvas thumbnail',
-  coverSaved: 'Canvas thumbnail updated',
-  coverFailed: 'Couldn’t set thumbnail',
-
   /* the tool rail */
   canvasTools: 'Canvas tools',
   toolTooltip: '{label} ({key})',
@@ -92,6 +88,9 @@ export const stage = {
   unlockFrames: 'Unlock {count} frames',
   deleteFrames: 'Delete {count} frames',
   framesCount: '{count} frames',
+  setAsThumbnail: 'Set as thumbnail',
+  removeThumbnail: 'Remove as thumbnail',
+  thumbnailFailed: 'Could not change the thumbnail',
   copyAsPng: 'Copy as PNG',
   copyImageUrl: 'Copy image URL',
   imageUrlCopied: 'Image URL copied',

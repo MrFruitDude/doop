@@ -86,6 +86,7 @@ describe('snapshots', () => {
     const fork = snapshot('f', 'b', { 'public.user': { columns: 1 }, 'public.touch_id_devices': { columns: 4 } })
     expect(forkOnlyParts(fork, base)).toEqual({
       parts: { tables: { 'public.touch_id_devices': { columns: 4 } } },
+      grown: {},
       unsupported: [],
     })
   })
@@ -94,6 +95,39 @@ describe('snapshots', () => {
     const base = snapshot('b', 'a', { 'public.user': { columns: 1 } })
     const fork = snapshot('f', 'b', { 'public.user': { columns: 2 } })
     expect(forkOnlyParts(fork, base).unsupported).toEqual(['tables public.user: changed by the fork'])
+  })
+
+  it('reports a shared column the fork changed', () => {
+    const base = snapshot('b', 'a', { 'public.user': { name: 'user', columns: { id: { type: 'text' } } } })
+    const fork = snapshot('f', 'b', { 'public.user': { name: 'user', columns: { id: { type: 'uuid' } } } })
+    expect(forkOnlyParts(fork, base).unsupported).toEqual(['tables public.user: changed by the fork'])
+  })
+
+  it('carries the columns the fork added to a shared table onto upstream’s version of it', () => {
+    const base = snapshot('b', 'a', { 'public.canvases': { name: 'canvases', columns: { id: {} }, indexes: {} } })
+    const fork = snapshot('f', 'b', {
+      'public.canvases': { name: 'canvases', columns: { id: {}, cover: { type: 'text' } }, indexes: {} },
+    })
+    const { parts, grown, unsupported } = forkOnlyParts(fork, base)
+    expect(unsupported).toEqual([])
+    expect(grown).toEqual({ tables: { 'public.canvases': { columns: { cover: { type: 'text' } } } } })
+
+    const upstream = snapshot('u', 'b', {
+      'public.canvases': { name: 'canvases', columns: { id: {}, thumbnail: { type: 'text' } }, indexes: {} },
+    })
+    expect(rebaseSnapshot(upstream, parts, 'new', 'f', grown).tables).toEqual({
+      'public.canvases': {
+        name: 'canvases',
+        columns: { id: {}, thumbnail: { type: 'text' }, cover: { type: 'text' } },
+        indexes: {},
+      },
+    })
+  })
+
+  it('refuses a column both sides added differently', () => {
+    const grown = { tables: { 'public.canvases': { columns: { cover: { type: 'text' } } } } }
+    const upstream = snapshot('u', 'b', { 'public.canvases': { columns: { cover: { type: 'jsonb' } } } })
+    expect(() => rebaseSnapshot(upstream, {}, 'new', 'f', grown)).toThrow('added by both, differently')
   })
 
   it('adds the fork’s tables to upstream’s snapshot and chains it', () => {

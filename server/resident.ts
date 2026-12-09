@@ -90,8 +90,8 @@ import {
   libraryFeatureEvent,
   runComponentTool,
 } from './componentTools.ts'
-import { canApproveCanvas, canvasRole, canvasRoles } from './access.ts'
-import { roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
+import { canApproveCanvas, canvasRole, canvasesFor } from './access.ts'
+import { roleAllows } from '../shared/canvasRole.ts'
 import {
   PreviewQueryError,
   previewCombinations,
@@ -1498,6 +1498,7 @@ const SHARED_PARAMETERS = {
     describe: { page_id: 'The page, from the page list; defaults to the first page' },
   }),
   get_prototype: residentParameters(TOOL_SHAPES.get_prototype),
+  set_canvas_thumbnail: residentParameters(TOOL_SHAPES.set_canvas_thumbnail),
   set_prototype_start: residentParameters(TOOL_SHAPES.set_prototype_start, {
     describe: { pageId: "The page; defaults to the start frame's page (the first page when clearing)" },
   }),
@@ -1767,6 +1768,12 @@ const TOOLS: Anthropic.Tool[] = [
     description:
       "Choose the frame a page's clickable prototype starts on (the player at /c/<canvas>/proto opens there). Pass null as frame_id to clear it; the flow then starts on the page's top-left frame.",
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.set_prototype_start),
+  },
+  {
+    name: 'set_canvas_thumbnail',
+    description:
+      'Pick the frame people see for this canvas on their dashboards and in search ("Set as thumbnail"): the strongest direction, the finished cover. Pass null as frame_id to go back to the default, the first frame of the first page.',
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.set_canvas_thumbnail),
   },
   {
     name: 'screenshot_frame',
@@ -2804,23 +2811,17 @@ async function runResidentTool(
         const canvas = store.getCanvas(canvasId)
         if (!canvas) return fail('canvas not found')
         const reader = readerOf(runState)
-        /* the canvases a tool reads are decided from this server's copy, the reader's access read
-           once; one it changes is asked of the database as it is reached */
-        const readerRoles = reader ? await canvasRoles(reader) : undefined
-        const may = (roles: typeof readerRoles, id: string, need: CanvasRole) => {
-          const other = store.getCanvas(id)
-          return !!other && roleAllows(roles?.role(other), need)
-        }
+        /* the other canvases a tool reaches are asked of the database as it reaches each */
         const outcome = await runComponentTool(block.name, block.input as Record<string, unknown>, {
           canvas,
           actor,
           /* libraries are read as the person who asked: their canvases, and no one else's */
-          canRead: (id) => id === canvasId || may(readerRoles, id, 'view'),
+          canRead: async (id) => id === canvasId || (!!reader && (await canReadCanvas(reader, id))),
           /* other canvases are changed only where the person who asked may edit: a run nobody
              asked for (an automation, billed to its payer) changes none of them */
           canEdit: async (id) =>
             id === canvasId || (!!runState.requesterId && (await canEditCanvas(runState.requesterId, id))),
-          readableCanvases: () => readerRoles?.held() ?? [canvas],
+          readableCanvases: async () => (reader ? await canvasesFor(reader) : [canvas]),
           /* publishing is the requester's to do; a run nobody asked for publishes only where everyone may */
           userId: runState.requesterId,
           surface: 'resident',
