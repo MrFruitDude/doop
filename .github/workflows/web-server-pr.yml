@@ -1,0 +1,42 @@
+name: Web and server PR checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'server/**'
+      - 'shared/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'workers/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'index.html'
+      - '*.config.*'
+      - 'tsconfig*.json'
+      - '.node-version'
+      - '.github/actions/setup/**'
+      - '.github/workflows/web-server-pr.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-server-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Typecheck web and server
+        run: bun run tsc --noEmit
+      - name: Test the editor and frame API
+        run: bun run test tests/pagesPanelLook.test.tsx tests/webFonts.test.ts tests/frameHtml.server.test.ts
