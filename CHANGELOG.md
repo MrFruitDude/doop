@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/MrFruitDude/doop/compare/v0.27.0...v0.28.0) (2026-12-09)
+
+
+### Features
+
+* **stage:** hover and outline layers as Paper does ([#51](https://github.com/MrFruitDude/doop/issues/51)) ([f529de6](https://github.com/MrFruitDude/doop/commit/f529de6a2fea08ab99df82783a91582aa725f420))
+
 ## [0.27.0](https://github.com/MrFruitDude/doop/compare/v0.26.0...v0.27.0) (2026-12-09)
 
 
