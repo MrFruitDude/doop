@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
 /*
@@ -42,7 +43,7 @@ describe('the doop CLI package', () => {
     manifest = JSON.parse(readFileSync('cli/dist/package.json', 'utf8')) as Manifest
   }, 60_000)
 
-  it('carries its own version and one dependency-free file', async () => {
+  it('carries its own version, the CLI and the Vite plugin, dependency-free', async () => {
     const own = JSON.parse(readFileSync('cli/package.json', 'utf8')) as { version: string }
     expect(manifest).toMatchObject({ name: '@doop-design/cli', version: own.version, bin: { doop: 'doop.mjs' } })
     expect(own.version).toMatch(/^\d+\.\d+\.\d+$/)
@@ -53,7 +54,14 @@ describe('the doop CLI package', () => {
 
     const { stdout } = await npm(['pack', '--dry-run', '--json'], { cwd: 'cli/dist' })
     const [packed] = JSON.parse(stdout) as [{ files: { path: string }[] }]
-    const expected = ['README.md', 'doop.mjs', 'package.json', ...(existsSync('LICENSE') ? ['LICENSE'] : [])]
+    const expected = [
+      'README.md',
+      'doop.mjs',
+      'package.json',
+      'vite.mjs',
+      'vite.d.mts',
+      ...(existsSync('LICENSE') ? ['LICENSE'] : []),
+    ]
     expect(packed.files.map((file) => file.path).sort()).toEqual(expected.sort())
   })
 
@@ -65,6 +73,13 @@ describe('the doop CLI package', () => {
       const doop = installedBin(join(dir, 'prefix'), 'doop')
       expect((await shimmed(doop, ['--version'])).stdout.trim()).toBe(manifest.version)
       expect((await shimmed(doop, ['help'])).stdout).toContain('design on a Doop canvas from the shell')
+      /* the Vite plugin loads from the installed package by its export, its parser bundled in */
+      const plugin = join(dir, 'prefix', windows ? '' : 'lib', 'node_modules', '@doop-design', 'cli', 'vite.mjs')
+      const { stdout } = await run('node', [
+        '-e',
+        `import(${JSON.stringify(pathToFileURL(plugin).href)}).then((m) => console.log(m.default().name))`,
+      ])
+      expect(stdout.trim()).toBe('doop-source')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

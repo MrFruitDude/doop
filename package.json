@@ -99,6 +99,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@babel/parser": "^8.1.6",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@storybook/addon-a11y": "10.6.9",
@@ -122,6 +123,7 @@
     "husky": "^9.1.7",
     "knip": "6.50.0",
     "lint-staged": "^17.6.3",
+    "magic-string": "^1.4.5",
     "mcp-remote": "0.17.2",
     "oxlint": "^1.95.0",
     "oxlint-plugin-eslint": "^1.96.0",

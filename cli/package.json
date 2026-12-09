@@ -23,12 +23,29 @@
   "bin": {
     "doop": "doop.mjs"
   },
+  "exports": {
+    "./vite": {
+      "types": "./vite.d.mts",
+      "default": "./vite.mjs"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "doop.mjs",
+    "vite.mjs",
+    "vite.d.mts",
     "README.md",
     "LICENSE"
   ],
   "engines": {
     "node": ">=20"
+  },
+  "peerDependencies": {
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   }
 }

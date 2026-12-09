@@ -92,6 +92,15 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   server code: Tango's server is local to the person's Mac. Springs come back as a `linear()`
   curve from `TANGO_SPRING_CSS` plus an inert `--tango-spring` property for the next trip. Tests:
   `tangoGuide.test.ts`.
+- Code round trip (`.context/specs/code-round-trip.md`): a frame's design written back into the person's own code
+  by their coding agent. `@doop-design/cli/vite` (`cli/doop-vite.ts`, `cli/sourceStamp.ts`, bundled with
+  `@babel/parser` and `magic-string` into the CLI package's `vite.mjs`) stamps every host JSX element of their app
+  with `data-doop-source="<file>:<line>:<col>"` on the dev server, which the sync snippet carries into a frame. MCP
+  `set_code_baseline` stores the frame's HTML and the canvas's tokens (`code_baselines`, migration 0082, on the
+  frame's version queue) and `get_code_changes` diffs against it (`server/codeChanges.ts`): per element by source,
+  occurrence and nearest stamped ancestor, as inline CSS, classes, attributes and text; the app's stylesheet rules;
+  tokens per theme; never Doop's own bookkeeping. The person's agent's tools only (`server/mcpCodeChanges.ts`).
+  Tests: `sourceStamp.test.ts`, `codeChanges.test.ts`, `codeBaseline.server.test.ts`.
 - Icons and stock photos from Doop's origin (`server/hostedCopies.ts`, `server/iconProxy.ts`,
   `server/photoProxy.ts`): `search_icons` hands out `/icons/iconify/<prefix>/<name>.svg` and `search_images`
   `/photos/pexels/<id>.jpeg?w=&h=` (the provider in the path, so another source can sit beside it), which the server fetches from Iconify or Pexels the first time

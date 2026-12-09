@@ -1,6 +1,6 @@
-import { copyFile, mkdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { bundleCli, cliManifest } from './doop-cli-bundle.mjs'
+import { bundleCli, bundleVitePlugin, cliManifest } from './doop-cli-bundle.mjs'
 import { fileURLToPath } from 'node:url'
 
 /* The doop CLI as the npm package `@doop-design/cli`, written to cli/dist: the one-file bundle
@@ -18,6 +18,20 @@ const { name, version } = await cliManifest()
 await rm(out, { recursive: true, force: true })
 await mkdir(out, { recursive: true })
 await bundleCli(fileURLToPath(new URL('doop.mjs', out)))
+await bundleVitePlugin(fileURLToPath(new URL('vite.mjs', out)))
+/* the plugin's types, kept by hand beside cli/doop-vite.ts's DoopSourceOptions */
+await writeFile(
+  new URL('vite.d.mts', out),
+  `import type { Plugin } from 'vite'
+export interface DoopSourceOptions {
+  /** what stamped paths are relative to; the repository holding Vite's root when unset */
+  root?: string
+  /** stamp production builds too (a preview deploy a visual review captures) */
+  build?: boolean
+}
+export default function doopSource(options?: DoopSourceOptions): Plugin
+`,
+)
 await copyFile(new URL('cli/package.json', root), new URL('package.json', out))
 await copyFile(new URL('cli/README.md', root), new URL('README.md', out))
 /* the licence text ships with the package wherever the repository carries it */

@@ -33,6 +33,8 @@ const FRAME_TOOLS: ReadonlySet<string> = new Set([
   'set_frame_approval',
   'list_frame_versions',
   'restore_frame_version',
+  'set_code_baseline',
+  'get_code_changes',
   'get_frame_screenshot',
   'inspect_frame',
   'export_layer',

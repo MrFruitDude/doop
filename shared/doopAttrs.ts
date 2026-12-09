@@ -17,6 +17,10 @@ export const DOOP_ATTR = {
   name: 'data-doop-name',
   /** a locked layer: the stage will not hover, pick or edit it or anything inside it */
   locked: 'data-doop-locked',
+  /** where an element was written in the person's own app, `src/Card.tsx:12:5` (repository-relative,
+   *  1-based line and column): stamped by the doop CLI's dev build plugin (`cli/sourceStamp.ts`),
+   *  carried in by the sync snippet, read by `get_code_changes` (.context/specs/code-round-trip.md) */
+  source: 'data-doop-source',
   /** a layer hidden with the Layers panel's eye, switched off with an inline display */
   hidden: 'data-doop-hidden',
   /** the inline display a hidden layer had (with ` !important` when it had it), put back on show */

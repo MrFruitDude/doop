@@ -1351,6 +1351,46 @@ export function saveFrameVersion(version: FrameVersion) {
   })
 }
 
+/** A frame's code baseline (.context/specs/code-round-trip.md): its HTML written out, never as
+ *  component references, so a component changed in Doop since shows as a change. */
+export interface CodeBaseline {
+  frameId: string
+  canvasId: string
+  html: string
+  tokens: { name: string; value: string; themes?: Record<string, string> }[]
+  setAt: number
+  setBy: string
+}
+
+/** Stores a frame's code baseline, replacing the one before. It rides the frame's version queue,
+ *  so a frame's deletion runs after it, shutdown's flush waits for it and a read that follows
+ *  sees it. Resolves once it has landed. */
+export function saveCodeBaseline(baseline: CodeBaseline): Promise<void> {
+  const { frameId, ...rest } = baseline
+  const landed = new Promise<void>((resolve, reject) =>
+    queueVersionWrite(frameId, baseline.canvasId, () =>
+      db
+        .insert(t.codeBaselines)
+        .values(baseline)
+        .onConflictDoUpdate({ target: t.codeBaselines.frameId, set: rest })
+        .then(
+          () => resolve(),
+          (err: unknown) => {
+            reject(err instanceof Error ? err : new Error(String(err)))
+            throw err
+          },
+        ),
+    ),
+  )
+  return landed
+}
+
+export async function readCodeBaseline(frameId: string): Promise<CodeBaseline | undefined> {
+  await pendingVersionWrites((id) => id === frameId)
+  const [row] = await db.select().from(t.codeBaselines).where(eq(t.codeBaselines.frameId, frameId)).limit(1)
+  return row
+}
+
 /** Settles once every queued version write the filter picks has landed. */
 function pendingVersionWrites(pick: (frameId: string, canvasId: string) => boolean) {
   const queued = [...versionWrites].filter(([frameId, e]) => pick(frameId, e.canvasId)).map(([, e]) => e.queued)
@@ -1530,6 +1570,7 @@ export function deleteCanvas(canvasId: string) {
   purge(t.frameVersions, async () => {
     await pendingVersionWrites((_, c) => c === canvasId)
     await db.delete(t.frameVersions).where(eq(t.frameVersions.canvasId, canvasId))
+    await db.delete(t.codeBaselines).where(eq(t.codeBaselines.canvasId, canvasId))
   })
   purge(t.memoryReferences, () => db.delete(t.memoryReferences).where(eq(t.memoryReferences.canvasId, canvasId)))
   purge(t.decisions, () => db.delete(t.decisions).where(eq(t.decisions.canvasId, canvasId)))
@@ -1550,7 +1591,10 @@ export function deleteFrame(frameId: string) {
   swallow(db.delete(t.frames).where(eq(t.frames.id, frameId)))
   swallow(db.delete(t.assetRefs).where(eq(t.assetRefs.frameId, frameId)))
   queueVersionWrite(frameId, versionWrites.get(frameId)?.canvasId ?? '', () =>
-    db.delete(t.frameVersions).where(eq(t.frameVersions.frameId, frameId)),
+    Promise.all([
+      db.delete(t.frameVersions).where(eq(t.frameVersions.frameId, frameId)),
+      db.delete(t.codeBaselines).where(eq(t.codeBaselines.frameId, frameId)),
+    ]),
   )
 }
 
