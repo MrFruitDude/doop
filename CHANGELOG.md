@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.32.0](https://github.com/MrFruitDude/doop/compare/v0.31.0...v0.32.0) (2026-12-09)
+
+
+### Features
+
+* **brand:** app icons show zoop on desktop, mobile and extensions ([#67](https://github.com/MrFruitDude/doop/issues/67)) ([2f0ed95](https://github.com/MrFruitDude/doop/commit/2f0ed955e11e0b471c91138df44c90fde2db4e7b))
+* **brand:** Zoop logo, and agent faces that move with what agents do ([#64](https://github.com/MrFruitDude/doop/issues/64)) ([96babd5](https://github.com/MrFruitDude/doop/commit/96babd5e8d3805c03696e0b777540d9b856ad6b9))
+
 ## [0.31.0](https://github.com/MrFruitDude/doop/compare/v0.30.0...v0.31.0) (2026-12-09)
 
 
