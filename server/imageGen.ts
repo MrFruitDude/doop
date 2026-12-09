@@ -83,6 +83,7 @@ const SIZES: Record<ImageAspect, string> = {
 }
 
 export interface ImageRequest {
+  format?: 'gif'
   prompt: string
   aspect?: ImageAspect
   quality?: ImageQuality
@@ -130,7 +131,9 @@ function serverGeminiTarget(): { target: GeminiTarget; hint: string } | undefine
 }
 
 export function serverImageGenEnabled(): boolean {
-  return Boolean(env.OPENAI_API_KEY || env.GEMINI_API_KEY || env.ARK_API_KEY || serverVertexTarget())
+  return Boolean(
+    env.OPENAI_API_KEY || env.GEMINI_API_KEY || env.ARK_API_KEY || env.QUIVERAI_API_KEY || serverVertexTarget(),
+  )
 }
 
 /* ---------------------------------------------------------------- */
@@ -258,7 +261,7 @@ function imageApiGenerator(apiKey: string, label: string, model: string): Genera
           n: 1,
           size: SIZES[req.aspect ?? 'square'],
           quality: req.quality ?? 'medium',
-          output_format: 'png',
+          output_format: req.format ?? 'png',
         }),
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       })
@@ -569,6 +572,7 @@ function nativeGenerator(option: ImageModelOption, accounts: readonly ModelAccou
         ? geminiGenerator({ kind: 'developer', apiKey: account.apiKey }, 'Gemini', option)
         : undefined
     }
+    case 'quiver':
     case 'ark':
       return undefined
   }
@@ -588,6 +592,34 @@ function serverGenerator(option: ImageModelOption, own: boolean): Generator | un
       const server = own ? undefined : serverGeminiTarget()
       return server ? geminiGenerator(server.target, 'server', option, server.hint) : undefined
     }
+    case 'quiver': {
+      const key = env.QUIVERAI_API_KEY
+      if (own || !key) return undefined
+      return {
+        ok: true,
+        label: 'server',
+        authHint: 'QUIVERAI_API_KEY',
+        run: async (req) => {
+          const [width, height] = SIZES[req.aspect ?? 'square'].split('x').map(Number)
+          const res = await fetch('https://api.quiver.ai/v1/svgs/generations', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: option.id,
+              prompt: req.prompt,
+              n: 1,
+              attributes: { viewBox: { minX: 0, minY: 0, width, height } },
+            }),
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          })
+          if (!res.ok) throw await responseError(res, 'QuiverAI')
+          const body = (await res.json()) as { data?: { svg?: string }[] }
+          const svg = body.data?.[0]?.svg
+          if (!svg) throw new Error('Quiver returned no SVG')
+          return Buffer.from(svg)
+        },
+      }
+    }
     case 'ark':
       return env.ARK_API_KEY ? arkGenerator(env.ARK_API_KEY, 'server', option.id) : undefined
   }
@@ -605,6 +637,8 @@ function unavailableReason(option: ImageModelOption): string {
       return `${option.name} needs an OpenAI API key (a ChatGPT subscription cannot choose its image model): connect one in Settings (${OR_GATEWAY}), or pick another image model there. ${MEANWHILE}`
     case 'gemini':
       return `${option.name} is not available: connect a Gemini API key in Settings (${OR_GATEWAY}), or pick another image model there. ${MEANWHILE}`
+    case 'quiver':
+      return 'Quiver Arrow 2 requires an eligible server key (QUIVERAI_API_KEY) or a connected gateway.'
     case 'ark':
       return `${option.name} is not available on this server (its operator has not set ARK_API_KEY): ${OR_GATEWAY} in Settings, or pick another image model there. ${MEANWHILE}`
   }

@@ -238,7 +238,8 @@ export function frameViewport(width: number, height: number, deviceScaleFactor =
 
 async function loadFrameInto(page: Page, frame: Frame, fitting = false): Promise<void> {
   const assetOrigin = new URL(env.BETTER_AUTH_URL).origin
-  const ownAsset = (url: URL) => url.origin === assetOrigin && /^\/(?:a|icons|photos)\//.test(url.pathname)
+  const ownAsset = (url: URL) =>
+    url.origin === assetOrigin && /^\/(?:a|icons|photos|fonts\/paper-mono)\//.test(url.pathname)
   const internal = (url: URL) => new URL(url.pathname + url.search, internalOrigin())
   await guardPublicPageRequests(page, {
     /* this server's own Chrome reads our assets where we listen too: BETTER_AUTH_URL is the address people use,

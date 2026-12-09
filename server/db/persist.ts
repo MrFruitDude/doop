@@ -139,6 +139,7 @@ function atRest(canvasId: string, html: string, defs = componentsOf?.(canvasId),
 function canvasColumns(c: Canvas) {
   return {
     name: c.name,
+    coverFrameId: c.coverFrameId ?? null,
     pages: c.pages ?? null,
     guides: c.guides?.length ? c.guides : null,
     tokenThemes: c.tokenThemes?.length ? c.tokenThemes : null,
@@ -2179,6 +2180,7 @@ export async function hydrate(): Promise<Hydrated> {
   const canvases: Canvas[] = canvasRows.map((c) => ({
     id: c.id,
     name: c.name,
+    coverFrameId: c.coverFrameId ?? undefined,
     pages: c.pages ?? undefined,
     ...(c.guides?.length ? { guides: c.guides } : {}),
     ...(c.tokenThemes?.length ? { tokenThemes: c.tokenThemes } : {}),

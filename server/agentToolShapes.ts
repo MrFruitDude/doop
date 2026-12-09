@@ -245,6 +245,10 @@ export const TOOL_SHAPES = {
     file_name: z.string().optional().describe('The file name the library shows, e.g. "Oxanium-Light.ttf"'),
   },
   generate_image: {
+    output_format: z
+      .enum(['gif'])
+      .optional()
+      .describe('Animated GIF with a selected GPT Image 2.6 API model. Omit for the model’s default format.'),
     prompt: z.string().describe('What to draw: subject, style, composition, palette, lighting, mood'),
     aspect: z
       .enum([...IMAGE_ASPECTS, ...GEMINI_IMAGE_ASPECTS])

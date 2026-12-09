@@ -183,6 +183,7 @@ export const models = {
   imageNeedsOpenai: 'Needs ChatGPT or an OpenAI key',
   imageNeedsOpenaiKey: 'Needs an OpenAI key',
   imageNeedsGemini: 'Needs a Gemini key',
+  imageNeedsQuiver: 'Set QUIVERAI_API_KEY on the server.',
   imageNeedsArk: 'Needs your own image provider',
   imageVia: 'Draws through {name}, your custom provider.',
   imageGptBlurb: 'ChatGPT picks the model (GPT Image 2 today). Also runs on an OpenAI API key.',

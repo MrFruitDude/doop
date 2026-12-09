@@ -1,6 +1,6 @@
 import { useState, type MutableRefObject } from 'react'
 import type { Frame } from '../../shared/types'
-import { errorMessage } from '../lib/api'
+import { api, errorMessage } from '../lib/api'
 import { copyFrames, duplicateFrames, hasFrameClip, pasteFrameAtScreen } from '../lib/frameClipboard'
 import { writeCanvasClipboard } from '../lib/canvasClipboard'
 import { copyFramePng } from '../lib/frameExport'
@@ -218,6 +218,18 @@ function FrameMenuItems({
             {groupSize > 1 && <MenuHint>{t('stage.framesCount', { count: groupSize })}</MenuHint>}
           </ContextMenuItem>
           <ContextMenuSeparator />
+          {groupSize === 1 && (
+            <ContextMenuItem
+              onSelect={() =>
+                void api
+                  .setCanvasCover(frame.canvasId, frame.id)
+                  .then(() => useStore.getState().pushNotice(t('stage.coverSaved')))
+                  .catch((err) => useStore.getState().pushNotice(errorMessage(err, t('stage.coverFailed'))))
+              }
+            >
+              {t('stage.setCover')}
+            </ContextMenuItem>
+          )}
           <MoveToPageMenu frames={groupFrames()} />
           <ContextMenuItem onSelect={() => setFramesLocked(groupFrames(), !allLocked)}>
             {groupSize > 1

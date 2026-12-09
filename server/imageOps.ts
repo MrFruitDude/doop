@@ -60,6 +60,7 @@ type Background = 'auto' | 'transparent' | 'opaque'
 export type ImageOp =
   | {
       kind: 'generate'
+      format?: 'gif'
       prompt: string
       /** "w:h", or the old words square / landscape / portrait */
       aspect?: string
@@ -420,6 +421,13 @@ function refusalFor(op: ImageOp, generator: Extract<Generator, { ok: true }>): s
   const capabilities = generator.capabilities
   const model = generator.option?.name ?? 'the chosen image model'
   const through = generator.via ? ` through ${generator.via}` : ''
+  if (
+    op.kind === 'generate' &&
+    op.format === 'gif' &&
+    (generator.via || !generator.option?.id.startsWith('gpt-image-2.6-'))
+  ) {
+    return 'Choose a GPT Image 2.6 model with an OpenAI API key to generate animated GIFs.'
+  }
   if (!capabilities) return undefined
   if (!canRunImageOp(capabilities, op.kind) || (op.kind !== 'generate' && !generator.call)) {
     return `${model}${through} cannot ${LONG_NAMES[op.kind].toLowerCase()}. ${needs(LONG_NAMES[op.kind], op.kind, () => true)}`
@@ -747,7 +755,50 @@ async function perform(
       })
       bytes = answer.images[0]!.bytes
     } else {
-      bytes = await generator.run({ prompt, aspect: aspectWord(ratio), ...(op.quality ? { quality: op.quality } : {}) })
+      bytes = await generator.run({
+        prompt,
+        ...(op.format ? { format: op.format } : {}),
+        aspect: aspectWord(ratio),
+        ...(op.quality ? { quality: op.quality } : {}),
+      })
+    }
+    const preserve = op.format === 'gif' || (generator.option?.provider === 'quiver' && !generator.via)
+    if (preserve) {
+      const mime = op.format === 'gif' ? 'image/gif' : 'image/svg+xml'
+      if (mime === 'image/svg+xml') {
+        const svg = sanitizeSvgDocument(bytes.toString('utf8'), new URL(env.BETTER_AUTH_URL).origin)
+        if (!svg) throw new ImageOpError('Quiver returned an invalid SVG')
+        bytes = Buffer.from(svg)
+      }
+      if (assets.sniffMime(bytes) !== mime) throw new ImageOpError(`Expected ${mime} from the image provider`)
+      const dimensions = await checkedImage(bytes)
+      const preview = await previewOf(bytes)
+      const asset = await assets.createAsset(
+        bytes,
+        { canvasId: context.canvasId, ownerId: context.payerId, uploadedBy: context.uploadedBy },
+        limitFor(),
+      )
+      await record([asset.id], {
+        kind: 'generate',
+        prompt,
+        parents: [],
+        model,
+        billedTo: generator.label,
+        payerId: context.payerId,
+      })
+      return {
+        ...base,
+        preview,
+        assets: [
+          {
+            ...dimensions,
+            mime,
+            size: asset.size,
+            assetId: asset.id,
+            url: `${env.BETTER_AUTH_URL}/a/${asset.id}.${asset.ext}`,
+          },
+        ],
+      }
     }
     const { asset, preview } = await finishOne(bytes, {
       kind: 'generate',

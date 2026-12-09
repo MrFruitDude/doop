@@ -143,6 +143,7 @@ export const actions = {
   distributeBottom: 'Distribute bottom',
 
   /* Help */
+  welcomeGuide: 'Welcome to Doop',
   keyboardShortcuts: 'Keyboard shortcuts',
   docs: 'Docs',
   customerSupport: 'Customer support',

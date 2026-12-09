@@ -56,7 +56,8 @@ export const workspace = {
   peopleDescription:
     'Everyone here opens every canvas in the workspace. Admins invite and remove people; the owner holds the billing.',
   oneSeatEach: ' Each person is one seat.',
-  inviteByEmail: 'Invite by email',
+  inviteByEmail: 'Email addresses, separated by commas',
+  invitedPeople: 'Invited {count} people',
   emailToInvite: 'Email to invite',
   role: 'Role',
   inviting: 'Inviting…',

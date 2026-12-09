@@ -309,6 +309,7 @@ const schema = {
   /* ------------------------------------------------ image generation */
   OPENAI_API_KEY: str({ default: undefined }),
   GEMINI_API_KEY: str({ default: undefined }),
+  QUIVERAI_API_KEY: str({ default: undefined }),
   ARK_API_KEY: str({ default: undefined }),
   ARK_IMAGES_URL: str({ default: 'https://ark.ap-southeast.bytepluses.com/api/v3/images/generations' }),
   GEMINI_MODELS_URL: str({ default: 'https://generativelanguage.googleapis.com/v1beta/models' }),

@@ -186,6 +186,7 @@ export const models: Catalog['models'] = {
   imageNeedsOpenai: 'Precisa do ChatGPT ou de uma chave da OpenAI',
   imageNeedsOpenaiKey: 'Precisa de uma chave da OpenAI',
   imageNeedsGemini: 'Precisa de uma chave do Gemini',
+  imageNeedsQuiver: 'Configure QUIVERAI_API_KEY no servidor.',
   imageNeedsArk: 'Precisa do seu próprio provedor de imagens',
   imageVia: 'Desenha pelo {name}, seu provedor personalizado.',
   imageGptBlurb: 'O ChatGPT escolhe o modelo (hoje o GPT Image 2). Também funciona com uma chave de API da OpenAI.',

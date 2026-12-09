@@ -3475,6 +3475,8 @@ const dropCanvas = atomic(function dropCanvas(canvasId: string): boolean {
   return true
 })
 
+export const setCanvasCover = atomic((id: string, frameId: string) => store.setCanvasCover(id, frameId))
+
 export function renameCanvas(canvasId: string, name: string, actor: Actor) {
   /* the same name changes nothing, so nobody is told it did */
   const current = store.getCanvas(canvasId)

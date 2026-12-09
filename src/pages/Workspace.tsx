@@ -352,30 +352,44 @@ function MembersPane({
   onToast: (message: string) => void
 }) {
   const t = useT()
+  const emailInput = useRef<HTMLInputElement>(null)
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<WorkspaceRole>('member')
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<{ userId: string; name: string } | null>(null)
 
   async function invite() {
-    const clean = email.trim()
-    if (!clean || busy) return
+    const addresses = [
+      ...new Set(
+        email
+          .toLowerCase()
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    ]
+    if (!addresses.length || busy || !emailInput.current?.reportValidity()) return
     setBusy(true)
+    let completed = 0
     try {
-      const result = await api.inviteToWorkspace(ws.id, clean, role)
-      posthog.capture('workspace_member_invited', { pending: 'invite' in result })
-      if ('member' in result) onToast(t('workspace.invitedMember', { name: result.member.name }))
-      else
-        onToast(
-          result.emailed
-            ? t('workspace.inviteEmailed', { email: clean })
-            : t('workspace.invitePending', { email: clean }),
-        )
-      setEmail('')
-      onChange()
+      for (const address of addresses) {
+        const result = await api.inviteToWorkspace(ws.id, address, role)
+        completed++
+        posthog.capture('workspace_member_invited', { pending: 'invite' in result })
+        if (addresses.length === 1) {
+          onToast(
+            'member' in result
+              ? t('workspace.invitedMember', { name: result.member.name })
+              : t(result.emailed ? 'workspace.inviteEmailed' : 'workspace.invitePending', { email: address }),
+          )
+        }
+      }
+      if (completed > 1) onToast(t('workspace.invitedPeople', { count: completed }))
     } catch (caught) {
       onError(caught, t('workspace.inviteFailed'))
     } finally {
+      setEmail(addresses.slice(completed).join(', '))
+      if (completed) onChange()
       setBusy(false)
     }
   }
@@ -423,6 +437,8 @@ function MembersPane({
               className="flex-1"
               placeholder={t('workspace.inviteByEmail')}
               type="email"
+              ref={emailInput}
+              multiple
               value={email}
               disabled={busy}
               onChange={(event) => setEmail(event.target.value)}
