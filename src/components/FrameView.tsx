@@ -79,6 +79,7 @@ import { EditIcon, EyeClosedIcon, GithubIcon, LockIcon, SyncIcon } from './ui/ic
 import { isSyncedFrame } from '../lib/sync'
 import { isGithubFrame, isGithubPlaceholder } from '../lib/github'
 import { AgentIcon } from './AgentIcon'
+import { LayoutHandles } from './LayoutHandles'
 import { ElementResizeHandles, type ElementGeometry } from './ElementResizeHandles'
 import { selectionBox } from '../lib/elementRotate'
 import { FrameResizeHandles } from './FrameResizeHandles'
@@ -137,6 +138,25 @@ interface ModifierState {
   ctrlKey: boolean
   altKey: boolean
   shiftKey: boolean
+}
+
+/** Whether `inner` lies within `outer`, both in frame px. */
+function rectContains(
+  outer: { x: number; y: number; width: number; height: number },
+  inner: { x: number; y: number; width: number; height: number },
+): boolean {
+  return (
+    inner.x >= outer.x - 0.5 &&
+    inner.y >= outer.y - 0.5 &&
+    inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+    inner.y + inner.height <= outer.y + outer.height + 0.5
+  )
+}
+
+/** ⌘ on a Mac, Ctrl elsewhere, with or without other keys: a click or
+ *  hover reaches the deepest layer under the pointer, as in Paper. */
+function deepModifier(e: ModifierState): boolean {
+  return MOD_KEY === '⌘' ? e.metaKey : e.ctrlKey
 }
 
 /** ⌘ alone on a Mac, Ctrl alone elsewhere: the chord that follows a link. */
@@ -1047,7 +1067,7 @@ export const FrameView = memo(function FrameView({
       else if (more.length) recordUpdates(updates)
       /* a click (no drag) on the frame surface targets the element under
          the cursor: probe it and pick it */
-      if (!moved && probeOnClick) probeAt(off.x, off.y, togglesElement ? 'toggle' : 'pick')
+      if (!moved && probeOnClick) probeAt(off.x, off.y, togglesElement ? 'toggle' : 'pick', deepModifier(e))
       /* a moved frame carries its picked element along, so the pick (and
          the panel showing it) stays; a press on a layer that cannot move
          lands here too, and must not close the panel it was meant for. A
@@ -1496,7 +1516,7 @@ export const FrameView = memo(function FrameView({
     hoverAsked.current = { x, y }
     const win = iframeRef.current?.contentWindow
     if (!win) return
-    void askFrameWindow(win, 'doop:hover', { x, y, selected: pickedHere() }).then((reply) => {
+    void askFrameWindow(win, 'doop:hover', { x, y, selected: pickedHere(), deep: linkChord.held() }).then((reply) => {
       /* a newer hover, or a clear, has asked since */
       if (!reply || request !== hoverReq.current) return
       const hit = reply.hit
@@ -1548,6 +1568,13 @@ export const FrameView = memo(function FrameView({
     }
     sendHover(at.x, at.y, true)
   }, [runtimeDocument]) // oxlint-disable-line react-hooks/exhaustive-deps
+
+  /* ⌘ pressed or let go over a still pointer: the hover moves to the
+     deepest layer there, or back out to the layer a click picks */
+  useEffect(() => {
+    const at = hoverAt.current
+    if (at && hover) sendHover(at.x, at.y, true)
+  }, [linkKeyHeld]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* a Layers row under the pointer outlines its element here, the same as a
      hover over the frame: ask the runtime where the element is, and draw the
@@ -1604,7 +1631,7 @@ export const FrameView = memo(function FrameView({
     return s.selectedElement?.frameId === frame.id ? pickedSelectors(s) : []
   }
 
-  function probeAt(x: number, y: number, intent: ProbeIntent = 'pick') {
+  function probeAt(x: number, y: number, intent: ProbeIntent = 'pick', deep = false) {
     if (!frame.html || editing) return
     /* the current pick stays until the probe answers: clearing it here would
        close the element panel and reopen it a beat later on the next
@@ -1616,7 +1643,7 @@ export const FrameView = memo(function FrameView({
       () => {
         probeTimer.current = null
         /* a click picks a group as a whole; the Comment tool pins to what is under it */
-        askProbe({ x, y, grouped: intent !== 'comment', selected: pickedHere() })
+        askProbe({ x, y, grouped: intent !== 'comment', selected: pickedHere(), deep })
       },
       intent === 'pick' ? 250 : 0,
     )
@@ -1950,7 +1977,6 @@ export const FrameView = memo(function FrameView({
 
   /* `selected`: the picked layers to go in from, the ones picked now unless given */
   async function enterGroup(at: { x: number; y: number }, selected = pickedHere()): Promise<boolean> {
-    if (!selected.length) return false
     /* the double-click's own second press; a press started while the frame answers is another */
     const press = elementMove.press()
     const reply = await requestFrame(frame.id, 'doop:enter-group', { ...at, selected })
@@ -2516,7 +2542,8 @@ export const FrameView = memo(function FrameView({
                 tool === 'select' &&
                 e.button === 0 &&
                 e.isPrimary &&
-                linkModifier(e)
+                linkModifier(e) &&
+                !!hover?.href
               ) {
                 e.preventDefault()
                 e.stopPropagation()
@@ -2697,8 +2724,8 @@ export const FrameView = memo(function FrameView({
                   className="pointer-events-none absolute inset-0 z-[4] bg-[rgba(60,130,246,0.06)] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_#3c82f6]"
                 />
               )}
-              {/* above the selection outline (z-[3]), or that outline covers the
-              hovered element's tag */}
+              {/* above the selection outline (z-[3]): a hairline only, no tag
+              name, the way Paper outlines a hover */}
               {/* a followable link under the held chord: the link's own box in
                 brand, in place of the layer hover, so it reads as a link */}
               {linkHovered && hover?.linkRect && (
@@ -2727,8 +2754,8 @@ export const FrameView = memo(function FrameView({
                     {/* the wash stays inside the frame: a root element taller or
                     wider than its frame (a page whose content runs past the
                     artboard) would otherwise tint the canvas around it, which
-                    reads as the whole canvas being selected. The hairline and
-                    tag below stay unclipped like the selection outline */}
+                    reads as the whole canvas being selected. The hairline
+                    below stays unclipped like the selection outline */}
                     <div className="pointer-events-none absolute inset-0 z-[4] overflow-hidden">
                       <div
                         data-hover-wash=""
@@ -2750,20 +2777,7 @@ export const FrameView = memo(function FrameView({
                         width: hoverRect.width,
                         height: hoverRect.height,
                       }}
-                    >
-                      <span
-                        className={cn(
-                          'absolute top-0 left-0 whitespace-nowrap px-1.5 py-[3px] text-micro/none font-semibold text-white [font-family:ui-monospace,monospace]',
-                          hoverRect.y < 18
-                            ? 'origin-top-left rounded-br-tag [transform:translateY(0)_scale(min(calc(1/var(--zoom,1)),2.4))]'
-                            : 'origin-bottom-left rounded-tag rounded-bl-none [transform:translateY(-100%)_scale(min(calc(1/var(--zoom,1)),2.4))]',
-                        )}
-                        /* the element selection's blue, which no token carries */
-                        style={{ backgroundColor: '#3c82f6' }}
-                      >
-                        {hover.tag}
-                      </span>
-                    </div>
+                    />
                   </>
                 )}
               {probe &&
@@ -2821,6 +2835,23 @@ export const FrameView = memo(function FrameView({
               {/* the grips: only where a drag can change the box, and never on
               a locked layer or frame, or under the Comment tool — nor on a
               multi-element pick, where a drag would size only one */}
+              {/* the picked container's padding and gap pills, Paper's spacing
+              handles: under the grips, so a corner stays a resize */}
+              {furnitureShown && probe && !probe.rotation && !frame.rotation && (
+                <LayoutHandles
+                  frame={frame}
+                  selector={probe.selector}
+                  refresh={`${runtimeDocument?.request ?? ''}:${JSON.stringify(probe.rect)}`}
+                  active={hoverOnSelected || (!!hover && !!hoverRect && rectContains(probe.rect, hoverRect))}
+                  onGeometry={(g: ElementGeometry) =>
+                    setProbeState((p) => (p && p.selector === probe.selector ? { ...p, ...g } : p))
+                  }
+                  onDragging={(on) => {
+                    if (on) clearHover()
+                    setResizing(on)
+                  }}
+                />
+              )}
               {furnitureShown && probe && (
                 <ElementResizeHandles
                   frame={frame}

@@ -9,6 +9,7 @@ import {
   layerFrame,
   page,
   patchRequests,
+  pickLayer,
   rectangle,
   saved,
   seedFrames,
@@ -69,6 +70,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       await page.evaluate((zoom) => window.drawingHarness.viewport({ x: 0, y: 0, zoom }), zoom)
       const photo = await visibleDrawing('Layers', '#photo')
       const into = await visibleDrawing('Layers', '#into')
+      await pickLayer('#photo')
       await page.mouse.move(photo.x + photo.width / 2, photo.y + photo.height / 2)
       await page.mouse.down()
       await page.mouse.move(into.x + into.width / 2, into.y + into.height - 15 * zoom, { steps: 5 })
@@ -115,6 +117,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.evaluate(() => window.drawingHarness.viewport({ x: 0, y: 0, zoom: 1 }))
     const one = await visibleDrawing('Layers', '#one')
     const three = await visibleDrawing('Layers', '#three')
+    await pickLayer('#one')
     await page.mouse.move(one.x + 30, one.y + 30)
     await page.mouse.down()
     await page.mouse.move(
@@ -156,6 +159,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       await page.evaluate(() => window.drawingHarness.viewport({ x: 0, y: 0, zoom: 1 }))
       const photo = await visibleDrawing('Layers', '#photo')
       const into = await visibleDrawing('Layers', '#into')
+      await pickLayer('#photo')
       await page.mouse.move(photo.x + 30, photo.y + 20)
       await page.mouse.down()
       await page.mouse.move(
@@ -201,6 +205,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
         true,
       )
     })
+    await pickLayer('#photo')
     await page.mouse.move(photo.x + 30, photo.y + 20)
     await page.mouse.down()
     await page.mouse.move(into.x + 50, into.y + 40, { steps: 3 })
@@ -218,6 +223,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.evaluate(() => window.drawingHarness.viewport({ x: 0, y: 0, zoom: 1 }))
     const photo = await visibleDrawing('Layers', 'img')
     const into = await visibleDrawing('Layers', '#into')
+    await pickLayer('body:nth-of-type(1) > div:nth-of-type(1) > img:nth-of-type(1)')
     await drag([photo.x + 30, photo.y + 20], [into.x + 80, into.y + 70])
     await expect.poll(() => patchRequests).toBe(1)
     const iframe = (await (await page.$('iframe[title="Layers"]'))!.contentFrame())!
@@ -267,6 +273,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       await page.evaluate(() => window.drawingHarness.viewport({ x: 0, y: 0, zoom: 1 }))
       const photo = await visibleDrawing('Layers', '#photo')
       const two = await visibleDrawing('Layers', '#two')
+      await pickLayer('#photo')
       await drag([photo.x + 30, photo.y + 20], [two.x + two.width - 5, two.y + 30])
       await expect.poll(() => patchRequests).toBe(1)
       const iframe = (await (await page.$('iframe[title="Layers"]'))!.contentFrame())!
@@ -371,7 +378,10 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await seedFrames([
       layerFrame('<p id="under" style="position:absolute;left:0;top:0;width:300px;height:200px">Under</p>'),
     ])
-    await page.waitForFunction(() => document.querySelector('[data-hover-outline]')?.textContent === 'p')
+    /* the outline wears no tag name: it is the paragraph's box that tells */
+    await page.waitForFunction(
+      () => (document.querySelector('[data-hover-outline]')?.getBoundingClientRect().width ?? 0) > 250,
+    )
   })
 
   describe('a group that is a standalone shape', () => {

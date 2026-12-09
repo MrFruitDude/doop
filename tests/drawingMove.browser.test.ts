@@ -8,6 +8,7 @@ import {
   layerFrame,
   page,
   patchRequests,
+  pickLayer,
   rectangle,
   saved,
   seedFrames,
@@ -375,6 +376,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.evaluate(() => window.drawingHarness.viewport({ x: 40, y: 20, zoom: 1 }))
     const before = await visibleDrawing('Layers', '#rect')
     const sibling = await visibleDrawing('Layers', '#sibling')
+    await pickLayer('#rect')
     // Ctrl once the drag is under way: the exact delta, with no snap to the sibling
     await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
     await page.mouse.down()
