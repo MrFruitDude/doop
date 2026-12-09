@@ -22,7 +22,7 @@ export function LayerExportSection({ frame, target }: { frame: Frame; target: El
   const settings = useExportSettings()
   const rows = exportRows(settings)
   return (
-    <PropertySection title={t('inspector.groupExport')} action={<AddExportRowButton />}>
+    <PropertySection title={t('inspector.groupExport')} defaultFolded action={<AddExportRowButton />}>
       <div className="grid gap-1.5">
         <ExportRows />
         <Button

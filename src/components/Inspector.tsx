@@ -27,14 +27,8 @@ import { Button } from './ui/button'
 import { Spinner } from './ui/toast'
 import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
-import {
-  NumberField,
-  PropertyScrubContext,
-  PropertySection,
-  SectionHeading,
-  StaticField,
-  useSectionFolded,
-} from './ui/property-field'
+import { NumberField, PropertyScrubContext, PropertySection, SectionHeading, StaticField } from './ui/property-field'
+import { useSectionFolded } from '../lib/propertySections'
 import { normalizeRotation } from '../../shared/frameRotation'
 import { MIN_FRAME_SIZE } from '../lib/frameResize'
 import { t as translate, useT } from '../lib/i18n'
@@ -625,6 +619,7 @@ function FrameFillSection({ frame }: { frame: Frame }) {
           background: fill.background,
         }}
         apply={apply}
+        alwaysShown
       />
     </PropertyScrubContext.Provider>
   )

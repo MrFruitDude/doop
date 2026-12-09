@@ -45,6 +45,7 @@ function stubHost(): ActionHost {
     openAgent: vi.fn(),
     openShortcuts: vi.fn(),
     goToFiles: vi.fn(),
+    openSettings: vi.fn(),
     openDocs: vi.fn(),
     contactSupport: vi.fn(),
     openFind: vi.fn(),

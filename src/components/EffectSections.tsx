@@ -281,6 +281,7 @@ export function OutlineSection({ info, selection, apply }: SectionProps) {
   return (
     <PropertySection
       title={t('inspector.sectionOutline')}
+      empty={!on}
       action={
         on ? (
           <RemoveButton label={t('inspector.removeOutline')} onClick={() => apply(OUTLINE_OFF)} />
@@ -354,6 +355,7 @@ export function ShadowSection({ info, apply, inset }: Omit<SectionProps, 'select
   return (
     <PropertySection
       title={title}
+      empty={mine.length === 0}
       action={
         <AddButton
           label={inset ? t('inspector.addInnerShadow') : t('inspector.addShadow')}
@@ -471,6 +473,7 @@ export function FilterSection({ info, apply }: Omit<SectionProps, 'selection'>) 
   return (
     <PropertySection
       title={t('inspector.sectionFilters')}
+      empty={rows.length === 0}
       action={
         <AddButton
           label={t('inspector.addFilter')}

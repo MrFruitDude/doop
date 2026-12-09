@@ -775,6 +775,12 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
         ) < 0.1,
     )
 
+    /* Alignment starts folded, as a section that is not essential */
+    await page.evaluate(() =>
+      document.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]').forEach((button) => {
+        if (button.textContent === 'Alignment') button.click()
+      }),
+    )
     for (const [label, axis, fraction] of [
       ['Align layer left', 'x', 0],
       ['Center layer horizontally', 'x', 0.5],

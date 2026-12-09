@@ -31,8 +31,10 @@ const dockedIsland = 'rounded-none bg-transparent shadow-none'
  *  button per tab of the Agents panel (agents, comments, activity, memory),
  *  each opening the panel on that tab, with a live dot while an agent works or
  *  a message waits. Open panels close from their own header. The bottom
- *  island holds Settings, Help (docs, support chat) and your account menu. Docked, the two
- *  share one column at full height, the second at its foot. */
+ *  island holds Settings, Help (docs, support chat) and your account menu. Docked, only the
+ *  first shows, as a column of its own, and only while it has a panel to open
+ *  (`sideRailShown`): there the bar holds your face and the main menu holds
+ *  Settings and Help, so a column of account buttons would only take room. */
 export function SideRail({
   style,
   agentsOpen,
@@ -65,38 +67,51 @@ export function SideRail({
     onToggleAgents()
   }
   const showInspector = inspectorAvailable && !inspectorOpen
+  const showPanels = sideRailShown({ inspectorAvailable, inspectorOpen, agentsOpen, guest })
 
   const islandStyle = docked ? undefined : style
-  const islands = (
-    <>
-      {(showInspector || (!agentsOpen && !guest)) && (
-        <Toolbar
-          aria-label={t('canvas.canvasPanels')}
-          orientation="vertical"
-          className={docked ? dockedIsland : cn(island, 'top-2.5')}
-          style={islandStyle}
+  const panelIsland = showPanels && (
+    <Toolbar
+      aria-label={t('canvas.canvasPanels')}
+      orientation="vertical"
+      className={docked ? dockedIsland : cn(island, 'top-2.5')}
+      style={islandStyle}
+    >
+      {showInspector && (
+        <ToolbarControl
+          label={
+            inspectTarget === 'element'
+              ? t('canvas.inspectElement')
+              : inspectTarget === 'frame'
+                ? t('canvas.inspectFrame')
+                : t('canvas.pageSettings')
+          }
+          onClick={onToggleInspector}
         >
-          {showInspector && (
-            <ToolbarControl
-              label={
-                inspectTarget === 'element'
-                  ? t('canvas.inspectElement')
-                  : inspectTarget === 'frame'
-                    ? t('canvas.inspectFrame')
-                    : t('canvas.pageSettings')
-              }
-              onClick={onToggleInspector}
-            >
-              <SlidersIcon />
-            </ToolbarControl>
-          )}
-          {!agentsOpen && !guest && <PanelTabButtons onOpen={openTab} />}
-        </Toolbar>
+          <SlidersIcon />
+        </ToolbarControl>
       )}
+      {!agentsOpen && !guest && <PanelTabButtons onOpen={openTab} />}
+    </Toolbar>
+  )
+  if (docked) {
+    if (!panelIsland) return null
+    return (
+      <div
+        className="pointer-events-auto absolute inset-y-0 z-[38] flex w-10 flex-col items-center border-l border-line-soft bg-surface"
+        style={style}
+      >
+        {panelIsland}
+      </div>
+    )
+  }
+  return (
+    <>
+      {panelIsland}
       <Toolbar
         aria-label={t('shell.account')}
         orientation="vertical"
-        className={cn(docked ? cn(dockedIsland, 'mt-auto') : cn(island, 'bottom-3.5'), 'gap-1.5')}
+        className={cn(island, 'bottom-3.5', 'gap-1.5')}
         style={islandStyle}
       >
         {!guest && (
@@ -138,15 +153,23 @@ export function SideRail({
       </Toolbar>
     </>
   )
-  if (!docked) return islands
-  return (
-    <div
-      className="pointer-events-auto absolute inset-y-0 z-[38] flex w-10 flex-col items-center border-l border-line-soft bg-surface pb-3"
-      style={style}
-    >
-      {islands}
-    </div>
-  )
+}
+
+/** Whether the docked column has anything to offer: a closed properties slot
+ *  that has something to show, or a closed Agents panel. The layout reserves
+ *  its width only then (chromeLayout in CanvasPage). */
+export function sideRailShown({
+  inspectorAvailable,
+  inspectorOpen,
+  agentsOpen,
+  guest,
+}: {
+  inspectorAvailable: boolean
+  inspectorOpen: boolean
+  agentsOpen: boolean
+  guest: boolean
+}): boolean {
+  return (inspectorAvailable && !inspectorOpen) || (!agentsOpen && !guest)
 }
 
 /** One button per tab of the Agents panel — agents, comments, activity,

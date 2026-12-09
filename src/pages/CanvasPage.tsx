@@ -41,7 +41,7 @@ import { ActivityPanel } from '../components/ActivityPanel'
 import { ConnectModal } from '../components/ConnectModal'
 import { LimitWall } from '../components/TeamAllowance'
 import { WorkingNow } from '../components/WorkingNow'
-import { MobilePanelTabs, SideRail } from '../components/SideRail'
+import { MobilePanelTabs, SideRail, sideRailShown } from '../components/SideRail'
 import { LayersPanel, LayersRailToggle } from '../components/LayersPanel'
 import { MobileGuestSheet } from '../components/MobileGuestSheet'
 import { useCanvasAppBanner } from '../lib/nativeApp'
@@ -179,6 +179,7 @@ function chromeLayout({
   layersWidth,
   agentsWidth,
   docked,
+  sideRail,
 }: {
   layersOpen: boolean
   propertiesShown: boolean
@@ -186,12 +187,14 @@ function chromeLayout({
   layersWidth: number
   agentsWidth: number
   docked: boolean
+  /** docked, the right-hand column is there only while it has a panel to open */
+  sideRail: boolean
 }) {
   if (docked) {
     const toolRail = layersOpen ? layersWidth : RAIL_W
     const properties = agentsOpen ? agentsWidth : 0
     const island = propertiesShown ? properties + INSPECTOR_W : properties
-    return { toolRail, properties, island, left: toolRail + RAIL_W, right: island + RAIL_W }
+    return { toolRail, properties, island, left: toolRail + RAIL_W, right: island + (sideRail ? RAIL_W : 0) }
   }
   const toolRail = layersOpen ? EDGE + layersWidth + 12 : EDGE + RAIL_W + 10
   const properties = agentsOpen ? EDGE + agentsWidth + 8 : EDGE
@@ -678,6 +681,7 @@ export function CanvasPage({
       openAgent,
       openShortcuts: () => setShortcutsOpen(true),
       goToFiles: () => navigate('/'),
+      openSettings: () => navigate('/settings'),
       openDocs: (path = '/docs') => {
         /* the desktop shell drops window.open, so it hands the page to the system browser */
         if (!openExternal(`${location.origin}${path}`)) window.open(path, '_blank', 'noopener,noreferrer')
@@ -796,6 +800,12 @@ export function CanvasPage({
      nothing steps in past them */
   const rulerInset = rulersShown && !docked ? RULER_PX : 0
   const hasSelection = useStore((s) => s.selectedIds.length > 0)
+  const sideRail = sideRailShown({
+    inspectorAvailable: !readOnly,
+    inspectorOpen: propertiesShown,
+    agentsOpen: showActivity,
+    guest,
+  })
 
   const fixedChrome = chromeLayout({
     layersOpen,
@@ -804,6 +814,7 @@ export function CanvasPage({
     layersWidth: 0,
     agentsWidth: 0,
     docked,
+    sideRail,
   })
   const panels = fitPanelWidths({
     saved: panelWidths,
@@ -822,6 +833,7 @@ export function CanvasPage({
     layersWidth,
     agentsWidth,
     docked,
+    sideRail,
   })
 
   /* the desktop shell's View menu: its toggles act here, and it mirrors

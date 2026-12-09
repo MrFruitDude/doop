@@ -861,6 +861,7 @@ export function FillSection({
   apply,
   selection: picked,
   applyEach,
+  alwaysShown,
 }: {
   frame: Frame
   selector: string
@@ -868,6 +869,8 @@ export function FillSection({
   selection?: PaintInfo[]
   applyEach?: (patch: (info: PaintInfo) => StylePatch) => void
   apply: (styles: StylePatch) => void
+  /** show the colour row even with nothing painted (a frame's own fill) */
+  alwaysShown?: boolean
 }) {
   const selection = picked ?? [info]
   /* one box's fills are a list (FillList.tsx); a vector's paint and a multi-pick keep the one colour */
@@ -951,6 +954,7 @@ export function FillSection({
         info={{ backgroundColor: info.backgroundColor, inline: info.inline, image: info.image, background: listed }}
         apply={apply}
         base={colorRow}
+        alwaysShown={alwaysShown}
       />
     )
   return (
@@ -1186,6 +1190,12 @@ export function DesignTab({
     (el) => !!el.vector === !!info.vector && (el.borderStyle === 'none') === (info.borderStyle === 'none'),
   )
   const strokeOn: StylePatch = !info.vector && info.borderStyle === 'none' ? { 'border-style': 'solid' } : {}
+  /* no picked layer draws a stroke: the section is its title and a + */
+  const noStroke = selection.every((el) =>
+    el.vector
+      ? !el.vector.stroke || el.vector.stroke === 'none' || !el.vector.strokeWidth
+      : el.borderStyle === 'none' || !borderSummary(el.borderWidths).width,
+  )
   /* the stroke and text colours as the document has them: a translucent one keeps its alpha */
   const colorLiteral = (color: string) => (colorAlpha(color) < 1 ? color : rgbToHex(color))
   const strokeLiteral = (el: ElementInfo) => colorLiteral(el.vector ? el.vector.stroke : el.borderColor)
@@ -1214,6 +1224,7 @@ export function DesignTab({
         <>
           <PropertySection
             title={t('inspector.sectionAlignment')}
+            defaultFolded
             action={multiple && <ArrangeMenu selection={selection} onFit={resizeToFit} onFill={resizeToFill} />}
           >
             <div className="flex gap-1" role="group" aria-label={t('inspector.layerAlignment')}>
@@ -1497,7 +1508,30 @@ export function DesignTab({
       {fill ?? (
         <FillSection frame={frame} selector={selector} info={info} selection={picked} apply={apply} applyEach={apply} />
       )}
-      <PropertySection title={t('inspector.sectionStroke')}>
+      <PropertySection
+        title={t('inspector.sectionStroke')}
+        empty={noStroke}
+        action={
+          noStroke && (
+            <Button
+              variant="bare"
+              size="icon-sm"
+              className="size-5 rounded-tag text-ink-faint hover:text-ink"
+              aria-label={t('inspector.addStroke')}
+              title={t('inspector.addStroke')}
+              onClick={() =>
+                apply((el): StylePatch =>
+                  el.vector
+                    ? { stroke: '#000000', 'stroke-width': '1px' }
+                    : { 'border-style': 'solid', 'border-width': '1px', 'border-color': '#000000' },
+                )
+              }
+            >
+              <PlusIcon size="rail" />
+            </Button>
+          )
+        }
+      >
         <div className={COLOR_ROW}>
           <ColorField
             label={t('inspector.borderColor')}
