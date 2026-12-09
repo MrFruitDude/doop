@@ -55,6 +55,10 @@ const BY_CONTEXT = [
   'list_webhooks',
   'test_webhook',
   'delete_webhook',
+  /* a frame's design written into the person's code (.context/specs/code-round-trip.md) is their own coding
+     agent's work, in their repository; a resident has neither */
+  'set_code_baseline',
+  'get_code_changes',
 ]
 
 /** Real gaps: MCP agents can do these and resident agents cannot yet. */

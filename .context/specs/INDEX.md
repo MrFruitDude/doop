@@ -62,6 +62,9 @@ lists every file in this folder.
 - [board-import.md](board-import.md) - Board import: Figma and Paper boards as editable frames
   through a neutral board document (layer tree or HTML, images, tokens, prototype links), pulled
   on the person's machine from the tool's MCP server and landed by MCP `import_board`.
+- [code-round-trip.md](code-round-trip.md) - Proposed: a running app's screens on the canvas with source stamps
+  (`data-doop-source`), a baseline version, `get_code_changes` per element as CSS and tokens, the person's coding
+  agent writing them back and opening the PR, and a visual check of the shipped page against the signed-off frame.
 - [tango.md](tango.md) - Tango (a Mac prototyping app with a local MCP server): frames round-tripped
   through it by the person's agent to tune motion, taught by the `tango` guide topic (springs as
   `linear()` plus `--tango-spring`); a Tango import, a CLI push and upstream asks not yet built.

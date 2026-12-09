@@ -330,6 +330,24 @@ export const frameVersions = pgTable(
   (t) => [index('frame_versions_frame_idx').on(t.frameId), index('frame_versions_canvas_idx').on(t.canvasId)],
 )
 
+/** A frame's code baseline (`set_code_baseline`, .context/specs/code-round-trip.md): the frame's
+ *  HTML, written out, and the canvas's tokens at the moment it last matched the person's code, so
+ *  `get_code_changes` can say what was designed since. One per frame, replaced when it moves on.
+ *  Cold path: written when an agent or a person marks it, read when changes are asked for. */
+export const codeBaselines = pgTable(
+  'code_baselines',
+  {
+    frameId: text('frame_id').primaryKey(),
+    canvasId: text('canvas_id').notNull(),
+    html: text('html').notNull(),
+    /** the canvas's tokens then: `{ name, value, themes? }[]` */
+    tokens: jsonb('tokens').$type<{ name: string; value: string; themes?: Record<string, string> }[]>().notNull(),
+    setAt: bigint('set_at', { mode: 'number' }).notNull(),
+    setBy: text('set_by').notNull(),
+  },
+  (t) => [index('code_baselines_canvas_idx').on(t.canvasId)],
+)
+
 /** Design-sync keys: the write-only capability behind the /ingest endpoint.
  *  An app embeds the doop-sync snippet with a key's secret, and its live
  *  screens land on ONE canvas as frames — the secret grants no reads and no

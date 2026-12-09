@@ -33,3 +33,19 @@ For CI, sign in with an agent key from **Settings → Agent keys**: `doop login 
 Commands, conflicts, components, CI use and the HTTP API underneath: <https://doop.design/docs/cli>.
 
 Doop is open source under the GNU AGPL v3: <https://github.com/doop-design/doop>.
+
+## Source stamps for your app
+
+The package also carries a Vite plugin that marks every element of your app with where it is written
+(`data-doop-source="src/Card.tsx:12:5"`), on the dev server only. Screens captured onto a Doop canvas then
+tell your coding agent which file and line each design change belongs to (`get_code_changes`).
+
+```ts
+// vite.config.ts
+import doopSource from '@doop-design/cli/vite'
+
+export default defineConfig({ plugins: [doopSource(), react()] })
+```
+
+Options: `root` (what paths are relative to; the repository by default) and `build: true` to stamp
+production builds too, for a preview deploy a visual check captures.

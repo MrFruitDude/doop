@@ -41,6 +41,8 @@ const LATER_TABLES = [
   'image_generations',
   /* the fork's 0081 */
   'launches',
+  /* the fork's 0082: code round trip baselines */
+  'code_baselines',
 ]
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */
