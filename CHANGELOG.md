@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.33.0](https://github.com/MrFruitDude/doop/compare/v0.32.0...v0.33.0) (2026-12-09)
+
+
+### Features
+
+* **launch:** launch a team server with one sign-in and no keys ([#66](https://github.com/MrFruitDude/doop/issues/66)) ([0129624](https://github.com/MrFruitDude/doop/commit/0129624a9998cc471ac2c4f299556ac3a016e2be))
+* **mcp:** find and replace across frames, token usage, dry runs and undo ([#70](https://github.com/MrFruitDude/doop/issues/70)) ([574ac1e](https://github.com/MrFruitDude/doop/commit/574ac1e3ea5a53b2d9f949a87f843b0cdbedb529))
+
+
+### Bug Fixes
+
+* **canvas:** no account column in docked mode; Design panel opens like Paper ([#63](https://github.com/MrFruitDude/doop/issues/63)) ([dfe1ac9](https://github.com/MrFruitDude/doop/commit/dfe1ac94825609aeb88f38f997f25d49e4f56051))
+
 ## [0.32.0](https://github.com/MrFruitDude/doop/compare/v0.31.0...v0.32.0) (2026-12-09)
 
 
