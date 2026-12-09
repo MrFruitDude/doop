@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Stamped app</title>
+  </head>
+  <body>
+    <!-- a page as an app's dev server serves it with doop's Vite plugin: every element carries its source -->
+    <main data-doop-source="src/App.tsx:4:5">
+      <h1 id="heading" data-doop-source="src/App.tsx:5:7">From the code</h1>
+      <p data-doop-source="src/App.tsx:6:7">A stamped screen</p>
+    </main>
+    <script>
+      /* the test names the server and key in the query; the snippet loads as an app embeds it */
+      var params = new URLSearchParams(location.search)
+      var snippet = document.createElement('script')
+      snippet.src = '/doop-sync.js'
+      snippet.setAttribute('data-key', params.get('key'))
+      snippet.setAttribute('data-host', params.get('host'))
+      document.body.appendChild(snippet)
+    </script>
+  </body>
+</html>

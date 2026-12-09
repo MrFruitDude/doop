@@ -12,6 +12,9 @@ import type { Frame } from '../shared/types.ts'
 import { MAX_FRAME_HTML_BYTES } from './limits.ts'
 import { placeInHead } from '../shared/htmlSlots.ts'
 import { rateLimiter } from './rateLimit.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
+import { htmlLoaded } from './frameHtml.ts'
+import * as persist from './db/persist.ts'
 
 /**
  * Design sync: a PostHog-style snippet (public/doop-sync.js) embedded in an
@@ -92,14 +95,12 @@ const SNAPSHOT_CSP = [
 ].join('; ')
 
 const SYNC_PAGE_META = 'doop-sync-page'
+/** On a built frame, in place of the page marker: the id of the design frame whose code it renders. A different
+ *  meta on purpose, so every page-marker lookup (this app's frames, placement, counts, the flow map) passes it by. */
+const SYNC_BUILT_META = 'doop-sync-built'
 
-/** Which key/page a synced frame belongs to: `<keyId>/<page>` or undefined.
- *  The marker carries the key's public id, never its secret — frame HTML is
- *  readable by everyone on the canvas. */
-function syncFrameMarker(html: string): string | undefined {
-  const encoded = html.match(
-    new RegExp(`<meta\\s+name=["']${SYNC_PAGE_META}["']\\s+content=["']([^"']+)["']`, 'i'),
-  )?.[1]
+function syncMeta(html: string, name: string): string | undefined {
+  const encoded = html.match(new RegExp(`<meta\\s+name=["']${name}["']\\s+content=["']([^"']+)["']`, 'i'))?.[1]
   if (!encoded) return undefined
   try {
     return decodeURIComponent(encoded)
@@ -107,6 +108,22 @@ function syncFrameMarker(html: string): string | undefined {
     return undefined
   }
 }
+
+/** Which key/page a synced frame belongs to: `<keyId>/<page>` or undefined.
+ *  The marker carries the key's public id, never its secret — frame HTML is
+ *  readable by everyone on the canvas. */
+function syncFrameMarker(html: string): string | undefined {
+  return syncMeta(html, SYNC_PAGE_META)
+}
+
+/** The built frame of a design frame: the app as its code renders now, captured beside the design (see
+ *  `landBuiltCapture`). Only frames whose HTML is in memory are read: it is made on the design's page, which a
+ *  frame tool has loaded. */
+export function builtFrameFor(frames: readonly Frame[], designFrameId: string): Frame | undefined {
+  return frames.find((f) => htmlLoaded(f) && syncMeta(f.html, SYNC_BUILT_META) === designFrameId)
+}
+
+const STAMPED = new RegExp(`\\s${DOOP_ATTR.source}=`)
 
 const BANNED_TAGS = 'script|noscript|iframe|frame|frameset|object|embed|applet|portal|fencedframe'
 
@@ -135,10 +152,15 @@ function escapeAttr(value: string): string {
 
 /** Scrub + stamp: marker meta, importer-grade CSP, and a base for the app's
  *  relative asset URLs. Mirrors the injection the importer performs. */
-export function wrapSnapshotHtml(html: string, marker: string, baseUrl: string | undefined): string {
+export function wrapSnapshotHtml(
+  html: string,
+  marker: string,
+  baseUrl: string | undefined,
+  as: 'page' | 'built' = 'page',
+): string {
   let out = sanitizeSnapshotHtml(html)
   const inject =
-    `<meta name="${SYNC_PAGE_META}" content="${encodeURIComponent(marker)}">` +
+    `<meta name="${as === 'page' ? SYNC_PAGE_META : SYNC_BUILT_META}" content="${encodeURIComponent(marker)}">` +
     `<meta http-equiv="Content-Security-Policy" content="${SNAPSHOT_CSP}">` +
     (baseUrl ? `<base href="${escapeAttr(baseUrl)}">` : '')
   out = placeInHead(out, inject)
@@ -160,6 +182,10 @@ const PAGE_MIN_INTERVAL_MS = env.SYNC_PAGE_INTERVAL_MS
  *  updating can return later as an opt-in. */
 const FREEZE_AFTER_MS = env.SYNC_FREEZE_MS
 
+/** floor between rewrites of one built frame: a dev saving files wants to see the result soon, and the snippet
+ *  retries after the Retry-After it is given */
+const BUILT_MIN_INTERVAL_MS = Math.min(PAGE_MIN_INTERVAL_MS, 5_000)
+
 const ingests = rateLimiter({ limit: INGESTS_PER_MIN, windowMs: 60_000 })
 const pageLastWrite = new Map<string, number>()
 
@@ -170,7 +196,7 @@ export function setIngestCors(res: express.Response) {
   res.set('Access-Control-Allow-Methods', 'POST, OPTIONS')
   res.set('Access-Control-Allow-Headers', 'Content-Type')
   /* the snippet reads these: edge batch recorded, and screen frozen (see below) */
-  res.set('Access-Control-Expose-Headers', 'X-Doop-Edges, X-Doop-Synced')
+  res.set('Access-Control-Expose-Headers', 'X-Doop-Edges, X-Doop-Synced, Retry-After')
   res.set('Access-Control-Max-Age', '86400')
   /* Chrome Private Network Access: a page on a public origin posting to a
      doop on localhost/an intranet host needs this opt-in on the preflight —
@@ -335,6 +361,12 @@ export async function handleIngest(req: express.Request, res: express.Response) 
   const mine = canvas.frames.filter((f) => syncFrameMarker(f.html)?.startsWith(`${key.id}/`))
   const existing = mine.find((f) => syncFrameMarker(f.html) === marker)
   if (existing) {
+    /* the code round trip: once the frame is the design the code is measured against, a capture of the app's dev
+       server (stamped by the Vite plugin) is the code as it renders now, and goes beside the design, never over it */
+    if (STAMPED.test(html) && (await persist.readCodeBaseline(existing.id))) {
+      const built = { canvasId: canvas.id, design: existing, html, baseUrl, width, height, actor }
+      return res.json(await landBuiltCapture(res, built))
+    }
     if (Date.now() - existing.createdAt > FREEZE_AFTER_MS) {
       /* the header tells the snippet this screen is settled — it stops
          serializing it for good, not just until the content hash drifts */
@@ -387,6 +419,64 @@ export async function handleIngest(req: express.Request, res: express.Response) 
   if (!frame) return res.status(410).json({ error: 'canvas vanished mid-sync' })
   await saveLinks(key.id, page, links)
   res.json({ ok: true, frameId: frame.id, created: true })
+}
+
+interface BuiltCapture {
+  canvasId: string
+  design: Frame
+  html: string
+  baseUrl: string | undefined
+  width: number
+  height: number
+  actor: ReturnType<typeof actions.resolveActor>
+}
+
+/** Land a capture of a screen whose frame has a code baseline in its built frame, made beside the design (below it,
+ *  on its page) the first time. Never frozen and never told the screen is settled: each round of code changes is
+ *  captured again. The design frame is not touched. */
+async function landBuiltCapture(res: express.Response, capture: BuiltCapture): Promise<Record<string, unknown>> {
+  const { canvasId, design, actor } = capture
+  const wrapped = wrapSnapshotHtml(capture.html, design.id, capture.baseUrl, 'built')
+  const frames = store.getCanvas(canvasId)?.frames ?? []
+  const built = builtFrameFor(frames, design.id)
+  const answer = { ok: true, built: true, designFrameId: design.id }
+  if (built && sourceHtml(canvasId, built.html) === sourceHtml(canvasId, wrapped)) {
+    return { ...answer, frameId: built.id, unchanged: true }
+  }
+  const throttle = `built:${design.id}`
+  const last = pageLastWrite.get(throttle) ?? 0
+  if (built && Date.now() - last < BUILT_MIN_INTERVAL_MS) {
+    res.status(429).set('Retry-After', String(Math.ceil((BUILT_MIN_INTERVAL_MS - (Date.now() - last)) / 1000)))
+    return { error: 'this screen was just captured — retry shortly' }
+  }
+  pageLastWrite.set(throttle, Date.now())
+  if (built) {
+    await runImportWrite('design sync', canvasId, {
+      type: 'write-frame',
+      frameId: built.id,
+      patch: { html: wrapped, height: capture.height },
+      actor,
+    })
+    return { ...answer, frameId: built.id, updated: true }
+  }
+  const frame = await runImportWrite('design sync', canvasId, {
+    type: 'create-frame',
+    input: {
+      name: `${design.name} · built`.slice(0, 80),
+      pageId: design.pageId,
+      x: design.x,
+      y: design.y + design.height + 80,
+      width: capture.width,
+      height: capture.height,
+      html: wrapped,
+    },
+    actor,
+  })
+  if (!frame) {
+    res.status(410)
+    return { error: 'canvas vanished mid-sync' }
+  }
+  return { ...answer, frameId: frame.id, created: true }
 }
 
 /** The flow map as plain sentences for agents: which frame links to which

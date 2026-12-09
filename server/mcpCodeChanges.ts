@@ -6,6 +6,7 @@ import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 import { codeChanges } from './codeChanges.ts'
 import * as persist from './db/persist.ts'
 import { store } from './store.ts'
+import { builtFrameFor } from './ingest.ts'
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean }
 
@@ -33,6 +34,11 @@ const STAMP_COUNT = new RegExp(`\\s${DOOP_ATTR.source}=`, 'g')
 
 const WRITE_BACK =
   'Write each change in the code where `source` points (file:line:col; `occurrence` is which of the elements a list renders from that line, `within` the nearest stamped ancestor of markup a library rendered), in the codebase’s own idiom: its Tailwind classes, CSS modules or styled components, and its tokens where a value is a var(--token). `rules` are the app’s stylesheet rules, `tokens` the canvas’s design tokens. When the code matches, call set_code_baseline again so the next round starts from there.'
+
+const BUILT_CHECK =
+  '`built` is the app as its code renders now, captured from its dev server beside this frame: screenshot both after each change to compare (with the app open in a browser, window.doopSync.capture() captures it at once).'
+const NO_BUILT =
+  'Once the app runs on its dev server with the Vite plugin and the sync snippet, each capture of this screen lands in a built frame beside this one (`built`), to compare with the design.'
 
 /** MCP `set_code_baseline` and `get_code_changes`: a frame's design round-tripped to the person's code,
  *  by their own coding agent. Spec: .context/specs/code-round-trip.md. */
@@ -95,11 +101,17 @@ export function registerCodeChangeTools(server: McpServer, ctx: CodeChangeToolCo
         )
       const changes = codeChanges(baseline, { html: frame.html, tokens: tokenSnapshot(frame.canvasId) })
       const none = !changes.elements.length && !changes.rules.length && !changes.tokens.length
+      const built = builtFrameFor(store.getCanvas(frame.canvasId)?.frames ?? [], frame.id)
       return text({
         frame: { id: frame.id, name: frame.name },
         baseline: { setAt: new Date(baseline.setAt).toISOString(), setBy: baseline.setBy },
+        built: built
+          ? { frameId: built.id, name: built.name, capturedAt: new Date(built.updatedAt).toISOString() }
+          : null,
         ...changes,
-        next: none ? 'Nothing was designed since the baseline: the code matches.' : WRITE_BACK,
+        next: none
+          ? 'Nothing was designed since the baseline: the code matches.'
+          : `${WRITE_BACK} ${built ? BUILT_CHECK : NO_BUILT}`,
       })
     },
   )
