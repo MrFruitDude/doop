@@ -55,14 +55,22 @@ Each is an adapter (`server/launch/targets/*.ts`) with one shape: what it needs 
 `deploy(launch)` which starts the server with `DOOP_LAUNCH_URL` and `DOOP_LAUNCH_CODE`, and how it reports progress.
 The claim is what proves the server started, whatever the target.
 
-| Target          | Sign-in                       | What runs                                                    |
-| --------------- | ----------------------------- | ------------------------------------------------------------ |
-| This computer   | none                          | the one-line installer, run by the desktop app or a terminal |
-| Your own server | none                          | the one-line installer, pasted once                          |
-| Google Cloud    | Google (cloud-platform scope) | a project, billing link, one e2-small VM with a disk         |
-| AWS             | the AWS console               | a CloudFormation quick-create stack: one t4g.small and EBS   |
-| Railway         | Railway                       | a project with one service and a volume                      |
-| Cloudflare      | Cloudflare                    | see the research notes in the adapter                        |
+| Target          | Sign-in                         | What runs                                                                               | Backups and updates                          |
+| --------------- | ------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------- |
+| This computer   | none                            | the one-line installer (`/launch/run.sh`, `/launch/run.ps1`) in a terminal              | a nightly cron job pulls the newest image    |
+| Your own server | none                            | the same installer, pasted once                                                         | the same nightly job                         |
+| Google Cloud    | Google (`cloud-platform` scope) | a new project, billing linked, one e2-small Container-Optimized OS VM and a data disk   | daily disk snapshots (7), a nightly timer    |
+| AWS             | the AWS console                 | a CloudFormation quick-create link (template on S3): its own VPC, one t4g.small and EBS | nightly EBS snapshots (DLM), a nightly timer |
+| Railway         | Login with Railway              | a project with one image service and a volume at `/app/data`                            | Railway's image auto-updates                 |
+| Cloudflare      | Cloudflare                      | not offered: Containers keep no disk ("All disk is ephemeral"), so the tile is faded    | -                                            |
+
+A team's own domain is one CNAME to its shared name, shown with links to Cloudflare, Route 53 and Cloud DNS; the
+Address step turns green when Cloudflare has seen it and issued the certificate. Signing in to a DNS provider so the
+record is added for the person is not built: Cloudflare's OAuth needs a public client and Route 53 has no OAuth.
+
+What was checked against the real services and what was not: the installer runs against a stand-in Docker in the
+tests; the Google Cloud, AWS and Railway adapters are checked against recorded answers and the providers' documented
+API shapes, and have not run against a real account yet. Each adapter's header lists what it assumes.
 
 ## Not in this change
 

@@ -49,7 +49,7 @@ export function configureLaunches(next: Partial<Deps>): void {
   deps = { ...deps, ...next }
 }
 
-export function launchCloudflare(): Cloudflare | null {
+function launchCloudflare(): Cloudflare | null {
   if (deps.cloudflare) return deps.cloudflare
   const config = cloudflareConfig()
   return config ? new Cloudflare(config, deps.fetch) : null

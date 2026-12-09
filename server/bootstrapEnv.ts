@@ -15,7 +15,7 @@ import path from 'node:path'
  * harness and every self-host that sets its own variables see no file and no change.
  */
 
-export const INSTANCE_ENV_FILE = 'instance.env'
+const INSTANCE_ENV_FILE = 'instance.env'
 
 /** Parses KEY=VALUE lines: no quotes, no export, `#` comments on their own line, as Docker's --env-file reads them. */
 export function parseInstanceEnv(text: string): Record<string, string> {
@@ -61,7 +61,7 @@ function writeFile(file: string, vars: Record<string, string>) {
 
 /** The secrets a production server cannot start without, made once: the session signing secret and the key that
  *  seals stored credentials (server/secretBox.ts). */
-export function newSecrets(): Record<string, string> {
+function newSecrets(): Record<string, string> {
   return {
     BETTER_AUTH_SECRET: randomBytes(48).toString('base64url'),
     SECRETS_ENCRYPTION_KEYS: `k1:${randomBytes(32).toString('base64')}`,
@@ -69,13 +69,13 @@ export function newSecrets(): Record<string, string> {
 }
 
 /** What a claim answers: the variables a launched server needs, every one a plain string. */
-export interface ClaimAnswer {
+interface ClaimAnswer {
   env: Record<string, string>
 }
 
 /** The variables a claim may set. Anything else in an answer is ignored: a launch host configures a team server's
  *  identity, sign-in, mail and address, never how it stores data or what it trusts beyond that. */
-export const CLAIMABLE = [
+const CLAIMABLE = [
   'BETTER_AUTH_URL',
   'TRUSTED_ORIGINS',
   'DOOP_TEAM_NAME',

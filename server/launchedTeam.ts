@@ -15,9 +15,9 @@ import { createWorkspace, hasPendingInvite } from './workspaces.ts'
  * a pending invite, and anyone who opened the join link.
  */
 
-export const JOIN_COOKIE = 'doop_join'
+const JOIN_COOKIE = 'doop_join'
 
-export function isLaunchedTeam(): boolean {
+function isLaunchedTeam(): boolean {
   return !!env.DOOP_LAUNCH_ID
 }
 

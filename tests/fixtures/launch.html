@@ -1,0 +1,209 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- The launch host's /api/launch, played in memory, so the wizard's six screens can be driven and seen without
+         Cloudflare, Google or a database. A classic script, so the stub is in place before the module imports. -->
+    <script>
+      var theme = new URLSearchParams(location.search).get('theme')
+      if (theme === 'dark') document.documentElement.classList.add('dark')
+      var config = {
+        enabled: true,
+        sharedSuffix: '-doop.example.ca',
+        signIn: { google: true, microsoft: true },
+        targets: [
+          { id: 'computer', cost: 'Free', time: "While it's on", access: 'none', regions: [] },
+          {
+            id: 'gcp',
+            cost: '$18 a month',
+            time: '3 min',
+            access: 'google',
+            regions: [
+              { id: 'us-central1', label: 'Iowa' },
+              { id: 'europe-west3', label: 'Frankfurt' },
+            ],
+          },
+          {
+            id: 'aws',
+            cost: '$18 a month',
+            time: '5 min',
+            access: 'aws-console',
+            regions: [{ id: 'us-east-1', label: 'N. Virginia' }],
+          },
+          { id: 'cloudflare', cost: '$5 a month', time: '3 min', access: 'cloudflare', regions: [], unavailable: true },
+          { id: 'railway', cost: '$5 a month', time: '2 min', access: 'railway', regions: [] },
+          { id: 'server', cost: 'Free', time: '2 min', access: 'none', regions: [] },
+        ],
+      }
+      var launches = {}
+      window.calls = []
+      function steps(target) {
+        var ids =
+          ['gcp', 'aws', 'railway'].indexOf(target) >= 0
+            ? ['server', 'backups', 'address', 'signin', 'admin']
+            : ['server', 'address', 'signin', 'admin']
+        return ids.map(function (id) {
+          return { id: id, state: 'waiting' }
+        })
+      }
+      function viewOf(l) {
+        return Object.assign({}, l, {
+          url: l.address.kind === 'custom' ? 'https://' + l.address.hostname : 'https://' + l.slug + '-doop.example.ca',
+          sharedHost: l.slug + '-doop.example.ca',
+        })
+      }
+      /* moves a launch along the way the launch host would: 'claimed' (the server called in), 'ready' */
+      window.advance = function (id, to) {
+        var l = launches[id]
+        l.steps = l.steps.map(function (s) {
+          if (to === 'claimed')
+            return s.id === 'address'
+              ? { id: s.id, state: 'running', detail: l.slug + '-doop.example.ca' }
+              : s.id === 'admin'
+                ? s
+                : { id: s.id, state: 'done', detail: s.id === 'backups' ? 'every night' : undefined }
+          return {
+            id: s.id,
+            state: 'done',
+            detail: s.id === 'address' ? l.slug + '-doop.example.ca' : s.id === 'admin' ? l.adminEmail : undefined,
+          }
+        })
+        if (to === 'claimed') l.action = null
+        if (to === 'ready') {
+          l.status = 'ready'
+          l.joinLink = 'https://' + l.slug + '-doop.example.ca/join/j0inC0de'
+        }
+      }
+      function json(body, status) {
+        return Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: status || 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+      }
+      var realFetch = window.fetch.bind(window)
+      window.fetch = function (input, init) {
+        var url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+        var method = (init && init.method) || 'GET'
+        var body = init && init.body ? JSON.parse(init.body) : undefined
+        if (url.indexOf('/api/launch') !== 0) return realFetch(input, init)
+        window.calls.push(method + ' ' + url)
+        var path = url.slice('/api/launch'.length)
+        if (path === '' && method === 'GET') return json({ config: config, launches: [] })
+        if (path === '' && method === 'POST') {
+          var id = 'l' + (Object.keys(launches).length + 1)
+          launches[id] = {
+            id: id,
+            teamName: body.teamName,
+            slug: body.teamName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            adminEmail: 'simon@frontlineiq.com',
+            joinDomain: 'frontlineiq.com',
+            target: null,
+            region: null,
+            targetAccount: null,
+            address: { kind: 'shared' },
+            signIn: { google: true, microsoft: true, email: false },
+            invites: 'us',
+            status: 'draft',
+            steps: steps(null),
+            action: null,
+            notify: false,
+            joinLink: null,
+            error: null,
+            createdAt: 1,
+            readyAt: null,
+          }
+          return json(viewOf(launches[id]), 201)
+        }
+        var match = /^\/([^/]+)(\/[a-z]+)?$/.exec(path)
+        var launch = match && launches[match[1]]
+        if (!launch) return json({ error: 'launch not found' }, 404)
+        var sub = match[2]
+        if (!sub && method === 'GET') return json(viewOf(launch))
+        if (!sub && method === 'PATCH') {
+          if (body.target && body.target !== launch.target) {
+            launch.target = body.target
+            var info = config.targets.filter(function (t) {
+              return t.id === body.target
+            })[0]
+            launch.region = info.regions[0] ? info.regions[0].id : null
+            launch.steps = steps(body.target)
+          }
+          ;['region', 'address', 'signIn', 'invites', 'notify'].forEach(function (key) {
+            if (body[key] !== undefined) launch[key] = body[key]
+          })
+          if (body.joinByDomain === false) launch.joinDomain = null
+          return json(viewOf(launch))
+        }
+        if (sub === '/access')
+          return json({ account: launch.target === 'gcp' ? 'simon@frontlineiq.com' : null, gmail: true })
+        if (sub === '/start') {
+          launch.status = 'launching'
+          launch.steps = launch.steps.map(function (s) {
+            return s.id === 'server'
+              ? { id: s.id, state: 'running' }
+              : s.id === 'address'
+                ? { id: s.id, state: 'running', detail: launch.slug + '-doop.example.ca' }
+                : s
+          })
+          launch.action =
+            launch.target === 'aws'
+              ? {
+                  kind: 'link',
+                  url: 'https://us-east-1.console.aws.amazon.com/cloudformation/home',
+                  label: 'Open the AWS console',
+                }
+              : launch.target === 'server' || launch.target === 'computer'
+                ? {
+                    kind: 'command',
+                    command:
+                      'curl -fsSL https://launch.example.ca/launch/run.sh | sh -s -- ' +
+                      launch.slug +
+                      ' Xc9_k2Lq0vB7nR4tW1yZ8sDf',
+                    windowsCommand:
+                      "$env:DOOP_NAME='" + launch.slug + "'; irm https://launch.example.ca/launch/run.ps1 | iex",
+                  }
+                : null
+          return json(viewOf(launch))
+        }
+        return json({ error: 'not stubbed' }, 500)
+      }
+    </script>
+    <script type="module">
+      import React, { useEffect, useState } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import { Launch } from '/src/pages/Launch.tsx'
+      import '/src/styles.css'
+
+      /* App's own routing for /launch/<id>: the id is the third path segment, re-read on every navigate */
+      function Router() {
+        const read = () => location.pathname.match(/^\/launch\/([^/]+)/)?.[1] ?? null
+        const [launchId, setLaunchId] = useState(read)
+        const [key, setKey] = useState(0)
+        useEffect(() => {
+          const onPop = () => {
+            setLaunchId(read())
+            setKey((k) => k + 1)
+          }
+          window.addEventListener('popstate', onPop)
+          return () => window.removeEventListener('popstate', onPop)
+        }, [])
+        return React.createElement(Launch, { email: 'simon@frontlineiq.com', launchId, key })
+      }
+      createRoot(document.getElementById('root')).render(React.createElement(Router))
+    </script>
+  </body>
+</html>

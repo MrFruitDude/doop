@@ -426,7 +426,8 @@ export function makeGcpTarget(overrides: Partial<GcpDeps> = {}): TargetAdapter {
     id: 'gcp',
     info: () => ({
       id: 'gcp',
-      cost: '$14 a month',
+      /* an e2-small, two small disks, snapshots and the external IPv4 address */
+      cost: '$18 a month',
       time: '3 min',
       access: 'google',
       regions: REGIONS.map(({ id, label }) => ({ id, label })),

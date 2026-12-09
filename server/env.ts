@@ -223,6 +223,9 @@ const schema = {
   LAUNCH_IMAGE: str({ default: 'ghcr.io/mrfruitdude/doop:latest' }),
   /** the public S3 URL the template from /launch/aws-template.yaml was uploaded to; unset = AWS is not offered */
   LAUNCH_AWS_TEMPLATE_URL: str({ default: undefined }),
+  /** a launch host this server's team switcher offers "Launch a team server…" on; unset = not offered (a launch
+      host offers its own) */
+  DOOP_LAUNCHER_URL: origin({ default: undefined }),
   /** Railway OAuth app, for the Railway target; unset = Railway is not offered */
   RAILWAY_CLIENT_ID: str({ default: undefined }),
   RAILWAY_CLIENT_SECRET: str({ default: undefined }),

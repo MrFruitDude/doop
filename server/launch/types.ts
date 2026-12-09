@@ -20,7 +20,7 @@ export interface DeployContext {
   fetch: typeof fetch
 }
 
-export interface DeployResult {
+interface DeployResult {
   /** what the person must do to start the server: a command to run, a console link to open. None when the
    *  target starts it by itself */
   action?: LaunchAction

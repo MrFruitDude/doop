@@ -81,8 +81,8 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
 }
 
 function TargetLogo({ id }: { id: LaunchTarget }) {
-  if (id === 'computer') return <DesktopIcon size={26} />
-  if (id === 'server') return <ServerIcon size={26} />
+  if (id === 'computer') return <DesktopIcon size={28} />
+  if (id === 'server') return <ServerIcon size={28} />
   const file = { gcp: 'google-cloud', aws: 'aws', cloudflare: 'cloudflare-icon', railway: 'railway' }[id]
   return <img src={`/icons/iconify/logos/${file}.svg`} alt="" className="size-7 object-contain" />
 }
@@ -95,10 +95,13 @@ function Shell({
   step,
   children,
   onCancel,
+  wide = false,
 }: {
   step: (typeof STEP_ORDER)[number] | null
   children: ReactNode
   onCancel?: () => void
+  /** the hosting screen's three columns of tiles */
+  wide?: boolean
 }) {
   const at = step ? STEP_ORDER.indexOf(step) : -1
   return (
@@ -125,7 +128,14 @@ function Shell({
           )}
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-[560px] flex-col gap-6 px-4 pt-16 pb-16 sm:pt-24">{children}</main>
+      <main
+        className={cn(
+          'mx-auto flex w-full flex-col gap-6 px-4 pt-16 pb-16 sm:pt-24',
+          wide ? 'max-w-[760px]' : 'max-w-[560px]',
+        )}
+      >
+        {children}
+      </main>
     </div>
   )
 }
@@ -235,7 +245,7 @@ function Tile({ info, selected, onPick }: { info: TargetInfo; selected: boolean;
       <span className="text-lead font-medium">{TARGET_NAMES[info.id]}</span>
       <span className="flex gap-1.5">
         {[info.cost, info.unavailable ? 'Soon' : info.time].map((fact) => (
-          <span key={fact} className="rounded-tag bg-sub px-2 py-0.5 text-label text-ink-soft">
+          <span key={fact} className="whitespace-nowrap rounded-tag bg-sub px-2 py-0.5 text-label text-ink-soft">
             {fact}
           </span>
         ))}
@@ -285,7 +295,7 @@ function HostScreen({
   }
   const ready = !!target && (!needsSignIn || !!account)
   return (
-    <Shell step="host" onCancel={() => navigate('/launch')}>
+    <Shell step="host" wide onCancel={() => navigate('/launch')}>
       <Title>Where should it run?</Title>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {config.targets.map((info) => (

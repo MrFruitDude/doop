@@ -54,7 +54,8 @@ export const awsTarget: TargetAdapter = {
   id: 'aws',
   info: () => ({
     id: 'aws',
-    cost: '$15 a month',
+    /* a t4g.small, 22 GB of gp3, snapshots and the public IPv4 address */
+    cost: '$18 a month',
     time: '5 min',
     access: 'aws-console',
     regions: AWS_REGIONS.map((r) => ({ id: r.id, label: r.label })),

@@ -21,7 +21,7 @@ export interface Me {
   emailChange?: boolean
   /** this instance's team name (null: unnamed) and the other teams' servers to
    *  offer in the account menu (DOOP_TEAM_NAME, DOOP_TEAM_SERVERS) */
-  team?: { name: string | null; servers: TeamServer[] }
+  team?: { name: string | null; servers: TeamServer[]; launch?: string | null }
   /** set when this session is an admin viewing as someone else. The rest of
    *  this object then describes the person being viewed, not the admin —
    *  impersonation replaces the session cookie outright — so this flag is the

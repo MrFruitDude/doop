@@ -29,6 +29,7 @@ import {
   updateLaunch,
 } from './store.ts'
 import { TARGETS, targetFor } from './targets/index.ts'
+import { awsTemplate } from './targets/aws-template.ts'
 import type { LaunchRow } from './types.ts'
 
 /**
@@ -73,7 +74,7 @@ function handle<P>(fn: (req: Request<P>, res: Response) => Promise<void>) {
   }
 }
 
-export function launchConfig(): LaunchConfig {
+function launchConfig(): LaunchConfig {
   const cloudflare = cloudflareConfig()
   return {
     enabled: env.DOOP_LAUNCH_HOST && !!cloudflare,
@@ -396,6 +397,12 @@ launchPublicRouter.post(
 
 launchPublicRouter.get('/launch/run.sh', (_req, res) => {
   res.type('text/x-shellscript').send(installScript(env.BETTER_AUTH_URL, env.LAUNCH_IMAGE))
+})
+
+/** The CloudFormation template the AWS target's console link opens, for the operator to upload to S3 once
+ *  (LAUNCH_AWS_TEMPLATE_URL): AWS takes a template only from S3. */
+launchPublicRouter.get('/launch/aws-template.yaml', (_req, res) => {
+  res.type('text/yaml').send(awsTemplate())
 })
 
 launchPublicRouter.get('/launch/run.ps1', (_req, res) => {

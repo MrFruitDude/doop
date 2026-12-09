@@ -7,7 +7,7 @@ export const LAUNCH_TARGETS = ['computer', 'gcp', 'aws', 'cloudflare', 'railway'
 export type LaunchTarget = (typeof LAUNCH_TARGETS)[number]
 
 /** How a person gives a target access: a sign-in, a console link of its own, or nothing (an installer they run). */
-export type TargetAccess = 'none' | 'google' | 'aws-console' | 'railway' | 'cloudflare'
+type TargetAccess = 'none' | 'google' | 'aws-console' | 'railway' | 'cloudflare'
 
 export interface TargetInfo {
   id: LaunchTarget
@@ -39,7 +39,7 @@ export type LaunchAddress =
 export type LaunchStatus = 'draft' | 'launching' | 'ready' | 'failed'
 
 /** One line of the Launching checklist, in the person's words. */
-export const LAUNCH_STEPS = ['server', 'backups', 'address', 'signin', 'admin'] as const
+const LAUNCH_STEPS = ['server', 'backups', 'address', 'signin', 'admin'] as const
 export type LaunchStepId = (typeof LAUNCH_STEPS)[number]
 export type StepState = 'waiting' | 'running' | 'done' | 'failed'
 

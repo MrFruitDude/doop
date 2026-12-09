@@ -14,10 +14,10 @@ import { storedToken } from '../mcpOAuth.ts'
  * this host keeps its hash, as the provider keeps every client secret (`storedToken`).
  */
 
-export const RELAY_SCOPES = ['openid', 'email', 'profile']
+const RELAY_SCOPES = ['openid', 'email', 'profile']
 
 /** Where the team server's generic OIDC sign-in comes back to (server/mcpOAuth.ts `ssoRedirectUri`). */
-export function relayRedirectUri(origin: string): string {
+function relayRedirectUri(origin: string): string {
   return `${origin}/api/auth/oauth2/callback/oidc`
 }
 
@@ -66,7 +66,8 @@ export async function issueRelayClient({
     scopes: RELAY_SCOPES,
     grantTypes: ['authorization_code'],
     responseTypes: ['code'],
-    tokenEndpointAuthMethod: 'client_secret_basic',
+    /* what the team server's generic OIDC client sends by default (better-auth: a client with a secret posts it) */
+    tokenEndpointAuthMethod: 'client_secret_post',
     applicationType: 'web',
     /* the team's people sign in to their own server; asking each to approve it here once would be a screen about
        plumbing (spec, rule 21) */

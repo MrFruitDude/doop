@@ -1670,7 +1670,12 @@ app.get('/api/me', async (req, res) => {
     /* whether the sign-in email can be changed: its links need somewhere to go */
     emailChange: emailChangeAvailable(),
     /* the account menu's Teams list: this instance's name and the others to switch to */
-    team: { name: env.DOOP_TEAM_NAME ?? null, servers: parseTeamServers(env.DOOP_TEAM_SERVERS) },
+    team: {
+      name: env.DOOP_TEAM_NAME ?? null,
+      servers: parseTeamServers(env.DOOP_TEAM_SERVERS),
+      /* where "Launch a team server…" goes: this server's own wizard, or the launch host it names */
+      launch: env.DOOP_LAUNCH_HOST ? '/launch' : env.DOOP_LAUNCHER_URL ? `${env.DOOP_LAUNCHER_URL}/launch` : null,
+    },
     /* the SPA cannot infer this: impersonation swaps the session cookie
        outright, so everything else on this response describes the person
        being viewed, not the admin doing the viewing */
