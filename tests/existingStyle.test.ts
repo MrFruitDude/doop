@@ -65,6 +65,17 @@ describe('the existing style of a canvas', () => {
     expect(style.fonts).toEqual([{ family: 'Inter', frames: 3 }])
   })
 
+  it('reads a frame again once its HTML changes', () => {
+    const canvas = store.getCanvas(canvasWithPages(2))!
+    expect(existingStyle(canvas)!.colours).toContainEqual({ value: '#e5533c', frames: 2 })
+    /* read again unchanged: the same answer, from what each frame was read as */
+    expect(existingStyle(canvas)!.colours).toContainEqual({ value: '#e5533c', frames: 2 })
+    canvas.frames[0]!.html = canvas.frames[0]!.html.replace('#e5533c', '#3366ff')
+    const style = existingStyle(canvas)!
+    expect(style.colours).toContainEqual({ value: '#e5533c', frames: 1 })
+    expect(style.colours).toContainEqual({ value: '#3366ff', frames: 1 })
+  })
+
   it('reads no palette once the canvas has tokens', () => {
     const canvasId = canvasWithPages(2)
     actions.createTokens(canvasId, [{ name: '--color-ink', type: 'color', value: '#1a1a1a' }], human)

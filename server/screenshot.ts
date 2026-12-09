@@ -163,6 +163,12 @@ const renderer = createRenderer({
 /* a worker that joins while our own browser is up takes the next page: ours closes once its pages are done */
 whenWorkerJoins(() => renderer.recycle((browser) => !onWorker(browser)))
 
+/** Have a browser ready for a render that is likely to follow (an agent's screenshot after a write). Not for a
+ *  remote browser, whose provider bills the session while it is open. */
+export function warmRenderer(): void {
+  if (!remoteBrowserUrl) renderer.warm()
+}
+
 /** The live shared browser, launched if need be. */
 export function getBrowser(): Promise<Browser> {
   return renderer.browser()

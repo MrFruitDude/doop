@@ -250,6 +250,9 @@ export interface Renderer {
   withPage<T>(step: string, timeoutMs: number, work: (page: Page) => Promise<T>, options?: PageOptions): Promise<T>
   /** the live browser, launched if need be (tests and one-off callers) */
   browser(): Promise<Browser>
+  /** launch the browser ahead of a render that is likely to follow, or keep an idle one from closing: a cold
+   *  launch is most of a first screenshot. A browser warmed for nothing still closes after `idleCloseMs` */
+  warm(): void
   status(): RendererStatus
   /** the browser handing out pages now, if it has started and is still connected (null between browsers) */
   liveBrowser(): Browser | null
@@ -552,6 +555,10 @@ export function createRenderer(deps: RendererDeps): Renderer {
     openPage,
     withPage,
     browser: () => liveGeneration().browser,
+    warm: () => {
+      const generation = liveGeneration()
+      if (generation.pagesOpen === 0) scheduleIdleClose(generation)
+    },
     status: () => ({
       generation: current?.id ?? null,
       state: current?.state ?? null,

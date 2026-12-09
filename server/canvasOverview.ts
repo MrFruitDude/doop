@@ -44,6 +44,12 @@ const imagesNote = (surface: Surface) =>
   `Frames with \`images\` reference pictures people uploaded or pasted; each carries a \`description\` of what it shows (null while it is being written). Read them, and call ${SCREENSHOT_TOOL[surface]} on the relevant ones before designing. A frame that is nothing but one image is a reference pasted for you: leave it as it is and deliver in a separate frame. A design that uses images is an ordinary frame.`
 
 /** A frame as tool results list it: where it is and what state it is in, never its HTML. */
+/** Past this many frames, get_canvas without page_id lists each frame by id, page and name only. */
+export const FULL_LISTING_MAX = 80
+
+const compactNote = (frames: number) =>
+  `This canvas has ${frames} frames, so they are listed by id, page and name only. Pass page_id to see one page's frames in full (position, size, approval, images) before placing or editing frames there; get_frame reads one frame.`
+
 export function frameSummary(
   f: {
     pageId?: string
@@ -131,7 +137,11 @@ export async function canvasOverview(
   /* design-synced canvases carry a flow map: real user navigation between
      the synced screens — context a redesign must respect */
   const flow = describeSyncFlow(await getSyncFlow(c), c.frames)
-  const images = await imagesForFrames(shown.map((f) => f.id))
+  /* a large canvas read whole lists its frames by name only: the full entries (position, size, approval,
+     image descriptions) of every page were 300 KB on a 400-frame canvas, which the agent reads before it
+     does anything. One page is read in full with page_id. */
+  const compact = !page_id && shown.length > FULL_LISTING_MAX
+  const images = compact ? new Map<string, FrameImage[]>() : await imagesForFrames(shown.map((f) => f.id))
   const notes = reference
     ? [
         ...(images.size ? [imagesNote(surface)] : []),
@@ -143,6 +153,7 @@ export async function canvasOverview(
           : []),
       ]
     : [
+        ...(compact ? [compactNote(shown.length)] : []),
         ...(images.size ? [imagesNote(surface)] : []),
         ...(flow.length
           ? [
@@ -182,7 +193,9 @@ export async function canvasOverview(
       id: c.id,
       name: c.name,
       pages: canvasPages(c),
-      frames: shown.map((f) => frameSummary(f, images.get(f.id))),
+      frames: compact
+        ? shown.map((f) => ({ id: f.id, pageId: framePageId(c, f), name: f.name }))
+        : shown.map((f) => frameSummary(f, images.get(f.id))),
       guidelines: docs.map((d) => ({
         name: d.name,
         title: actions.guidelineTitle(d),
