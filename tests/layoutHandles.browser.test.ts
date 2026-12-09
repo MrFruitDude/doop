@@ -95,6 +95,31 @@ describe.skipIf(!findBrowserPath())('spacing handles on a picked container', () 
     await page.screenshot({ path: screenshotPath('doop-gap-hover.png') })
   })
 
+  it("hovers as Paper does: a 2px line, the layer's own layers dashed, no wash", async () => {
+    const frame = await frameDoc()
+    const row = await frame.$eval('.row', (el) => el.getBoundingClientRect().toJSON() as DOMRect)
+    await page.mouse.move(40 + row.x + 30, 60 + row.y + 10)
+    await page.waitForSelector('[data-hover-outline]')
+    const outline = await page.$eval('[data-hover-outline]', (el) => {
+      const cs = getComputedStyle(el)
+      return { width: cs.outlineWidth, offset: cs.outlineOffset, style: cs.outlineStyle }
+    })
+    expect(outline).toEqual({ width: '2px', offset: '-1px', style: 'solid' })
+    expect(await page.$('[data-hover-wash]')).toBeNull()
+    /* three rows: twelve edges, each dashed 2 on 2 off */
+    const lines = await page.$$eval('[data-hover-children] line', (els) =>
+      els.map((el) => el.getAttribute('stroke-dasharray')),
+    )
+    expect(lines).toHaveLength(12)
+    expect(new Set(lines)).toEqual(new Set(['2 2']))
+    await page.screenshot({ path: screenshotPath('doop-paper-hover.png') })
+    /* once the card is picked, its parent (the frame's body) is the top: no dashed parent */
+    await page.evaluate(() =>
+      (window as unknown as HarnessWindow).elementPanelHarness.select('#card > div:nth-of-type(1)'),
+    )
+    await page.waitForSelector('[data-pick-parent]')
+  })
+
   it('drags a gap pill to change the gap live, saving once on release', async () => {
     await page.evaluate(() => (window as unknown as HarnessWindow).elementPanelHarness.select('#card'))
     const frame = await frameDoc()

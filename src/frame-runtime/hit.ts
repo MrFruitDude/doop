@@ -28,6 +28,9 @@ export interface HitInfo {
   box: Size
   locked: boolean
   snapRects?: Rect[]
+  /** the layer's parent when it lays its children out (flex, grid, block),
+   *  dashed around a pick as Paper does; null at the frame's top */
+  parentRect: Rect | null
 }
 
 export interface DrawingHit {
@@ -49,6 +52,9 @@ export interface HoverHit {
   rect: Rect
   href: string | null
   linkRect: Rect | null
+  /** the hovered layer's own layers, dashed under the hover as Paper draws
+   *  them: empty for a text block, an image or a free (absolute) layout */
+  children: Rect[]
 }
 
 /** the editor's picked layers: one selector, or every selector of a multi-pick */
@@ -73,7 +79,49 @@ export function hitInfo(el: Element): HitInfo {
     rotation: canSize ? ownRotation(el) || 0 : 0,
     box: renderedBox(el, designRect(el)),
     locked: isLocked(el),
+    parentRect: flowParentRect(el),
   }
+}
+
+/* a box that lays out its children: block, flex or grid flow, not a text
+   run, a replaced element or an SVG */
+function isFlowParent(el: Element): boolean {
+  if (!(el instanceof HTMLElement) || /^(IMG|VIDEO|IFRAME|CANVAS|INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false
+  const display = getComputedStyle(el).display
+  return display !== 'inline' && display !== 'contents' && display !== 'none'
+}
+
+function flowParentRect(el: Element): Rect | null {
+  let parent = el.parentElement
+  while (parent && getComputedStyle(parent).display === 'contents') parent = parent.parentElement
+  if (!parent || parent === document.body || parent === document.documentElement) return null
+  return isFlowParent(parent) ? designRect(parent) : null
+}
+
+/* The layers inside a hovered box, Paper's dashed child outlines: its
+   element children (through display: contents wrappers) that take space,
+   not the picked ones, which wear the selection outline. A text block shows
+   none: its runs are text, not layers. */
+function flowChildRects(el: Element, selected: Selected): Rect[] {
+  if (!isFlowParent(el) || leafAt(el) !== el || candidate(el) === el) return []
+  const picked = new Set(selectorList(selected).map(styleTarget))
+  const rects: Rect[] = []
+  const visit = (parent: Element) => {
+    for (let i = 0; i < parent.children.length && rects.length < 200; i++) {
+      const child = parent.children[i]!
+      if (/^(SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(child.tagName) || child.hasAttribute(DOOP_ATTR.defs)) continue
+      const cs = getComputedStyle(child)
+      if (cs.display === 'contents') {
+        visit(child)
+        continue
+      }
+      if (cs.display === 'none' || cs.visibility !== 'visible' || picked.has(child as HTMLElement)) continue
+      const r = designRect(child)
+      if (r.width > 0 || r.height > 0) rects.push(r)
+    }
+  }
+  visit(el)
+  return rects
 }
 
 /* what a moved element lines up with: its parent box and the visible
@@ -385,6 +433,7 @@ export function hoverProbe(x: number, y: number, selected: Selected, deep = fals
     rect: designRect(el),
     href: link ? link.getAttribute('href') : null,
     linkRect: link ? designRect(link) : null,
+    children: flowChildRects(el, selected),
   }
 }
 

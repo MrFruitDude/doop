@@ -80,6 +80,7 @@ import { isSyncedFrame } from '../lib/sync'
 import { isGithubFrame, isGithubPlaceholder } from '../lib/github'
 import { AgentIcon } from './AgentIcon'
 import { LayoutHandles } from './LayoutHandles'
+import { DashedOutlines, HoverHighlight } from './HoverHighlight'
 import { ElementResizeHandles, type ElementGeometry } from './ElementResizeHandles'
 import { selectionBox } from '../lib/elementRotate'
 import { FrameResizeHandles } from './FrameResizeHandles'
@@ -347,6 +348,8 @@ interface ProbeHit {
   box?: { width: number; height: number }
   /** inside a locked layer: selectable, but it takes no edits */
   locked?: boolean
+  /** the parent box that lays this layer out, dashed around the pick */
+  parentRect?: { x: number; y: number; width: number; height: number } | null
 }
 
 /* what a surface click's probe is for; see `probeIntent` */
@@ -385,6 +388,8 @@ interface HoverHit {
   href?: string | null
   /** the box of the link around the pointer, in design px */
   linkRect?: { x: number; y: number; width: number; height: number } | null
+  /** the hovered layer's own layers, dashed inside its hover outline */
+  children?: { x: number; y: number; width: number; height: number }[]
 }
 
 /* Counter-scaled overlays (labels, pins, popovers) get their scale from the
@@ -1522,7 +1527,7 @@ export const FrameView = memo(function FrameView({
       const hit = reply.hit
       hoverAnswered.current = hoverAsked.current
       /* only re-render when the outlined element actually changes */
-      const key = hit ? JSON.stringify([hit.selector, hit.rect, hit.href, hit.linkRect]) : null
+      const key = hit ? JSON.stringify([hit.selector, hit.rect, hit.href, hit.linkRect, hit.children]) : null
       if (key !== hoverKey.current) {
         hoverKey.current = key
         setHover(hit)
@@ -1568,6 +1573,22 @@ export const FrameView = memo(function FrameView({
     }
     sendHover(at.x, at.y, true)
   }, [runtimeDocument]) // oxlint-disable-line react-hooks/exhaustive-deps
+
+  /* a new document or the end of a resize can move the pick's parent: read
+     its box again so the dashed parent outline stays on it */
+  const probeSelector = probe?.selector
+  useEffect(() => {
+    const win = iframeRef.current?.contentWindow
+    if (!win || !probeSelector || resizing) return
+    void askFrameWindow(win, 'doop:select', { selector: probeSelector }).then((reply) => {
+      const parentRect = reply?.hit?.parentRect ?? null
+      setProbeState((p) =>
+        p && p.selector === probeSelector && JSON.stringify(p.parentRect) !== JSON.stringify(parentRect)
+          ? { ...p, parentRect }
+          : p,
+      )
+    })
+  }, [runtimeDocument, resizing, probeSelector])
 
   /* ⌘ pressed or let go over a still pointer: the hover moves to the
      deepest layer there, or back out to the layer a click picks */
@@ -2750,36 +2771,23 @@ export const FrameView = memo(function FrameView({
                 !dragging &&
                 !elementMove.moving &&
                 !resizing && (
-                  <>
-                    {/* the wash stays inside the frame: a root element taller or
-                    wider than its frame (a page whose content runs past the
-                    artboard) would otherwise tint the canvas around it, which
-                    reads as the whole canvas being selected. The hairline
-                    below stays unclipped like the selection outline */}
-                    <div className="pointer-events-none absolute inset-0 z-[4] overflow-hidden">
-                      <div
-                        data-hover-wash=""
-                        className="absolute bg-[rgba(60,130,246,0.06)]"
-                        style={{
-                          left: hoverRect.x,
-                          top: hoverRect.y,
-                          width: hoverRect.width,
-                          height: hoverRect.height,
-                        }}
-                      />
-                    </div>
-                    <div
-                      data-hover-outline=""
-                      className="pointer-events-none absolute z-[4] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_#3c82f6]"
-                      style={{
-                        left: hoverRect.x,
-                        top: hoverRect.y,
-                        width: hoverRect.width,
-                        height: hoverRect.height,
-                      }}
-                    />
-                  </>
+                  /* Paper's hover: a 2px line on the layer's edge, no wash, and
+                     the layers inside it dashed, so a double-click's target shows */
+                  <HoverHighlight rect={hoverRect} childRects={hover.children ?? []} />
                 )}
+              {/* the box that lays out the pick, dashed as Paper draws a
+              selection's parent */}
+              {probe?.parentRect &&
+                selected &&
+                !multiPick &&
+                probe.selector !== FRAME_COMMENT_SELECTOR &&
+                probe.selector !== shellSel &&
+                !editing &&
+                !pathEdit &&
+                !cropEdit &&
+                !dragging &&
+                !elementMove.moving &&
+                !resizing && <DashedOutlines rects={[probe.parentRect]} data-pick-parent="" />}
               {probe &&
                 probe.selector !== FRAME_COMMENT_SELECTOR &&
                 probe.selector !== shellSel &&
