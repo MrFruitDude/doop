@@ -179,8 +179,9 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   the claim and kept here only as a hash, so "Continue with Google or Microsoft" needs no OAuth client per team; the team
   server decides who joins (`server/launchedTeam.ts`: the admin, the join domain, invites, the `/join/<code>` link) and
   goes straight to the relay unless email and password are on. Mail goes through `POST /api/launch/relay/mail`
-  (`DOOP_MAIL_RELAY=launch`), sent in the team's name or from the admin's Gmail. Other servers offer "Launch a team
-  server…" in the team switcher with `DOOP_LAUNCHER_URL`. Tests: `bootstrapEnv.test.ts`, `launchInstaller.test.ts`
+  (`DOOP_MAIL_RELAY=launch`), sent in the team's name or from the admin's Gmail. With a launch host (this one, or another named by
+  `DOOP_LAUNCHER_URL`), New team first asks where the team lives: on this server as a workspace, or on a server of its
+  own through the wizard (`CreateWorkspaceModal`, `newTeamWhere.test.tsx`). Tests: `bootstrapEnv.test.ts`, `launchInstaller.test.ts`
   (the script run against a stand-in Docker), `launchCloudflare.test.ts`, `launchOrchestrator.test.ts`,
   `launchedTeam.test.ts`, `launchShared.test.ts`, `launchGcp.test.ts`, `launchAws.test.ts`, `launchRailway.test.ts`,
   `launch.browser.test.ts` (fixture `tests/fixtures/launch.html`).
