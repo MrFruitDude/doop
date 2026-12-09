@@ -49,3 +49,7 @@ export default defineConfig({ plugins: [doopSource(), react()] })
 
 Options: `root` (what paths are relative to; the repository by default) and `build: true` to stamp
 production builds too, for a preview deploy a visual check captures.
+
+With the sync snippet on the page, each hot update also captures the screen again (`capture: false` turns that off).
+Once your agent has marked a frame as matching the code (`set_code_baseline`), those captures land in a built frame
+beside the design, so the two can be compared after every change.

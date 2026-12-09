@@ -68,6 +68,7 @@
 
   var SETTLE_MS = 2500 // let data land and skeletons resolve before capturing
   var MIN_RESEND_MS = 30000 // floor between uploads of the same route (matches the server's)
+  var STAMPED_RESEND_MS = 5000 // on a dev server's stamped page (matches the server's floor for a built frame)
   var MAX_BYTES = 2400000 // server rejects above 3 MB — stay under
   var MAX_ASSET_BYTES = 200000 // per-file cap for inlined fonts/images
   var ENDPOINT = HOST.replace(/\/$/, '') + '/ingest/' + KEY
@@ -395,12 +396,23 @@
     }
   }
 
+  /* A page built by a dev server with doop's Vite plugin carries source stamps. Its screens are never settled: a
+     screen whose frame the code is measured against lands in a built frame beside it on every capture (the code
+     round trip), so the settled memo only spaces its uploads out. Production pages carry no stamps. */
+  function stamped() {
+    try {
+      return !!document.querySelector('[data-doop-source]')
+    } catch (e) {
+      return false
+    }
+  }
+
   function shouldSend(page, h) {
     var memo = readMemo(page)
     if (!memo) return true
-    if (memo.s) return false // frozen server-side — this screen is settled
+    if (memo.s && !stamped()) return false // frozen server-side — this screen is settled
     if (memo.h === h && Date.now() - memo.t < 6 * 3600000) return false // unchanged — server has it
-    return Date.now() - memo.t >= MIN_RESEND_MS
+    return Date.now() - memo.t >= (stamped() ? STAMPED_RESEND_MS : MIN_RESEND_MS)
   }
 
   /* Cheapest skip of all: a global mutation counter. If the DOM hasn't
@@ -486,13 +498,41 @@
     stashTimers = [setTimeout(stashPristine, 400), setTimeout(stashPristine, 1600)]
   }
 
+  /* A dev saving files sends captures faster than the server takes them; the last one must still land, so a
+     refused capture of a stamped page is tried again once the server says it may be. */
+  var retryTimer = null
+  function retryAfter(seconds) {
+    if (retryTimer) return
+    retryTimer = setTimeout(
+      function () {
+        retryTimer = null
+        capture(true)
+      },
+      (Number(seconds) || 5) * 1000 + 250,
+    )
+  }
+
   var capturing = false
+  /* a forced capture asked for while one is being prepared (a hot update mid-serialize) describes a newer DOM than
+     the one in flight: run it once the current one lets go, or the last of a burst of saves is never captured */
+  var again = false
+  function release() {
+    capturing = false
+    if (!again) return
+    again = false
+    setTimeout(function () {
+      capture(true)
+    }, 0)
+  }
   function capture(force) {
-    if (capturing) return
+    if (capturing) {
+      if (force) again = true
+      return
+    }
     var page = routeKey()
     var memo = readMemo(page)
     var poked = !force && interacted
-    if (!force && ((memo && memo.s) || capturedAtMutation[page] === mutationCount || (poked && memo))) {
+    if (!force && ((memo && memo.s && !stamped()) || capturedAtMutation[page] === mutationCount || (poked && memo))) {
       /* frozen screen, untouched DOM, or a poked-at DOM that must not
          replace a copy the server already has — only navigations flow */
       void sendEdges(page)
@@ -520,13 +560,13 @@
           /* content unchanged — remember which DOM state we confirmed, so
              later triggers skip even the serialize (unless the snapshot was
              the stash: the live DOM was never compared) */
-          capturing = false
+          release()
           if (!usedPristine) capturedAtMutation[page] = mc
           return sendEdges(page)
         }
         edges = pendingEdges.splice(0, 20)
         return finalizeSnapshot(snap).then(function (html) {
-          capturing = false
+          release()
           if (html.length > MAX_BYTES) {
             console.warn('[doop-sync] snapshot too large (' + html.length + ' bytes) — not uploading')
             return
@@ -549,8 +589,9 @@
             }),
           }).then(function (r) {
             if (r.headers.get('X-Doop-Edges') !== null) edges = [] // recorded server-side — see sendEdges
+            if (r.status === 429 && stamped()) retryAfter(r.headers.get('Retry-After'))
             if (!r.ok) throw new Error('sync ' + r.status)
-            if (r.headers.get('X-Doop-Synced') !== null) writeMemo(page, { s: 1, t: Date.now() }) // frozen for good
+            if (r.headers.get('X-Doop-Synced') !== null) writeMemo(page, { s: 1, h: h, t: Date.now() }) // frozen for good
             if (!usedPristine) capturedAtMutation[page] = mc
           })
         })
@@ -562,7 +603,7 @@
            instead of skipping. An edges-only failure keeps the memo — losing
            it would let a poked-at DOM slip past the gate above. */
         console.warn('[doop-sync] capture failed', err)
-        capturing = false
+        release()
         if (edges.length) pendingEdges = edges.concat(pendingEdges).slice(0, 20)
         if (sentSnapshot) {
           try {

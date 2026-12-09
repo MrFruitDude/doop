@@ -100,7 +100,15 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   frame's version queue) and `get_code_changes` diffs against it (`server/codeChanges.ts`): per element by source,
   occurrence and nearest stamped ancestor, as inline CSS, classes, attributes and text; the app's stylesheet rules;
   tokens per theme; never Doop's own bookkeeping. The person's agent's tools only (`server/mcpCodeChanges.ts`).
-  Tests: `sourceStamp.test.ts`, `codeChanges.test.ts`, `codeBaseline.server.test.ts`.
+  Recapture: once a synced screen's frame has a baseline, a stamped capture of it (the dev server's) lands in a built
+  frame below the design, at any age, and never over it (`landBuiltCapture` in `server/ingest.ts`; marked with a
+  `doop-sync-built` meta naming the design frame, so the app's screens, their count and the flow map pass it by;
+  its own 5s floor). Before a baseline, a stamped capture never rewrites a frame someone else has written since
+  (`updatedBy` is no longer the key's). Every other capture keeps the freeze. On a stamped page the snippet treats a settled screen as
+  only spaced out (5s, a retry after a 429's `Retry-After`, and a forced capture asked for mid-capture runs after it), and the plugin adds `virtual:doop-capture`, which asks
+  the snippet for a capture after each hot update. `get_code_changes` names the built frame.
+  Tests: `sourceStamp.test.ts`, `codeChanges.test.ts`, `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts`,
+  `codeRecapture.browser.test.ts` (fixture `tests/fixtures/syncStamped.html`: the real snippet against a real server).
 - Icons and stock photos from Doop's origin (`server/hostedCopies.ts`, `server/iconProxy.ts`,
   `server/photoProxy.ts`): `search_icons` hands out `/icons/iconify/<prefix>/<name>.svg` and `search_images`
   `/photos/pexels/<id>.jpeg?w=&h=` (the provider in the path, so another source can sit beside it), which the server fetches from Iconify or Pexels the first time

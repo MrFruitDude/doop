@@ -130,6 +130,32 @@ describe('the Vite plugin', () => {
     }
   })
 
+  it('asks for a capture after each hot update, from a module it adds to the page', async () => {
+    const page = await server?.transformIndexHtml('/', '<html><head></head><body></body></html>')
+    expect(page).toContain('<script type="module" src="/@id/__x00__virtual:doop-capture"></script>')
+    /* the dev server's middleware turns that URL back into the module id */
+    const client = await server?.transformRequest('virtual:doop-capture')
+    expect(client?.code).toContain("on('vite:afterUpdate'")
+    expect(client?.code).toContain('window.doopSync.capture()')
+  })
+
+  it('adds no capture module when switched off', async () => {
+    const quiet = await createServer({
+      root: join(dir, 'app'),
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false, ws: false },
+      plugins: [doopSource({ capture: false })],
+    })
+    try {
+      expect(await quiet.transformIndexHtml('/', '<html><head></head><body></body></html>')).not.toContain(
+        'doop-capture',
+      )
+    } finally {
+      await quiet.close()
+    }
+  })
+
   it('stays out of production builds unless asked', () => {
     expect(doopSource().apply).toBe('serve')
     expect(doopSource({ build: true }).apply).toBeUndefined()

@@ -1,0 +1,162 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import type { Frame } from '../shared/types.ts'
+import { Client, startServer, type Server } from './harness.ts'
+
+/* Recapture in the code round trip (.context/specs/code-round-trip.md, step 1 of the build list): once a synced
+   screen's frame has a code baseline, a capture from the app's dev server (stamped by the Vite plugin) lands in a
+   built frame beside the design, at any age, and the design frame is never touched. Every other capture keeps the
+   freeze. The page throttle is left at its default, so the built frame's own, shorter one is what is measured. */
+
+let server: Server
+let owner: Client
+let agent: McpClient
+let canvasId: string
+let ingestUrl: string
+let keyId: string
+
+const stampedPage = (heading: string) =>
+  '<!doctype html><html><head><title>Home</title></head><body>' +
+  `<main data-doop-source="src/App.tsx:4:5"><h1 data-doop-source="src/App.tsx:5:7">${heading}</h1></main>` +
+  '</body></html>'
+
+const capture = (html: string) =>
+  fetch(ingestUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page: '/home', title: 'Home', html, width: 1280, height: 800 }),
+  })
+
+const frames = async (): Promise<Frame[]> => (await (await owner.get(`/api/canvases/${canvasId}`)).json()).frames
+
+type ToolResult = Awaited<ReturnType<McpClient['callTool']>>
+const dataOf = <T>(result: ToolResult): T => JSON.parse((result.content as { text?: string }[])[0]?.text ?? 'null') as T
+
+beforeAll(async () => {
+  server = await startServer({ SYNC_FREEZE_MS: '0' })
+  owner = await new Client(server).signUp('code-recapture@test.dev', 'Code Owner')
+  canvasId = (await (await owner.post('/api/canvases', { name: 'App' })).json()).id
+  const key = await (await owner.post(`/api/canvases/${canvasId}/sync-keys`, { name: 'dev' })).json()
+  ingestUrl = `${server.base}/ingest/${key.secret}`
+  keyId = key.id
+  const secret = (await (await owner.post('/api/agent-keys', { name: 'Coder' })).json()).secret
+  agent = new McpClient({ name: 'code-recapture', version: '1.0.0' })
+  await agent.connect(
+    new StreamableHTTPClientTransport(new URL('/mcp', server.base), {
+      requestInit: { headers: { Authorization: `Bearer ${secret}` } },
+    }),
+  )
+}, 180_000)
+
+afterAll(async () => {
+  await agent?.close()
+  await server?.stop()
+})
+
+it('lands dev captures of a baselined screen in a built frame beside the design, never over it', async () => {
+  const first = await (await capture(stampedPage('v1'))).json()
+  expect(first.created).toBe(true)
+  const designId: string = first.frameId
+
+  /* no baseline yet: a stamped capture is frozen like any other */
+  const early = await capture(stampedPage('v2'))
+  expect(early.headers.get('x-doop-synced')).toBe('1')
+  expect((await early.json()).frozen).toBe(true)
+
+  const set = await agent.callTool({
+    name: 'set_code_baseline',
+    arguments: { frame_id: designId, agent_name: 'Coder' },
+  })
+  expect(set.isError).toBeFalsy()
+  const designBefore = (await frames()).find((f) => f.id === designId)!
+
+  const built = await capture(stampedPage('v3'))
+  expect(built.status).toBe(200)
+  expect(built.headers.get('x-doop-synced')).toBeNull()
+  const landed = await built.json()
+  expect(landed).toMatchObject({ built: true, created: true, designFrameId: designId })
+
+  const after = await frames()
+  const design = after.find((f) => f.id === designId)!
+  const builtFrame = after.find((f) => f.id === landed.frameId)!
+  expect(design.html).toBe(designBefore.html)
+  expect(design.updatedAt).toBe(designBefore.updatedAt)
+  expect(builtFrame.name).toBe('Home · built')
+  expect(builtFrame.html).toContain('<h1 data-doop-source="src/App.tsx:5:7">v3</h1>')
+  expect(builtFrame.html).not.toContain('doop-sync-page')
+  expect(builtFrame.y).toBe(design.y + design.height + 80)
+  expect(builtFrame.x).toBe(design.x)
+
+  /* a burst of saves: the next capture inside the built frame's floor is refused with a Retry-After the snippet can
+     read, then lands in the same built frame */
+  const tooSoon = await capture(stampedPage('v4'))
+  expect(tooSoon.status).toBe(429)
+  const wait = Number(tooSoon.headers.get('retry-after'))
+  expect(wait).toBeGreaterThan(0)
+  expect(wait).toBeLessThanOrEqual(5)
+  expect(tooSoon.headers.get('access-control-expose-headers')).toContain('Retry-After')
+  await new Promise((resolve) => setTimeout(resolve, wait * 1000 + 100))
+  const updated = await (await capture(stampedPage('v4'))).json()
+  expect(updated).toMatchObject({ built: true, updated: true, frameId: landed.frameId })
+  const replay = await (await capture(stampedPage('v4'))).json()
+  expect(replay).toMatchObject({ built: true, unchanged: true, frameId: landed.frameId })
+  expect((await frames()).find((f) => f.id === designId)!.html).toBe(designBefore.html)
+
+  /* a production capture (no stamps) of the same screen keeps the freeze */
+  const prod = await capture('<!doctype html><html><body><main><h1>prod</h1></main></body></html>')
+  expect(prod.headers.get('x-doop-synced')).toBe('1')
+  expect((await prod.json()).frozen).toBe(true)
+
+  /* the agent is told where the built frame is */
+  const changes = dataOf<{ built: { frameId: string } | null; next: string }>(
+    await agent.callTool({ name: 'get_code_changes', arguments: { frame_id: designId } }),
+  )
+  expect(changes.built?.frameId).toBe(landed.frameId)
+
+  /* the built frame is not one of the app's screens: not counted, not in the flow map */
+  const keys = await (await owner.get(`/api/canvases/${canvasId}/sync-keys`)).json()
+  expect(keys.find((k: { id: string }) => k.id === keyId).frames).toBe(1)
+  expect((await frames()).length).toBe(2)
+}, 60_000)
+
+describe('before a baseline, inside the grace window', () => {
+  let open: Server
+  let person: Client
+
+  beforeAll(async () => {
+    open = await startServer({ SYNC_PAGE_INTERVAL_MS: '0' })
+    person = await new Client(open).signUp('code-recapture-window@test.dev', 'Designer')
+  }, 120_000)
+
+  afterAll(() => open?.stop())
+
+  it('a dev capture refreshes an untouched frame but never one someone has designed on', async () => {
+    const canvas = await (await person.post('/api/canvases', { name: 'Window' })).json()
+    const key = await (await person.post(`/api/canvases/${canvas.id}/sync-keys`, { name: 'dev' })).json()
+    const send = (html: string) =>
+      fetch(`${open.base}/ingest/${key.secret}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: '/home', html }),
+      })
+
+    const created = await (await send(stampedPage('v1'))).json()
+    expect(created.created).toBe(true)
+    /* nobody has touched it: the grace window still improves the capture */
+    expect((await (await send(stampedPage('v2'))).json()).updated).toBe(true)
+
+    const read = async (): Promise<Frame> =>
+      (await (await person.get(`/api/canvases/${canvas.id}`)).json()).frames.find(
+        (f: Frame) => f.id === created.frameId,
+      )
+    const designed = (await read()).html.replace('>v2</h1>', '>Designed</h1>')
+    expect((await person.patch(`/api/frames/${created.frameId}`, { html: designed })).status).toBe(200)
+    const before = (await read()).html
+
+    const hot = await send(stampedPage('v3'))
+    expect(hot.headers.get('x-doop-synced')).toBe('1')
+    expect((await hot.json()).frozen).toBe(true)
+    expect((await read()).html).toBe(before)
+  })
+})

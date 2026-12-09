@@ -1,6 +1,7 @@
 # Code round trip
 
-Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`); the rest proposed. Context: Tempo (Tempo
+Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and item 1 of the build list below
+(recapture into a built frame); the rest proposed. Context: Tempo (Tempo
 Labs) launched "the only canvas that works directly with production code": React, Vue, Svelte and Astro apps on a
 canvas, PRs opened from it, and a visual check on every PR ([docs.tempo.new](https://docs.tempo.new), the launch
 video). This spec is how Doop gets the same loop out of what it already has, the way [tango.md](tango.md) gets
@@ -83,9 +84,22 @@ the signed-off frame. Both ways in end in it, so there is one pipeline to keep.
 
 Built in this order, each step usable alone (sizes S, M, L):
 
-1. **Recapture into the same frame (S/M).** A synced route freezes 15 minutes after its first capture
-   (`public/doop-sync.js`), so every round today means deleting the frame. A dev-mode recapture that lands as a new
-   version of the same frame, or a "built" frame beside it, with the freeze kept as the production default.
+1. **Recapture into a built frame (S/M). Built.** A synced route froze 15 minutes after its first capture, so every
+   round meant deleting the frame. Now, once a frame has a code baseline, a capture of its screen that carries source
+   stamps (the dev server's) lands in a built frame below it: made the first time, updated on every later capture,
+   never frozen, and the design frame is never touched. Not a version of the design frame: writing the code's render
+   over it would undo the design the code is being measured against. The built frame carries a `doop-sync-built`
+   meta naming its design frame instead of the page marker, so it is not one of the app's screens (placement, the
+   key's count, the flow map). A capture without stamps, or of a frame with no baseline, is handled as before, freeze
+   included, so production snippets are unchanged, with one guard: before a baseline exists, a stamped capture
+   (which a hot update now sends on every save) does not rewrite a frame someone has written since the capture
+   (`updatedBy` is no longer the sync key's), so design work started on a fresh capture is kept. The snippet on a stamped page treats "settled" as a 5s spacing
+   (the built frame's floor on the server), retries a refused capture after its `Retry-After`, and runs a forced
+   capture asked for while another is being prepared once that one is done; the Vite plugin
+   adds a module that asks the snippet for a capture 1.5s after each hot update (`capture: false` turns it off).
+   `get_code_changes` answers `built` (its id and capture time) so the agent can screenshot both. Not compared as
+   markup: code that uses classes where the design used inline styles would never match, so "what remains" waits for
+   the fidelity check (item 6).
 2. **The commit on the baseline (S).** The plugin puts the commit in the page, the capture keeps it, the baseline
    stores it, and `get_code_changes`, the PR and the visual check name the code state they compare with.
 3. **`doop apply <frame>` and a `code` guide topic (S).** The change list as a brief for the agent beside it, and the
