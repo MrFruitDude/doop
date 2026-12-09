@@ -1,7 +1,7 @@
 # Self-hosting Doop for a team
 
 > **The quick way.** A launch host (ours is `https://launch.advancedimagination.ca`) starts a team's server in about
-> three minutes: open `/launch` there, or pick **Launch a team server…** in any team switcher, name the team, pick where
+> three minutes: open `/launch` there, or pick **New team** → **On a server of its own** in a team switcher whose server names a launch host, name the team, pick where
 > it runs and sign in to it. The server makes its own secrets, gets its address and sign-in from the launch host, and
 > needs no environment file. [Running a launch host](#running-a-launch-host) is at the end of this page. The steps
 > below are the manual way, and what a launch host itself runs on.

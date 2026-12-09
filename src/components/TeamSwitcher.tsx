@@ -3,7 +3,6 @@ import { authClient } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { offersUpgrade, useMe } from '../lib/me'
 import { openUpgrade } from '../lib/upgrade'
-import { navigate } from '../lib/navigate'
 import { canChooseServer, serverErrorMessage } from '../lib/desktopServer'
 import { switchTeamServer, useTeamServers } from '../lib/teamServers'
 import { avatarUrl } from '../../shared/avatar'
@@ -73,7 +72,6 @@ export function TeamSwitcher({
   const plan = team && me?.billing ? teamPlan(team) : null
   const upgrade = team ? plan === 'free' : offersUpgrade(me)
   const otherServers = servers.servers.filter((s) => s.url !== servers.current.url)
-  const launchUrl = me?.team?.launch ?? null
   const showServers = otherServers.length > 0 || canChooseServer()
 
   const you = (size: number) => (
@@ -165,14 +163,6 @@ export function TeamSwitcher({
           <DropdownMenuItem onSelect={onCreate}>
             <CirclePlusIcon size="rail" /> {t('rail.newTeam')}
           </DropdownMenuItem>
-          {/* a team of its own on its own server (.context/specs/launch.md) */}
-          {launchUrl && (
-            <DropdownMenuItem
-              onSelect={() => (launchUrl.startsWith('/') ? navigate(launchUrl) : window.open(launchUrl, '_blank'))}
-            >
-              <ServerIcon size="rail" /> {t('rail.launchTeamServer')}
-            </DropdownMenuItem>
-          )}
           {showServers && (
             <>
               <DropdownMenuSeparator />

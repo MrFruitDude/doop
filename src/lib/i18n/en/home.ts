@@ -139,6 +139,16 @@ export const home = {
     'Prefer to drive the canvas yourself from Claude Code, Codex, or another MCP client? That agent designs as you prompt it — queued tasks stay with the Doop Agent.',
   wallMcpLink: 'See how to connect it',
 
+  /* a new team: here, or a server of its own (.context/specs/launch.md) */
+  newTeamEyebrow: 'New team',
+  newTeamWhere: 'Where should this team live?',
+  newTeamWhereLede:
+    'A team here shares this server with your other teams. A team on its own server has its own address, data and sign-in, and nobody here can see into it.',
+  newTeamHere: 'On {host}',
+  newTeamHereLine: 'Beside your other teams, with the same sign-in. Ready at once.',
+  newTeamOwnServer: 'On a server of its own',
+  newTeamOwnServerLine: 'Your computer, a server you have, Google Cloud, AWS or Railway. A few minutes, no keys.',
+
   /* create a workspace */
   workspacesEyebrow: 'Workspaces',
   nameWorkspace: 'Name your workspace',
