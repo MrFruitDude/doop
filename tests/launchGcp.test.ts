@@ -143,7 +143,7 @@ const FRESH: Answer[] = [
 describe('Google Cloud target', () => {
   it('offers its regions, cost and the Google sign-in', () => {
     const info = gcpTarget.info()
-    expect(info).toMatchObject({ id: 'gcp', cost: '$14 a month', time: '3 min', access: 'google' })
+    expect(info).toMatchObject({ id: 'gcp', cost: '$18 a month', time: '3 min', access: 'google' })
     expect(info.unavailable).toBeUndefined()
     expect(info.regions.map((r) => r.id)).toContain('europe-west3')
     expect(info.regions.find((r) => r.id === 'northamerica-northeast1')?.label).toBe('Montréal')

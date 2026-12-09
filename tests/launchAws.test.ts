@@ -75,7 +75,7 @@ describe('AWS target', () => {
     stubEnv('LAUNCH_AWS_TEMPLATE_URL', TEMPLATE_URL)
     const info = awsTarget.info()
     expect(info.unavailable).toBe(false)
-    expect(info).toMatchObject({ id: 'aws', access: 'aws-console', cost: '$15 a month', time: '5 min' })
+    expect(info).toMatchObject({ id: 'aws', access: 'aws-console', cost: '$18 a month', time: '5 min' })
     expect(info.regions.map((r) => r.id)).toEqual([
       'us-east-1',
       'us-west-2',
