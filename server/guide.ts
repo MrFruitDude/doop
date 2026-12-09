@@ -433,6 +433,10 @@ Viewers watch designs assemble live. Stream with append_frame_html:
 - For small tweaks (copy, a color, one element's spacing) use edit_frame_html — an exact
   find/replace that morphs into the rendered frame in place, with no re-render. Resending
   a whole document via set_frame_html is for genuine redesigns.
+- A change across many frames (a colour retired, a word renamed): find_in_frames lists every
+  frame holding a text or a colour (mode "colour" matches every spelling of it), and
+  replace_in_frames changes them all: run it with dry_run first, then again with the expect
+  it answers. A colour that should follow a token is replaced with var(--name).
 - Every replace and stream files the design it overwrote in the frame's version history.
   list_frame_versions shows the earlier states; restore_frame_version brings one back (HTML
   and size). Reach for it when a human asks for the previous version, or when your own
@@ -534,7 +538,10 @@ properties every frame uses, each with a value per theme (light, dark, …) wher
   font families, type scale, spacing, radii). Decisions and their reasons go to
   save_decision; values never do.
 - set_tokens changes, renames or deletes; set_token_themes declares the themes, and a frame
-  switches with data-doop-theme="dark" on its <html>.
+  switches with data-doop-theme="dark" on its <html>. A token change restyles every frame
+  naming it at once and files no frame version: get_tokens with usage says what each token
+  reaches, set_tokens with dry_run shows what a call would change, and every set_tokens
+  answer carries the undo calls that put it back.
 - get_tokens exports them as json, css, a Tailwind @theme block or markdown. People and
   build scripts read the same over HTTP: /api/canvases/<id>/tokens?format=css|tailwind|md
   and /api/canvases/<id>/styleguide.md (tokens plus style guides as one markdown file).

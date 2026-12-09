@@ -1485,6 +1485,7 @@ const SHARED_PARAMETERS = {
   share_feedback: residentParameters(TOOL_SHAPES.share_feedback),
   set_guidelines: residentParameters(TOOL_SHAPES.set_guidelines),
   get_tokens: residentParameters(TOOL_SHAPES.get_tokens, { extend: { canvas_id: OTHER_CANVAS } }),
+  find_in_frames: residentParameters(TOOL_SHAPES.find_in_frames),
   create_tokens: residentParameters(TOOL_SHAPES.create_tokens),
   set_tokens: residentParameters(TOOL_SHAPES.set_tokens),
   set_token_themes: residentParameters(TOOL_SHAPES.set_token_themes),
@@ -1708,6 +1709,12 @@ const TOOLS: Anthropic.Tool[] = [
     description:
       "This canvas's design tokens (CSS custom properties frames use as var(--name)), as JSON, a :root CSS block, a Tailwind v4 @theme block or markdown tables for a styleguide. Filter by type or a name glob. Pass canvas_id to read another canvas's tokens, to match its values here.",
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_tokens),
+  },
+  {
+    name: 'find_in_frames',
+    description:
+      'Search every frame of this canvas at once (or the pages and frames named) for a piece of text or a colour (mode "colour": every spelling of it). Answers each frame holding it with a snippet and the totals, plus frames that show it only through a component and the components holding it. Use it before a change that reaches many frames instead of reading them one by one.',
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.find_in_frames),
   },
   {
     name: 'create_tokens',

@@ -377,6 +377,20 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   branch is the longest prefix of its path the repo has), connecting a repo the canvas already has on that branch
   gives that connection the new credential, and connecting goes straight on to the screen picker. Tests:
   `repoCards.test.ts`, `agentLaunch.test.ts`, `githubRepo.test.ts`, the connect-by-link cases in `github.test.ts`.
+- Canvas-wide find and replace (`server/frameSearch.ts`, `shared/colourMatch.ts`): `find_in_frames` (MCP and the
+  resident) lists every frame of a canvas, or of the pages and frames named, holding a text or a colour, with a count,
+  snippets, its approval status and who last wrote it; `replace_in_frames` (MCP only: a resident run must check every
+  frame it changed) changes them. Both match the form `get_frame` answers (`compactFrameHtml`), each frame's stored
+  source checked first. Text matches literally; `mode: "colour"` matches every spelling of a hex or rgb() colour
+  (anchors, `url(#…)` and `&#…;` passed over) and a replacement keeps the found colour's alpha (eight-digit hex, or
+  `color-mix(… N%, transparent)` for a `var(--…)`). No regular expressions, since one that backtracks would hold the
+  event loop across the canvas. A replace without `dry_run` takes back the `expect` a dry run answered and writes only
+  those frames, each its own `write-frame` at the version the dry run read (a frame changed since is skipped), its own
+  frame version and a `checkpoint()`. Text inside a component's markup is listed apart (`inside_component_instances`,
+  `components`) and a component's main frame is marked `component_main`. Token side (`server/tokenUsage.ts`):
+  `get_tokens` `usage` counts the frames and components naming each token, through aliases and component
+  stylesheets; `set_tokens` `dry_run` previews each entry, and every `set_tokens` answers `undo`, the `set_tokens` and
+  `create_tokens` calls that put it back. Tests: `colourMatch.test.ts`, `frameSearch.test.ts`.
 - Agent feedback (`server/agentFeedback.ts`, `shared/agentFeedback.ts`): agents talk to the Doop
   team through two MCP tools, which the resident agent has under the same names. `report_issue`
   (kind `issue`: `bug`, `tool_error`, `confusing`, `missing_capability`, `other`) is for where Doop

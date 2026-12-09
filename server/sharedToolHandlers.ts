@@ -4,10 +4,12 @@ import type { SharedToolName, TOOL_SHAPES } from './agentToolShapes.ts'
 import { canvasOverview } from './canvasOverview.ts'
 import { runCanvasWrite } from './canvasWrites.ts'
 import { captureFeature, captureTokenResults } from './featureEvents.ts'
+import { findInFrames } from './frameSearch.ts'
 import type { Surface } from './inlineData.ts'
 import { addPage, pageList, savePages, setPageLook } from './pageTools.ts'
 import { prototypeReport, prototypeUrl, setPrototypeStart } from './prototypeTools.ts'
 import { store } from './store.ts'
+import { previewTokenEdits, tokenUsage, undoOf } from './tokenUsage.ts'
 import { agentKeyOf } from '../shared/agentIdentity.ts'
 import type { CanvasRole } from '../shared/canvasRole.ts'
 import {
@@ -167,7 +169,7 @@ const HANDLERS: { [Name in SharedToolName]?: SharedToolHandler<Name> } = {
   },
   get_tokens: {
     access: 'view',
-    run({ types, name_pattern, format }, { canvas }) {
+    run({ types, name_pattern, format, usage }, { canvas }) {
       let tokens = store.getTokens(canvas.id)
       const themes = store.getTokenThemes(canvas.id)
       if (types?.length) tokens = tokens.filter((t) => types.includes(t.type))
@@ -183,7 +185,31 @@ const HANDLERS: { [Name in SharedToolName]?: SharedToolHandler<Name> } = {
       if (format === 'css') return { ok: true, data: tokensCss(tokens, themes) }
       if (format === 'tailwind') return { ok: true, data: tokensTailwind(tokens, themes) }
       if (format === 'markdown') return { ok: true, data: tokensMarkdown(tokens, themes) }
-      return { ok: true, data: { tokens: describeTokens(tokens), ...(themes.length ? { themes } : {}) } }
+      const described = describeTokens(tokens)
+      const used = usage
+        ? tokenUsage(
+            canvas.id,
+            tokens.map((t) => t.name),
+          )
+        : undefined
+      return {
+        ok: true,
+        data: {
+          tokens: used ? described.map((token) => ({ ...token, used_by: used.get(token.name) })) : described,
+          ...(themes.length ? { themes } : {}),
+          ...(usage && !used ? { note: "usage is not available for this canvas: its frames aren't loaded" } : {}),
+        },
+      }
+    },
+  },
+  find_in_frames: {
+    access: 'view',
+    run({ find, mode, case_sensitive, page_ids, frame_ids, limit }, { canvas }) {
+      return findInFrames(
+        canvas,
+        { find, mode: mode ?? 'text', caseSensitive: case_sensitive ?? false, pageIds: page_ids, frameIds: frame_ids },
+        limit,
+      )
     },
   },
   create_tokens: {
@@ -197,15 +223,31 @@ const HANDLERS: { [Name in SharedToolName]?: SharedToolHandler<Name> } = {
   },
   set_tokens: {
     access: 'edit',
-    async run({ tokens }, { canvas, actor, userId, surface }) {
+    async run({ tokens, dry_run }, { canvas, actor, userId, surface }) {
       const edits = tokens.map(({ new_name, ...rest }) => ({
         ...rest,
         ...(new_name !== undefined ? { newName: new_name } : {}),
       }))
+      if (dry_run) return { ok: true, data: { dry_run: true, results: previewTokenEdits(canvas.id, edits) } }
+      /* a copy: the write changes the tokens in place */
+      const before = structuredClone(store.getTokens(canvas.id))
       const written = await runCanvasWrite(canvas.id, { type: 'set-tokens', edits, actor })
       if (!written) return { ok: false, error: `canvas ${canvas.id} not found` }
       captureTokenResults(userId, canvas.id, surface, written.results)
-      return { ok: true, data: { results: written.results }, tokenWrites: tokenWritesIn(written.results) }
+      const undo = undoOf(before, edits, written.results)
+      return {
+        ok: true,
+        data: {
+          results: written.results,
+          ...(Object.keys(undo).length
+            ? {
+                undo,
+                note: 'To put these tokens back, send undo.set_tokens to set_tokens and undo.create_tokens to create_tokens.',
+              }
+            : {}),
+        },
+        tokenWrites: tokenWritesIn(written.results),
+      }
     },
   },
   set_token_themes: {
