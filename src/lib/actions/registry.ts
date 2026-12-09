@@ -83,7 +83,7 @@ export interface ActionHost {
   openShortcuts(): void
   /** leave the canvas for the list of canvases */
   goToFiles(): void
-  openDocs(): void
+  openDocs(path?: string): void
   contactSupport(): void
   openFind(mode: 'find' | 'replace'): void
   findStep(dir: 1 | -1): void
@@ -454,7 +454,7 @@ export const ACTIONS: readonly CanvasAction[] = [
     label: 'actions.selectNone',
     menu: 'edit',
     section: 5,
-    keys: [{ key: 'Escape' }],
+    keys: [{ key: 'Escape', shift: true }, { key: 'Escape' }],
     hintOnly: true,
     enabled: hasSelection,
     run: () => {
@@ -1209,6 +1209,13 @@ export const ACTIONS: readonly CanvasAction[] = [
     section: 0,
     keys: [{ code: 'Slash', ctrl: true, shift: true }],
     run: () => h()?.openShortcuts(),
+  },
+  {
+    id: 'welcome-guide',
+    label: 'actions.welcomeGuide',
+    menu: 'help',
+    section: 1,
+    run: () => h()?.openDocs('/welcome.html'),
   },
   {
     id: 'docs',

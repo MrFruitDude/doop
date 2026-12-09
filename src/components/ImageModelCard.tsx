@@ -27,6 +27,7 @@ const TILES: Record<ImageProvider, ReactNode> = {
   openai: <AppIcon brand="openai" />,
   'openai-api': <AppIcon brand="openai" />,
   gemini: <AppIcon brand="gemini" />,
+  quiver: <span aria-hidden="true">Q</span>,
   ark: <AppIcon brand="seedream" />,
 }
 
@@ -35,6 +36,7 @@ const UNAVAILABLE_HINTS: Record<ImageProvider, PlainMessageKey> = {
   openai: 'models.imageNeedsOpenai',
   'openai-api': 'models.imageNeedsOpenaiKey',
   gemini: 'models.imageNeedsGemini',
+  quiver: 'models.imageNeedsQuiver',
   ark: 'models.imageNeedsArk',
 }
 

@@ -301,7 +301,7 @@ export function Stage({
   const [panning, setPanning] = useState(false)
   /* the selection rectangle being dragged out, in world coordinates */
   /* Z held down: the tool to go back to on release */
-  const zoomHeld = useRef<{ previous: Tool } | null>(null)
+  const zoomHeld = useRef<{ previous: Tool; trigger: 'space' | 'z' } | null>(null)
   /* a zoom drag under way, ended without zooming if the stage goes away */
   const endZoomGesture = useRef<(() => void) | null>(null)
   useEffect(() => () => endZoomGesture.current?.(), [])
@@ -999,7 +999,7 @@ export function Stage({
       lastPressed = e.target instanceof Element ? e.target : null
     }
     function onDownCapture(e: KeyboardEvent) {
-      if (e.key !== ' ') {
+      if (e.key !== ' ' || e.ctrlKey) {
         byPointer = false
         return
       }
@@ -1013,7 +1013,7 @@ export function Stage({
       startPan(e)
     }
     function onDown(e: KeyboardEvent) {
-      if (e.key !== ' ' || isTyping(e)) return
+      if (e.key !== ' ' || e.ctrlKey || isTyping(e)) return
       if (!byPointer && (e.target as HTMLElement).closest(PRESSABLE)) return
       startPan(e)
     }
@@ -1052,9 +1052,30 @@ export function Stage({
       if (s.tool === 'zoom') s.setTool(held.previous)
     }
     function onKeyUp(e: KeyboardEvent) {
-      if (e.code === 'KeyZ' || pressedKey(e) === 'z') release()
+      if (
+        zoomHeld.current?.trigger === 'space'
+          ? e.code === 'Space' || e.key === 'Control'
+          : e.code === 'KeyZ' || pressedKey(e) === 'z'
+      )
+        release()
     }
     function onKey(e: KeyboardEvent) {
+      if (
+        e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.code === 'Space' &&
+        !isTypingTarget(e.target) &&
+        !isMenuTarget(e.target)
+      ) {
+        e.preventDefault()
+        const state = useStore.getState()
+        state.setPanMode(false)
+        zoomHeld.current ??= { previous: state.tool, trigger: 'space' }
+        state.setTool('zoom')
+        return
+      }
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return
       /* an open menu's typeahead keeps its letters, and its Esc only closes it */
       if (isMenuTarget(e.target)) return
@@ -1068,7 +1089,7 @@ export function Stage({
       if (!next) return
       e.preventDefault()
       const previous = useStore.getState().tool
-      if (next === 'zoom') zoomHeld.current ??= { previous }
+      if (next === 'zoom') zoomHeld.current ??= { previous, trigger: 'z' }
       else zoomHeld.current = null
       useStore.getState().setTool(next)
     }

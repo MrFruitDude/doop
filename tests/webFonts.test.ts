@@ -53,6 +53,15 @@ describe('the roster', () => {
 describe('withWebFontLinks', () => {
   const DESIGN = `<!doctype html><html><head><title>x</title></head><body><h1 style="font-family: Inter, sans-serif">Hi</h1></body></html>`
 
+  it('loads the bundled Paper Mono alongside a hosted family', () => {
+    const design = DESIGN.replace('Inter, sans-serif', 'Paper Mono, Inter, monospace')
+    const html = withWebFontLinks(design)
+    expect(html).toContain('/fonts/paper-mono/font.css')
+    expect(linkOf(html)).toContain('family=Inter:')
+    expect(linkOf(html)).not.toContain('Paper+Mono')
+    expect(withWebFontLinks(html)).toBe(html)
+  })
+
   it('links a roster family the design names, in the head', () => {
     const html = withWebFontLinks(DESIGN)
     const link = linkOf(html)

@@ -412,3 +412,37 @@ describe('pieces', () => {
     )
   })
 })
+
+describe('native generation formats', () => {
+  it('stores a GIF byte for byte', async () => {
+    const option = IMAGE_MODELS.find((row) => row.id === 'gpt-image-2.6-flare')!
+    const pixels = Buffer.from([255, 0, 0, 0, 0, 255])
+    const gif = await sharp(pixels, { raw: { width: 1, height: 2, channels: 3, pageHeight: 1 } })
+      .gif({ delay: [100, 200] })
+      .toBuffer()
+    expect((await sharp(gif).metadata()).pages).toBe(2)
+    const run = vi.fn().mockResolvedValue(gif)
+    mocks.generator.mockReturnValue({ ok: true, label: 'OpenAI', option, capabilities: option.capabilities, run })
+    const result = await runImageOp({ kind: 'generate', prompt: 'a waving hand', format: 'gif' }, context)
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ format: 'gif' }))
+    expect(result.assets[0]?.mime).toBe('image/gif')
+    expect([...mocks.objects.values()].some((bytes) => bytes.equals(gif))).toBe(true)
+  })
+  it('keeps the sanitized Quiver result as SVG', async () => {
+    const option = IMAGE_MODELS.find((row) => row.id === 'arrow-2')!
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><script>alert(1)</script><rect width="40" height="20"/></svg>'
+    mocks.generator.mockReturnValue({
+      ok: true,
+      label: 'QuiverAI',
+      option,
+      capabilities: option.capabilities,
+      run: async () => Buffer.from(svg),
+    })
+    const result = await runImageOp({ kind: 'generate', prompt: 'draw a rectangle' }, context)
+    expect(result.assets[0]).toMatchObject({ width: 40, height: 20, mime: 'image/svg+xml' })
+    expect([...mocks.objects.values()].some((bytes) => bytes.includes('<rect') && !bytes.includes('<script'))).toBe(
+      true,
+    )
+  })
+})

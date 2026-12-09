@@ -142,3 +142,23 @@ it('answers an error and leaves access as it was when the database refuses the c
   const [row] = await server.sql(`select link_access from canvases where id = '${refused}'`)
   expect(row).toMatchObject({ link_access: null })
 })
+
+it('persists the selected thumbnail and falls back after its frame is removed', async () => {
+  const canvas = (await (await owner.post('/api/canvases', { name: 'Cover test' })).json()).id
+  const add = async (name: string) => (await (await owner.post(`/api/canvases/${canvas}/frames`, { name })).json()).id
+  const first = await add('First')
+  const second = await add('Second')
+  const thumbnail = async () =>
+    ((await (await owner.get('/api/canvases')).json()) as { id: string; previewFrameId?: string }[]).find(
+      (row) => row.id === canvas,
+    )?.previewFrameId
+  expect((await owner.put(`/api/canvases/${canvas}/cover`, { frameId })).status).toBe(400)
+  expect((await owner.put(`/api/canvases/${canvas}/cover`, { frameId: first })).status).toBe(200)
+  await server.settleWrites()
+  expect((await server.sql(`select cover_frame_id from canvases where id = '${canvas}'`))[0]?.cover_frame_id).toBe(
+    first,
+  )
+  expect(await thumbnail()).toBe(first)
+  expect((await owner.delete(`/api/frames/${first}`)).ok).toBe(true)
+  expect(await thumbnail()).toBe(second)
+})

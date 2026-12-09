@@ -863,6 +863,12 @@ onCanvasEvent(imageDescriptions.onCanvasEvent)
 /* ------------------------------------------------- http api */
 
 const app = express()
+app.use(
+  '/fonts/paper-mono',
+  express.static(path.resolve(env.isProduction ? 'dist' : 'public', 'fonts/paper-mono'), {
+    setHeaders: (res) => res.setHeader('Access-Control-Allow-Origin', '*'),
+  }),
+)
 
 /* Railway/Fly terminate TLS in front of us; trust the proxy so req.protocol
    and secure cookies see https, and OAuth metadata echoes the right origin */
@@ -2225,6 +2231,13 @@ app.delete('/api/canvases/:id', async (req, res) => {
   if (!c.ownerId) return res.status(403).json({ error: 'claim it first' })
   if (!(await canManageCanvas(req.user!.id, c))) return res.status(403).json({ error: 'not yours' })
   await actions.deleteCanvas(c.id)
+  res.json({ ok: true })
+})
+
+app.put('/api/canvases/:id/cover', async (req, res) => {
+  const c = await requireCanvas(req, res, req.params.id, 'edit')
+  if (!c) return
+  if (!actions.setCanvasCover(c.id, req.body?.frameId)) return res.status(400).json({ error: 'Unknown frame' })
   res.json({ ok: true })
 })
 

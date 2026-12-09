@@ -67,6 +67,7 @@ export const liveActivityStarters = pgTable('live_activity_starters', {
  */
 
 export const canvases = pgTable('canvases', {
+  coverFrameId: text('cover_frame_id'),
   pages: jsonb('pages').$type<CanvasPageInfo[]>(),
   /** ruler guides of every page; null = none */
   guides: jsonb('guides').$type<CanvasGuide[]>(),

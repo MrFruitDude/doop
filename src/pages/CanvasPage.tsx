@@ -678,9 +678,9 @@ export function CanvasPage({
       openAgent,
       openShortcuts: () => setShortcutsOpen(true),
       goToFiles: () => navigate('/'),
-      openDocs: () => {
+      openDocs: (path = '/docs') => {
         /* the desktop shell drops window.open, so it hands the page to the system browser */
-        if (!openExternal(`${location.origin}/docs`)) window.open('/docs', '_blank', 'noopener,noreferrer')
+        if (!openExternal(`${location.origin}${path}`)) window.open(path, '_blank', 'noopener,noreferrer')
       },
       contactSupport: () => void openSupportChat(),
       openFind: (mode) => setFind((open) => (open === 'replace' ? open : mode)),

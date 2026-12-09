@@ -143,6 +143,7 @@ export const actions: Catalog['actions'] = {
   distributeBottom: 'Distribuir pela base',
 
   /* Help */
+  welcomeGuide: 'Boas-vindas ao Doop',
   keyboardShortcuts: 'Atalhos de teclado',
   docs: 'Documentação',
   customerSupport: 'Suporte ao cliente',

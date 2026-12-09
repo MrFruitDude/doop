@@ -1,6 +1,10 @@
 /** The canvas stage: tools, frames on the canvas, their menus, comments and
  *  the drawing, path and resize furniture. */
 export const stage = {
+  setCover: 'Set as canvas thumbnail',
+  coverSaved: 'Canvas thumbnail updated',
+  coverFailed: 'Couldn’t set thumbnail',
+
   /* the tool rail */
   canvasTools: 'Canvas tools',
   toolTooltip: '{label} ({key})',

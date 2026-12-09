@@ -167,6 +167,7 @@ export interface CanvasGuide {
 }
 
 export interface Canvas {
+  coverFrameId?: string
   id: string
   name: string
   ownerId?: string

@@ -2,6 +2,9 @@ import type { Catalog } from '..'
 
 export const stage: Catalog['stage'] = {
   /* the tool rail */
+  setCover: 'Definir como miniatura do canvas',
+  coverSaved: 'Miniatura atualizada',
+  coverFailed: 'Falha ao definir miniatura',
   canvasTools: 'Ferramentas do canvas',
   toolTooltip: '{label} ({key})',
   canvasMode: 'Modo do canvas',

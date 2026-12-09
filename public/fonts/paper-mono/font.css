@@ -1,0 +1,6 @@
+@font-face {
+  font-family: 'Paper Mono';
+  src: url('./variable.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}

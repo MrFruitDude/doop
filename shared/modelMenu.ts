@@ -288,7 +288,7 @@ export const DEFAULT_LECHAT_MODEL = 'mistral-large-4-0'
  * subscription cannot choose: it gets the one `openai` entry, and the models
  * an API key can pick are their own family.
  */
-export type ImageProvider = 'openai' | 'openai-api' | 'gemini' | 'ark'
+export type ImageProvider = 'openai' | 'openai-api' | 'gemini' | 'ark' | 'quiver'
 
 /** An image size as Google names it: the long side's class, not pixels. */
 export type ImageSize = '1K' | '2K' | '4K' | '8K'
@@ -417,6 +417,14 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'OpenAI’s newest image model, tuned for fast iteration.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
+  },
+  {
+    id: 'arrow-2',
+    name: 'Quiver Arrow 2',
+    family: 'QuiverAI',
+    blurb: 'Generate editable SVG illustrations.',
+    provider: 'quiver',
     capabilities: DRAWS_ONLY,
   },
   {

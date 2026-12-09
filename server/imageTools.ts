@@ -59,6 +59,7 @@ export interface ImageToolAnswer {
 }
 
 export interface GenerateImageInput {
+  output_format?: 'gif'
   prompt: string
   aspect?: string
   quality?: string
@@ -122,6 +123,7 @@ export async function generateImageTool(
 ): Promise<ImageToolAnswer> {
   const op: ImageOp = {
     kind: 'generate',
+    ...(input.output_format ? { format: input.output_format } : {}),
     prompt: input.prompt ?? '',
     ...(input.aspect ? { aspect: input.aspect } : {}),
     ...(input.quality ? { quality: input.quality as ImageQuality } : {}),
