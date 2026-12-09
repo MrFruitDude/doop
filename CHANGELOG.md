@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.30.0](https://github.com/MrFruitDude/doop/compare/v0.29.0...v0.30.0) (2026-12-09)
+
+
+### Features
+
+* **inspector:** design panel parity, Papyrus colour scheme, foldable sections ([#58](https://github.com/MrFruitDude/doop/issues/58)) ([d2727b6](https://github.com/MrFruitDude/doop/commit/d2727b6c88c27443a17aaed51104a12c6ea01590))
+
+
+### Bug Fixes
+
+* review follow-ups for page dividers and teams ([#36](https://github.com/MrFruitDude/doop/issues/36)) ([ff1f95e](https://github.com/MrFruitDude/doop/commit/ff1f95e0f5a82427732092469a0f248ec48c9dac))
+
 ## [0.29.0](https://github.com/MrFruitDude/doop/compare/v0.28.1...v0.29.0) (2026-12-09)
 
 
