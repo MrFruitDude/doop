@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createServer, type ViteDevServer } from 'vite'
+import { build, createServer, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import doopSource from '../cli/doop-vite.ts'
 import { repositoryRoot, stampablePath, stampSource } from '../cli/sourceStamp.ts'
@@ -226,5 +226,23 @@ describe('the commit in the page', () => {
     expect(await (await fetch(`${origin}/app/@doop/commit`)).json()).toEqual({ meta: git('rev-parse', 'HEAD') })
     /* under Vite's base, as the capture module asks */
     expect((await server?.transformRequest('virtual:doop-capture'))?.code).toContain('fetch("/app/@doop/commit"')
+  })
+
+  it('names the commit in a production build when asked to stamp one, and adds no capture module there', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'doop-commit-build-'))
+    try {
+      await build({
+        root: dir,
+        configFile: false,
+        logLevel: 'silent',
+        build: { outDir: out, emptyOutDir: true },
+        plugins: [doopSource({ build: true })],
+      })
+      const page = await readFile(join(out, 'index.html'), 'utf8')
+      expect(page).toContain(`<meta name="doop-code-commit" content="${git('rev-parse', 'HEAD')}">`)
+      expect(page).not.toContain('doop-capture')
+    } finally {
+      await rm(out, { recursive: true, force: true })
+    }
   })
 })

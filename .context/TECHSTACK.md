@@ -116,10 +116,11 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `doop apply <frame>` (`cli/doop/apply.ts`) prints the changes as a brief and `--done` sets the baseline with the
   checkout's commit; guide topic `code` (`CODE_GUIDE`) is the loop for agents. The change types are
   `shared/codeChanges.ts`, shared with the CLI.
-  Tests: `sourceStamp.test.ts` (a real git repository), `codeRef.test.ts`, `codeChanges.test.ts`,
+  Tests: `sourceStamp.test.ts` (a real git repository, dev server and production build), `codeRef.test.ts`, `codeChanges.test.ts`,
   `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts` (each commit source), `doopCli.server.test.ts`
   (`apply`), `mcpInstructions.test.ts` (the topic names real tools), `codeRecapture.browser.test.ts` (fixture
-  `tests/fixtures/syncStamped.html`: the real snippet against a real server).
+  `tests/fixtures/syncStamped.html`: the real snippet against a real server, its commit meta carried into the built
+  frame and moved by the next capture).
 - Icons and stock photos from Doop's origin (`server/hostedCopies.ts`, `server/iconProxy.ts`,
   `server/photoProxy.ts`): `search_icons` hands out `/icons/iconify/<prefix>/<name>.svg` and `search_images`
   `/photos/pexels/<id>.jpeg?w=&h=` (the provider in the path, so another source can sit beside it), which the server fetches from Iconify or Pexels the first time
