@@ -395,6 +395,7 @@ export const inspector: Catalog['inspector'] = {
   borderSideBottom: 'Base',
   borderSideLeft: 'Esquerda',
   sectionOutline: 'Contorno',
+  addStroke: 'Adicionar borda',
   addOutline: 'Adicionar contorno',
   removeOutline: 'Remover contorno',
   outlineWidth: 'Espessura do contorno',

@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
 import { MenuHint } from './ui/menu'
-import { FolderIcon, SearchIcon } from './ui/icons'
+import { FolderIcon, GearIcon, SearchIcon } from './ui/icons'
 
 /* The rows of one menu, a separator between each section. Rows are read as
    the menu opens (Radix mounts the content then), so what is enabled or
@@ -73,6 +73,13 @@ export function MainMenu({ trigger }: { trigger: ReactNode }) {
             action={general('go-to-files')}
             label={t('actions.goToFiles')}
             icon={<FolderIcon width={14} height={14} aria-hidden className="flex-none text-ink-faint" />}
+          />
+        )}
+        {isEnabled(general('open-settings')) && (
+          <ActionRow
+            action={general('open-settings')}
+            label={t('actions.openSettings')}
+            icon={<GearIcon width={14} height={14} aria-hidden className="flex-none text-ink-faint" />}
           />
         )}
         <ActionRow

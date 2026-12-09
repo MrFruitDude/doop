@@ -7,6 +7,7 @@ import { LayerExportSection } from '../src/components/LayerExportSection'
 import { setExportSettings } from '../src/lib/exportSettings'
 import { copyElementPng, downloadElementExport } from '../src/lib/frameExport'
 import { posthog } from '../src/lib/posthog'
+import { usePropertySections } from '../src/lib/propertySections'
 
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 vi.mock('../src/lib/frameExport', async (importOriginal) => ({
@@ -37,6 +38,8 @@ let root: Root
 beforeEach(() => {
   vi.clearAllMocks()
   setExportSettings({ scale: 3, format: 'jpg' })
+  /* Export starts folded, as a section that is not essential; these tests are about what it holds */
+  usePropertySections.getState().setFolded('Export', false)
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -54,7 +57,10 @@ function button(name: string): HTMLButtonElement {
   return found
 }
 
-it('heads the section Export and names the layer on its button', () => {
+it('starts folded until opened, then heads the section Export and names the layer on its button', () => {
+  act(() => usePropertySections.setState({ choices: {} }))
+  expect(container.querySelector('button[aria-expanded="false"]')?.textContent).toBe('Export')
+  act(() => usePropertySections.getState().setFolded('Export', false))
   expect(container.querySelector('h3')?.textContent).toBe('Export')
   expect(button('Export Pricing card')).toBeTruthy()
 })

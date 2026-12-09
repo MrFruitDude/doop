@@ -221,9 +221,13 @@ Each has a story.
   exact pixel sizes until its pass. `Panel` has three surfaces: `floating` (an island over the
   board), `docked` (a flush column with a hairline on its canvas side, the Appearance setting's
   docked layout) and `inline` (filling a phone sheet). Every `PropertySection` (Design panel) and
-  frame Inspector group folds from its title (`SectionHeading`: a small chevron that turns aside),
-  kept per browser under `doop-property-sections` by section id (`src/lib/propertySections.ts`);
-  the header action stays reachable while folded and unfolds the section when used.
+  frame Inspector group folds from its title (`SectionHeading`: a small chevron that turns aside).
+  As in Paper, the essentials start open and the rest folded (`defaultFolded`: Alignment, Export),
+  and a section with nothing in it yet (no fill, stroke, outline, shadow, filter or guide) is its
+  faint title and its + alone (`empty`); a frame's own Fill always shows. A person's fold or unfold
+  is kept per browser under `doop-property-sections-v2` by section id (`src/lib/propertySections.ts`,
+  which carries over the first version's folded ids); the header action stays reachable while
+  folded and unfolds the section when used.
 - Sizing a primitive: a named step (`text-body`) where the box height is fixed or a `leading-*` sits
   beside it; a step with a leading modifier (`text-body/4`) where the box came from padding plus the
   browser's default leading, so putting it on the scale did not grow it.

@@ -123,6 +123,7 @@ export function FillList({
   info,
   apply,
   base,
+  alwaysShown = false,
 }: {
   frame: Frame
   selector: string
@@ -130,6 +131,8 @@ export function FillList({
   apply: (styles: StylePatch) => void
   /** the section's colour row for the bottom fill (`background-color`), token binding and all */
   base: ReactNode
+  /** show the colour row even with nothing painted: a frame's own fill */
+  alwaysShown?: boolean
 }) {
   const t = useT()
   const fills = readFills(info.background, info.inline['background-color'])
@@ -277,6 +280,15 @@ export function FillList({
       <BaseType.Provider value={changeBase}>
         <PropertySection
           title={t('inspector.sectionFill')}
+          /* nothing painted, written or pictured: the title and its + alone, as Paper lists an
+             unfilled layer (a fill turned to 0% is still written, so it stays) */
+          empty={
+            !alwaysShown &&
+            fills.length === 0 &&
+            !info.image &&
+            !info.inline['background-color'] &&
+            !info.inline.background
+          }
           action={
             <Button
               variant="bare"

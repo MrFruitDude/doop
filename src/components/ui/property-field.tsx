@@ -14,7 +14,7 @@ import { useT } from '@/lib/i18n'
 import { useValueScrub } from '@/hooks/use-value-scrub'
 import { slidePosition, useValueSlide } from '@/hooks/use-value-slide'
 import { ChevronDownIcon, UnlinkIcon } from './icons'
-import { usePropertySections } from '@/lib/propertySections'
+import { usePropertySections, useSectionFolded } from '@/lib/propertySections'
 import { Popover, PopoverContent, PopoverTrigger } from './popover'
 import { formatColor, formatOf, parseColor, type ColorFormat } from '@/lib/colorFormats'
 
@@ -75,35 +75,50 @@ export function FieldUnit({ children }: { children: ReactNode }) {
 
 /** A section's heading: its title folds the section away and back, as Paper's
  *  panel headings do, with a small chevron that turns aside while it is folded.
- *  The folded sections are kept per browser (`usePropertySections`), by `id`
- *  (the title when none is given). The action stays reachable while folded, and
- *  using it unfolds the section, since it acts on what the section holds. */
+ *  A section starts open or folded by `defaultFolded` (the essentials open, the
+ *  rest folded) until the person folds or unfolds it, which is kept per browser
+ *  (`usePropertySections`) by `id` (the title when none is given). The action
+ *  stays reachable while folded, and using it unfolds the section, since it acts
+ *  on what the section holds.
+ *
+ *  An `empty` section has nothing to show yet (no fill, no shadow): it is its
+ *  title, faint and with no chevron, and its action, the + that adds the first
+ *  one, as Paper lists them. */
 export function SectionHeading({
   id,
   title,
   action,
+  defaultFolded = false,
+  empty = false,
   className,
 }: {
   id: string
   title: string
   action?: ReactNode
+  defaultFolded?: boolean
+  empty?: boolean
   className?: string
 }) {
-  const folded = usePropertySections((state) => state.folded.includes(id))
-  const toggle = usePropertySections((state) => state.toggle)
+  const folded = useSectionFolded(id, defaultFolded)
+  const setFolded = usePropertySections((state) => state.setFolded)
   return (
     <div className={cn('flex min-h-5 items-center justify-between gap-2', className)}>
-      <button
-        type="button"
-        aria-expanded={!folded}
-        className="-ml-1 flex min-w-0 cursor-default items-center gap-1 rounded-tag px-1 text-[12px] font-normal text-ink-soft outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
-        onClick={() => toggle(id)}
-      >
-        <ChevronDownIcon size={10} aria-hidden className={cn('flex-none text-ink-faint', folded && '-rotate-90')} />
-        <h3 className="truncate">{title}</h3>
-      </button>
+      {empty ? (
+        <h3 className="min-w-0 truncate text-[12px] font-normal text-ink-faint">{title}</h3>
+      ) : (
+        <button
+          type="button"
+          aria-expanded={!folded}
+          className="-ml-1 flex min-w-0 cursor-default items-center gap-1 rounded-tag px-1 text-[12px] font-normal text-ink-soft outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+          onClick={() => setFolded(id, !folded)}
+        >
+          <ChevronDownIcon size={10} aria-hidden className={cn('flex-none text-ink-faint', folded && '-rotate-90')} />
+          <h3 className="truncate">{title}</h3>
+        </button>
+      )}
       {action && (
-        <span className="flex items-center" onClickCapture={() => folded && toggle(id)}>
+        /* the first one added (an empty section's +) opens the section too */
+        <span className="flex items-center" onClickCapture={() => (folded || empty) && setFolded(id, false)}>
           {action}
         </span>
       )}
@@ -111,27 +126,36 @@ export function SectionHeading({
   )
 }
 
-export function useSectionFolded(id: string): boolean {
-  return usePropertySections((state) => state.folded.includes(id))
-}
-
 export function PropertySection({
   id,
   title,
   action,
+  defaultFolded,
+  empty = false,
   children,
 }: {
   /** what the folded state is kept under; the title when left out */
   id?: string
   title: string
   action?: ReactNode
-  children: ReactNode
+  /** start folded until the person opens it: for what is not essential */
+  defaultFolded?: boolean
+  /** nothing to show yet: the title and its + alone */
+  empty?: boolean
+  children?: ReactNode
 }) {
   const key = id ?? title
-  const folded = useSectionFolded(key)
+  const folded = useSectionFolded(key, defaultFolded) || empty
   return (
     <section className={cn('border-b border-line-soft px-3 pt-[7px] last:border-b-0', folded ? 'pb-[7px]' : 'pb-2.5')}>
-      <SectionHeading id={key} title={title} action={action} className={folded ? undefined : 'mb-[5px]'} />
+      <SectionHeading
+        id={key}
+        title={title}
+        action={action}
+        defaultFolded={defaultFolded}
+        empty={empty}
+        className={folded ? undefined : 'mb-[5px]'}
+      />
       {!folded && children}
     </section>
   )

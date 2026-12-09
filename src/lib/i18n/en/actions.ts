@@ -18,6 +18,7 @@ export const actions = {
   paletteAsk: 'Ask the agent: “{query}”',
   askAgent: 'Ask the agent',
   goToFiles: 'Go to files',
+  openSettings: 'Settings',
 
   /* File */
   newCanvas: 'New canvas',

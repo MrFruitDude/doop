@@ -83,6 +83,8 @@ export interface ActionHost {
   openShortcuts(): void
   /** leave the canvas for the list of canvases */
   goToFiles(): void
+  /** the account's settings */
+  openSettings(): void
   openDocs(path?: string): void
   contactSupport(): void
   openFind(mode: 'find' | 'replace'): void
@@ -245,6 +247,14 @@ export const ACTIONS: readonly CanvasAction[] = [
     section: 0,
     enabled: () => !h()?.guest,
     run: () => h()?.goToFiles(),
+  },
+  {
+    id: 'open-settings',
+    label: 'actions.openSettings',
+    menu: 'general',
+    section: 0,
+    enabled: () => !h()?.guest,
+    run: () => h()?.openSettings(),
   },
   {
     id: 'palette',

@@ -164,6 +164,7 @@ export function LayoutGuidesSection({ frame }: { frame: Frame }) {
   return (
     <PropertySection
       title={t('inspector.guidesSection')}
+      empty={guides.length === 0}
       action={
         <Button
           variant="bare"

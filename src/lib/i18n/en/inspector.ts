@@ -395,6 +395,7 @@ export const inspector = {
   borderSideBottom: 'Bottom',
   borderSideLeft: 'Left',
   sectionOutline: 'Outline',
+  addStroke: 'Add stroke',
   addOutline: 'Add outline',
   removeOutline: 'Remove outline',
   outlineWidth: 'Outline width',

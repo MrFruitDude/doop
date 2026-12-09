@@ -18,6 +18,7 @@ export const actions: Catalog['actions'] = {
   paletteAsk: 'Perguntar ao agente: “{query}”',
   askAgent: 'Perguntar ao agente',
   goToFiles: 'Ir para os arquivos',
+  openSettings: 'Configurações',
 
   /* File */
   newCanvas: 'Novo canvas',

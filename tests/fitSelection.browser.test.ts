@@ -24,12 +24,21 @@ describe.skipIf(!findBrowserPath())('zoom to selection with the panels open', ()
   })
 
   /** the open stage: right of the tool rail (which follows the Layers
-   *  panel), left of the islands (which follow the Inspector and Agents) */
+   *  panel), left of the islands (which follow the Inspector and Agents).
+   *  Docked with both panels open there is no right-hand column, so the
+   *  edge is the nearest panel on the right. */
   async function openArea() {
-    return page.evaluate(() => ({
-      left: document.querySelector('[aria-label="Canvas tools"]')!.getBoundingClientRect().right,
-      right: document.querySelector('[aria-label="Account"]')!.getBoundingClientRect().left,
-    }))
+    return page.evaluate(() => {
+      const account = document.querySelector('[aria-label="Account"]')
+      const middle = window.innerWidth / 2
+      const rightPanels = [...document.querySelectorAll('[data-slot="panel"]')]
+        .map((el) => el.getBoundingClientRect().left)
+        .filter((left) => left > middle)
+      return {
+        left: document.querySelector('[aria-label="Canvas tools"]')!.getBoundingClientRect().right,
+        right: account ? account.getBoundingClientRect().left : Math.min(...rightPanels),
+      }
+    })
   }
 
   /** select the frame with the Inspector and Agents open, press ⇧2 and
@@ -73,6 +82,9 @@ describe.skipIf(!findBrowserPath())('zoom to selection with the panels open', ()
     await showCanvasPage(page, [WIDE])
     const frame = await fitWithPanelsOpen()
     const area = await openArea()
+    /* docked, the account buttons live in the bar and the main menu, never in a column of their own */
+    expect(await page.$('[aria-label="Account"]')).toBeNull()
+    expect(await page.$('[aria-label="Canvas panels"]')).toBeNull()
     const stage = await page.$eval('.stage', (el) => {
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right, top: r.top }
@@ -89,7 +101,7 @@ describe.skipIf(!findBrowserPath())('zoom to selection with the panels open', ()
   it('docked: fits a linked frame inside the stage the Inspector narrows', async () => {
     await page.evaluate(() => localStorage.setItem('doop:panel-layout', 'docked'))
     await showCanvasPage(page, [WIDE], '?frame=wide')
-    await page.waitForSelector('[aria-label="Account"]')
+    await page.waitForSelector('[aria-label="Canvas tools"]')
     await page.waitForFunction(() => document.querySelectorAll('[data-slot="panel"]').length >= 2)
     await new Promise((r) => setTimeout(r, 300))
     const frame = await page.$eval('[data-frame-surface]', (el) => el.getBoundingClientRect().right)
