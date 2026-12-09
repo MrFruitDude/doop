@@ -37,6 +37,8 @@ const LATER_TABLES = [
   'folders',
   'user_group_members',
   'user_groups',
+  /* the fork's 0074 */
+  'image_generations',
 ]
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */
@@ -58,6 +60,12 @@ const LATER_UNDO = [
   'ALTER TABLE "canvases" DROP COLUMN "preview_frame_id"',
   /* 0073: why an image stays undescribed */
   'ALTER TABLE "assets" DROP COLUMN "describe_skipped"',
+  /* the fork's own: 0073 a team's picture, 0075 integrations' design home, 0077 layout guides
+     (0076's cover_frame_id is dropped again by 0080, so nothing is left of it to take back) */
+  'ALTER TABLE "workspaces" DROP COLUMN "image"',
+  'ALTER TABLE "linear_installations" DROP COLUMN "workspace_id"',
+  'ALTER TABLE "slack_installations" DROP COLUMN "workspace_id"',
+  'ALTER TABLE "frames" DROP COLUMN "layout_guides"',
 ]
 
 const HOUR = 60 * 60 * 1000
