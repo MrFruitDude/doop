@@ -29,6 +29,14 @@ interface Mail {
   subject: string
   text: string
   replyTo?: string
+  /** a display name for EMAIL_FROM's address, for mail sent on a team's behalf ("FrontlineIQ on Doop") */
+  fromName?: string
+}
+
+/** EMAIL_FROM's address under another display name. */
+export function fromWithName(from: string, name: string): string {
+  const address = /<([^>]+)>/.exec(from)?.[1] ?? from.trim()
+  return `"${name.replace(/["\\\r\n]/g, '')}" <${address}>`
 }
 
 /* for tests only (DOOP_TEST_HOOKS): every mail, sent or logged, for GET /test/mail (never in production) */
@@ -47,7 +55,7 @@ export async function sendMail(opts: Mail) {
     return
   }
   await transport.sendMail({
-    from: env.EMAIL_FROM,
+    from: opts.fromName ? fromWithName(env.EMAIL_FROM, opts.fromName) : env.EMAIL_FROM,
     to: opts.to,
     subject: opts.subject,
     text: opts.text,

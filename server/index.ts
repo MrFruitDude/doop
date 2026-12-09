@@ -1,3 +1,5 @@
+/* first: fills process.env from the server's own data/instance.env before env.ts parses it */
+import './bootstrap.ts'
 import { env } from './env.ts'
 import {
   componentDetail,
@@ -35,6 +37,7 @@ import { activeComponents, wireComponent, withWireComponents } from '../shared/c
 import type { ComponentDef } from '../shared/components.ts'
 import { PRO_UPLOAD_BYTES } from '../shared/billing.ts'
 import { parseTeamServers } from '../shared/teamServers.ts'
+import { startTunnel, stopTunnel } from './tunnel.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { canvasPages, framePageId, openingPageId, pageFrames, samePages } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
@@ -350,6 +353,8 @@ function shutDown(): void {
     process.exit(0)
   }, env.SHUTDOWN_LIMIT_MS)
   stopIntake()
+  /* the address goes with the server, so it stops answering at once rather than with errors */
+  stopTunnel()
   const getFrame = (id: string) => store.getFrame(id)
   /* what the requests that finish meanwhile changed is written by a second flush after them */
   Promise.all([persist.flush(getFrame), requestsFinished()])
@@ -4815,6 +4820,8 @@ wss.on('connection', (ws, upgradeReq) => {
 server.listen({ port: PORT, host: HOST }, () => {
   const displayHost = HOST?.includes(':') ? `[${HOST}]` : (HOST ?? 'localhost')
   console.log(`⟡ doop server     http://${displayHost}:${PORT}`)
+  /* a launched server's address: cloudflared, once there is something for it to reach */
+  startTunnel()
   /* frame HTML is loaded per canvas; a canvas nobody has used for
      CANVAS_IDLE_MS gives it back, unless a room, agent or stream is on it.
      Started here, once the room state it asks about exists. */

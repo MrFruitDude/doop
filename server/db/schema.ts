@@ -15,6 +15,14 @@ import { sql } from 'drizzle-orm'
 import { open, seal } from '../secretBox.ts'
 import type { CanvasGuide, CanvasPageInfo, FrameApproval } from '../../shared/types.ts'
 import type { LayoutGuide } from '../../shared/layoutGuides.ts'
+import type {
+  InviteMode,
+  LaunchAddress,
+  LaunchSignIn,
+  LaunchStatus,
+  LaunchStep,
+  LaunchTarget,
+} from '../../shared/launch.ts'
 import type { AutomationRunState, AutomationTrigger, Schedule, Step } from '../../shared/automations.ts'
 import type { StorybookRunResult, StorybookSourceComponent } from '../../shared/storybookSource.ts'
 import type {
@@ -1334,3 +1342,52 @@ export const instanceSettings = pgTable('instance_settings', {
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
   updatedBy: text('updated_by'),
 })
+
+/** A launch host's launches (.context/specs/launch.md, server/launch/): one team server each, from the wizard's
+ *  first screen to its claim. Holds no secret the server needs later: the relay client's secret and the tunnel token
+ *  are made or read when the server claims its code, and handed over then. `targetToken` is the target's sign-in
+ *  (Railway), kept only while launching and cleared once the launch ends. */
+export const launches = pgTable(
+  'launches',
+  {
+    id: text('id').primaryKey(),
+    /** the launch host account that started it, the team's first admin */
+    ownerId: text('owner_id').notNull(),
+    teamName: text('team_name').notNull(),
+    /** the shared address's label; unique across launches */
+    slug: text('slug').notNull(),
+    adminEmail: text('admin_email').notNull(),
+    joinDomain: text('join_domain'),
+    target: text('target').$type<LaunchTarget>(),
+    region: text('region'),
+    targetAccount: text('target_account'),
+    targetToken: sealedText('target_token'),
+    /** what the target made (a project, a stack name, operation ids), for following and repeating its steps */
+    targetState: jsonb('target_state').$type<Record<string, unknown>>(),
+    address: jsonb('address').$type<LaunchAddress>().notNull(),
+    signIn: jsonb('sign_in').$type<LaunchSignIn>().notNull(),
+    invites: text('invites').$type<InviteMode>().notNull(),
+    status: text('status').$type<LaunchStatus>().notNull(),
+    steps: jsonb('steps').$type<LaunchStep[]>().notNull(),
+    /** sha256 hex of the one-time code the server claims with */
+    codeHash: text('code_hash'),
+    /** the code itself, sealed, while the wizard still shows it in a command or link; cleared at the claim */
+    pendingCode: sealedText('pending_code'),
+    claimedAt: bigint('claimed_at', { mode: 'number' }),
+    tunnelId: text('tunnel_id'),
+    customHostnameId: text('custom_hostname_id'),
+    /** the team server's client of this host's OpenID provider (oauth_client.client_id) */
+    relayClientId: text('relay_client_id'),
+    notify: boolean('notify').notNull().default(false),
+    error: text('error'),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+    readyAt: bigint('ready_at', { mode: 'number' }),
+  },
+  (t) => [
+    uniqueIndex('launches_slug_idx').on(t.slug),
+    uniqueIndex('launches_code_idx').on(t.codeHash),
+    uniqueIndex('launches_relay_client_idx').on(t.relayClientId),
+    index('launches_owner_idx').on(t.ownerId),
+  ],
+)
