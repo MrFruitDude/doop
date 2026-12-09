@@ -54,12 +54,12 @@ describe.skipIf(!findBrowserPath())('the Papyrus colour scheme', () => {
       }
     })
 
-  it("keeps Doop's own look with no scheme", async () => {
+  it("keeps Zoop's own look with no scheme", async () => {
     const doop = await look()
-    expect(doop.fieldBackground).toBe('rgb(247, 247, 247)')
+    expect(doop.fieldBackground).toBe('rgb(245, 243, 237)')
     /* the ring is there but transparent, as `shadow-none` drew it */
     expect(doop.fieldShadow.replaceAll('rgba(0, 0, 0, 0) 0px 0px 0px 0px', '').replaceAll(', ', '')).toBe('')
-    expect(doop.fieldRadius).toBe('7px')
+    expect(doop.fieldRadius).toBe('9px')
     expect(doop.font).toMatch(/^Inter/)
     expect(doop.valueFont).toMatch(/^"Geist Mono"/)
   })

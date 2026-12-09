@@ -144,7 +144,7 @@ export const actions = {
   distributeBottom: 'Distribute bottom',
 
   /* Help */
-  welcomeGuide: 'Welcome to Doop',
+  welcomeGuide: 'Welcome to Zoop',
   keyboardShortcuts: 'Keyboard shortcuts',
   docs: 'Docs',
   customerSupport: 'Customer support',
@@ -191,7 +191,7 @@ export const actions = {
   imageNameDesign: 'Make editable',
   imageNameUpscale: 'Upscale',
   imageNameUpscaleTo: 'Upscale to {size}',
-  imageNeeds: '{action} needs {models}: pick it in Settings → Doop Agent → Image model',
+  imageNeeds: '{action} needs {models}: pick it in Settings → Zoop Agent → Image model',
   imageUnavailable: '{action} is not available with any image model on this server',
   imageNotPicture: 'Pick a picture: an image, an image fill or an inline SVG',
   imageWorkingEdit: 'Editing the picture…',

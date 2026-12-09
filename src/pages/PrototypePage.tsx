@@ -37,7 +37,7 @@ export function PrototypePage({ canvasId, guest = false }: { canvasId: string; g
   if (notFound)
     return (
       <AuthScreen>
-        <AuthCard title={t('panels.protoNotFound')} align="center">
+        <AuthCard title={t('panels.protoNotFound')} align="center" zoop="stuck">
           <AuthCardText>{t('panels.protoNotFoundText')}</AuthCardText>
           <Button className="self-center" onClick={() => navigate('/')}>
             {t('panels.protoBackToCanvases')}

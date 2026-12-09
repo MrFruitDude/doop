@@ -3,9 +3,9 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { DashTitle } from './dash'
 import { Wordmark } from './wordmark'
+import { DoopMark, type ZoopState } from '../Logo'
 
-/* Full-viewport shell for the signed-out screens: a centred card on paper with
-   the brand's warm glow in the top-right. dvh (not vh) so mobile browser chrome
+/* Full-viewport shell for the signed-out screens: a centred card on paper. dvh (not vh) so mobile browser chrome
    cannot push the card under the fold, and the padding tightens on small
    screens where 32px of gutter is a third of the width.
    The child centres with `margin: auto` rather than `place-items-center`: auto
@@ -35,6 +35,7 @@ function AuthCard({
   as: Element = 'div',
   align = 'start',
   inSheet = false,
+  zoop,
   className,
   children,
   ...props
@@ -45,19 +46,29 @@ function AuthCard({
   inSheet?: boolean
   /** centred: the wordmark and every line of copy sit on the card's axis */
   align?: 'start' | 'center'
+  /** Zoop in a mood in place of the wordmark, for a screen that has news
+   *  (stuck: a link that leads nowhere) */
+  zoop?: ZoopState
 }) {
   return (
     <Element
       data-slot="auth-card"
       className={cn(
         'flex w-[min(400px,100%)] flex-col gap-3.5',
-        inSheet ? 'mx-auto' : 'rounded-card border border-line bg-surface p-6 pt-[30px] shadow-pop sm:p-9 sm:pb-7',
+        inSheet ? 'mx-auto' : 'rounded-panel bg-surface p-6 pt-[30px] shadow-ring sm:p-9 sm:pb-7',
         align === 'center' && 'text-center',
         className,
       )}
       {...props}
     >
-      {!inSheet && <Wordmark className={cn('mb-1.5', align === 'center' && 'self-center')} />}
+      {!inSheet &&
+        (zoop ? (
+          <span className={cn('mb-1 block text-ink', align === 'center' && 'self-center')}>
+            <DoopMark size={96} state={zoop} className="block" />
+          </span>
+        ) : (
+          <Wordmark className={cn('mb-1.5', align === 'center' && 'self-center')} />
+        ))}
       <DashTitle className={cn('break-words', inSheet && 'pr-9')}>{title}</DashTitle>
       {children}
     </Element>

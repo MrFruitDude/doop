@@ -126,7 +126,7 @@ export function ActivityPanel({
               /* open threads on this page: a count on the tab itself */
               badge={
                 openThreads > 0 && (
-                  <span className="absolute -top-1 -right-1 grid h-[14px] min-w-[14px] place-items-center rounded-control bg-brand px-[3px] font-mono text-badge font-medium text-white">
+                  <span className="absolute -top-1 -right-1 grid h-[14px] min-w-[14px] place-items-center rounded-control bg-brand px-[3px] font-mono text-badge font-medium text-on-brand">
                     {openThreads > 99 ? '99+' : openThreads}
                   </span>
                 )

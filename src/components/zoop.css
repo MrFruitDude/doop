@@ -215,14 +215,32 @@
 }
 .zp {
   flex: none;
+  /* Ink body, paper eyes. An untinted Zoop takes the type colour and cuts its
+     eyes from the ground (var(--paper)), so it reads in both themes; a tinted
+     one (an agent's colour) keeps paper eyes. */
   --zp-ink: currentColor;
+  --zp-eye: #f2f0ea;
+}
+.zp:not([data-tinted]) {
+  --zp-eye: var(--paper, #f2f0ea);
+}
+/* the app icon is the same in every theme: ink Zoop on a paper tile */
+.zp[data-ground='tile'] {
+  --zp-ink: #14130f;
+  --zp-eye: #f2f0ea;
+}
+/* Only working wears lime: whoever the agent is, while it works its Zoop
+   turns lime and squints in ink. */
+.zp[data-state='working'] {
+  --zp-ink: var(--live, #c6e86b);
+  --zp-eye: var(--on-live, #14130f);
 }
 .zp * {
   transform-box: fill-box;
 }
 .zp-tile {
   display: none;
-  fill: #ffc22e;
+  fill: #f2f0ea;
 }
 .zp[data-ground='tile'] .zp-tile {
   display: block;
@@ -232,7 +250,7 @@
   fill: var(--zp-ink);
 }
 .zp-eye ellipse {
-  fill: #fff4dc;
+  fill: var(--zp-eye);
 }
 .zp-eye {
   transform-origin: 50% 50%;
@@ -244,7 +262,7 @@
 .zp-lines,
 .zp-shut {
   fill: none;
-  stroke: #fff4dc;
+  stroke: var(--zp-eye);
   stroke-width: 10;
   stroke-linecap: round;
   opacity: 0;

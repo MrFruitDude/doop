@@ -37,11 +37,11 @@ install_macos() {
   fi
 
   if pgrep -xq doop-desktop; then
-    say "Quitting the running Doop app…"
+    say "Quitting the running Zoop app…"
     osascript -e 'tell application id "design.doop.desktop" to quit' >/dev/null 2>&1 || true
     i=0
     while pgrep -xq doop-desktop && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
-    if pgrep -xq doop-desktop; then fail "Doop is still running: quit it, then run this again"; fi
+    if pgrep -xq doop-desktop; then fail "Zoop is still running: quit it, then run this again"; fi
   fi
 
   rm -rf "$dir/doop.app"
@@ -69,7 +69,7 @@ install_linux() {
   cat > "$data/applications/doop.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Doop
+Name=Zoop
 Comment=Design together with people and agents
 Exec="$app" %U
 Icon=doop
@@ -83,13 +83,13 @@ EOF
   fi
 
   say "Installed $app"
-  say "Open Doop from your applications menu, or run: doop-desktop"
+  say "Open Zoop from your applications menu, or run: doop-desktop"
   case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) say "(~/.local/bin is not on your PATH yet)" ;; esac
 
   # AppImages run through FUSE 2, which recent Ubuntu and Debian leave out
   if ! { ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null; } | grep -q 'libfuse\.so\.2'; then
     say ""
-    say "Doop needs FUSE 2 to start. Install it with your package manager, for example:"
+    say "Zoop needs FUSE 2 to start. Install it with your package manager, for example:"
     say "  sudo apt install libfuse2t64    # Ubuntu 24.04 and later (libfuse2 on 22.04)"
     say "  sudo dnf install fuse-libs      # Fedora"
   fi
@@ -100,4 +100,4 @@ case "$(uname -s)" in
   Linux) install_linux ;;
   *) fail "for Windows, run in PowerShell: irm $SERVER/install.ps1 | iex" ;;
 esac
-say "Doop updates itself from now on."
+say "Zoop updates itself from now on."

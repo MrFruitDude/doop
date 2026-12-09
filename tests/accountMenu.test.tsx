@@ -39,14 +39,14 @@ async function openMenu(): Promise<Map<string, string | null>> {
 it('links the desktop download and the website from the account menu', async () => {
   const links = await openMenu()
   expect(links.get('Get desktop app')).toBe('/download')
-  expect(links.get('Doop website')).toBe('https://doop.design/?site')
+  expect(links.get('Zoop website')).toBe('https://doop.design/?site')
 })
 
 it('offers no download inside the desktop app', async () => {
   shell.desktop = true
   const links = await openMenu()
   expect(links.has('Get desktop app')).toBe(false)
-  expect(links.get('Doop website')).toBe('https://doop.design/?site')
+  expect(links.get('Zoop website')).toBe('https://doop.design/?site')
 })
 
 it('opens from anywhere on the named rail row, name included', async () => {

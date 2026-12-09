@@ -58,11 +58,11 @@ const STEPS: { cls: string; px: string; role: string }[] = [
 
 const FACES = [
   {
-    token: '--font-ui / --font-display',
+    token: '--font-ui',
     cls: 'font-sans',
     family: 'Inter',
     weights: '400 · 500 · 600',
-    role: 'Everything the chrome says: labels, rows, buttons, headings. Display is the same face — the chrome is quiet by design.',
+    role: 'Everything the chrome says: labels, rows, buttons, menus.',
     sample: 'Ask me what to design, Kevin',
   },
   {
@@ -70,20 +70,28 @@ const FACES = [
     cls: 'font-mono',
     family: 'Geist Mono',
     weights: '400 · 500',
-    role: 'Values only: ids, sizes, coordinates, key caps, code. Never a caption, never uppercase.',
-    sample: '1440 × 900 · #0177d3 · ⌘K · 5BNZaqaASa',
+    role: 'Values (ids, sizes, coordinates, key caps, code) and the agent talking. Never a caption, never uppercase.',
+    sample: 'zoop › streaming hero · 1440 × 900 · ⌘K',
   },
   {
-    token: '--font-hero',
-    cls: 'font-hero font-light tracking-[-0.02em]',
-    family: 'Hanken Grotesk',
-    weights: '300',
-    role: 'The home greeting, and nothing else (`font-hero`). Loaded in index.html beside the others.',
-    sample: 'Ask me what to design',
+    token: '--font-display / --font-hero',
+    cls: 'font-display font-semibold',
+    family: 'Fraunces (Soft 100, Wonk 1)',
+    weights: '400 – 700',
+    role: 'The brand’s voice: the wordmark, page and modal titles, a canvas’s name, the home greeting.',
+    sample: 'Watch it design',
+  },
+  {
+    token: '--font-note',
+    cls: 'font-note',
+    family: 'Caveat',
+    weights: '600',
+    role: 'A handwritten margin note, at most one a screen.',
+    sample: 'this is zoop. it does the work.',
   },
 ] as const
 
-/** The three faces the product is set in, and what each is allowed to say. Instrument Serif and the mono-uppercase caption voice are retired. */
+/** The four faces the product is set in, and what each is allowed to say. */
 export const Typefaces: Story = {
   render: () => (
     <div className="flex max-w-[760px] flex-col gap-5">

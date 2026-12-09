@@ -150,7 +150,7 @@ function AnchorBox({
       onPointerCancel={() => setDrag(null)}
     >
       <span
-        className="pointer-events-none absolute top-0 left-0 origin-top-left rounded-tag bg-brand px-1 text-caption whitespace-nowrap text-white"
+        className="pointer-events-none absolute top-0 left-0 origin-top-left rounded-tag bg-brand px-1 text-caption whitespace-nowrap text-on-brand"
         style={{ transform: 'translateY(-100%) scale(calc(1 / var(--zoom, 1)))' }}
       >
         {target.name} · {shown.x}, {shown.y}

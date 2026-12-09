@@ -153,24 +153,25 @@ function downloadPage(server: string, repo: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download Doop</title>
+<title>Download Zoop</title>
 <link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,600,100,1&family=Inter:wght@400;500&display=swap">
 <style>
-:root { --paper:#fdfdfd; --surface:#fff; --ink:#111; --soft:#5f5e5b; --faint:#9c9b99; --line:#e6e6e4; --code:#17171b; --code-ink:#e9e9ee; --brand:#0177d3; color-scheme: light }
-@media (prefers-color-scheme: dark) { :root { --paper:#111113; --surface:#17171a; --ink:#ededee; --soft:#a3a3a8; --faint:#7c7c82; --line:#2c2c31; --brand:#3a9bea; color-scheme: dark } }
+:root { --paper:#f2f0ea; --surface:#fbfaf6; --ink:#14130f; --soft:#5d594f; --faint:#969187; --line:#d8d4c9; --code:#1b1a15; --code-ink:#ece9e1; --brand:#14130f; color-scheme: light }
+@media (prefers-color-scheme: dark) { :root { --paper:#14130f; --surface:#1d1c17; --ink:#f2f0ea; --soft:#b1ac9f; --faint:#827d71; --line:#2d2b24; --brand:#f2f0ea; color-scheme: dark } }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; padding: 56px max(16px, env(safe-area-inset-right)) 64px max(16px, env(safe-area-inset-left)) }
 main { max-width: 680px; margin: 0 auto }
-img { width: 40px; height: 40px }
-h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; margin: 18px 0 8px }
+img { width: 44px; height: 44px; border-radius: 22% }
+h1 { font-family: Fraunces, Georgia, serif; font-variation-settings: "SOFT" 100, "WONK" 1; font-weight: 600; font-size: 34px; line-height: 1.15; letter-spacing: -.02em; margin: 18px 0 8px }
 h2 { font-size: 15px; margin: 34px 0 10px }
 p { color: var(--soft); margin: 0 0 10px }
-.cmd { display: flex; align-items: center; gap: 10px; background: var(--code); color: var(--code-ink); border-radius: 10px; padding: 12px 12px 12px 16px; margin: 8px 0 4px }
+.cmd { display: flex; align-items: center; gap: 10px; background: var(--code); color: var(--code-ink); border-radius: 14px; padding: 12px 12px 12px 16px; margin: 8px 0 4px }
 .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 13px/1.5 "Geist Mono", ui-monospace, Menlo, monospace }
 .cmd button { font: inherit; font-size: 12.5px; border: 0; border-radius: 7px; padding: 5px 10px; background: rgba(255,255,255,.12); color: inherit; cursor: pointer }
 .os { font-size: 12.5px; color: var(--faint) }
 .files { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px }
-.files a { display: block; padding: 12px 14px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--ink); text-decoration: none }
+.files a { display: block; padding: 12px 14px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); color: var(--ink); text-decoration: none }
 .files a:hover { box-shadow: 0 0 0 1px var(--brand) }
 .files small { display: block; color: var(--faint); font-size: 12px }
 .note { font-size: 13px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line) }
@@ -180,7 +181,7 @@ a { color: var(--brand) }
 <body>
 <main>
 <img src="/logo.png" alt="">
-<h1>Doop for your desktop</h1>
+<h1>Zoop for your desktop</h1>
 <p>The app opens ${host}, keeps you signed in, and updates itself whenever a new version is released.</p>
 
 <h2>Install from a terminal</h2>

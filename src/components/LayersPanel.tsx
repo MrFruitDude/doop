@@ -52,7 +52,7 @@ import {
   transferLayers,
 } from '../lib/layerEdits'
 import { cn } from '@/lib/utils'
-import { AgentIcon } from './AgentIcon'
+import { DoopMark } from './Logo'
 import { LayerKindIcon } from './LayerKindIcon'
 import { ComponentsPanel } from './ComponentsPanel'
 import { FrameContextMenu } from './FrameContextMenu'
@@ -1102,8 +1102,8 @@ function FrameRow({
               <>
                 <FrameApprovalBadge frame={frame} compact />
                 {stream && (
-                  <span className={editorChip} style={{ background: stream.color }}>
-                    <AgentIcon name={stream.name} size={8} color="#fff" />
+                  <span className={cn(editorChip, 'bg-live text-on-live')}>
+                    <DoopMark size={9} state="working" className="block" />
                     {t('panels.layersDesigning')}
                   </span>
                 )}

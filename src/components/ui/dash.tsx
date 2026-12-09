@@ -328,7 +328,7 @@ function DashTitle({ className, ...props }: React.ComponentProps<'h1'>) {
   return (
     <h1
       data-slot="dash-title"
-      className={cn('font-sans text-title font-medium tracking-[-0.01em]', className)}
+      className={cn('font-display text-title font-semibold tracking-[-0.02em]', className)}
       {...props}
     />
   )

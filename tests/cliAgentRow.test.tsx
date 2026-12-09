@@ -87,7 +87,7 @@ it('refuses to connect an agent that is not installed, or too old to be locked d
     opencode: { installed: true, enabled: false, outdated: true, cliVersion: '1.2.0', minVersion: '1.19.6' },
   }
   await mount()
-  expect(container.textContent).toContain('OpenCode 1.2.0 is older than the 1.19.6 Doop needs')
+  expect(container.textContent).toContain('OpenCode 1.2.0 is older than the 1.19.6 Zoop needs')
   await act(async () => button('Connect')!.click())
   expect(state.connect).not.toHaveBeenCalled()
 })

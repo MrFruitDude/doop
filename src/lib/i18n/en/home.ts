@@ -88,6 +88,8 @@ export const home = {
 
   /* hero */
   greeting: 'Ask me what to design',
+  /* the handwritten note beside Zoop over the greeting */
+  zoopNote: 'this is zoop.\nit does the work.',
   chipLanding: 'Draft a landing page',
   chipLandingPrompt: 'Draft a landing page for ',
   chipAutomation: 'Run an automation',
@@ -96,7 +98,7 @@ export const home = {
   chipIntegrations: 'Explore integrations',
   chipTemplates: 'Explore templates',
   composerPlaceholder: 'Describe a screen, a flow or a whole site…',
-  composerAria: 'Ask Doop what to design',
+  composerAria: 'Ask Zoop what to design',
   attachTitle: 'Attach a design to start from',
   files: 'Files',
   draftsAria: 'Drafts per prompt: {count}',
@@ -112,31 +114,31 @@ export const home = {
   connectDesigns: 'Connect your existing designs for better results',
 
   /* agent allowance */
-  meterGeminiCloud: 'Doop Agent on your Gemini cloud connection',
-  meterClaudeLocal: 'Doop Agent on your local Claude CLI',
-  meterCliAgent: 'Doop Agent on your local {agent}',
-  meterChatgpt: 'Doop Agent on your ChatGPT',
-  meterProviderKey: 'Doop Agent on your {provider} key',
-  meterCustomProvider: 'Doop Agent on {provider}',
-  meterCustomProviderUnnamed: 'Doop Agent on your custom provider',
-  meterNoFreeTier: 'Connect a plan in Settings to use the Doop Agent',
-  meterUsedUp: 'Free Doop Agent tasks used up — connect ChatGPT to continue',
-  meterUsedUpLine: 'free Doop Agent tasks used up — connect ChatGPT to continue',
+  meterGeminiCloud: 'Zoop Agent on your Gemini cloud connection',
+  meterClaudeLocal: 'Zoop Agent on your local Claude CLI',
+  meterCliAgent: 'Zoop Agent on your local {agent}',
+  meterChatgpt: 'Zoop Agent on your ChatGPT',
+  meterProviderKey: 'Zoop Agent on your {provider} key',
+  meterCustomProvider: 'Zoop Agent on {provider}',
+  meterCustomProviderUnnamed: 'Zoop Agent on your custom provider',
+  meterNoFreeTier: 'Connect a plan in Settings to use the Zoop Agent',
+  meterUsedUp: 'Free Zoop Agent tasks used up — connect ChatGPT to continue',
+  meterUsedUpLine: 'free Zoop Agent tasks used up — connect ChatGPT to continue',
   meterLeft: {
-    one: '{left} of {count} free Doop Agent task left',
-    other: '{left} of {count} free Doop Agent tasks left',
+    one: '{left} of {count} free Zoop Agent task left',
+    other: '{left} of {count} free Zoop Agent tasks left',
   },
-  wallUsedUpTitle: 'Your free Doop Agent tasks are used up',
-  wallConnectTitle: 'Connect a plan to use the Doop Agent',
+  wallUsedUpTitle: 'Your free Zoop Agent tasks are used up',
+  wallConnectTitle: 'Connect a plan to use the Zoop Agent',
   wallUsedUpBefore: 'Those were on the house. Connect your',
   wallUsedUpBold: 'ChatGPT subscription',
   wallUsedUpAfter:
-    'and the Doop Agent keeps working exactly as it does now — same canvas, same agent, running on your plan instead of ours.',
-  wallConnectBefore: 'The Doop Agent designs on your canvases using a subscription you already have. Connect',
+    'and the Zoop Agent keeps working exactly as it does now — same canvas, same agent, running on your plan instead of ours.',
+  wallConnectBefore: 'The Zoop Agent designs on your canvases using a subscription you already have. Connect',
   wallConnectAfter: 'once and every task runs on your plan — nothing metered, no separate bill.',
   wallConnectButton: 'Connect your plan',
   wallMcp:
-    'Prefer to drive the canvas yourself from Claude Code, Codex, or another MCP client? That agent designs as you prompt it — queued tasks stay with the Doop Agent.',
+    'Prefer to drive the canvas yourself from Claude Code, Codex, or another MCP client? That agent designs as you prompt it — queued tasks stay with the Zoop Agent.',
   wallMcpLink: 'See how to connect it',
 
   /* a new team: here, or a server of its own (.context/specs/launch.md) */

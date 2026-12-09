@@ -54,6 +54,6 @@ it('does not call unknown IPC commands in older shells', async () => {
   const invoke = vi.fn()
   vi.stubGlobal('__TAURI__', { core: { invoke } })
   expect(canAddToVibe()).toBe(false)
-  await expect(addToVibe()).rejects.toThrow('Update Doop Desktop')
+  await expect(addToVibe()).rejects.toThrow('Update Zoop Desktop')
   expect(invoke).not.toHaveBeenCalled()
 })

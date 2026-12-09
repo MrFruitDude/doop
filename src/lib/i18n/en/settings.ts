@@ -8,7 +8,7 @@ export const settings = {
 
   generalTitle: 'General',
   showPromptBox: 'Prompt box on Home',
-  agentTitle: 'Doop Agent',
+  agentTitle: 'Zoop Agent',
   fontsTitle: 'Fonts',
   keysTitle: 'Agent keys',
   webhooksTitle: 'Webhooks',
@@ -16,9 +16,9 @@ export const settings = {
   accountTab: 'Account',
   appearanceTitle: 'Appearance',
 
-  freeTasksLeftLabel: 'Free Doop Agent tasks left',
+  freeTasksLeftLabel: 'Free Zoop Agent tasks left',
   meterGeminiCloud: 'Gemini cloud pilot selected — connection managed by your operator.',
-  meterNoFreeTasks: 'No free tasks on this server — connect an account to use the Doop Agent.',
+  meterNoFreeTasks: 'No free tasks on this server — connect an account to use the Zoop Agent.',
   meterUsedUp: 'Your free tasks are used up.',
   meterLeft: { one: '{left} of {count} free task left.', other: '{left} of {count} free tasks left.' },
 
@@ -44,7 +44,7 @@ export const settings = {
   themeDark: 'Dark',
   colorSchemeRow: 'Colour scheme',
   colorSchemeAria: 'Colour scheme',
-  colorSchemeDoop: 'Doop',
+  colorSchemeDoop: 'Zoop',
   colorSchemePapyrus: 'Papyrus',
 
   languageRow: 'Language',

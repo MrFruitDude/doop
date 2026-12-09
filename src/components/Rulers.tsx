@@ -178,7 +178,7 @@ function readPalette(el: Element): Palette {
     line: token('--line', '#dcdcdc'),
     tick: token('--ink-faint', '#9c9b99'),
     label: token('--ink-soft', '#5f5e5b'),
-    brand: token('--brand', '#0177d3'),
+    brand: token('--brand', '#14130f'),
     font: token('--font-mono', 'ui-monospace, monospace'),
   }
 }
@@ -392,7 +392,7 @@ export function Rulers({ stage }: { stage: RefObject<HTMLDivElement | null> }) {
           data-guide-position=""
           className={cn(
             'pointer-events-none absolute z-[29] whitespace-nowrap rounded-tag px-1.5 py-0.5 font-mono text-micro tabular-nums shadow-pop',
-            drag.removing ? 'bg-surface text-ink-faint' : 'bg-brand text-white',
+            drag.removing ? 'bg-surface text-ink-faint' : 'bg-brand text-on-brand',
           )}
           style={{ left: drag.x + 12, top: drag.y + 12 }}
         >

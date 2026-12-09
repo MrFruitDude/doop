@@ -9,7 +9,7 @@ export const settings: Catalog['settings'] = {
 
   generalTitle: 'Geral',
   showPromptBox: 'Caixa de prompt na Home',
-  agentTitle: 'Doop Agent',
+  agentTitle: 'Zoop Agent',
   fontsTitle: 'Fontes',
   keysTitle: 'Chaves de agente',
   webhooksTitle: 'Webhooks',
@@ -17,9 +17,9 @@ export const settings: Catalog['settings'] = {
   accountTab: 'Conta',
   appearanceTitle: 'Aparência',
 
-  freeTasksLeftLabel: 'Tarefas gratuitas restantes do Doop Agent',
+  freeTasksLeftLabel: 'Tarefas gratuitas restantes do Zoop Agent',
   meterGeminiCloud: 'Piloto do Gemini na nuvem selecionado — conexão gerenciada pelo seu operador.',
-  meterNoFreeTasks: 'Este servidor não oferece tarefas gratuitas — conecte uma conta para usar o Doop Agent.',
+  meterNoFreeTasks: 'Este servidor não oferece tarefas gratuitas — conecte uma conta para usar o Zoop Agent.',
   meterUsedUp: 'Suas tarefas gratuitas acabaram.',
   meterLeft: {
     one: '{left} de {count} tarefa gratuita restante.',
@@ -48,7 +48,7 @@ export const settings: Catalog['settings'] = {
   themeDark: 'Escuro',
   colorSchemeRow: 'Esquema de cores',
   colorSchemeAria: 'Esquema de cores',
-  colorSchemeDoop: 'Doop',
+  colorSchemeDoop: 'Zoop',
   colorSchemePapyrus: 'Papyrus',
 
   languageRow: 'Idioma',

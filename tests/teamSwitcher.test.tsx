@@ -173,14 +173,14 @@ it('in the desktop app adds the servers it has used, names this one, and switche
 
 it('opens the server settings with the reason when the shell cannot reach a pick', async () => {
   state.me = { team: lumo }
-  desktop([], () => Promise.reject('No Doop server answered at https://doop.frontlineiq.com.'))
+  desktop([], () => Promise.reject('No Zoop server answered at https://doop.frontlineiq.com.'))
   await openSwitcher()
   await act(async () => {})
   await pick(serverRows()[0]!.row)
   await act(async () => {})
   const input = document.querySelector<HTMLInputElement>('input[aria-label="Server address"]')
   expect(input?.value).toBe('https://doop.frontlineiq.com')
-  expect(document.body.textContent).toContain('No Doop server answered at https://doop.frontlineiq.com.')
+  expect(document.body.textContent).toContain('No Zoop server answered at https://doop.frontlineiq.com.')
 })
 
 it('on an older shell still switches, through the trust prompt it always had', async () => {
@@ -193,16 +193,16 @@ it('on an older shell still switches, through the trust prompt it always had', a
   expect(invoke).toHaveBeenCalledWith('server_choose', { url: 'https://doop.frontlineiq.com' })
 })
 
-it('takes the Doop logo’s place at the top of the rail', async () => {
+it('takes the Zoop logo’s place at the top of the rail', async () => {
   await act(async () => root.render(<DashSidebarBrand />))
-  expect(container.querySelector('[aria-label="Doop home"]')).not.toBeNull()
+  expect(container.querySelector('[aria-label="Zoop home"]')).not.toBeNull()
   await act(async () =>
     root.render(
       <DashSidebarBrand lead={<TeamSwitcher current="acme" teams={[acme]} onPick={vi.fn()} onCreate={vi.fn()} />} />,
     ),
   )
   const row = container.querySelector('[data-slot="dash-sidebar-brand"]')!
-  expect(row.querySelector('[aria-label="Doop home"]')).toBeNull()
+  expect(row.querySelector('[aria-label="Zoop home"]')).toBeNull()
   expect(row.querySelector('[aria-label="Team: Acme"]')).not.toBeNull()
 })
 

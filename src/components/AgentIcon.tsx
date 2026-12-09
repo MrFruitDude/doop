@@ -3,7 +3,7 @@ import { AppIcon, BrandMark, type AppIconBrand } from './ui/brand-mark'
 import { DoopMark, Logo } from './Logo'
 
 export function AgentIcon({ size = 13, color }: { name: string; brand?: AgentBrand; size?: number; color?: string }) {
-  return <DoopMark size={size} color={color === '#fff' ? '#3a1838' : color} />
+  return <DoopMark size={size} color={color === '#fff' ? undefined : color} />
 }
 
 /* the agent brands that have an app icon of their own; the rest sit on a plain tile */

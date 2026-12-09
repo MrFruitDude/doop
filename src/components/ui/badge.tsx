@@ -19,7 +19,7 @@ const badgeVariants = cva(
         accent: 'border-accent-ink/40 bg-transparent text-accent-ink',
         outline: 'border-line bg-transparent text-ink-soft',
         /* the one highlighted option in a set ("Popular") */
-        brand: 'border-transparent bg-brand text-white',
+        brand: 'border-transparent bg-brand text-on-brand',
         /* a confirmed state ("verified") */
         success: 'border-success/35 bg-success/10 text-success-ink',
       },

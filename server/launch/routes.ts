@@ -390,7 +390,7 @@ launchPublicRouter.post(
         return
       }
     }
-    await sendMail({ ...mail, fromName: `${launch.teamName} on Doop` })
+    await sendMail({ ...mail, fromName: `${launch.teamName} on Zoop` })
     res.json({ sent: 'launch' })
   }),
 )

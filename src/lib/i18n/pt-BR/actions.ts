@@ -144,7 +144,7 @@ export const actions: Catalog['actions'] = {
   distributeBottom: 'Distribuir pela base',
 
   /* Help */
-  welcomeGuide: 'Boas-vindas ao Doop',
+  welcomeGuide: 'Boas-vindas ao Zoop',
   keyboardShortcuts: 'Atalhos de teclado',
   docs: 'Documentação',
   customerSupport: 'Suporte ao cliente',
@@ -191,7 +191,7 @@ export const actions: Catalog['actions'] = {
   imageNameDesign: 'Tornar editável',
   imageNameUpscale: 'Ampliar',
   imageNameUpscaleTo: 'Ampliar para {size}',
-  imageNeeds: '{action} precisa do {models}: escolha em Configurações → Doop Agent → Modelo de imagem',
+  imageNeeds: '{action} precisa do {models}: escolha em Configurações → Zoop Agent → Modelo de imagem',
   imageUnavailable: '{action} não está disponível em nenhum modelo de imagem deste servidor',
   imageNotPicture: 'Escolha uma imagem: uma foto, um preenchimento de imagem ou um SVG embutido',
   imageWorkingEdit: 'Editando a imagem…',

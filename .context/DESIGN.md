@@ -1,45 +1,67 @@
-# DESIGN - doop
+# DESIGN - doop (Zoop)
 
 Design tokens live in `src/styles.css` as CSS custom properties, mapped into Tailwind 4 via
 `@theme`. shadcn is configured with style `radix-nova`, base color `neutral`, CSS variables on,
 icon library `lucide` (`components.json`). Generate new shadcn components with the shadcn CLI
 rather than hand-rolling primitives; it writes into `src/components/ui` per the aliases below.
 
+## Brand: paper, ink and Zoop
+
+The product is **Zoop** in everything a person reads (the wordmark, page titles, UI copy, emails, the
+download page, app icons). Code keeps its `doop` identifiers (`data-doop-*`, `doop://`, package and MCP
+tool names, the desktop bundle id, the resident agent's `doop` role id), since renaming them breaks
+installed apps, connected agents and the upstream sync. The brand board is canvas `EUq6e92D4h`, frame
+`55Ku9YOETO` ("9 · Brand board · Paper, ink and Zoop"). Its rules, which the tokens below carry:
+
+- Flat paper and ink. No gradients in the chrome; a control is edged by a hairline ring and lifts on
+  nothing, and only what floats over the canvas casts a short soft shadow.
+- **Lime only means an agent is working, right now** (`--live`, `bg-live`, with `text-on-live` on it):
+  the working Zoop, a working face's ring in the presence pill, the running dot, the "is designing" tag
+  on a frame and in Layers. Lime is a fill, never text on paper.
+- Zoop is the character, in nine moods (`zoop.css`). Untinted it is the type colour with eyes cut from
+  the ground; an agent's Zoop wears the agent's colour until it works, when every Zoop turns lime. The
+  app icon is Zoop peeking up over the bottom of its paper tile (`Logo`), every size rendered
+  from one SVG by `scripts/brand-icons.mjs`.
+- Round, a little crooked, never outlined: named corners grew (`rounded-pill` is fully round).
+
 ## Palette
 
-White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no warm cream.
-
-- `--paper` `#fdfdfd` (page ground) / `--paper-deep` `#f0f0f0` (pressed or selected row fill) / `--sub`
-  `#f7f7f7` (filled field wells) - background layers.
-- `--canvas` `#f5f5f5` (`bg-canvas`) - the editor stage behind the frames, a step below white so a
-  white frame reads on it without a border (frames wear no resting edge, only a soft brand ring on
-  hover); in dark it is `--paper`.
-- `--surface` `#ffffff` - card/panel surfaces.
-- `--ink` `#111`, `--ink-soft` `#5f5e5b`, `--ink-faint` `#9c9b99`, `--ink-ghost` `#b8b8b8` - text, in
+- `--paper` `#f2f0ea` (page ground) / `--paper-deep` `#e5e1d6` (pressed or selected row fill) / `--sub`
+  `#f5f3ed` (filled field wells) - background layers, all the same warm paper a step apart.
+- `--canvas` `#ebe8df` (`bg-canvas`) - the editor stage behind the frames, a step below paper so a
+  white frame reads on it without a border; in dark it is `--paper`.
+- `--surface` `#fbfaf6` - card/panel surfaces.
+- `--ink` `#14130f`, `--ink-soft` `#5d594f`, `--ink-faint` `#969187`, `--ink-ghost` `#b8b3a8` - text, in
   descending emphasis (ghost: placeholders, unit letters).
-- `--line` `#dcdcdc`, `--line-soft` `#ececec` - borders/dividers.
-- `--brand` `#0177d3` - the one accent: selection, focus, live signal. `--accent-ink` - failure red.
-  The primary button is ink (black), not brand.
-- `--code` `#17171b` / `--code-ink` `#e9e9ee` (`bg-code`, `text-code-ink`) - the dark code well of
+- `--line` `#d8d4c9`, `--line-soft` `#e6e2d8` - borders/dividers.
+- `--brand` - the accent is ink (paper in dark): focus, the switch that is on, the one filled action.
+  Text on it is `text-on-brand` (`--on-brand`), never `text-white`. `--accent-ink` - failure red.
+- `--select` `#14130f` (`border-select`, `bg-select`) - canvas marks: selection, hover, snap and
+  measure lines, path handles, the size badge. Designs are mostly light in either theme, so marks stay
+  ink in both; `.stage` re-points `--brand` at it for everything drawn inside the stage. The one call
+  to revisit if dark designs make ink marks hard to see.
+- `--live` `#c6e86b` / `--on-live` `#14130f` - an agent at work, and nothing else (above).
+- `--code` `#1b1a15` / `--code-ink` `#ece9e1` (`bg-code`, `text-code-ink`) - the dark code well of
   `CodeBlock` and the HTML editors; the same in both themes.
-- `--glaze-ring` - the silver hairline an active agent wears in the presence pill.
+- `--glaze-ring` - the lime ring a working agent's face wears in the presence pill (`glaze-sweep`
+  breathes it, flat).
 - Full shadcn semantic set also present: `--primary`, `--secondary`, `--muted`, `--accent`,
   `--destructive`, `--border`, `--input`, `--ring`, `--card`, `--popover`, `--sidebar-*`,
   `--chart-1` through `--chart-5`.
 
 ## Typography
 
-- `--font-ui` / `--font-display`: `'Inter'` - UI and headings (`--font-sans` / `--font-heading`
-  aliases). `--font-mono`: `'Geist Mono', ui-monospace, monospace` - values only (ids, sizes,
-  numbers, key caps, code); the mono-uppercase caption voice is retired, captions and field labels
-  are `text-caption` / `text-label` in sentence case. `--font-hero`: `'Hanken Grotesk'` Light - the
-  home greeting, and nothing else (loaded in `index.html`). Every font stack lists `'Doop Keys'`
-  after its face: a 5 KB cut of the full Inter, inlined in `src/styles.css`, carrying only
+- `--font-ui`: `'Inter'` - the chrome (`--font-sans`). `--font-display`: **Fraunces**, soft and wonky
+  (`font-display` sets `'SOFT' 100, 'WONK' 1`) - the brand's voice: the wordmark, page and modal
+  titles (`DashTitle`, `ModalTitle`), empty-state titles, a canvas's name, the home greeting
+  (`--font-hero` is the same face). `--font-mono`: `'Geist Mono', ui-monospace, monospace` - values
+  (ids, sizes, numbers, key caps, code) and the agent's own voice (its status line, its working tag).
+  `--font-note`: **Caveat** (`font-note`, `text-note`) - a handwritten margin note, at most one per
+  screen (the home hero's "this is zoop."). All are loaded in `index.html`. Every font stack lists
+  `'Doop Keys'` after its face: a 5 KB cut of the full Inter, inlined in `src/styles.css`, carrying only
   the key symbols (⌘ ⌥ ⇧ ⌃ ⌫ ↩ ⇥ ⎋, arrows) the Google Fonts builds of Inter and Geist Mono drop, so
   shortcut hints never fall back to the OS font's undersized glyphs. A new symbol in a hint goes
-  into its `unicode-range` and the subset (rebuild steps in `src/styles.css`). There is no
-  serif: Instrument Serif was retired, and page-level headings outside the dashboard (sign-in,
-  not-found, the desktop handoff) use `DashTitle` like every other page title.
+  into its `unicode-range` and the subset (rebuild steps in `src/styles.css`).
 - **The scale** is named by role, as `--text-*` tokens in `src/styles.css` (each carries its line
   height, so one class sets both). Use these; `text-[Npx]` is for a one-off the scale cannot name,
   and the canvas editor's chrome is still being moved over.
@@ -100,8 +122,9 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   Tests: `colorScheme.test.tsx`, `papyrusScheme.browser.test.ts`.
 - `--success` / `--success-ink` and `--warning` / `--warning-ink` are the status colours; use
   them (`bg-success`, `text-success-ink`) rather than literal greens. Text on an ink fill is
-  `text-paper`, never `text-white`, so it flips with the theme. `text-white` is for brand and
-  accent fills and for dark overlays, which stay dark in both themes.
+  `text-paper`, never `text-white`, so it flips with the theme; on a brand fill it is
+  `text-on-brand`, on lime `text-on-live`. `text-white` is for accent fills and dark overlays, which
+  stay dark in both themes.
 
 ## Component catalogue (Storybook)
 
@@ -209,7 +232,7 @@ Each has a story.
   the brand tile (23% corners, inset edge and soft drop) with its glyph at 56% (`claude`, `claude-code`, `openai`,
   `gemini`, `openrouter`, `deepseek`, `kimi`, `seedream`, `codex`, `cursor`, `mcp`, `headless`, `github`, `figma`, `photoshop`, `canva`, `website`, `live-app`, `pdf`, `png`, `svg`,
   `jpg`), 32px in a list row and 40px beside a modal title,
-  `Wordmark`, `Logo` / `DoopMark` (Zoop, the blob mascot in `Logo.tsx`: `Logo` on its yellow tile,
+  `Wordmark` (Zoop's tile and the word "zoop" in Fraunces, its two o's drawn as Zoop's eyes), `Logo` / `DoopMark` (Zoop, the blob mascot in `Logo.tsx`: `Logo` peeking over its paper tile,
   `DoopMark` bare in any colour, with a `state` from `zoop.css`'s nine (still, looking, hello,
   thinking, dash, working, pleased, stuck, asleep; `animated` is looking, as the home greeting wears
   it; reduced motion stops them all)), `LiveAgentFace` (an agent's Zoop moving with what it does in the

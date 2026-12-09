@@ -89,6 +89,8 @@ export const home: Catalog['home'] = {
 
   /* hero */
   greeting: 'Me diga o que desenhar',
+  /* the handwritten note beside Zoop over the greeting */
+  zoopNote: 'este é o zoop.\nele faz o trabalho.',
   chipLanding: 'Criar uma landing page',
   chipLandingPrompt: 'Crie uma landing page para ',
   chipAutomation: 'Rodar uma automação',
@@ -97,7 +99,7 @@ export const home: Catalog['home'] = {
   chipIntegrations: 'Explorar integrações',
   chipTemplates: 'Explorar modelos',
   composerPlaceholder: 'Descreva uma tela, um fluxo ou um site inteiro…',
-  composerAria: 'Diga ao Doop o que desenhar',
+  composerAria: 'Diga ao Zoop o que desenhar',
   attachTitle: 'Anexe um design para começar',
   files: 'Arquivos',
   draftsAria: 'Rascunhos por prompt: {count}',
@@ -113,31 +115,31 @@ export const home: Catalog['home'] = {
   connectDesigns: 'Conecte seus designs existentes para resultados melhores',
 
   /* agent allowance */
-  meterGeminiCloud: 'Doop Agent na sua conexão do Gemini na nuvem',
-  meterClaudeLocal: 'Doop Agent no seu Claude CLI local',
-  meterCliAgent: 'Doop Agent no seu {agent} local',
-  meterChatgpt: 'Doop Agent no seu ChatGPT',
-  meterProviderKey: 'Doop Agent na sua chave da {provider}',
-  meterCustomProvider: 'Doop Agent em {provider}',
-  meterCustomProviderUnnamed: 'Doop Agent no seu provedor personalizado',
-  meterNoFreeTier: 'Conecte um plano em Configurações para usar o Doop Agent',
-  meterUsedUp: 'Tarefas gratuitas do Doop Agent esgotadas — conecte o ChatGPT para continuar',
-  meterUsedUpLine: 'tarefas gratuitas do Doop Agent esgotadas — conecte o ChatGPT para continuar',
+  meterGeminiCloud: 'Zoop Agent na sua conexão do Gemini na nuvem',
+  meterClaudeLocal: 'Zoop Agent no seu Claude CLI local',
+  meterCliAgent: 'Zoop Agent no seu {agent} local',
+  meterChatgpt: 'Zoop Agent no seu ChatGPT',
+  meterProviderKey: 'Zoop Agent na sua chave da {provider}',
+  meterCustomProvider: 'Zoop Agent em {provider}',
+  meterCustomProviderUnnamed: 'Zoop Agent no seu provedor personalizado',
+  meterNoFreeTier: 'Conecte um plano em Configurações para usar o Zoop Agent',
+  meterUsedUp: 'Tarefas gratuitas do Zoop Agent esgotadas — conecte o ChatGPT para continuar',
+  meterUsedUpLine: 'tarefas gratuitas do Zoop Agent esgotadas — conecte o ChatGPT para continuar',
   meterLeft: {
-    one: '{left} de {count} tarefa gratuita do Doop Agent restante',
-    other: '{left} de {count} tarefas gratuitas do Doop Agent restantes',
+    one: '{left} de {count} tarefa gratuita do Zoop Agent restante',
+    other: '{left} de {count} tarefas gratuitas do Zoop Agent restantes',
   },
-  wallUsedUpTitle: 'Suas tarefas gratuitas do Doop Agent acabaram',
-  wallConnectTitle: 'Conecte um plano para usar o Doop Agent',
+  wallUsedUpTitle: 'Suas tarefas gratuitas do Zoop Agent acabaram',
+  wallConnectTitle: 'Conecte um plano para usar o Zoop Agent',
   wallUsedUpBefore: 'Essas foram por nossa conta. Conecte sua',
   wallUsedUpBold: 'assinatura do ChatGPT',
   wallUsedUpAfter:
-    'e o Doop Agent continua trabalhando exatamente como agora — mesmo canvas, mesmo agente, rodando no seu plano em vez do nosso.',
-  wallConnectBefore: 'O Doop Agent desenha nos seus canvases usando uma assinatura que você já tem. Conecte o',
+    'e o Zoop Agent continua trabalhando exatamente como agora — mesmo canvas, mesmo agente, rodando no seu plano em vez do nosso.',
+  wallConnectBefore: 'O Zoop Agent desenha nos seus canvases usando uma assinatura que você já tem. Conecte o',
   wallConnectAfter: 'uma vez e cada tarefa roda no seu plano — nada medido, nenhuma cobrança à parte.',
   wallConnectButton: 'Conectar seu plano',
   wallMcp:
-    'Prefere conduzir o canvas você mesmo pelo Claude Code, Codex ou outro cliente MCP? Esse agente desenha conforme você o instrui — as tarefas na fila ficam com o Doop Agent.',
+    'Prefere conduzir o canvas você mesmo pelo Claude Code, Codex ou outro cliente MCP? Esse agente desenha conforme você o instrui — as tarefas na fila ficam com o Zoop Agent.',
   wallMcpLink: 'Veja como conectá-lo',
 
   /* uma equipe nova: aqui, ou num servidor só dela (.context/specs/launch.md) */
