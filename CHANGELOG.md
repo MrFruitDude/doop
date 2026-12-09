@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/MrFruitDude/doop/compare/v0.33.0...v0.34.0) (2026-12-09)
+
+
+### Features
+
+* **teams:** new team asks where it lives: this server or one of its own ([#73](https://github.com/MrFruitDude/doop/issues/73)) ([ab2cdfb](https://github.com/MrFruitDude/doop/commit/ab2cdfb74637edea42bbff05cfeaff29874fa461))
+
 ## [0.33.0](https://github.com/MrFruitDude/doop/compare/v0.32.0...v0.33.0) (2026-12-09)
 
 
