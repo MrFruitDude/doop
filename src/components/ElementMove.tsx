@@ -31,7 +31,7 @@ import { iframeBleed } from '../lib/frameBleed'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom } from '../lib/layoutZoom'
 import { visibleGuides } from '../lib/guides'
 import { snapFrame } from '../lib/snap'
-import { replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
+import { MOD_KEY, replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
 import { useT } from '../lib/i18n'
 import {
   copyLayerOut,
@@ -941,6 +941,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
         requestFrame(frame.id, 'doop:move-hit', {
           ...frameDesignPoint(origin, frame),
           selected: pickedHere.length > 1 ? pickedHere : selected,
+          /* ⌘ reaches the deepest layer under the press, as in Paper */
+          deep: MOD_KEY === '⌘' ? press.metaKey : press.ctrlKey,
         })
       /* a drawn shape the layer move takes as it is moves as a layer while
          over its frame (`leaving`); one it would not take floats from the start */

@@ -19,16 +19,17 @@ import {
   contextHit,
   describe,
   drawingHit,
+  enterTarget,
   hitInfo,
   hoverProbe,
   linkHrefAt,
   measure,
   moveHit,
   probe,
-  probeTarget,
 } from './hit'
 import { imageCropTarget, replaceImage, setCropEditing } from './images'
 import { inspect, rootFill } from './inspect'
+import { layoutBox } from './layout'
 import { render } from './morph'
 import { editGeometry } from './move'
 import { pathInfo, setMovingDrawing, setPathEditing } from './paths'
@@ -330,19 +331,21 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
   'doop:rename': (d) => answer('doop:rename-result', d.reqId, { ok: rename(d.selector, d.name, d.elementId) }),
   'doop:visibility': (d) => answer('doop:visibility-result', d.reqId, { ok: setVisibility(d.selector, d.hidden) }),
   'doop:lock': (d) => answer('doop:lock-result', d.reqId, { ok: setLock(d.selector, d.locked) }),
-  'doop:probe': (d) => answer('doop:probe-result', d.reqId, { hit: probe(d.x, d.y, d.grouped === true, d.selected) }),
+  'doop:probe': (d) =>
+    answer('doop:probe-result', d.reqId, { hit: probe(d.x, d.y, d.grouped === true, d.selected, d.deep === true) }),
   'doop:link-hit': (d) => answer('doop:link-hit-result', d.reqId, { href: linkHrefAt(d.x, d.y) }),
   'doop:enter-group': (d) => {
-    /* a double-click: the layer one level into a picked group, or null
-       when the point is on no picked group (the double-click edits instead) */
-    const shallow = probeTarget(d.x, d.y, true, d.selected, false)
-    const inner = probeTarget(d.x, d.y, true, d.selected, true)
-    answer('doop:enter-group-result', d.reqId, { hit: inner && inner !== shallow ? hitInfo(inner) : null })
+    /* a double-click: the layer one level in from where a click lands, or
+       null when that layer has nothing to go into (the double-click edits) */
+    const inner = enterTarget(d.x, d.y, d.selected)
+    answer('doop:enter-group-result', d.reqId, { hit: inner ? hitInfo(inner) : null })
   },
   'doop:context-hit': (d) => answer('doop:context-hit-result', d.reqId, { hit: contextHit(d.x, d.y, d.selected) }),
   'doop:drawing-hit': (d) =>
     answer('doop:drawing-hit-result', d.reqId, { hit: drawingHit(d.x, d.y, d.standalone, d.selected) }),
-  'doop:move-hit': (d) => answer('doop:move-hit-result', d.reqId, { hit: moveHit(d.x, d.y, d.selected) }),
+  'doop:layout-box': (d) => answer('doop:layout-box-result', d.reqId, { box: layoutBox(d.selector) }),
+  'doop:move-hit': (d) =>
+    answer('doop:move-hit-result', d.reqId, { hit: moveHit(d.x, d.y, d.selected, d.deep === true) }),
   // where the body's absolute layers are placed from, for new drawings
   'doop:placement-origin': (d) =>
     answer('doop:placement-origin-result', d.reqId, { origin: placementOrigin(document.body) }),
@@ -364,7 +367,7 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
     setMovingDrawing(d.selector || null)
     answer('doop:drawing-moving-result', d.reqId, {})
   },
-  'doop:hover': (d) => answer('doop:hover-result', d.reqId, { hit: hoverProbe(d.x, d.y, d.selected) }),
+  'doop:hover': (d) => answer('doop:hover-result', d.reqId, { hit: hoverProbe(d.x, d.y, d.selected, d.deep === true) }),
   'doop:measure': (d) => answer('doop:measure-result', d.reqId, { measure: measure(d.selector, d.x, d.y, d.selected) }),
   'doop:select': (d) => answer('doop:select-result', d.reqId, { hit: describe(d.selector) }),
   'doop:snapshot': (d) => {
