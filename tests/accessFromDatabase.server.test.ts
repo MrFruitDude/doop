@@ -79,6 +79,35 @@ it('lets in a workspace member added in the database, with no restart', async ()
 
   expect((await joiner.get(`/api/canvases/${inWorkspace}`)).status).toBe(200)
   expect(await joiner.joinWs(inWorkspace)).toEqual({ kind: 'init' })
+  expect(await listed(joiner)).toContain(inWorkspace)
+})
+
+const listed = async (client: Client) =>
+  ((await (await client.get('/api/canvases')).json()) as { id: string }[]).map((canvas) => canvas.id)
+
+it('lists a canvas the moment it is made, renamed or deleted', async () => {
+  const made = (await (await owner.post('/api/canvases', { name: 'Just made' })).json()).id
+  const [first] = (await (await owner.get('/api/canvases')).json()) as { id: string; name: string }[]
+  expect(first).toMatchObject({ id: made, name: 'Just made' })
+
+  expect((await owner.patch(`/api/canvases/${made}`, { name: 'Just renamed' })).status).toBe(200)
+  const [renamed] = (await (await owner.get('/api/canvases')).json()) as { id: string; name: string }[]
+  expect(renamed).toMatchObject({ id: made, name: 'Just renamed' })
+
+  expect((await owner.delete(`/api/canvases/${made}`)).status).toBe(200)
+  expect(await listed(owner)).not.toContain(made)
+})
+
+it('counts a workspace’s canvases as the database files them', async () => {
+  const workspaceId = (await (await owner.post('/api/workspaces', { name: 'Counted' })).json()).id
+  const canvasCount = async () => (await (await owner.get(`/api/workspaces/${workspaceId}`)).json()).canvasCount
+  expect(await canvasCount()).toBe(0)
+  const filed = (await (await owner.post('/api/canvases', { name: 'Filed by hand' })).json()).id
+  await server.settleWrites()
+
+  await server.sql(`update canvases set workspace_id = '${workspaceId}' where id = '${filed}'`)
+
+  expect(await canvasCount()).toBe(1)
 })
 
 /** Join a canvas's room and stay: resolves on its first full state, with how the socket ends. */
@@ -112,13 +141,36 @@ it('closes a link opened in the database when its workspace stops sharing, for g
   const workspaceId = (await (await owner.post('/api/workspaces', { name: 'Closed shop' })).json()).id
   const kept = (await (await owner.post('/api/canvases', { name: 'Kept', workspaceId })).json()).id
   await server.settleWrites()
-  await server.sql(`update canvases set link_access = 'view' where id = '${kept}'`)
+  await server.sql(`update canvases set link_access = 'view', published_at = 1 where id = '${kept}'`)
 
   expect((await owner.patch(`/api/workspaces/${workspaceId}`, { linkSharing: 'off' })).status).toBe(200)
   expect((await owner.patch(`/api/workspaces/${workspaceId}`, { linkSharing: 'allowed' })).status).toBe(200)
 
-  const [row] = await server.sql(`select link_access from canvases where id = '${kept}'`)
-  expect(row).toMatchObject({ link_access: null })
+  const [row] = await server.sql(`select link_access, published_at from canvases where id = '${kept}'`)
+  expect(row).toMatchObject({ link_access: null, published_at: null })
+})
+
+it('deletes the canvases and invites of an account as the database has them, rows the server never loaded too', async () => {
+  const leaving = await new Client(server).signUp('leaving@test.dev', 'Leaving')
+  const leavingId = (await (await leaving.get('/api/me')).json()).id
+  const ownerId = (await (await owner.get('/api/me')).json()).id
+  await server.settleWrites()
+  /* rows the server never loaded: one only they reach, and one of the owner's they are invited to */
+  await server.sql(
+    `insert into canvases (id, name, owner_id, created_at, updated_at) values
+     ('unheld-theirs', 'Theirs', '${leavingId}', 0, 0), ('unheld-shared', 'Shared', '${ownerId}', 0, 0)`,
+  )
+  await server.sql(
+    `insert into canvas_members (canvas_id, user_id, added_by, added_at)
+     values ('unheld-shared', '${leavingId}', '${ownerId}', 0)`,
+  )
+
+  expect((await leaving.post('/api/auth/delete-user', { password: 'password12345' })).status).toBe(200)
+
+  /* their first canvas (held) and the unheld one are gone; the shared one stays, without them */
+  expect(await server.sql(`select id from canvases where owner_id = '${leavingId}'`)).toEqual([])
+  expect(await server.sql(`select id from canvases where id = 'unheld-shared'`)).toEqual([{ id: 'unheld-shared' }])
+  expect(await server.sql(`select canvas_id from canvas_members where user_id = '${leavingId}'`)).toEqual([])
 })
 
 it('answers an error and leaves access as it was when the database refuses the change', async () => {
@@ -152,12 +204,12 @@ it('persists the selected thumbnail and falls back after its frame is removed', 
     ((await (await owner.get('/api/canvases')).json()) as { id: string; previewFrameId?: string }[]).find(
       (row) => row.id === canvas,
     )?.previewFrameId
-  expect((await owner.put(`/api/canvases/${canvas}/cover`, { frameId })).status).toBe(400)
-  expect((await owner.put(`/api/canvases/${canvas}/cover`, { frameId: first })).status).toBe(200)
+  expect((await owner.put(`/api/canvases/${canvas}/thumbnail`, {})).status).toBe(400)
+  expect((await owner.put(`/api/canvases/${canvas}/thumbnail`, { frameId: first })).status).toBe(200)
   await server.settleWrites()
-  expect((await server.sql(`select cover_frame_id from canvases where id = '${canvas}'`))[0]?.cover_frame_id).toBe(
-    first,
-  )
+  expect(
+    (await server.sql(`select thumbnail_frame_id from canvases where id = '${canvas}'`))[0]?.thumbnail_frame_id,
+  ).toBe(first)
   expect(await thumbnail()).toBe(first)
   expect((await owner.delete(`/api/frames/${first}`)).ok).toBe(true)
   expect(await thumbnail()).toBe(second)

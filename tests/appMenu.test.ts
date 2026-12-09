@@ -102,6 +102,7 @@ describe('nativeMenus', () => {
       null,
       'shortcuts',
       null,
+      'welcome-guide',
       'docs',
       'customer-support',
       'feedback',

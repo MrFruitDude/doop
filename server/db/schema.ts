@@ -68,7 +68,6 @@ export const liveActivityStarters = pgTable('live_activity_starters', {
  */
 
 export const canvases = pgTable('canvases', {
-  coverFrameId: text('cover_frame_id'),
   pages: jsonb('pages').$type<CanvasPageInfo[]>(),
   /** ruler guides of every page; null = none */
   guides: jsonb('guides').$type<CanvasGuide[]>(),
@@ -94,6 +93,15 @@ export const canvases = pgTable('canvases', {
   /** the folder of its workspace it is filed in (folders below); null = the
    *  workspace's top level */
   folderId: text('folder_id'),
+  /** the frame a person or agent picked as the canvas's thumbnail ("Set as
+   *  thumbnail"); null = none picked */
+  thumbnailFrameId: text('thumbnail_frame_id'),
+  /** the frame dashboards preview: the picked thumbnail, else the first frame
+   *  of the first page in reading order (server/store.ts `refreshPreview`); kept
+   *  here so a canvas lists its preview without its frames' HTML. '' = worked
+   *  out, nothing to show; null = not worked out yet (the most recently edited
+   *  frame stands in) */
+  previewFrameId: text('preview_frame_id'),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
 })
@@ -598,6 +606,8 @@ export const assets = pgTable(
     /** Fixed before the first attempt; null payer means server credentials. */
     describePayerId: text('describe_payer_id'),
     describeProvider: text('describe_provider'),
+    /** why the image was left undescribed for good (`DescribeSkip`); null while it may still be */
+    describeSkipped: text('describe_skipped'),
   },
   (t) => [index('assets_canvas_idx').on(t.canvasId)],
 )

@@ -13,7 +13,8 @@
  *   error. So the fork's journal only grows at its end: upstream's new entries go after everything the
  *   fork has, each `when` raised past the one before it where it is not already later. Their SQL files
  *   keep upstream's names. Each one's snapshot is upstream's, plus the tables the fork added since the
- *   two split, chained onto the fork's last snapshot, so `drizzle-kit generate` still sees the schema.
+ *   two split and the columns, indexes and constraints it added to tables both have, chained onto the
+ *   fork's last snapshot, so `drizzle-kit generate` still sees the schema.
  * - Versions. Each repository releases on its own, so the fork keeps its own versions and changelogs.
  *
  * `notes` lists upstream's conventional commits that no release of the fork has had, one per paragraph,
@@ -46,6 +47,9 @@ const VERSIONED_FILES = [
   'desktop/src-tauri-chromium/Cargo.toml',
 ]
 
+/** A rule of this script could not be applied: a person settles it. */
+class RuleError extends Error {}
+
 /** The parts of a drizzle snapshot that list schema objects by name. */
 const SNAPSHOT_PARTS = ['tables', 'enums', 'schemas', 'sequences', 'roles', 'policies', 'views'] as const
 
@@ -53,6 +57,8 @@ export type JournalEntry = { idx: number; version: string; when: number; tag: st
 export type Journal = { version: string; dialect: string; entries: JournalEntry[] }
 export type Snapshot = { id: string; prevId: string } & Record<string, unknown>
 type Parts = Partial<Record<(typeof SNAPSHOT_PARTS)[number], Record<string, unknown>>>
+/** What the fork added inside an object both sides have: per part and object, per inner map, its own entries. */
+type Grown = Partial<Record<(typeof SNAPSHOT_PARTS)[number], Record<string, Record<string, Record<string, unknown>>>>>
 
 export type AddedEntry = { entry: JournalEntry; upstreamIdx: number }
 
@@ -76,31 +82,84 @@ export function planJournal(fork: Journal, upstream: Journal): { journal: Journa
 }
 
 /**
- * What the fork's schema has that the common ancestor's did not. A shared object the fork changed or
- * dropped has no rule to carry it onto upstream's snapshots, so it is reported instead.
+ * What the fork's schema has that the common ancestor's did not: objects of its own (`parts`), and entries it
+ * added inside a shared object's maps (`grown`: a column, an index, a constraint) while leaving every entry
+ * the ancestor had as it was. Any other change to a shared object has no rule to carry it onto upstream's
+ * snapshots, so it is reported instead.
  */
-export function forkOnlyParts(fork: Snapshot, base: Snapshot): { parts: Parts; unsupported: string[] } {
+export function forkOnlyParts(fork: Snapshot, base: Snapshot): { parts: Parts; grown: Grown; unsupported: string[] } {
   const parts: Parts = {}
+  const grown: Grown = {}
   const unsupported: string[] = []
   for (const key of SNAPSHOT_PARTS) {
     const ours = (fork[key] ?? {}) as Record<string, unknown>
     const theirs = (base[key] ?? {}) as Record<string, unknown>
     for (const name of Object.keys(theirs)) {
       if (!(name in ours)) unsupported.push(`${key} ${name}: dropped by the fork`)
-      else if (JSON.stringify(ours[name]) !== JSON.stringify(theirs[name]))
-        unsupported.push(`${key} ${name}: changed by the fork`)
+      else if (JSON.stringify(ours[name]) !== JSON.stringify(theirs[name])) {
+        const added = addedEntries(ours[name], theirs[name])
+        if (added) (grown[key] ??= {})[name] = added
+        else unsupported.push(`${key} ${name}: changed by the fork`)
+      }
     }
     const own = Object.fromEntries(Object.entries(ours).filter(([name]) => !(name in theirs)))
     if (Object.keys(own).length) parts[key] = own
   }
-  return { parts, unsupported }
+  return { parts, grown, unsupported }
 }
 
-/** Upstream's snapshot with the fork's own objects added, chained after `prevId`. */
-export function rebaseSnapshot(upstream: Snapshot, parts: Parts, id: string, prevId: string): Snapshot {
+const isMap = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The entries `ours` added to `theirs`' inner maps, or null when it changed anything else. */
+function addedEntries(ours: unknown, theirs: unknown): Record<string, Record<string, unknown>> | null {
+  if (!isMap(ours) || !isMap(theirs)) return null
+  const added: Record<string, Record<string, unknown>> = {}
+  for (const field of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
+    const mine = ours[field]
+    const base = theirs[field]
+    if (JSON.stringify(mine) === JSON.stringify(base)) continue
+    if (!isMap(mine) || !isMap(base)) return null
+    for (const [entry, value] of Object.entries(base)) {
+      if (JSON.stringify(mine[entry]) !== JSON.stringify(value)) return null
+    }
+    added[field] = Object.fromEntries(Object.entries(mine).filter(([entry]) => !(entry in base)))
+  }
+  return added
+}
+
+/**
+ * Upstream's snapshot with the fork's own objects and the entries it added to shared ones, chained after
+ * `prevId`. An entry upstream added under the same name, unless identical, is a clash no rule settles.
+ */
+export function rebaseSnapshot(
+  upstream: Snapshot,
+  parts: Parts,
+  id: string,
+  prevId: string,
+  grown: Grown = {},
+): Snapshot {
   const rebased: Snapshot = { ...upstream, id, prevId }
   for (const [key, own] of Object.entries(parts)) {
     rebased[key] = { ...((upstream[key] ?? {}) as Record<string, unknown>), ...own }
+  }
+  for (const [key, objects] of Object.entries(grown)) {
+    const section = { ...((rebased[key] ?? {}) as Record<string, unknown>) }
+    for (const [name, fields] of Object.entries(objects)) {
+      const object = section[name]
+      if (!isMap(object)) throw new RuleError(`${key} ${name}: the fork added to it, and upstream dropped it`)
+      const merged: Record<string, unknown> = { ...object }
+      for (const [field, entries] of Object.entries(fields)) {
+        const current = isMap(object[field]) ? object[field] : {}
+        for (const [entry, value] of Object.entries(entries)) {
+          if (entry in current && JSON.stringify(current[entry]) !== JSON.stringify(value))
+            throw new RuleError(`${key} ${name}.${field}.${entry}: added by both, differently`)
+        }
+        merged[field] = { ...current, ...entries }
+      }
+      section[name] = merged
+    }
+    rebased[key] = section
   }
   return rebased
 }
@@ -213,7 +272,7 @@ function lastSnapshot(ref: string): Snapshot {
 async function resolveMigrations(base: string): Promise<string[]> {
   const fork = readAt<Journal>('HEAD', JOURNAL)
   const { journal, added } = planJournal(fork, readAt<Journal>('MERGE_HEAD', JOURNAL))
-  const { parts, unsupported } = forkOnlyParts(lastSnapshot('HEAD'), lastSnapshot(base))
+  const { parts, grown, unsupported } = forkOnlyParts(lastSnapshot('HEAD'), lastSnapshot(base))
   if (added.length && unsupported.length) {
     throw new RuleError(
       `the fork changed schema upstream also has, so its migrations need a person:\n  ${unsupported.join('\n  ')}`,
@@ -227,8 +286,12 @@ async function resolveMigrations(base: string): Promise<string[]> {
   let prevId = lastSnapshot('HEAD').id
   for (const { entry, upstreamIdx } of added) {
     const upstream = readAt<Snapshot>('MERGE_HEAD', snapshotFile(upstreamIdx))
-    const verbatim = !Object.keys(parts).length && entry.idx === upstreamIdx && upstream.prevId === prevId
-    const snapshot = verbatim ? upstream : rebaseSnapshot(upstream, parts, randomUUID(), prevId)
+    const verbatim =
+      !Object.keys(parts).length &&
+      !Object.keys(grown).length &&
+      entry.idx === upstreamIdx &&
+      upstream.prevId === prevId
+    const snapshot = verbatim ? upstream : rebaseSnapshot(upstream, parts, randomUUID(), prevId, grown)
     await writeJson(snapshotFile(entry.idx), snapshot)
     prevId = snapshot.id
   }
@@ -257,8 +320,6 @@ function keepReleaseState(): void {
     git('add', '--', file)
   }
 }
-
-class RuleError extends Error {}
 
 /** `<ref>` defaults to MERGE_HEAD during a merge, else upstream/main. */
 function notes(ref: string | undefined): number {

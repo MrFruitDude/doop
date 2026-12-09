@@ -342,7 +342,7 @@ function hitsAt(x: number, y: number): Set<Element> {
   return new Set(document.elementsFromPoint(viewX(x), viewX(y)))
 }
 
-export function probeTarget(x: number, y: number, grouped: boolean, selected: Selected, deep = false): Element | null {
+function probeTarget(x: number, y: number, grouped: boolean, selected: Selected, deep = false): Element | null {
   const el = elementAt(x, y, selected)
   if (!el) return null
   const leaf = leafAt(el)

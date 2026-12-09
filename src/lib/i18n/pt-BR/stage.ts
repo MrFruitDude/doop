@@ -2,9 +2,6 @@ import type { Catalog } from '..'
 
 export const stage: Catalog['stage'] = {
   /* the tool rail */
-  setCover: 'Definir como miniatura do canvas',
-  coverSaved: 'Miniatura atualizada',
-  coverFailed: 'Falha ao definir miniatura',
   canvasTools: 'Ferramentas do canvas',
   toolTooltip: '{label} ({key})',
   canvasMode: 'Modo do canvas',
@@ -90,6 +87,9 @@ export const stage: Catalog['stage'] = {
   unlockFrames: 'Desbloquear {count} frames',
   deleteFrames: 'Excluir {count} frames',
   framesCount: '{count} frames',
+  setAsThumbnail: 'Definir como miniatura',
+  removeThumbnail: 'Remover como miniatura',
+  thumbnailFailed: 'Não foi possível alterar a miniatura',
   copyAsPng: 'Copiar como PNG',
   copyImageUrl: 'Copiar URL da imagem',
   imageUrlCopied: 'URL da imagem copiada',

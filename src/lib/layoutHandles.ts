@@ -65,7 +65,7 @@ export function isPadding(area: HandleArea): area is PaddingArea {
   return area.startsWith('p-')
 }
 
-export function isCrossGap(area: HandleArea): boolean {
+function isCrossGap(area: HandleArea): boolean {
   return area.startsWith('cross-gap-')
 }
 

@@ -25,15 +25,7 @@ import { MAX_FONT_BYTES } from '../shared/fonts.ts'
 import { addCanvasFont, uploadedFontResult } from './canvasFontUpload.ts'
 import * as actions from './actions.ts'
 import { deliverRepoCard, readRepoFilesFor, repoCardBrief, repoCardTask } from './githubRecon.ts'
-import {
-  canApproveCanvas,
-  canvasRole,
-  canvasRoles,
-  canvasesFor,
-  folderAccess,
-  folderRoleFor,
-  mayFileIn,
-} from './access.ts'
+import { canApproveCanvas, canvasRole, canvasesFor, folderAccess, folderRoleFor, mayFileIn } from './access.ts'
 import { roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
 import { isAgentKeySecret, verifyAgentKey } from './agentKeys.ts'
 import { touchMcpToken } from './mcpConnections.ts'
@@ -1360,6 +1352,22 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   )
 
   server.registerTool(
+    'set_canvas_thumbnail',
+    {
+      title: 'Set the canvas thumbnail',
+      description:
+        'Pick the frame people see for this canvas on their dashboards and in search, as Figma\'s "Set as thumbnail" does: your strongest direction, the finished cover. Pass frame_id null to go back to the default, the first frame of the first page. get_canvas reports it as `thumbnailFrameId`.',
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        ...TOOL_SHAPES.set_canvas_thumbnail,
+        agent_name: agentName,
+      },
+    },
+    sharedHandler('set_canvas_thumbnail'),
+  )
+
+  server.registerTool(
     'set_prototype_start',
     {
       title: 'Set a prototype flow start',
@@ -2201,20 +2209,13 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         if (!canvas) return noCanvas(canvasId)
         arrive(canvasId, agent)
         const actor = actorFrom(agent)
-        /* the other canvases a tool reaches (libraries, sources) are decided from this server's
-           copy, the account's access read once */
-        const roles = ownerId ? await canvasRoles(ownerId) : undefined
-        const allowed = (need: CanvasRole) => (id: string) => {
-          const other = store.getCanvas(id)
-          return !!other && roleAllows(roles?.role(other), need)
-        }
         const outcome = await runComponentTool(tool.name, raw, {
           canvas,
           actor,
-          canRead: allowed('view'),
-          /* an edit right is read as the tool reaches each canvas (a library update walks many) */
+          /* the other canvases a tool reaches (libraries, sources) are read as it reaches each */
+          canRead: async (id) => roleAllows(await roleOn(id), 'view'),
           canEdit: async (id) => roleAllows(await roleOn(id), 'edit'),
-          readableCanvases: () => roles?.held() ?? [],
+          readableCanvases: async () => (ownerId ? await canvasesFor(ownerId) : []),
           userId: ownerId,
         })
         if (!outcome.ok) return err(outcome.error)

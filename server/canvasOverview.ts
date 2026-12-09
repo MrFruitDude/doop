@@ -193,6 +193,7 @@ export async function canvasOverview(
       id: c.id,
       name: c.name,
       pages: canvasPages(c),
+      ...(c.thumbnailFrameId ? { thumbnailFrameId: c.thumbnailFrameId } : {}),
       frames: compact
         ? shown.map((f) => ({ id: f.id, pageId: framePageId(c, f), name: f.name }))
         : shown.map((f) => frameSummary(f, images.get(f.id))),

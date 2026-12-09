@@ -64,8 +64,9 @@ The rules (`scripts/upstream-sync.ts`):
   (`migrate` in `drizzle-orm/pg-core/dialect.js` reads `created_at` once). So the fork's journal only
   grows at its end: upstream's new migrations go after the fork's own, keeping their SQL file names,
   each `when` raised past the one before it. Their snapshots are upstream's plus the tables the fork
-  added, chained onto the fork's, so `drizzle-kit generate` finds nothing to do. A fork change to a
-  table upstream also has stops the sync for a person. `node scripts/upstream-sync.ts check <ref>`
+  added and the columns, indexes and constraints it added to tables both have, chained onto the
+  fork's, so `drizzle-kit generate` finds nothing to do. Any other fork change to a table upstream
+  also has (a column changed or dropped, one both sides added differently) stops the sync for a person. `node scripts/upstream-sync.ts check <ref>`
   (run by the workflow against `origin/main`) refuses a journal that drops or reorders an entry of
   `<ref>`, and `tests/upstreamSync.test.ts` checks every entry is later than the one before it.
 - Versions. `CHANGELOG.md`, `desktop/CHANGELOG.md`, `.release-please-manifest.json` and the version
@@ -80,6 +81,12 @@ The rules (`scripts/upstream-sync.ts`):
 The first sync (32 commits, 2026-12-08) met the case the migration rule is for: upstream's
 `0069_activity_canvas_at` and `0070_tasks_by_canvas` were older than the fork's `0069_touch_id_devices`,
 which Lumo had run, so in upstream's order Lumo would have skipped both.
+
+Where upstream ships what the fork already had, the sync takes upstream's and migrates the fork's data
+forward. The 2026-12-09 sync met it: upstream's "Set as thumbnail" (`canvases.thumbnail_frame_id`,
+`0072_canvas_previews`) replaced the fork's "Set as canvas thumbnail" (`cover_frame_id`,
+`0076_canvas_cover`), and `0080_cover_to_thumbnail` copies each cover into the thumbnail before
+dropping the fork's column. Migrations a database has run are never edited.
 
 ## Self-hosted server (Docker)
 

@@ -195,6 +195,9 @@ export const TOOL_SHAPES = {
       .describe('Last page only: how many divider rows end the list below it, 0 removes them'),
   },
   get_prototype: {},
+  set_canvas_thumbnail: {
+    frame_id: z.string().nullable().describe('The frame to show, or null for the default'),
+  },
   set_prototype_start: {
     pageId: pageId("Page ID from get_canvas; defaults to the start frame's page"),
     frame_id: z.string().nullable().describe("The start frame, or null to clear the page's start"),
