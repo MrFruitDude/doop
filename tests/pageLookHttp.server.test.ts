@@ -101,7 +101,7 @@ it('lays dividers out against the page list, keeps them in their gaps, and refus
   expect(((await stale.json()) as { pages: CanvasPageInfo[] }).pages).toHaveLength(3)
   const next = [...ids, 'archive']
   expect((await setDividers(owner, canvas.id, { pageIds: next, slots: [0, 0] })).status).toBe(400)
-  expect((await setDividers(owner, canvas.id, { pageIds: next, slots: [0, 9, 0, 0] })).status).toBe(400)
+  expect((await setDividers(owner, canvas.id, { pageIds: next, slots: [0, 101, 0, 0] })).status).toBe(400)
   expect(
     (await setDividers(stranger, canvas.id, { pageIds: next, slots: [0, 0, 0, 0] })).status,
   ).toBeGreaterThanOrEqual(403)

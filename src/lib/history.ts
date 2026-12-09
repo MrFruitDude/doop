@@ -858,10 +858,16 @@ async function apply(e: Entry, direction: 'undo' | 'redo', guarded = false): Pro
     /* the colours and looks the departing pages wear now, so the way back
        brings those, not the ones remembered when the step was recorded */
     rememberBackgrounds(e, expected, next)
-    /* the list as the step left it, in the same order: its dividers go back
-       with it, where they were, rather than staying in their gaps */
+    /* the list as the step left it, in the same order, while nobody has
+       moved a divider since the step: its dividers go back with it, where
+       they were, rather than staying in their gaps; otherwise they stay,
+       and a teammate's layout is kept */
     const target = forward ? e.after : e.before
-    const exact = next.length === target.length && next.every((page, i) => page.id === target[i]!.id)
+    const left = forward ? e.before : e.after
+    const sameIds = (a: CanvasPageInfo[], b: CanvasPageInfo[]) =>
+      a.length === b.length && a.every((page, i) => page.id === b[i]!.id)
+    const exact =
+      sameIds(next, target) && sameIds(expected, left) && sameSlots(dividerSlots(expected), dividerSlots(left))
     const saved = await api.setPages(canvas.id, next, expected, exact ? dividerSlots(target) : undefined)
     const departing = expected.filter((page) => !next.some((p) => p.id === page.id)).map((page) => page.id)
     if (departing.length) e.guides = rememberGuides(e.guides, departing, leaving)

@@ -16,6 +16,8 @@ export interface UpgradeRequest {
   source: UpgradeSource
   /** what they were doing, shown as the modal's first line */
   reason?: string
+  /** the team to upgrade, when the ask came from one (the team switcher) */
+  workspaceId?: string
 }
 
 /** The query parameter that opens the modal on arrival: /?upgrade */
