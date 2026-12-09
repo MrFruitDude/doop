@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/MrFruitDude/doop/compare/v0.26.0...v0.27.0) (2026-12-09)
+
+
+### Features
+
+* **stage:** pick layers outside in, as Paper does, with spacing handles ([#49](https://github.com/MrFruitDude/doop/issues/49)) ([ea4b677](https://github.com/MrFruitDude/doop/commit/ea4b67750ffbe879941296c36785798560ce12db))
+
 ## [0.26.0](https://github.com/MrFruitDude/doop/compare/v0.25.0...v0.26.0) (2026-12-08)
 
 
