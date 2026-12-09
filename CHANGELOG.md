@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/MrFruitDude/doop/compare/v0.28.0...v0.28.1) (2026-12-09)
+
+
+### Performance
+
+* **mcp:** faster agent calls on large canvases ([#53](https://github.com/MrFruitDude/doop/issues/53)) ([0e274ad](https://github.com/MrFruitDude/doop/commit/0e274adf431371ea12943c892dda9748bb43bce0))
+
 ## [0.28.0](https://github.com/MrFruitDude/doop/compare/v0.27.0...v0.28.0) (2026-12-09)
 
 
