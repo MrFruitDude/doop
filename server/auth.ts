@@ -14,6 +14,7 @@ import { store } from './store.ts'
 import * as demo from './demo.ts'
 import { mailerConfigured, sendMail } from './mailer.ts'
 import { acceptInvites, hasPendingInvite, joinDefaultWorkspace } from './workspaces.ts'
+import { assertLaunchedSignup, setUpLaunchedTeam } from './launchedTeam.ts'
 import { getInstanceSettings } from './instanceSettings.ts'
 import { purgeUserData } from './accountDeletion.ts'
 import { mcpOAuthPlugins, ssoRedirectUri } from './mcpOAuth.ts'
@@ -708,6 +709,8 @@ function buildAuth() {
           before: async (user, context) => {
             assertSignupDomainAllowed(user.email)
             await assertSignupOpen(user.email, signupRoute(context))
+            /* a launched team decides who joins it; the relay vouches for anyone (server/launchedTeam.ts) */
+            await assertLaunchedSignup(user.email, signupRoute(context), context?.headers?.get('cookie'))
           },
           after: async (user) => {
             const first = (user.name || 'Your').split(/\s+/)[0]
@@ -721,6 +724,8 @@ function buildAuth() {
                With SMTP on, a fresh signup is never verified yet, so the
                promotion happens in afterEmailVerification instead. */
             if (mayPromote(user)) await promote(user.id, user.email)
+            /* a launched team's admin, signing in for the first time, makes the team's workspace */
+            await setUpLaunchedTeam(user, !!oidc)
             /* workspace invites are keyed by email: with a mailer they are
                honoured on verification (afterEmailVerification); without one
                nobody can verify, so only local development takes the

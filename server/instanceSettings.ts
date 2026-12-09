@@ -1,3 +1,4 @@
+import { env } from './env.ts'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from './db/index.ts'
 import * as t from './db/schema.ts'
@@ -47,9 +48,12 @@ export function getInstanceSettings(): InstanceSettings {
  *  when SSO is actually configured, whatever the row says. */
 export function loginPolicy(ssoConfigured: boolean): LoginPolicy {
   const settings = getInstanceSettings()
+  /* a launched team whose people sign in only through its launch host goes straight there
+     (.context/specs/launch.md); `?manual=1` still shows the page */
+  const launchedRelayOnly = !!env.DOOP_LAUNCH_ID && !env.DOOP_LAUNCH_EMAIL_SIGNUP
   return {
     emailPasswordSignup: settings.emailPasswordSignup,
-    ssoAutoRedirect: settings.ssoAutoRedirect && ssoConfigured,
+    ssoAutoRedirect: (settings.ssoAutoRedirect || launchedRelayOnly) && ssoConfigured,
   }
 }
 

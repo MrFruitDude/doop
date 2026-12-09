@@ -38,6 +38,9 @@ import type { ComponentDef } from '../shared/components.ts'
 import { PRO_UPLOAD_BYTES } from '../shared/billing.ts'
 import { parseTeamServers } from '../shared/teamServers.ts'
 import { startTunnel, stopTunnel } from './tunnel.ts'
+import { launchPublicRouter, launchRouter } from './launch/routes.ts'
+import { startLaunchTicker } from './launch/orchestrator.ts'
+import { joinRoute } from './launchedTeam.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
 import { canvasPages, framePageId, openingPageId, pageFrames, samePages } from '../shared/pages.ts'
 import { normalizePageBackground } from '../shared/pageBackground.ts'
@@ -1386,6 +1389,11 @@ app.post('/api/account-exists', async (req, res) => {
 /* Public: is SSO configured, and what should the login button say? Static
    build shared across self-hosted deploys can't know this at build time —
    see server/auth.ts loginProvidersConfig for what's safe to expose here. */
+/* a launch host's routes for team servers and installers (claim, relay mail, run.sh): ahead of the session gate */
+if (env.DOOP_LAUNCH_HOST) app.use(launchPublicRouter)
+/* a launched team's join link (server/launchedTeam.ts) */
+if (env.DOOP_LAUNCH_ID) app.get('/join/:code', joinRoute)
+
 app.get('/api/oidc-config', (req, res) => {
   const providers = loginProvidersConfig()
   res.json({ ...providers, ...loginPolicy(providers.enabled) })
@@ -1843,6 +1851,7 @@ app.use('/api/webhooks', webhooksRouter)
 app.use('/api/fonts', fontsRouter)
 app.use('/api/agents', customAgentsRouter)
 app.use('/api/skills', skillsRouter)
+if (env.DOOP_LAUNCH_HOST) app.use('/api/launch', launchRouter)
 
 /* the custom agents a canvas's team has: its workspace's, or its owner's (the
    automation editor asks for a step's canvas) */
@@ -4822,6 +4831,8 @@ server.listen({ port: PORT, host: HOST }, () => {
   console.log(`⟡ doop server     http://${displayHost}:${PORT}`)
   /* a launched server's address: cloudflared, once there is something for it to reach */
   startTunnel()
+  /* a launch host follows the launches in flight */
+  if (env.DOOP_LAUNCH_HOST) startLaunchTicker()
   /* frame HTML is loaded per canvas; a canvas nobody has used for
      CANVAS_IDLE_MS gives it back, unless a room, agent or stream is on it.
      Started here, once the room state it asks about exists. */
