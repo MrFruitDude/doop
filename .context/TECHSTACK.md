@@ -107,8 +107,19 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   (`updatedBy` is no longer the key's). Every other capture keeps the freeze. On a stamped page the snippet treats a settled screen as
   only spaced out (5s, a retry after a 429's `Retry-After`, and a forced capture asked for mid-capture runs after it), and the plugin adds `virtual:doop-capture`, which asks
   the snippet for a capture after each hot update. `get_code_changes` names the built frame.
-  Tests: `sourceStamp.test.ts`, `codeChanges.test.ts`, `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts`,
-  `codeRecapture.browser.test.ts` (fixture `tests/fixtures/syncStamped.html`: the real snippet against a real server).
+  The commit (`shared/codeRef.ts`): the plugin writes `<meta name="doop-code-commit" content="<sha>[+dirty]">` into
+  the page (`cli/codeCommit.ts`: git with `-C`, no shell, untracked files counting as dirty) and serves it at
+  `<base>@doop/commit`, which the capture module reads before each capture, since a hot update does not serve the
+  page again. `set_code_baseline` keeps a `code_ref` (`{ commit, dirty, source }`, migration 0083): the agent's
+  `commit` and `dirty` first, else the built frame's meta, else the frame's own for a first baseline only (after one,
+  the frame's meta is its first capture's). `get_code_changes` answers `baseline.code` and `built.code`. The CLI's
+  `doop apply <frame>` (`cli/doop/apply.ts`) prints the changes as a brief and `--done` sets the baseline with the
+  checkout's commit; guide topic `code` (`CODE_GUIDE`) is the loop for agents. The change types are
+  `shared/codeChanges.ts`, shared with the CLI.
+  Tests: `sourceStamp.test.ts` (a real git repository), `codeRef.test.ts`, `codeChanges.test.ts`,
+  `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts` (each commit source), `doopCli.server.test.ts`
+  (`apply`), `mcpInstructions.test.ts` (the topic names real tools), `codeRecapture.browser.test.ts` (fixture
+  `tests/fixtures/syncStamped.html`: the real snippet against a real server).
 - Icons and stock photos from Doop's origin (`server/hostedCopies.ts`, `server/iconProxy.ts`,
   `server/photoProxy.ts`): `search_icons` hands out `/icons/iconify/<prefix>/<name>.svg` and `search_images`
   `/photos/pexels/<id>.jpeg?w=&h=` (the provider in the path, so another source can sit beside it), which the server fetches from Iconify or Pexels the first time

@@ -1,4 +1,7 @@
+import { execFileSync } from 'node:child_process'
 import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { createServer as createHttpServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -137,6 +140,14 @@ describe('the Vite plugin', () => {
     const client = await server?.transformRequest('virtual:doop-capture')
     expect(client?.code).toContain("on('vite:afterUpdate'")
     expect(client?.code).toContain('window.doopSync.capture()')
+    /* the page's commit meta is brought up to date first: a hot update does not serve the page again */
+    expect(client?.code).toContain('fetch("/@doop/commit"')
+  })
+
+  it('writes no commit into a page outside a git checkout', async () => {
+    expect(await server?.transformIndexHtml('/', '<html><head></head><body></body></html>')).not.toContain(
+      'doop-code-commit',
+    )
   })
 
   it('adds no capture module when switched off', async () => {
@@ -159,5 +170,61 @@ describe('the Vite plugin', () => {
   it('stays out of production builds unless asked', () => {
     expect(doopSource().apply).toBe('serve')
     expect(doopSource({ build: true }).apply).toBeUndefined()
+  })
+})
+
+describe('the commit in the page', () => {
+  let dir = ''
+  let server: ViteDevServer | undefined
+  let http: Server | undefined
+  let origin = ''
+  const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim()
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'doop-commit-'))
+    git('init', '-q')
+    git('config', 'user.email', 'test@example.com')
+    git('config', 'user.name', 'Test')
+    await writeFile(join(dir, 'index.html'), '<html><head></head><body></body></html>\n')
+    /* Vite's cache (node_modules/.vite, or .vite with no node_modules), which a real repository ignores */
+    await writeFile(join(dir, '.gitignore'), 'node_modules\n.vite\n')
+    git('add', '.')
+    git('commit', '-qm', 'first')
+    server = await createServer({
+      root: dir,
+      base: '/app/',
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false, ws: false },
+      plugins: [doopSource()],
+    })
+    http = createHttpServer(server.middlewares)
+    await new Promise<void>((resolve) => http?.listen(0, '127.0.0.1', resolve))
+    origin = `http://127.0.0.1:${(http.address() as AddressInfo).port}`
+  })
+
+  afterAll(async () => {
+    http?.close()
+    await server?.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it('names HEAD in the page and from the dev server, and says when the tree has changed since', async () => {
+    const head = git('rev-parse', 'HEAD')
+    const page = await server?.transformIndexHtml('/', '<html><head></head><body></body></html>')
+    expect(page).toContain(`<meta name="doop-code-commit" content="${head}">`)
+    expect(await (await fetch(`${origin}/app/@doop/commit`)).json()).toEqual({ meta: head })
+
+    /* an untracked file is a change too: a new component is part of the code */
+    await writeFile(join(dir, 'Card.tsx'), 'export const Card = () => <div />\n')
+    await new Promise((resolve) => setTimeout(resolve, 1600))
+    expect(await (await fetch(`${origin}/app/@doop/commit`)).json()).toEqual({ meta: `${head}+dirty` })
+
+    git('add', '.')
+    git('commit', '-qm', 'card')
+    await new Promise((resolve) => setTimeout(resolve, 1600))
+    expect(await (await fetch(`${origin}/app/@doop/commit`)).json()).toEqual({ meta: git('rev-parse', 'HEAD') })
+    /* under Vite's base, as the capture module asks */
+    expect((await server?.transformRequest('virtual:doop-capture'))?.code).toContain('fetch("/app/@doop/commit"')
   })
 })

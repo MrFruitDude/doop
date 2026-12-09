@@ -53,3 +53,8 @@ production builds too, for a preview deploy a visual check captures.
 With the sync snippet on the page, each hot update also captures the screen again (`capture: false` turns that off).
 Once your agent has marked a frame as matching the code (`set_code_baseline`), those captures land in a built frame
 beside the design, so the two can be compared after every change.
+
+The page also carries the commit it was served from (`<meta name="doop-code-commit">`, `+dirty` when the working tree
+has changes), so a capture and a baseline name the code they show. From the shell, `doop apply <frame>` prints what
+was designed since the baseline as a brief for your coding agent, and `doop apply <frame> --done` moves the baseline to
+the commit of the checkout it runs in.

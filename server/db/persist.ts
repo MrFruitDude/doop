@@ -29,6 +29,7 @@ import { storedLinkAccess, type CanvasRole, type LinkAccess } from '../../shared
 import { MAX_COMPONENT_HISTORY } from '../../shared/components.ts'
 import type { ComponentDef, ComponentSnapshot, LibraryComponent } from '../../shared/components.ts'
 import type { DesignToken, TokenType } from '../../shared/designTokens.ts'
+import type { CodeRef } from '../../shared/codeRef.ts'
 import { parseRunnerPick } from '../../shared/agentRunner.ts'
 import { byStack } from '../../shared/frameStack.ts'
 import { unloadHtml } from '../frameHtml.ts'
@@ -1360,6 +1361,8 @@ export interface CodeBaseline {
   tokens: { name: string; value: string; themes?: Record<string, string> }[]
   setAt: number
   setBy: string
+  /** the commit the code was at, when the baseline was set with one */
+  codeRef: CodeRef | null
 }
 
 /** Stores a frame's code baseline, replacing the one before. It rides the frame's version queue,

@@ -160,3 +160,73 @@ describe('before a baseline, inside the grace window', () => {
     expect((await read()).html).toBe(before)
   })
 })
+
+describe('the commit a baseline matches', () => {
+  const C1 = '1111111111111111111111111111111111111111'
+  const C2 = '2222222222222222222222222222222222222222'
+  const C3 = 'abcdefabcdefabcdefabcdefabcdefabcdef0123'
+  /* the dev server's page carries its commit (the Vite plugin's meta) */
+  const pageAt = (meta: string, heading: string) =>
+    stampedPage(heading).replace('<title>', `<meta name="doop-code-commit" content="${meta}"><title>`)
+  const captureSettings = (html: string) =>
+    fetch(ingestUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: '/settings', title: 'Settings', html, width: 1280, height: 800 }),
+    })
+  interface Code {
+    commit: string
+    dirty: boolean
+    source?: string
+  }
+  const setBaseline = async (args: Record<string, unknown>) =>
+    agent.callTool({ name: 'set_code_baseline', arguments: { agent_name: 'Coder', ...args } })
+  const changes = async (frameId: string) =>
+    dataOf<{
+      baseline: { code: Code | null }
+      built: { frameId: string; code: Code | null } | null
+      elements: unknown[]
+    }>(await agent.callTool({ name: 'get_code_changes', arguments: { frame_id: frameId } }))
+
+  it('takes the capture’s commit first, then the built frame’s, and the agent’s word over both', async () => {
+    const designId: string = (await (await captureSettings(pageAt(C1, 'v1'))).json()).frameId
+
+    /* a first baseline straight from the capture names the code the capture shows */
+    const first = dataOf<{ baseline: { code: Code }; note?: string }>(await setBaseline({ frame_id: designId }))
+    expect(first.baseline.code).toEqual({ commit: C1, dirty: false, source: 'capture' })
+    expect(first.note).toBeUndefined()
+
+    /* the dev server, a commit and some unsaved work later: the built frame shows that code */
+    const built = await (await captureSettings(pageAt(`${C2}+dirty`, 'v2'))).json()
+    expect(built).toMatchObject({ built: true, designFrameId: designId })
+    const seen = await changes(designId)
+    expect(seen.baseline.code).toEqual({ commit: C1, dirty: false, source: 'capture' })
+    expect(seen.built?.code).toEqual({ commit: C2, dirty: true })
+    /* the commit meta is Doop's bookkeeping, never a change to write into the code */
+    expect(seen.elements).toEqual([])
+
+    /* without a commit of its own the agent gets the built frame's, told it is dirty */
+    const fromBuilt = dataOf<{ baseline: { code: Code }; note: string }>(await setBaseline({ frame_id: designId }))
+    expect(fromBuilt.baseline.code).toEqual({ commit: C2, dirty: true, source: 'built' })
+    expect(fromBuilt.note).toContain('plus uncommitted changes')
+
+    /* the agent ran git where the code is: its word stands, read as git writes hashes */
+    const given = dataOf<{ baseline: { code: Code } }>(
+      await setBaseline({ frame_id: designId, commit: ` ${C3.toUpperCase()} `, dirty: false }),
+    )
+    expect(given.baseline.code).toEqual({ commit: C3, dirty: false, source: 'agent' })
+    expect((await changes(designId)).baseline.code).toEqual({ commit: C3, dirty: false, source: 'agent' })
+
+    /* once a baseline exists the frame's own meta is its first capture's, never today's code */
+    await owner.delete(`/api/frames/${seen.built!.frameId}`)
+    const unknown = dataOf<{ baseline: { code: Code | null }; note: string }>(await setBaseline({ frame_id: designId }))
+    expect(unknown.baseline.code).toBeNull()
+    expect(unknown.note).toContain('No commit is recorded')
+  })
+
+  it('refuses a commit that is not a hash, and dirty without a commit', async () => {
+    const designId = (await frames()).find((f) => f.name.includes('Settings') && !f.name.includes('built'))!.id
+    expect((await setBaseline({ frame_id: designId, commit: 'main' })).isError).toBe(true)
+    expect((await setBaseline({ frame_id: designId, dirty: true })).isError).toBe(true)
+  })
+})

@@ -58,6 +58,15 @@ describe('get_guide', () => {
     await client.close()
   })
 
+  it('the code topic names only tools an agent has', async () => {
+    const client = await connect()
+    const names = new Set((await client.listTools()).tools.map((tool) => tool.name))
+    const named = [...new Set(guideFor('code').match(/\b(?:get|set)_[a-z_]+\b/g) ?? [])]
+    expect(named).toEqual(expect.arrayContaining(['set_code_baseline', 'get_code_changes']))
+    for (const tool of named) expect(names, tool).toContain(tool)
+    await client.close()
+  })
+
   it('adds the server’s integrations to the main guide only', () => {
     const lines = ['- Linear: list_linear_issues discovers open tickets.']
     expect(guideFor('doop-instructions', lines)).toContain('## Integrations on this server')

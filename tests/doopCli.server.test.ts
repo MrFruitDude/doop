@@ -784,4 +784,47 @@ describe('the doop CLI', () => {
     },
     120_000,
   )
+  it('prints what was designed since the code baseline, and moves it to this checkout’s commit', async () => {
+    const git = (...args: string[]) => run('git', ['-C', work, ...args])
+    const file = join(work, 'designs/round-trip.html')
+    writeFileSync(file, '<main><h1 data-doop-source="src/App.tsx:3:5">Welcome</h1></main>')
+    expect((await doop(['push', 'designs/round-trip.html', '--width', '640', '--height', '400'])).code).toBe(0)
+
+    const none = await doop(['apply', 'designs/round-trip.html'])
+    expect(none.code).toBe(1)
+    expect(none.stderr).toContain('has no code baseline yet')
+    expect(none.stderr).toContain('--done')
+
+    await git('init', '-q')
+    try {
+      await git('-c', 'user.email=t@test.dev', '-c', 'user.name=T', 'add', '.')
+      await git('-c', 'user.email=t@test.dev', '-c', 'user.name=T', 'commit', '-qm', 'app')
+      const head = (await git('rev-parse', 'HEAD')).stdout.trim()
+
+      const done = await json<{ baseline: { code: { commit: string; dirty: boolean; source: string } } }>([
+        'apply',
+        'designs/round-trip.html',
+        '--done',
+      ])
+      expect(done.baseline.code).toEqual({ commit: head, dirty: false, source: 'agent' })
+
+      /* a designer changes the heading on the canvas */
+      writeFileSync(file, readFileSync(file, 'utf8').replace('Welcome', 'Welcome back'))
+      expect((await doop(['push', 'designs/round-trip.html'])).code).toBe(0)
+      const brief = await doop(['apply', 'designs/round-trip.html'])
+      expect(brief.code).toBe(0)
+      expect(brief.stdout).toContain('1 change since the code baseline')
+      expect(brief.stdout).toContain(`baseline: ${head.slice(0, 12)}`)
+      expect(brief.stdout).toContain('- changed src/App.tsx:3:5 <h1>')
+      expect(brief.stdout).toContain('text "Welcome" → "Welcome back"')
+      expect(brief.stdout).toContain('doop apply')
+
+      /* the code is written but not committed: the baseline says so */
+      const dirty = await doop(['apply', 'designs/round-trip.html', '--done'])
+      expect(dirty.stdout).toContain(`baseline: ${head.slice(0, 12)} plus uncommitted changes`)
+      expect((await doop(['apply', 'designs/round-trip.html'])).stdout).toContain('no changes since the code baseline')
+    } finally {
+      rmSync(join(work, '.git'), { recursive: true, force: true })
+    }
+  })
 })
