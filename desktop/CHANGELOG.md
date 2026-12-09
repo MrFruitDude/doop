@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.17.0...desktop-v0.18.0) (2026-12-09)
+
+
+### Features
+
+* **brand:** app icons show zoop on desktop, mobile and extensions ([#67](https://github.com/MrFruitDude/doop/issues/67)) ([2f0ed95](https://github.com/MrFruitDude/doop/commit/2f0ed955e11e0b471c91138df44c90fde2db4e7b))
+
 ## [0.17.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.16.1...desktop-v0.17.0) (2026-12-08)
 
 
