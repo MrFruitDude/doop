@@ -221,6 +221,8 @@ const schema = {
   LAUNCH_CLOUDFLARE_ZONE_ID: str({ default: undefined }),
   /** the server image team servers run */
   LAUNCH_IMAGE: str({ default: 'ghcr.io/mrfruitdude/doop:latest' }),
+  /** the public S3 URL the template from /launch/aws-template.yaml was uploaded to; unset = AWS is not offered */
+  LAUNCH_AWS_TEMPLATE_URL: str({ default: undefined }),
   /** Railway OAuth app, for the Railway target; unset = Railway is not offered */
   RAILWAY_CLIENT_ID: str({ default: undefined }),
   RAILWAY_CLIENT_SECRET: str({ default: undefined }),
