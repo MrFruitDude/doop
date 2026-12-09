@@ -26,18 +26,12 @@ import { pressedKey } from '../lib/keys'
 import {
   BlocksIcon,
   CirclePlusIcon,
-  CreditCardIcon,
   FolderIcon,
-  GearIcon,
   GridIcon,
-  GroupIcon,
   LockIcon,
   PanelCollapseIcon,
   PanelExpandIcon,
   SearchIcon,
-  TextIcon,
-  BotIcon,
-  BookOpenIcon,
   UserIcon,
   UsersIcon,
   WebIcon,
@@ -257,11 +251,11 @@ export function AppRail({
 
   /* the workspace in view, which opens its rows under its own */
   const { workspaceId: openWorkspace = null, folderId: activeFolder } = scopeParts(active)
-  /* the team in view: the one the page shows, the person's own space for the
-     personal scopes, else the one picked last (Automations, Community…); a
-     team the person has left falls back to their own space */
-  const picked: TeamPick =
-    openWorkspace ?? (active === 'all' || active === 'mine' || active === 'shared' ? PERSONAL : readLastTeam())
+  /* the team in view: the one the page shows, the person's own space for
+     All canvases, else the one picked last (Owned by me and Shared with me,
+     which reach across teams, Automations, Community…); a team the person
+     has left falls back to their own space */
+  const picked: TeamPick = openWorkspace ?? (active === 'all' ? PERSONAL : readLastTeam())
   const known = picked === PERSONAL || openWorkspace !== null || spaces.some((w) => w.id === picked)
   const team: TeamPick = known || spaces.length === 0 ? picked : PERSONAL
   const teamSpace = team === PERSONAL ? undefined : spaces.find((w) => w.id === team)
@@ -312,16 +306,6 @@ export function AppRail({
     return folder?.id
   }, [openFolders, activeFolder])
 
-  const paneRows = {
-    members: { label: t('rail.workspacePeople'), icon: <UsersIcon size="rail" /> },
-    groups: { label: t('rail.workspaceGroups'), icon: <GroupIcon size="rail" /> },
-    fonts: { label: t('rail.workspaceFonts'), icon: <TextIcon size="rail" /> },
-    agents: { label: t('rail.workspaceAgents'), icon: <BotIcon size="rail" /> },
-    libraries: { label: t('rail.workspaceLibraries'), icon: <BookOpenIcon size="rail" /> },
-    billing: { label: t('rail.workspaceBilling'), icon: <CreditCardIcon size="rail" /> },
-    general: { label: t('rail.workspaceSettings'), icon: <GearIcon size="rail" /> },
-  } satisfies Record<WorkspacePane, { label: string; icon: ReactNode }>
-
   function openSearch() {
     setDrawer(false)
     setSearching(true)
@@ -367,8 +351,49 @@ export function AppRail({
     </>
   )
 
+  /* every canvas the person owns, or that was shared with them, whichever team it is in */
+  const mineAndShared = (size: 'wide' | 'narrow') =>
+    size === 'narrow' ? (
+      <>
+        <IconButton aria-label={t('rail.ownedByMe')} on={active === 'mine'} onClick={() => scope('mine')}>
+          <UserIcon size="rail" />
+        </IconButton>
+        <IconButton aria-label={t('rail.sharedWithMe')} on={active === 'shared'} onClick={() => scope('shared')}>
+          <UsersIcon size="rail" />
+        </IconButton>
+      </>
+    ) : (
+      <>
+        <DashNavItem
+          density="rail"
+          icon={<UserIcon size="rail" />}
+          active={active === 'mine'}
+          onClick={() => scope('mine')}
+        >
+          {t('rail.ownedByMe')}
+        </DashNavItem>
+        <DashNavItem
+          density="rail"
+          icon={<UsersIcon size="rail" />}
+          active={active === 'shared'}
+          onClick={() => scope('shared')}
+        >
+          {t('rail.sharedWithMe')}
+        </DashNavItem>
+      </>
+    )
+
+  const topFolders = openFolders.filter((f) => !f.parentId)
+
   const switcher = (compact: boolean) => (
-    <TeamSwitcher compact={compact} current={team} teams={spaces} onPick={pickTeam} onCreate={createWorkspace} />
+    <TeamSwitcher
+      compact={compact}
+      current={team}
+      teams={spaces}
+      onPick={pickTeam}
+      onCreate={createWorkspace}
+      onSettings={teamSpace ? () => openPane(teamSpace.id, workspacePanesFor(teamSpace.role)[0]!) : undefined}
+    />
   )
 
   const narrow = (
@@ -380,7 +405,8 @@ export function AppRail({
         toggled && 'animate-[fade-in_0.25s_ease] motion-reduce:animate-none',
       )}
     >
-      <DashSidebarBrand onHome={() => go('/')} />
+      {/* the team in view, where the Disc-D was: its picture opens the team menu */}
+      <DashSidebarBrand className="px-0" lead={switcher(true)} />
       <IconButton aria-label={t('rail.showSidebar')} onClick={() => setRail(true)}>
         <PanelExpandIcon width={15} height={15} />
       </IconButton>
@@ -388,7 +414,6 @@ export function AppRail({
         <SearchIcon width={15} height={15} />
       </IconButton>
       <Rule />
-      {switcher(true)}
       {teamSpace ? (
         <>
           <IconButton
@@ -398,28 +423,14 @@ export function AppRail({
           >
             <GridIcon size="rail" />
           </IconButton>
-          {workspacePanesFor(teamSpace.role).map((p) => (
-            <IconButton
-              key={p}
-              aria-label={`${teamSpace.name}: ${paneRows[p].label}`}
-              on={workspacePane === p}
-              onClick={() => openPane(teamSpace.id, p)}
-            >
-              {paneRows[p].icon}
-            </IconButton>
-          ))}
+          {mineAndShared('narrow')}
         </>
       ) : (
         <>
           <IconButton aria-label={t('rail.allCanvases')} on={active === 'all'} onClick={() => scope('all')}>
             <GridIcon size="rail" />
           </IconButton>
-          <IconButton aria-label={t('rail.ownedByMe')} on={active === 'mine'} onClick={() => scope('mine')}>
-            <UserIcon size="rail" />
-          </IconButton>
-          <IconButton aria-label={t('rail.sharedWithMe')} on={active === 'shared'} onClick={() => scope('shared')}>
-            <UsersIcon size="rail" />
-          </IconButton>
+          {mineAndShared('narrow')}
         </>
       )}
       <Rule />
@@ -481,8 +492,9 @@ export function AppRail({
         toggled && 'animate-[fade-in_0.25s_ease] motion-reduce:animate-none',
       )}
     >
-      <DashSidebarBrand onHome={() => go('/')}>
-        <span className="ml-auto flex items-center gap-2.5 text-ink-soft">
+      {/* the team in view, where the Disc-D was: its picture and name open the team menu */}
+      <DashSidebarBrand lead={switcher(false)}>
+        <span className="ml-auto flex flex-none items-center gap-2.5 text-ink-soft">
           <IconButton size="sm" aria-label={t('rail.searchCanvasesShortcut')} onClick={openSearch}>
             <SearchIcon width={15} height={15} />
           </IconButton>
@@ -496,9 +508,9 @@ export function AppRail({
         </span>
       </DashSidebarBrand>
 
-      <div className="px-[5px] pb-1.5">{switcher(false)}</div>
-      {teamSpace ? (
-        <nav aria-label={teamSpace.name} className="flex flex-col gap-0.5">
+      {/* the canvases: the team's (or Personal's), the person's own and those shared with them */}
+      <nav aria-label={teamSpace?.name ?? t('rail.personal')} className="flex flex-col gap-0.5">
+        {teamSpace ? (
           <DashNavItem
             density="rail"
             icon={<GridIcon size="rail" />}
@@ -507,9 +519,24 @@ export function AppRail({
           >
             {t('rail.workspaceCanvases')}
           </DashNavItem>
-          {openFolders
-            .filter((f) => !f.parentId)
-            .map((f) => (
+        ) : (
+          <DashNavItem
+            density="rail"
+            icon={<GridIcon size="rail" />}
+            active={active === 'all'}
+            onClick={() => scope('all')}
+          >
+            {t('rail.allCanvases')}
+          </DashNavItem>
+        )}
+        {mineAndShared('wide')}
+      </nav>
+
+      {/* the team's folders, a section of their own; its settings are in the team menu */}
+      {teamSpace && topFolders.length > 0 && (
+        <DashSection id="folders" label={t('rail.folders')}>
+          <nav aria-label={t('rail.folders')} className="flex flex-col gap-0.5">
+            {topFolders.map((f) => (
               <DashNavItem
                 key={f.id}
                 density="rail"
@@ -525,47 +552,11 @@ export function AppRail({
                 {f.name}
               </DashNavItem>
             ))}
-          {workspacePanesFor(teamSpace.role).map((p) => (
-            <DashNavItem
-              key={p}
-              density="rail"
-              icon={paneRows[p].icon}
-              active={workspacePane === p}
-              onClick={() => openPane(teamSpace.id, p)}
-            >
-              {paneRows[p].label}
-            </DashNavItem>
-          ))}
-        </nav>
-      ) : (
-        <nav className="flex flex-col gap-0.5">
-          <DashNavItem
-            density="rail"
-            icon={<GridIcon size="rail" />}
-            active={active === 'all'}
-            onClick={() => scope('all')}
-          >
-            {t('rail.allCanvases')}
-          </DashNavItem>
-          <DashNavItem
-            density="rail"
-            icon={<UserIcon size="rail" />}
-            active={active === 'mine'}
-            onClick={() => scope('mine')}
-          >
-            {t('rail.ownedByMe')}
-          </DashNavItem>
-          <DashNavItem
-            density="rail"
-            icon={<UsersIcon size="rail" />}
-            active={active === 'shared'}
-            onClick={() => scope('shared')}
-          >
-            {t('rail.sharedWithMe')}
-          </DashNavItem>
-        </nav>
+          </nav>
+        </DashSection>
       )}
 
+      {/* one group for what is beyond the person's canvases */}
       <DashSection id="explore" label={t('rail.explore')}>
         <nav className="flex flex-col gap-0.5">
           <DashNavItem
@@ -576,11 +567,6 @@ export function AppRail({
           >
             {t('rail.community')}
           </DashNavItem>
-        </nav>
-      </DashSection>
-
-      <DashSection id="resources" label={t('rail.resources')}>
-        <nav className="flex flex-col gap-0.5">
           <DashNavItem
             density="rail"
             icon={<WorkflowIcon size="rail" />}

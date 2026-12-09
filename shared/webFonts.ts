@@ -63,6 +63,7 @@ export const WEB_FONTS: readonly WebFont[] = [
     category: 'mono',
     axes: 'ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700',
   },
+  { family: 'Paper Mono', category: 'mono', axes: 'wght@100..800' },
   { family: 'Geist Mono', category: 'mono', axes: UPRIGHT },
   { family: 'Fira Code', category: 'mono', axes: 'wght@300..700' },
 ]
@@ -136,6 +137,15 @@ export function withWebFontLinks(
   library: readonly CustomFont[] = [],
   roster: readonly WebFont[] = WEB_FONTS,
 ): string {
+  const paperLink = '<link rel="stylesheet" data-doop-paper-mono href="/fonts/paper-mono/font.css">'
+  const paper = roster.find((font) => font.family === 'Paper Mono')
+  const needsPaper =
+    paper &&
+    !library.some((font) => font.family.toLowerCase() === 'paper mono') &&
+    usesFamily(decodeQuotes(html), paper.family) &&
+    !loadsFamily(html, paper.family)
+  if (needsPaper && !html.includes(paperLink)) html = placeInHead(html, paperLink)
+  if (!needsPaper && html.includes(paperLink)) html = html.replace(paperLink, '')
   const existing = LINK_RE.exec(html)
   /* a style attribute carries a quoted family as &quot;…&quot; */
   const design = decodeQuotes(existing ? html.replace(LINK_RE, '') : html)
@@ -143,6 +153,7 @@ export function withWebFontLinks(
   const { fonts: linked, damaged } = existing ? linkedFamilies(existing[0]) : { fonts: [], damaged: false }
   const wanted = roster.filter(
     (font) =>
+      font.family !== 'Paper Mono' &&
       !uploaded.has(font.family.toLowerCase()) &&
       (linked.includes(font) || (usesFamily(design, font.family) && !loadsFamily(design, font.family))),
   )

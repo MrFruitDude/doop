@@ -10,6 +10,7 @@ interface CropHarness {
   remote: (frame: Frame) => void
   select: (selector: string) => void
   selectFrame: () => void
+  picked: () => string[]
   undo: () => Promise<void>
   redo: () => Promise<void>
 }
@@ -291,7 +292,12 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
       const r = el.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })
-    // Frame is at (40, 40)
+    // Frame is at (40, 40). A double-click goes one level in, Paper-style:
+    // from the hero, the layer a click there picks, to the title
+    await page.mouse.click(40 + h1Rect.x, 40 + h1Rect.y, { count: 2 })
+    await page.waitForFunction(() => (window as unknown as CropWindow).elementPanelHarness.picked().includes('#title'))
+    expect(await page.$('[data-crop-editor]')).toBeNull()
+    // and a double-click on the title, which has nothing inside to go into, edits it
     await page.mouse.click(40 + h1Rect.x, 40 + h1Rect.y, { count: 2 })
     await frame.waitForFunction(() => document.querySelector('#title')?.getAttribute('contenteditable') === 'true')
     expect(await page.$('[data-crop-editor]')).toBeNull()

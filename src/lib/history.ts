@@ -18,11 +18,37 @@ import { posthog } from './posthog'
  *  remote actors' work is never undone from here. */
 
 type Patch = Partial<
-  Pick<Frame, 'name' | 'pageId' | 'html' | 'x' | 'y' | 'width' | 'height' | 'hidden' | 'locked' | 'z' | 'rotation'>
+  Pick<
+    Frame,
+    | 'name'
+    | 'pageId'
+    | 'html'
+    | 'x'
+    | 'y'
+    | 'width'
+    | 'height'
+    | 'hidden'
+    | 'locked'
+    | 'z'
+    | 'rotation'
+    | 'layoutGuides'
+  >
 >
 type Snapshot = Pick<
   Frame,
-  'canvasId' | 'pageId' | 'name' | 'html' | 'x' | 'y' | 'width' | 'height' | 'hidden' | 'locked' | 'z' | 'rotation'
+  | 'canvasId'
+  | 'pageId'
+  | 'name'
+  | 'html'
+  | 'x'
+  | 'y'
+  | 'width'
+  | 'height'
+  | 'hidden'
+  | 'locked'
+  | 'z'
+  | 'rotation'
+  | 'layoutGuides'
 >
 
 type Entry =
@@ -129,6 +155,7 @@ function snapshot(f: Frame): Snapshot {
     hidden: f.hidden,
     locked: f.locked,
     rotation: f.rotation,
+    layoutGuides: f.layoutGuides,
     /* and back to its place in the stack */
     z: stackOf(f),
   }
@@ -884,6 +911,8 @@ async function apply(e: Entry, direction: 'undo' | 'redo', guarded = false): Pro
     /* a frame that was straight has no rotation to go back to: JSON drops
        an undefined field, so the server is told 0 to clear the turn */
     if ('rotation' in patch && patch.rotation === undefined) patch.rotation = 0
+    /* and none of its guides: an empty list clears them */
+    if ('layoutGuides' in patch && patch.layoutGuides === undefined) patch.layoutGuides = []
     const canvas = useStore.getState().canvas
     if (patch.pageId !== undefined && canvas) {
       const pages = canvasPages(canvas)

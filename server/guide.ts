@@ -18,6 +18,7 @@ export const GUIDE_TOPICS = [
   'comments-and-agents',
   'export',
   'imported-frames',
+  'tango',
 ] as const
 
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
@@ -32,6 +33,7 @@ export const GUIDE_TOPIC_SUMMARIES: Record<GuideTopic, string> = {
   'comments-and-agents': "comment threads, and the built-in Doop Agent's roles",
   export: 'images and PDF of a frame or one element',
   'imported-frames': 'frames imported from a GitHub repo or synced from a live app',
+  tango: 'tuning motion and interaction in Tango (a Mac prototyping app) and carrying it back to frames',
 }
 
 /** The check a frame-writing tool's description asks for, at the moment the HTML is written:
@@ -637,6 +639,167 @@ ${GUIDE_TOPICS.filter((topic) => topic !== 'doop-instructions')
   .join('\n')}
 `
 
+/** A Tango spring as a CSS transition: the guide's "tango" topic prints it for agents to run, and
+ *  tests/tangoGuide.test.ts runs this same text, so what agents copy is what is checked.
+ *  Tango's spring is SwiftUI's: angular frequency 2π/response, `damping` the damping ratio. The
+ *  duration is where the swing has fallen under 0.1% of the travel; linear() samples the step
+ *  response, overshoot included, which no cubic-bezier can draw. */
+export const TANGO_SPRING_CSS = `// response and damping as Tango's get_changes reports a spring patch's inputs
+function springCss(response, damping, samples = 40) {
+  const w = (2 * Math.PI) / response
+  const z = Math.min(damping, 1)
+  const settle = z < 1 ? Math.log(1000) / (z * w) : Math.log(10000) / w
+  const at = (t) => {
+    if (z >= 1) return 1 - Math.exp(-w * t) * (1 + w * t)
+    const wd = w * Math.sqrt(1 - z * z)
+    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z / Math.sqrt(1 - z * z)) * Math.sin(wd * t))
+  }
+  const points = []
+  for (let i = 0; i <= samples; i++) points.push(i === samples ? 1 : Number(at((settle * i) / samples).toFixed(3)))
+  return Math.round(settle * 1000) + 'ms linear(' + points.join(', ') + ')'
+}`
+
+/** Tango (github.com/heyadam/tango): a Mac app for prototyping interaction, with a local MCP
+ *  server. A frame goes there to have its motion tuned and comes back; spec .context/specs/tango.md. */
+const TANGO = `# Tango — tune motion in Tango, carry it back to the frame
+
+Tango is a Mac app for prototyping interaction: views wired to gestures, springs and state, played
+live. Its MCP server runs on the person's Mac while the app is open (http://127.0.0.1:47821/mcp;
+Tango > Settings > Agents shows the address), so only an agent on that Mac with both servers
+connected can do this; the Doop Agent cannot. Tango's manual for its own side is
+get_reference {"topics": ["core", "sketch"]} (the argument is topics, a list: anything else is
+ignored and you get the default text); read it first. This topic is Doop's side: how frames map
+onto Tango and how Tango's changes come back.
+
+The frame stays the source of truth. Tango is a scratch pad: bring the frames in, let the person
+tune spacing and, above all, motion, then write what changed back into the frames, components and
+tokens. Tango never reads Doop; you carry both ways.
+
+## Bring frames in
+
+1. Read the Doop side: get_canvas, get_tokens, get_prototype, get_frame for each frame, and
+   get_component for every component the frames use: a component's states and motion (:active,
+   :hover, transitions, its variants) live in its css, not in the frame. Keep each frame's
+   image_url: compare_prototype takes a picture of the real screen (download it to a file and
+   pass the path).
+2. In Tango, new_document (never build over what the person has open), then set_device to the
+   frames' size. The document's root is the device: put each frame in its own add_view kind
+   "screen" (the first screen added is the first shown). Never rename the root or put views in it:
+   a view in the root floats over every screen.
+3. Write source on every view and patch, as Tango's sketch guide asks, in Doop's terms:
+   - an element with a data-doop-id: doop:<frameId>#<data-doop-id>
+   - one without: doop:<frameId> <css path> "<its first words>"; do not edit a frame only to give
+     its elements ids (an edit sends an approved frame back to review)
+   - a component instance: doop:<frameId> use <instance id>
+   - a part inside a component: doop:component <name> part <data-doop-part>
+   - a token: doop:<canvasId> token <--name>
+   - a stylesheet rule: doop:<frameId> css <selector> { <property> }, or
+     doop:component <name> css <selector> { <property> }
+   - a flow: add_flow takes no source, so set_source on the Navigate patch it made (give add_flow a
+     ref), naming the trigger: doop:<frameId>#<id> navigate, or doop:<frameId> use <instance id>
+4. Tokens stay tokens: one value patch per token, named exactly as the token (--radius-card),
+   cabled into every input that uses it. A colour token is type color (#RRGGBB, #RRGGBBAA with
+   alpha), a length a number in px without the unit (16px is 16), a font family type text holding
+   its first family ("Manrope", sans-serif is Manrope). A rule that styles several elements
+   (.card:active) is one value patch too, named after the rule. Never also set a literal on an
+   input you cable: get_changes may then report the stale literal.
+
+## Components
+
+Build each Doop component once as a Tango component, then an instance per <doop-use>:
+
+- Build its parts as views, create_component from them, then enter_component to finish the
+  definition and exit_component when done. A prop is a component.input patch inside, cabled to
+  what the prop drives: a text prop to a text view's text; an enum prop to the one value its
+  variants change (tone picking a swatch colour is a color input), each instance set to the value
+  its option gives. Insert one instance per <doop-use> with its props as inputs.
+- Token patches outside cannot be cabled in. Copy the value patches the component uses inside the
+  definition, with the same name and source: two copies of one token in Tango are still one token
+  in Doop, and a change to either goes back with set_tokens.
+- An instance that fills its column in CSS: check its width in a preview. If it shrinks to its
+  content, cable the definition root's frameWidth into the card's width.
+
+## HTML and CSS to Tango
+
+- display:flex is a stack: flex-direction is axis (column Vertical, row Horizontal), gap is spacing,
+  align-items is alignment, justify-content is distribution. A stack has no padding property:
+  paddingTop / paddingBottom / paddingLeft / paddingRight, or paddingHorizontal / paddingVertical.
+- flex:1 along the axis, or stretching across it (width:100% in a column), is widthMode or
+  heightMode Grow; no size is Auto; a fixed size is Fixed with width / height.
+- position:absolute with left / top is absolute: true with x / y. Pinned by right or bottom it is
+  anchor 1 on that axis (0.5 when centred) and a negative x / y from that edge; pinned by left and
+  right at once, a width of the parent's less both.
+- background is fill, border-radius cornerRadius, border strokeColor and strokeWidth, opacity,
+  overflow:hidden clips. box-shadow is shadowColor, shadowOffset and shadowRadius at half the CSS
+  blur.
+- Text is a text view: fontFamily by family name (the canvas's fonts and Google families work),
+  fontSize, fontWeight, textColor, textAlignment. Give every text view widthMode and heightMode
+  Auto (and singleLine for one line), else it clips to a default box; a paragraph that wraps is
+  widthMode Fixed with its width. Tango has no line height, so text sits a little differently
+  wherever the CSS sets one (headings and paragraphs alike): do not carry those differences back.
+- An icon from search_icons (/icons/iconify/lucide/<name>.svg) is a symbol "lucide:<name>"; an icon
+  from another set is the nearest Lucide one. A picture is an image view with its full URL.
+- States are patches. :active is an interaction patch's down, :hover a hover patch's output, each
+  through an easing (or spring) into a transition patch whose start is the resting value and end
+  the state's value (cabled from the rule's value patch), cabled into the property. CSS durations
+  are seconds in Tango. Timing functions: ease-out is Ease Out, ease-in Ease In, ease and
+  ease-in-out Ease In Out, linear Linear. A rule carrying --tango-spring: <response> <damping> was
+  a spring the last time it came back from Tango: build a spring patch with those numbers, not an
+  easing; any other linear() curve is the nearest easing (say so).
+- @keyframes loops and scripts are not brought in: say which ones you left out.
+
+## Prototype links and flows
+
+A trigger's data-doop-* attributes are on its element, or, on a component instance, in the
+<doop-use>'s overrides (the root part's attrs, in the JSON get_frame shows HTML-escaped; get_prototype
+names only the element). data-doop-action="navigate:<frameId>" is add_flow from that view to the
+frame's screen; back is add_flow with back: true. data-doop-duration in ms is the Navigate patch's
+response in seconds, and back again. Transitions, the same both ways:
+
+- push-left is Push, slide-up Modal, dissolve Fade, instant Instant.
+- push-right, slide-left, slide-right and slide-down go in as the nearer of Push and Modal (say
+  so); they come back unchanged unless the person changed that flow.
+- overlay:<frameId> goes in as a Modal screen.
+- Tango's Morph has no Doop transition: list it, do not write one.
+
+Tango's back always reverses the way the screen arrived; a Doop back has its own transition
+(instant unless set). Leave the Doop back as it is unless the person asks, and say it differs.
+
+Check each screen with compare_prototype against the frame's picture, play the flows with
+interact_prototype, then mark_baseline with source "doop:<canvasId>" and the frame ids.
+
+## Carry changes back
+
+get_changes with pictures, then follow each change's source:
+
+- A token's value patch changed: set_tokens, never the value written into a frame. Every frame
+  and component naming the token restyles: tell the person.
+- A view's property: get_frame again and edit_frame_html the element the source names (its
+  data-doop-id, else the path and its words). Points are CSS px.
+- A view added or removed: new markup beside what its parent and after name, or the element
+  removed.
+- Anything inside a component (get_changes lists it under the component, once): update_component
+  with its whole css, or find and replace on its template, never instance by instance.
+- An easing: transition: <property> <duration × 1000>ms <curve as CSS>.
+- A spring: read response and damping from the spring patch's inputs under patches, and the end
+  value from the value patch it is cabled from (the drives line can show a stale or repeated
+  number). CSS has no spring; run this to get the duration and a linear() curve that keeps its
+  overshoot, and write transition: <property> <its output>, with --tango-spring: <response>
+  <damping> in the same rule so the next round trip rebuilds the spring (a CSS comment would not
+  survive: component stylesheets drop them):
+
+${TANGO_SPRING_CSS}
+
+- A flow's style or response: data-doop-transition and data-doop-duration on its trigger (in the
+  instance's overrides for a component, as above), by the table.
+- Logic, gestures past tap / hover / press, shaders, 3D and Morph have no frame equivalent: list
+  them for the person instead of inventing markup.
+
+Review each changed frame with get_frame_screenshot, tell the person what changed and what did
+not carry over (an approved frame you edited is back in review; a component change keeps
+sign-off), then mark_baseline again so the next get_changes starts from here.
+`
+
 /** The topics past the main guide, each loaded on its own when a task needs it. */
 const TOPIC_TEXT: Record<Exclude<GuideTopic, 'doop-instructions'>, string> = {
   images: `# Images — search first, then upload
@@ -690,10 +853,13 @@ any public image URL. Source images in this order:
   them quota or money, and takes 20–60 seconds, so write ONE
   considered prompt — subject, style, composition, palette hexes, lighting, what to
   leave out — and refine a near miss by saying what was wrong rather than rolling the
-  dice again. Match aspect to the slot (square, landscape, portrait). Images come back
-  opaque — no transparent cut-outs — so place them in a box, mask them with CSS, or
-  prompt for the surface color you will put them on. Photography that exists in the
-  world is still search_images' job.
+  dice again. Match aspect to the slot (square, landscape, portrait, or a ratio such as
+  16:9 where the model takes it). Most models draw opaque pictures, so place them in a
+  box, mask them with CSS, or prompt for the surface color you will put them on; Nano
+  Banana 3 also takes background "transparent" (a sticker, an icon, a product to lay over
+  a design), size 2K or 4K, and up to 14 reference image URLs to keep one product or
+  character the same across pictures. Photography that exists in the world is still
+  search_images' job.
   - **Hero backgrounds are where it shines.** A generated scene can match the palette
     exactly and leave room where the copy and the product window sit, which no stock
     photo does. Recipe: aspect landscape; name the scene and the palette hexes; ask for
@@ -702,6 +868,22 @@ any public image URL. Source images in this order:
     center" for a product screenshot on top. Then treat it like a library background:
     object-fit: cover, a legibility scrim over the copy zone, and the headline in the
     space you asked for. Monochrome or duotone scenes read as brand rather than stock.
+- **Changing a picture already on the canvas — edit_image.** Name it by frame_id and
+  element_id (or its URL) and pick a mode; the original is kept and the result is a new
+  asset, and with apply: true it replaces the picture in the frame, the element keeping
+  its id. Which modes work depends on the image model (Nano Banana 3 does all of them):
+  - **edit**: say what to change and what to keep ("replace the headline with 'Open
+    Saturday', keep everything else"). A region box or a mask limits it to one part;
+    references bring in a product or a style. Translating a picture's text is an edit.
+  - **cutout**: the subject alone on transparency (name it in subject). Better than a CSS
+    mask for a product shot or a person laid over a design.
+  - **layers**: a photo split into a filled-in background and one transparent layer per
+    object, for a picture whose parts should move or be restyled. About a minute.
+  - **design**: a pasted flat design or screenshot made editable: named picture layers
+    and live text in Google Fonts. One to three minutes. It does not vectorise: a logo
+    wanted as vectors is still drawn as SVG by hand.
+  - **upscale**: 2K, 4K or 8K of the same picture, only for an export or a large hero.
+  A long mode that is still running answers a job_id; call edit_image with it to wait.
 - **Your own file — upload_asset** (png/jpg/webp/gif/svg, max 5 MB), with the
   canvas_id it belongs to and ONE input, chosen by where the file lives:
   - Remote (it has a public URL): pass source_url — the server fetches it directly.
@@ -861,6 +1043,7 @@ again, delete the frame, then on that page in the app run window.doopSync.captur
 browser console (a plain revisit sends nothing). Content marked data-doop-mask arrives
 masked and data-doop-sync-ignore never arrives. Design changes in a separate frame.
 `,
+  tango: TANGO,
 }
 
 /** One topic's text; the main guide takes the integrations this server has as a closing section. */

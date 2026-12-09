@@ -80,6 +80,36 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     await page.evaluate(() => new Promise(requestAnimationFrame))
   }
 
+  it('cancels or confirms deletion of a populated page and keeps the other page after reload', async () => {
+    await page.click('button[aria-label="New frame"]')
+    await page.waitForSelector('iframe[data-doop-frame]')
+    await page.click('button[aria-label="Add page"]')
+    await page.waitForSelector('[data-page-id]:nth-child(2) [aria-current="page"]')
+    await page.click('button[aria-label="New frame"]')
+    await page.waitForSelector('iframe[data-doop-frame]')
+    const menu = async () => {
+      await page.click('[data-page-id] button[aria-current="page"]', { button: 'right' })
+      await page.waitForSelector('[role="menuitem"]:last-child')
+      await page.click('[role="menuitem"]:last-child')
+      await page.waitForSelector('[role="alertdialog"]')
+      expect(await page.$eval('[role="alertdialog"]', (el) => el.textContent)).toContain('its 1 frame')
+    }
+    await menu()
+    await page.locator('::-p-aria(Cancel)').click()
+    await page.waitForSelector('[role="alertdialog"]', { hidden: true })
+    expect(await page.$$('[data-page-id]')).toHaveLength(2)
+    await menu()
+    await page.click('[role="alertdialog"] button:last-child')
+    await page.waitForFunction(() => document.querySelectorAll('[data-page-id]').length === 1)
+    await page.reload()
+    await page.waitForSelector('iframe[data-doop-frame]')
+    expect(await page.$$('[data-page-id]')).toHaveLength(1)
+    const data = await page.evaluate(async () =>
+      (await fetch('/api/canvases/' + location.pathname.split('/').pop())).json(),
+    )
+    expect(data.frames).toHaveLength(1)
+  }, 30_000)
+
   it('copies another page’s link without leaving the current page', async () => {
     await page.browserContext().overridePermissions(origin, ['clipboard-read', 'clipboard-sanitized-write'])
     const canvasPath = new URL(page.url()).pathname
@@ -189,7 +219,7 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     await page.click('[data-page-id] button[aria-current="page"]', { button: 'right' })
     await page.waitForSelector('[role="menuitem"]')
     expect(await page.$eval('[role="menuitem"]:last-child', (item) => item.getAttribute('aria-disabled'))).toBe('true')
-    await page.click('[role="menuitem"]:first-child')
+    await page.locator('::-p-aria(Rename[role="menuitem"])').click()
     await page.waitForSelector('input[aria-label="Page name"]')
     await page.type('input[aria-label="Page name"]', 'Main')
     await page.keyboard.press('Enter')

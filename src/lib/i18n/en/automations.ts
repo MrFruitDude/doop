@@ -221,7 +221,7 @@ export const automations = {
   linearLede: 'Choose how Doop works with your Linear workspace.',
   linearDelegate: 'Delegate an issue to Doop in Linear. The design and canvas link arrive automatically.',
   linearInstallBody:
-    'Install Doop in a Linear workspace you administer. Delegated tickets create private canvases in your Doop account and run on your connected model account or task allowance. Workspace members who can delegate to Doop can start these runs.',
+    'Install Doop in a Linear workspace you administer. Delegated tickets create canvases in your Doop account, in the team you pick, and run on your connected model account or task allowance. Workspace members who can delegate to Doop can start these runs.',
   installAgent: 'Install Doop agent',
   linearNeedsApp: 'Automatic design pickup needs a Linear app configured by this server’s administrator.',
   replaceKey: 'Replace key',
@@ -234,6 +234,13 @@ export const automations = {
   linearKeyStays: 'Your current key stays connected until the replacement is verified.',
   linearDisconnectCopy:
     'Stop automatic pickup and pending Linear design work, and remove ticket access. Existing canvases stay. To remove the Doop agent from Linear too, uninstall the app in Linear Settings.',
+
+  /* Where Slack's and Linear's designs go */
+  designsGoTo: 'Designs go to',
+  designsPersonal: 'Your personal space',
+  designsTeam: 'Team: {name}',
+  designsHint: 'Everyone in the team can open what Doop designs. Your personal space keeps it to you.',
+  designsSaveFailed: 'Could not change where designs go.',
 
   /* Slack */
   slackWorkspace: 'Slack workspace',

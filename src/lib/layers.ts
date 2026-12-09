@@ -237,6 +237,17 @@ function parse(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html')
 }
 
+/* The last frame HTML a query read, parsed once: a menu or a panel asks
+   several questions of the same frame in one render (hidden, locked, its
+   own lock, the markup), and a large frame takes milliseconds to parse.
+   Queries only read the document; anything that edits parses its own. */
+let readCache: { html: string; doc: Document } | null = null
+
+function read(html: string): Document {
+  if (readCache?.html !== html) readCache = { html, doc: parse(html) }
+  return readCache.doc
+}
+
 function serialize(doc: Document): string {
   return '<!doctype html>\n' + doc.documentElement.outerHTML
 }
@@ -252,11 +263,11 @@ function find(doc: Document, selector: string): Element | null {
 }
 
 export function elementHtml(html: string, selector: string): string | null {
-  return find(parse(html), selector)?.outerHTML ?? null
+  return find(read(html), selector)?.outerHTML ?? null
 }
 
 export function elementName(html: string, selector: string): string | null {
-  return find(parse(html), selector)?.getAttribute(DOOP_ATTR.name) ?? null
+  return find(read(html), selector)?.getAttribute(DOOP_ATTR.name) ?? null
 }
 
 /** Compare a queued rename's document while allowing earlier renames to
@@ -271,7 +282,7 @@ export function htmlWithoutLayerNames(html: string): string {
 
 /** The `data-doop-id` the element at `selector` carries, or null. */
 export function elementIdAt(html: string, selector: string): string | null {
-  return find(parse(html), selector)?.getAttribute(DOOP_ATTR.id) ?? null
+  return find(read(html), selector)?.getAttribute(DOOP_ATTR.id) ?? null
 }
 
 /** An element id no element in `html` carries yet. */
@@ -309,7 +320,7 @@ export function setElementName(html: string, selector: string, name: string | nu
  *  element's own attribute only (what a toggle flips). A selector that no
  *  longer resolves is not locked (there is nothing to protect). */
 export function isElementLocked(html: string, selector: string, own = false): boolean {
-  const el = find(parse(html), selector)
+  const el = find(read(html), selector)
   if (!el) return false
   return own ? el.hasAttribute(DOOP_ATTR.locked) : !!el.closest(`[${DOOP_ATTR.locked}]`)
 }
@@ -424,7 +435,7 @@ export function replaceElement(html: string, selector: string, outerHtml: string
 
 /** Whether the element is hidden; null when the selector no longer resolves. */
 export function isElementHidden(html: string, selector: string): boolean | null {
-  const el = find(parse(html), selector)
+  const el = find(read(html), selector)
   return el ? el.hasAttribute(DOOP_ATTR.hidden) : null
 }
 
@@ -1048,7 +1059,7 @@ function linkOf(el: Element): Element | null {
 
 /** The element's link target, or null when it has none. */
 export function elementLink(html: string, selector: string): string | null {
-  const el = find(parse(html), selector)
+  const el = find(read(html), selector)
   return el ? (linkOf(el)?.getAttribute('href') ?? null) : null
 }
 

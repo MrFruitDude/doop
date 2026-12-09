@@ -60,6 +60,7 @@ import { MainMenu } from '../components/MainMenu'
 import { ShortcutsSheet } from '../components/ShortcutsSheet'
 import { FindBar } from '../components/FindBar'
 import { LinkDialog } from '../components/LinkDialog'
+import { ImageEditHost } from '../components/ImageEditDialog'
 import { FrameHistoryModal } from '../components/FrameHistoryModal'
 import { getIdentity, setName } from '../lib/identity'
 import {
@@ -677,9 +678,9 @@ export function CanvasPage({
       openAgent,
       openShortcuts: () => setShortcutsOpen(true),
       goToFiles: () => navigate('/'),
-      openDocs: () => {
+      openDocs: (path = '/docs') => {
         /* the desktop shell drops window.open, so it hands the page to the system browser */
-        if (!openExternal(`${location.origin}/docs`)) window.open('/docs', '_blank', 'noopener,noreferrer')
+        if (!openExternal(`${location.origin}${path}`)) window.open(path, '_blank', 'noopener,noreferrer')
       },
       contactSupport: () => void openSupportChat(),
       openFind: (mode) => setFind((open) => (open === 'replace' ? open : mode)),
@@ -1381,6 +1382,7 @@ export function CanvasPage({
       )}
       {shortcutsOpen && <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />}
       {linkOpen && <LinkDialog onClose={() => setLinkOpen(false)} />}
+      {!readOnly && <ImageEditHost />}
       {historyFrame && <FrameHistoryModal frame={historyFrame} onClose={() => setHistoryFrame(null)} />}
       <Input
         ref={placeImageRef}

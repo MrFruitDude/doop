@@ -1,5 +1,94 @@
 # Changelog
 
+## [0.29.0](https://github.com/MrFruitDude/doop/compare/v0.28.1...v0.29.0) (2026-12-09)
+
+
+### Features
+
+* match Paper canvas tools, typography and image formats ([#55](https://github.com/MrFruitDude/doop/issues/55)) ([a80e885](https://github.com/MrFruitDude/doop/commit/a80e8859e09c6d01931ec3a0e42c8a6471df71a1))
+
+## [0.28.1](https://github.com/MrFruitDude/doop/compare/v0.28.0...v0.28.1) (2026-12-09)
+
+
+### Performance
+
+* **mcp:** faster agent calls on large canvases ([#53](https://github.com/MrFruitDude/doop/issues/53)) ([0e274ad](https://github.com/MrFruitDude/doop/commit/0e274adf431371ea12943c892dda9748bb43bce0))
+
+## [0.28.0](https://github.com/MrFruitDude/doop/compare/v0.27.0...v0.28.0) (2026-12-09)
+
+
+### Features
+
+* **stage:** hover and outline layers as Paper does ([#51](https://github.com/MrFruitDude/doop/issues/51)) ([f529de6](https://github.com/MrFruitDude/doop/commit/f529de6a2fea08ab99df82783a91582aa725f420))
+
+## [0.27.0](https://github.com/MrFruitDude/doop/compare/v0.26.0...v0.27.0) (2026-12-09)
+
+
+### Features
+
+* **stage:** pick layers outside in, as Paper does, with spacing handles ([#49](https://github.com/MrFruitDude/doop/issues/49)) ([ea4b677](https://github.com/MrFruitDude/doop/commit/ea4b67750ffbe879941296c36785798560ce12db))
+
+## [0.26.0](https://github.com/MrFruitDude/doop/compare/v0.25.0...v0.26.0) (2026-12-08)
+
+
+### Features
+
+* **integrations:** file Slack and Linear designs in a team the installer picks ([#47](https://github.com/MrFruitDude/doop/issues/47)) ([2172a4f](https://github.com/MrFruitDude/doop/commit/2172a4f8eedf940c8fbeba3a1532001460e693b4))
+
+## [0.25.0](https://github.com/MrFruitDude/doop/compare/v0.24.2...v0.25.0) (2026-12-08)
+
+
+### Features
+
+* **images:** AI image editing with Nano Banana 3, on a Gemini key or Google Cloud ([#42](https://github.com/MrFruitDude/doop/issues/42)) ([5b8ea4f](https://github.com/MrFruitDude/doop/commit/5b8ea4f7317705d1409bf83dbc052100f6d97922))
+
+## [0.24.2](https://github.com/MrFruitDude/doop/compare/v0.24.1...v0.24.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **pages:** delete a populated page after confirming its frames ([2e75d7b](https://github.com/MrFruitDude/doop/commit/2e75d7bf76eb1ea45f900d9cf7be666f58fbcc59))
+
+## [0.24.1](https://github.com/MrFruitDude/doop/compare/v0.24.0...v0.24.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **import:** preserve measured Paper artboard bounds ([#43](https://github.com/MrFruitDude/doop/issues/43)) ([5558da5](https://github.com/MrFruitDude/doop/commit/5558da5ea1b903f15a8e9df9b72df7a58a38997a))
+
+## [0.24.0](https://github.com/MrFruitDude/doop/compare/v0.23.0...v0.24.0) (2026-12-08)
+
+
+### Features
+
+* **agents:** set page icons and dividers from the Doop Agent too ([c32d9fe](https://github.com/MrFruitDude/doop/commit/c32d9fe9b1003378f115fa3634c187e80019ad02))
+* **agents:** tune a frame's motion in Tango and carry it back ([#39](https://github.com/MrFruitDude/doop/issues/39)) ([4ac5822](https://github.com/MrFruitDude/doop/commit/4ac5822158513a1278a168d63662bd6875891be5))
+
+
+### Bug Fixes
+
+* **import:** preserve Paper page icons and divider rows ([9ab0cde](https://github.com/MrFruitDude/doop/commit/9ab0cdedef1fb65bb33efa36e809b7379a19c837))
+
+## [0.23.0](https://github.com/MrFruitDude/doop/compare/v0.22.0...v0.23.0) (2026-12-08)
+
+
+### Features
+
+* **pages:** page icons and dividers, as Paper groups its pages ([#35](https://github.com/MrFruitDude/doop/issues/35)) ([c83bbab](https://github.com/MrFruitDude/doop/commit/c83bbabaa4e1958b128dc01bde9e17c4813ddfb1))
+* **teams:** a cleaner rail led by the team picture ([#37](https://github.com/MrFruitDude/doop/issues/37)) ([757aa46](https://github.com/MrFruitDude/doop/commit/757aa4672d0c13bcb166fabfa0af1b9608a04fa3))
+* **teams:** rail sections, team settings in the team menu ([#38](https://github.com/MrFruitDude/doop/issues/38)) ([9832567](https://github.com/MrFruitDude/doop/commit/9832567c86bcdc76eb8feaf9563c167ffb0ce92b))
+* **teams:** switch teams from the rail, team pictures, grouped desktop tabs ([#30](https://github.com/MrFruitDude/doop/issues/30)) ([345f9b1](https://github.com/MrFruitDude/doop/commit/345f9b1f2f3a8c4397663d52712eb3aa68263a7e))
+
+
+### Bug Fixes
+
+* **desktop:** answer Restart to update at once and never wait silently ([#33](https://github.com/MrFruitDude/doop/issues/33)) ([56e4f95](https://github.com/MrFruitDude/doop/commit/56e4f95e8497a053efe893869616d5e0a6bed45d))
+
+
+### Performance
+
+* **canvas:** take far-off frames out of display, bring them back while idle ([#34](https://github.com/MrFruitDude/doop/issues/34)) ([0f2a70d](https://github.com/MrFruitDude/doop/commit/0f2a70dbe4309f8f4d2e4ae0d74643bdf83d7e6e))
+
 ## [0.22.0](https://github.com/MrFruitDude/doop/compare/v0.21.0...v0.22.0) (2026-12-08)
 
 

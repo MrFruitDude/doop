@@ -14,6 +14,7 @@ import {
 import { sql } from 'drizzle-orm'
 import { open, seal } from '../secretBox.ts'
 import type { CanvasGuide, CanvasPageInfo, FrameApproval } from '../../shared/types.ts'
+import type { LayoutGuide } from '../../shared/layoutGuides.ts'
 import type { AutomationRunState, AutomationTrigger, Schedule, Step } from '../../shared/automations.ts'
 import type { StorybookRunResult, StorybookSourceComponent } from '../../shared/storybookSource.ts'
 import type {
@@ -67,6 +68,7 @@ export const liveActivityStarters = pgTable('live_activity_starters', {
  */
 
 export const canvases = pgTable('canvases', {
+  coverFrameId: text('cover_frame_id'),
   pages: jsonb('pages').$type<CanvasPageInfo[]>(),
   /** ruler guides of every page; null = none */
   guides: jsonb('guides').$type<CanvasGuide[]>(),
@@ -282,6 +284,8 @@ export const frames = pgTable(
     z: doublePrecision('z'),
     /** degrees clockwise about the centre (shared/frameRotation.ts); null = 0 */
     rotation: doublePrecision('rotation'),
+    /** column, row and grid guides drawn over the frame (shared/layoutGuides.ts); null = none */
+    layoutGuides: jsonb('layout_guides').$type<LayoutGuide[]>(),
     approval: jsonb('approval').$type<FrameApproval>(),
   },
   (t) => [index('frames_canvas_idx').on(t.canvasId)],
@@ -1158,6 +1162,33 @@ export const imagePrefs = pgTable('image_prefs', {
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
 })
 
+/** Where an AI-made picture came from (server/imageOps.ts): the operation, the model, the prompt and the
+ *  pictures it worked on. Doop re-encodes results to WebP, which drops Google's Content Credentials, so this row
+ *  is the record. `interaction_id` lets the next edit of the picture continue Google's conversation instead of
+ *  sending the picture again. */
+export const imageGenerations = pgTable(
+  'image_generations',
+  {
+    assetId: text('asset_id').primaryKey(),
+    parentAssetIds: jsonb('parent_asset_ids').$type<string[]>().notNull().default([]),
+    kind: text('kind').notNull(),
+    model: text('model').notNull(),
+    prompt: text('prompt'),
+    interactionId: text('interaction_id'),
+    /** whoever's credentials paid; null for an anonymous call on the server's key */
+    payerId: text('payer_id'),
+    billedTo: text('billed_to').notNull(),
+    usage: jsonb('usage').$type<{ input?: number; output?: number; thought?: number }>(),
+    /** this picture's share of what the call cost, worked out from `usage` (server/imageBudget.ts) */
+    costUsd: doublePrecision('cost_usd').notNull().default(0),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    index('image_generations_payer_idx').on(t.payerId),
+    index('image_generations_billed_idx').on(t.billedTo, t.createdAt),
+  ],
+)
+
 /** One app-actor installation per Linear workspace, billed to its installer. */
 export const linearInstallations = pgTable('linear_installations', {
   organizationId: text('organization_id').primaryKey(),
@@ -1168,6 +1199,8 @@ export const linearInstallations = pgTable('linear_installations', {
   refreshToken: sealedText('refresh_token').notNull(),
   expiresAt: bigint('expires_at', { mode: 'number' }).notNull(),
   connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
+  /** the team the agent's designs go in; null follows the installer's own rule (server/designHome.ts) */
+  workspaceId: text('workspace_id'),
 })
 
 export const linearOAuthStates = pgTable('linear_oauth_states', {
@@ -1211,6 +1244,8 @@ export const slackInstallations = pgTable('slack_installations', {
   name: text('name').notNull(),
   botToken: sealedText('bot_token').notNull(),
   connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
+  /** the team the agent's designs go in; null follows the installer's own rule (server/designHome.ts) */
+  workspaceId: text('workspace_id'),
 })
 
 export const slackOAuthStates = pgTable('slack_oauth_states', {

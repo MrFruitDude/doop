@@ -14,6 +14,9 @@ import { useT } from '@/lib/i18n'
 import { useValueScrub } from '@/hooks/use-value-scrub'
 import { slidePosition, useValueSlide } from '@/hooks/use-value-slide'
 import { ChevronDownIcon, UnlinkIcon } from './icons'
+import { usePropertySections } from '@/lib/propertySections'
+import { Popover, PopoverContent, PopoverTrigger } from './popover'
+import { formatColor, formatOf, parseColor, type ColorFormat } from '@/lib/colorFormats'
 
 /* The dense property controls of an inspector rail: a 26px row with a label
    column and one or more 26px fields, each carrying a faint unit at its
@@ -25,7 +28,7 @@ import { ChevronDownIcon, UnlinkIcon } from './icons'
    typed. */
 
 const fieldCls =
-  'group relative flex h-[26px] min-h-[26px] min-w-0 flex-1 shrink-0 items-center gap-1 rounded-[7px] bg-sub px-2 font-mono text-[11px] text-ink focus-within:bg-surface focus-within:shadow-elevation-1-focus'
+  'group relative flex h-[26px] min-h-[26px] min-w-0 flex-1 shrink-0 items-center gap-1 rounded-row bg-field px-2 font-field text-[11px] tabular-nums text-ink shadow-field focus-within:bg-control focus-within:shadow-elevation-1-focus'
 const unitCls = 'ml-auto flex-none font-sans text-[10.5px] text-ink-ghost'
 const scrubUnitCls =
   'self-stretch content-center -mr-2 pr-2 pl-1 cursor-ew-resize touch-none select-none hover:text-ink'
@@ -70,22 +73,66 @@ export function FieldUnit({ children }: { children: ReactNode }) {
   return <span className={unitCls}>{children}</span>
 }
 
+/** A section's heading: its title folds the section away and back, as Paper's
+ *  panel headings do, with a small chevron that turns aside while it is folded.
+ *  The folded sections are kept per browser (`usePropertySections`), by `id`
+ *  (the title when none is given). The action stays reachable while folded, and
+ *  using it unfolds the section, since it acts on what the section holds. */
+export function SectionHeading({
+  id,
+  title,
+  action,
+  className,
+}: {
+  id: string
+  title: string
+  action?: ReactNode
+  className?: string
+}) {
+  const folded = usePropertySections((state) => state.folded.includes(id))
+  const toggle = usePropertySections((state) => state.toggle)
+  return (
+    <div className={cn('flex min-h-5 items-center justify-between gap-2', className)}>
+      <button
+        type="button"
+        aria-expanded={!folded}
+        className="-ml-1 flex min-w-0 cursor-default items-center gap-1 rounded-tag px-1 text-[12px] font-normal text-ink-soft outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+        onClick={() => toggle(id)}
+      >
+        <ChevronDownIcon size={10} aria-hidden className={cn('flex-none text-ink-faint', folded && '-rotate-90')} />
+        <h3 className="truncate">{title}</h3>
+      </button>
+      {action && (
+        <span className="flex items-center" onClickCapture={() => folded && toggle(id)}>
+          {action}
+        </span>
+      )}
+    </div>
+  )
+}
+
+export function useSectionFolded(id: string): boolean {
+  return usePropertySections((state) => state.folded.includes(id))
+}
+
 export function PropertySection({
+  id,
   title,
   action,
   children,
 }: {
+  /** what the folded state is kept under; the title when left out */
+  id?: string
   title: string
   action?: ReactNode
   children: ReactNode
 }) {
+  const key = id ?? title
+  const folded = useSectionFolded(key)
   return (
-    <section className="border-b border-line-soft px-3 pt-[7px] pb-2.5 last:border-b-0">
-      <div className="mb-[5px] flex min-h-5 items-center justify-between">
-        <h3 className="text-[12px] font-normal text-ink-soft">{title}</h3>
-        {action}
-      </div>
-      {children}
+    <section className={cn('border-b border-line-soft px-3 pt-[7px] last:border-b-0', folded ? 'pb-[7px]' : 'pb-2.5')}>
+      <SectionHeading id={key} title={title} action={action} className={folded ? undefined : 'mb-[5px]'} />
+      {!folded && children}
     </section>
   )
 }
@@ -285,7 +332,7 @@ export function NumberField({
             disabled={disabled}
             placeholder={placeholder}
             className={cn(
-              'w-full min-w-0 bg-transparent font-mono text-[11px] text-ink outline-none placeholder:text-ink-faint',
+              'w-full min-w-0 bg-transparent font-field text-[11px] tabular-nums text-ink outline-none placeholder:text-ink-faint',
               trailing && 'group-hover:pr-5',
               slide.canSlide && 'cursor-[inherit]',
             )}
@@ -505,8 +552,27 @@ export function SelectField<T extends string>({
   )
 }
 
+/** What a ColorField's own picker is handed: the value, the format it is
+ *  shown in, and the commit. The caller renders the picker (ColorPicker.tsx). */
+export interface ColorPickerSlot {
+  value: string | null
+  format: ColorFormat
+  onFormat: (format: ColorFormat) => void
+  onCommit: (v: string) => void
+}
+
+/** A colour in a display format: a six-digit hex stays as written, so the hex field reads as it always has. */
+function colorIn(value: string, format: ColorFormat): string {
+  if (format === 'hex' && /^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase()
+  const parsed = parseColor(value)
+  return parsed ? formatColor(parsed, format) : value
+}
+
 /** Swatch + hex. Typing a hex or picking from the swatch commits; clearing
- *  the text removes the colour. */
+ *  the text removes the colour. With `picker`, the swatch opens Doop's own
+ *  picker in place of the system one, the value may be any CSS colour, and
+ *  any format typed (hex, rgb(), hsl(), oklch(), color(display-p3 …)) commits
+ *  in that format. */
 export function ColorField({
   value,
   label,
@@ -518,6 +584,7 @@ export function ColorField({
   token,
   onPickerPreview,
   onCommit,
+  picker,
 }: {
   value: string | null
   label?: string
@@ -532,9 +599,13 @@ export function ColorField({
   /** live picker color in commit-on-change mode, or null when the preview ends */
   onPickerPreview?: (color: string | null) => void
   onCommit: (v: string | null) => void
+  /** renders the picker the swatch opens; the system picker without it */
+  picker?: (slot: ColorPickerSlot) => ReactNode
 }) {
   const t = useT()
-  const shown = value ?? ''
+  const [format, setFormat] = useState<ColorFormat>(() => (value ? formatOf(value) : 'hex'))
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const shown = value === null ? '' : picker ? colorIn(value, format) : value
   const input = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(shown)
   const [typed, setTyped] = useState(false)
@@ -555,6 +626,21 @@ export function ColorField({
       if (value !== null || mixed) onCommit(null)
       return
     }
+    if (picker) {
+      const bare = /^[0-9a-f]{3,8}$/.test(v) ? `#${v}` : v
+      const typed = parseColor(bare)
+      if (!typed) {
+        setDraft(shown)
+        return
+      }
+      const typedFormat = formatOf(bare)
+      const next =
+        typedFormat === 'hex' && typed.alpha >= 1 ? formatColor(typed, 'hex') : formatColor(typed, typedFormat)
+      setFormat(typedFormat)
+      if (next !== value) onCommit(next)
+      else setDraft(colorIn(next, typedFormat))
+      return
+    }
     const hex = v.startsWith('#') ? v : `#${v}`
     if (/^#[0-9a-f]{6}$/.test(hex)) {
       if (hex !== value) onCommit(hex)
@@ -567,7 +653,29 @@ export function ColorField({
           className="absolute inset-0"
           style={{ background: token ? (token.swatch ?? 'transparent') : (value ?? 'transparent') }}
         />
-        {!token && (
+        {!token && picker && (
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={
+                  label ? t('inspector.pickLabel', { label: label.toLowerCase() }) : t('inspector.pickColour')
+                }
+                className="absolute -inset-1 cursor-pointer"
+              />
+            </PopoverTrigger>
+            <PopoverContent
+              side="left"
+              align="start"
+              sideOffset={24}
+              className="w-[248px]"
+              onEscapeKeyDown={(event) => event.stopPropagation()}
+            >
+              {picker({ value, format, onFormat: setFormat, onCommit: (v) => onCommit(v) })}
+            </PopoverContent>
+          </Popover>
+        )}
+        {!token && !picker && (
           <input
             key={commitPickerOnChange ? shown : undefined}
             type="color"
@@ -603,7 +711,8 @@ export function ColorField({
           ref={input}
           aria-label={label}
           className={cn(
-            'w-full min-w-0 bg-transparent font-mono text-[11px] uppercase text-ink outline-none placeholder:normal-case placeholder:text-ink-faint',
+            'w-full min-w-0 bg-transparent font-field text-[11px] tabular-nums text-ink outline-none placeholder:normal-case placeholder:text-ink-faint',
+            (!picker || format === 'hex') && 'uppercase',
             trailing && 'group-hover:pr-5',
           )}
           value={draft}

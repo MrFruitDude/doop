@@ -45,6 +45,15 @@ describe.skipIf(!findBrowserPath())('the Zoom tool', () => {
     expect(await zoomCursor()).toBe(false)
   })
 
+  it('holds Zoom with Ctrl + Space and restores the tool when Ctrl is released first', async () => {
+    await page.keyboard.down('Control')
+    await page.keyboard.down('Space')
+    expect(await zoomCursor()).toBe(true)
+    await page.keyboard.up('Control')
+    expect(await zoomCursor()).toBe(false)
+    await page.keyboard.up('Space')
+  })
+
   it('finishes a drag released after Z, and the next click selects instead of zooming', async () => {
     await reset()
     const at = await centre()

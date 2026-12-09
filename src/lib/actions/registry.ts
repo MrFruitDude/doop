@@ -66,6 +66,7 @@ import {
   ungroupSelection,
 } from './edits'
 import { promptMakeComponent } from '../components'
+import { imageActionState, openImageDialog, runImageAction } from '../imageAi'
 import { isDesktopShell } from '../shell'
 
 /** What the canvas page lends the registry: its own modals and panels. */
@@ -82,7 +83,7 @@ export interface ActionHost {
   openShortcuts(): void
   /** leave the canvas for the list of canvases */
   goToFiles(): void
-  openDocs(): void
+  openDocs(path?: string): void
   contactSupport(): void
   openFind(mode: 'find' | 'replace'): void
   findStep(dir: 1 | -1): void
@@ -453,7 +454,7 @@ export const ACTIONS: readonly CanvasAction[] = [
     label: 'actions.selectNone',
     menu: 'edit',
     section: 5,
-    keys: [{ key: 'Escape' }],
+    keys: [{ key: 'Escape', shift: true }, { key: 'Escape' }],
     hintOnly: true,
     enabled: hasSelection,
     run: () => {
@@ -872,6 +873,68 @@ export const ACTIONS: readonly CanvasAction[] = [
     enabled: picked,
     run: removeFill,
   },
+  /* AI image editing, on a picked picture with the image model chosen in Settings
+     (.context/specs/ai-image-editing.md); no chords: each is a model call */
+  {
+    id: 'image-edit',
+    label: 'actions.imageEdit',
+    menu: 'object',
+    section: 6,
+    edit: true,
+    enabled: () => imageActionState('edit').enabled,
+    run: () => openImageDialog('edit'),
+  },
+  {
+    id: 'image-remove-background',
+    label: 'actions.imageRemoveBackground',
+    menu: 'object',
+    section: 6,
+    edit: true,
+    enabled: () => imageActionState('cutout').enabled,
+    run: () => void runImageAction('cutout'),
+  },
+  {
+    id: 'image-extract-object',
+    label: 'actions.imageExtractObject',
+    menu: 'object',
+    section: 6,
+    edit: true,
+    enabled: () => imageActionState('cutout').enabled,
+    run: () => openImageDialog('extract'),
+  },
+  {
+    id: 'image-layers',
+    label: 'actions.imageLayers',
+    menu: 'object',
+    section: 6,
+    edit: true,
+    enabled: () => imageActionState('layers').enabled,
+    run: () => void runImageAction('layers'),
+  },
+  {
+    id: 'image-make-editable',
+    label: 'actions.imageMakeEditable',
+    menu: 'object',
+    section: 6,
+    edit: true,
+    enabled: () => imageActionState('design').enabled,
+    run: () => void runImageAction('design'),
+  },
+  ...(
+    [
+      ['image-upscale-2k', 'actions.imageUpscale2k', '2K'],
+      ['image-upscale-4k', 'actions.imageUpscale4k', '4K'],
+      ['image-upscale-8k', 'actions.imageUpscale8k', '8K'],
+    ] as const
+  ).map(([id, label, size]): CanvasAction => ({
+    id,
+    label,
+    menu: 'object',
+    section: 6,
+    edit: true,
+    enabled: () => imageActionState('upscale', size).enabled,
+    run: () => void runImageAction('upscale', { size }),
+  })),
 
   /* ---- Text ---- */
   {
@@ -1146,6 +1209,13 @@ export const ACTIONS: readonly CanvasAction[] = [
     section: 0,
     keys: [{ code: 'Slash', ctrl: true, shift: true }],
     run: () => h()?.openShortcuts(),
+  },
+  {
+    id: 'welcome-guide',
+    label: 'actions.welcomeGuide',
+    menu: 'help',
+    section: 1,
+    run: () => h()?.openDocs('/welcome.html'),
   },
   {
     id: 'docs',

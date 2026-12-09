@@ -34,6 +34,8 @@
   --color-paper-deep: var(--paper-deep);
   --color-sub: var(--sub);
   --color-surface: var(--surface);
+  --color-control: var(--control);
+  --color-field: var(--field);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-ink-faint: var(--ink-faint);
@@ -54,12 +56,14 @@
   --font-display: var(--font-display);
   --font-hero: var(--font-hero);
   --font-mono: var(--font-mono);
+  --font-field: var(--font-field);
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
   --shadow-modal: var(--shadow-modal);
   --shadow-ring: var(--shadow-ring);
   --shadow-ring-hover: var(--shadow-ring-hover);
   --shadow-float: var(--shadow-float);
+  --shadow-field: var(--field-ring);
   --shadow-elevation-1: var(--shadow-elevation-1);
   --shadow-elevation-1-hover: var(--shadow-elevation-1-hover);
   --shadow-elevation-1-focus: var(--shadow-elevation-1-focus);
@@ -120,12 +124,12 @@
      in a list or rail, a control (button, field), a pill or chip, a card or
      tile, a floating panel. These are the shapes the white system draws;
      `rounded-[Npx]` is for a one-off. */
-  --radius-tag: 4px;
-  --radius-row: 7px;
-  --radius-control: 8px;
-  --radius-pill: 10px;
-  --radius-card: 12px;
-  --radius-panel: 14px;
+  --radius-tag: var(--r-tag, 4px);
+  --radius-row: var(--r-row, 7px);
+  --radius-control: var(--r-control, 8px);
+  --radius-pill: var(--r-pill, 10px);
+  --radius-card: var(--r-card, 12px);
+  --radius-panel: var(--r-panel, 14px);
   /* Marks drawn on the canvas, not in the chrome: a comment pin's teardrop and
      a cursor's name flag point their square corner at the spot they mark, and
      a hover outline keeps its 2px corner at any zoom. `inherit` lets a halo
@@ -174,6 +178,14 @@
   --paper-deep: #f0f0f0;
   --surface: #ffffff;
   --sub: #f7f7f7;
+  /* a button or select at rest, and an inspector field: Doop draws buttons on
+     the surface and fields as a filled well with no edge; a colour scheme may
+     raise them off the panel instead */
+  --control: var(--surface);
+  --field: var(--sub);
+  --field-ring: 0 0 #0000;
+  /* the numbers and values typed into inspector fields */
+  --font-field: var(--font-mono);
   --ink: #111111;
   --ink-soft: #5f5e5b;
   --ink-faint: #9c9b99;
@@ -485,6 +497,79 @@
   --shadow-elevation-1-focus:
     0 0 0 2px color-mix(in srgb, var(--brand) 32%, transparent), 0 0 0 1px rgba(255, 255, 255, 0.12),
     0 4px 14px -3px rgba(0, 0, 0, 0.4);
+}
+
+/* The Papyrus colour scheme (Settings → Appearance → Colour scheme): a
+   neutral grey chrome. Panels are a
+   light grey and controls sit a step lighter, raised by a hairline and a
+   one-pixel drop with a lit top edge; the system font; tighter corners. Every
+   value is a token, so components need nothing scheme-specific. The light
+   block names `:not(.dark)` so it never outranks the dark one. */
+:root[data-scheme='papyrus']:not(.dark) {
+  --paper: #eeeeee;
+  --canvas: #eeeeee;
+  --surface: #f2f2f2;
+  --control: #f9f9f9;
+  --field: #f9f9f9;
+  --sub: #ebebeb;
+  --paper-deep: #e7e7e7;
+  --ink: #343434;
+  --ink-soft: #6b6b6b;
+  --ink-faint: #9f9f9f;
+  --ink-ghost: #b9b9b9;
+  --line: #e2e2e2;
+  --line-soft: #e8e8e8;
+  --dot: #e2e2e2;
+  --brand: #4688f4;
+  --sidebar: #efefef;
+  --shadow-ring: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 1px rgba(0, 0, 0, 0.06);
+  --shadow-ring-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.08);
+  --field-ring: var(--shadow-ring);
+  --shadow-float: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 8px 24px -8px rgba(0, 0, 0, 0.12);
+  --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.13), 0 10px 28px -6px rgba(0, 0, 0, 0.16);
+}
+
+/* Papyrus in the dark: the light scheme's
+   layers carried over to a neutral graphite, one step apart. */
+:root[data-scheme='papyrus'].dark {
+  --paper: #1b1b1b;
+  --canvas: #1b1b1b;
+  --surface: #232323;
+  --control: #2d2d2d;
+  --field: #2d2d2d;
+  --sub: #2a2a2a;
+  --paper-deep: #333333;
+  --ink: #e6e6e6;
+  --ink-soft: #a3a3a3;
+  --ink-faint: #767676;
+  --ink-ghost: #5a5a5a;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-soft: rgba(255, 255, 255, 0.06);
+  --brand: #5b9cf6;
+  --sidebar: #1f1f1f;
+  --shadow-ring:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 1px rgba(0, 0, 0, 0.35);
+  --shadow-ring-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 0 1px rgba(255, 255, 255, 0.11), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --field-ring: var(--shadow-ring);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 28px -6px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-scheme='papyrus'] {
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Doop Keys', 'Helvetica Neue', Arial, sans-serif;
+  --font-display:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, 'Doop Keys', 'Helvetica Neue', Arial, sans-serif;
+  /* values in the UI font with even-width digits, not a mono */
+  --font-field: var(--font-ui);
+  --r-tag: 4px;
+  --r-row: 5px;
+  --r-control: 6px;
+  --r-pill: 7px;
+  --r-card: 10px;
+  --r-panel: 12px;
 }
 
 /* While a canvas panel's edge is dragged, the chrome positioned off its width

@@ -7,6 +7,9 @@
 import type { DropTarget, FlowPlacement } from './layers'
 import type { Interaction } from '../../shared/prototype'
 import type { TextFormatCommand } from './richText'
+import type { StyledNode } from './copyAs'
+import type { Placement } from './placement'
+import type { BackgroundLayers } from './gradients'
 import type {
   EditorMessage,
   FrameMessage,
@@ -135,6 +138,8 @@ export interface ElementInfo {
     position: string
     viewBox?: string
   } | null
+  /** every background layer, as computed: the Fill section's list (src/lib/gradients.ts) */
+  background?: BackgroundLayers
   /** top, right, bottom, left */
   borderWidths: [number | null, number | null, number | null, number | null]
   /** style and colour of the first side that draws */
@@ -150,6 +155,8 @@ export interface ElementInfo {
     fillOpacity: number | null
     stroke: string
     strokeWidth: number | null
+    /** computed `paint-order`: `stroke` first draws the stroke below the fill */
+    paintOrder?: string
     inline: Record<string, string>
   } | null
   color: string
@@ -163,6 +170,58 @@ export interface ElementInfo {
   fontFamilies: string[]
   textAlign: string
   direction: string
+  /** Insets, margins, translate and parent size, for pinning and relative
+   *  sizing (src/lib/placement.ts). Absent from an older runtime's summary. */
+  placement?: Placement
+  /** The Radius, Blending, Outline, Border, Shadow, Filters and text-detail
+   *  controls' computed values, as CSS writes them. Absent from a summary an
+   *  older runtime sent. */
+  effects?: ElementEffects
+}
+
+export interface ElementEffects {
+  /** top-left, top-right, bottom-right, bottom-left, in px */
+  radii: [number, number, number, number]
+  mixBlendMode: string
+  boxShadow: string
+  filter: string
+  backdropFilter: string
+  outlineWidth: number
+  outlineStyle: string
+  outlineColor: string
+  outlineOffset: number
+  /** each side's style, top, right, bottom, left */
+  borderStyles: [string, string, string, string]
+  lineHeight: string
+  letterSpacing: string
+  textTransform: string
+  textDecorationLine: string
+  textDecorationStyle: string
+  fontStyle: string
+  textWrap: string
+  /** -webkit-line-clamp, 'none' when the text is not truncated */
+  lineClamp: string
+  whiteSpace: string
+  /** OpenType features, variable axes and the underline's shape (TypeDetails),
+   *  computed; absent from a summary an older runtime sent */
+  typography?: ElementTypography
+}
+
+/** Computed values the Font features, Variable axes and Underline controls read. */
+export interface ElementTypography {
+  fontFeatureSettings: string
+  fontVariantNumeric: string
+  fontVariantLigatures: string
+  fontVariantCaps: string
+  fontVariantPosition: string
+  fontKerning: string
+  fontVariationSettings: string
+  fontStretch: string
+  fontOpticalSizing: string
+  textDecorationColor: string
+  textDecorationThickness: string
+  textUnderlineOffset: string
+  textDecorationSkipInk: string
 }
 
 /** Inline style changes: a null or empty value removes the property. */
@@ -173,7 +232,8 @@ export type GeometryEdit =
   /** Move both axes together to a rendered position in frame pixels. */
   | { kind: 'move'; x: number; y: number }
   | { kind: 'align'; axis: 'x' | 'y'; edge: 'start' | 'center' | 'end' }
-  | { kind: 'rotate'; value: number }
+  /** `by`: turn each layer `value` degrees from where it is, not to `value` */
+  | { kind: 'rotate'; value: number; by?: boolean }
   | { kind: 'flip'; axis: 'x' | 'y' }
   | { kind: 'nudge'; dx: number; dy: number }
 
@@ -442,6 +502,42 @@ export async function measureElement(
   return reply?.measure ?? null
 }
 
+/** One colour of the Selection colors section: `key` is the colour as the
+ *  frame computes it, or `var(--name)` for uses declared as that variable;
+ *  `count` is how many layers paint with it, `selectors` (capped) which. */
+export interface SelectionColor {
+  key: string
+  color: string
+  token: string | null
+  count: number
+  selectors: string[]
+}
+
+/** The colours inside a pick, most used first; `descendants` is whether any
+ *  comes from inside the picked layers rather than the layers themselves. */
+export interface SelectionColors {
+  colors: SelectionColor[]
+  descendants: boolean
+}
+
+/** The colours painted inside the picked layers, or null when none resolves. */
+export async function readSelectionColors(frameId: string, selectors: string[]): Promise<SelectionColors | null> {
+  const reply = await requestFrame(frameId, 'doop:selection-colors', { selectors })
+  return reply?.colors ?? null
+}
+
+/** Replace the colour `key` with `to` (a colour or `var(--name)`) everywhere
+ *  inside the picked layers, saved as one undo step; answers the colours after. */
+export async function replaceSelectionColor(
+  frameId: string,
+  selectors: string[],
+  key: string,
+  to: string,
+): Promise<SelectionColors | null> {
+  const reply = await requestFrame(frameId, 'doop:replace-color', { selectors, key, to })
+  return reply?.colors ?? null
+}
+
 /** Computed properties of the element, or null when the selector no longer resolves. */
 export async function inspectElement(frameId: string, selector: string): Promise<ElementInfo | null> {
   return infoOf(await requestFrame(frameId, 'doop:inspect', { selector }))
@@ -487,6 +583,8 @@ export interface FrameFill {
   backgroundColor: string
   /** a single image fill, edited as an element's is */
   image: ElementInfo['image']
+  /** every background layer, as computed: the Fill section's list */
+  background?: BackgroundLayers
   /** a gradient or layered image painted over the colour */
   overlay: boolean
   inline: Record<string, string>
@@ -563,6 +661,18 @@ export async function computedStyles(
 ): Promise<Record<string, string> | null> {
   const reply = await requestFrame(frameId, 'doop:computed', { selector, properties: [...properties], fromTextRun })
   return reply && reply.values && typeof reply.values === 'object' ? reply.values : null
+}
+
+/** A layer's subtree with its own computed styles (Copy as Tailwind / React
+ *  CSS) and, for an `<svg>` layer, its markup (Copy as SVG); null when the
+ *  frame is not mounted or the selector resolves to nothing. `body` is the
+ *  whole frame. */
+export async function layerStyleTree(
+  frameId: string,
+  selector: string,
+): Promise<{ tree: StyledNode | null; svg: string | null } | null> {
+  const reply = await requestFrame(frameId, 'doop:style-tree', { selector })
+  return reply ? { tree: reply.tree ?? null, svg: typeof reply.svg === 'string' ? reply.svg : null } : null
 }
 
 /** ⌘Y: draw every mounted frame (and any frame mounted later, through

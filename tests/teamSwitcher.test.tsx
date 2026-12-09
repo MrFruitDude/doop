@@ -12,6 +12,7 @@ vi.mock('../src/lib/shell', () => ({ isDesktopShell: () => false }))
 vi.mock('../src/lib/upgrade', () => ({ openUpgrade: state.upgrade }))
 import { TeamSwitcher } from '../src/components/TeamSwitcher'
 import { AccountMenu } from '../src/components/DashShell'
+import { DashSidebarBrand } from '../src/components/ui/dash'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 type Bridge = { __DOOP_SERVER_CHOOSE__?: boolean; __DOOP_SERVERS__?: boolean; __TAURI__?: unknown }
@@ -91,7 +92,10 @@ function desktop(saved: { url: string; name?: string | null }[], choose: (url: s
 it('switches between the person’s own space and their teams, the one in view checked', async () => {
   state.me = { team: { name: null, servers: [] } }
   const { onPick, onCreate } = await openSwitcher({ current: 'acme' })
-  expect(container.textContent).toContain('Acme')
+  /* the trigger is the team's picture alone: its name is for hover and screen readers */
+  const trigger = container.querySelector('[aria-label="Team: Acme"]')!
+  expect(trigger.getAttribute('title')).toBe('Acme')
+  expect(trigger.textContent).not.toContain('Acme')
   /* each row is a face and a name: the name is its last part */
   expect(items('menuitemradio').map((r) => [r.row.querySelector('.truncate')?.textContent, r.checked])).toEqual([
     ['Personal', false],
@@ -187,4 +191,26 @@ it('on an older shell still switches, through the trust prompt it always had', a
   expect(invoke).not.toHaveBeenCalledWith('servers_list')
   await pick(serverRows()[0]!.row)
   expect(invoke).toHaveBeenCalledWith('server_choose', { url: 'https://doop.frontlineiq.com' })
+})
+
+it('takes the Doop logo’s place at the top of the rail', async () => {
+  await act(async () => root.render(<DashSidebarBrand />))
+  expect(container.querySelector('[aria-label="Doop home"]')).not.toBeNull()
+  await act(async () =>
+    root.render(
+      <DashSidebarBrand lead={<TeamSwitcher current="acme" teams={[acme]} onPick={vi.fn()} onCreate={vi.fn()} />} />,
+    ),
+  )
+  const row = container.querySelector('[data-slot="dash-sidebar-brand"]')!
+  expect(row.querySelector('[aria-label="Doop home"]')).toBeNull()
+  expect(row.querySelector('[aria-label="Team: Acme"]')).not.toBeNull()
+})
+
+it('opens a team’s settings from its menu, and offers none for Personal', async () => {
+  const onSettings = vi.fn()
+  await openSwitcher({ current: 'acme', onSettings })
+  await pick(items('menuitem').find((r) => r.text === 'Team settings')!.row)
+  expect(onSettings).toHaveBeenCalled()
+  await openSwitcher({ current: 'personal' })
+  expect(items('menuitem').map((r) => r.text)).not.toContain('Team settings')
 })

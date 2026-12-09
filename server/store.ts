@@ -44,6 +44,7 @@ import type {
   GuidelineDoc,
   MemoryReference,
 } from '../shared/types.ts'
+import type { LayoutGuide } from '../shared/layoutGuides.ts'
 
 export const MAX_PAGES = 100
 
@@ -783,7 +784,9 @@ class Store {
       frameCount: c.frames.length,
       /* most recently touched frame — the home dashboard renders it as the
          canvas preview via the public /i/ image pipeline */
-      previewFrameId: c.frames.length ? c.frames.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a)).id : undefined,
+      previewFrameId:
+        c.frames.find((frame) => frame.id === c.coverFrameId)?.id ??
+        (c.frames.length ? c.frames.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a)).id : undefined),
     }
   }
 
@@ -1448,6 +1451,17 @@ class Store {
     return true
   }
 
+  setCanvasCover(id: string, frameId: string) {
+    const c = this.canvases.get(id)
+    if (!c?.frames.some((frame) => frame.id === frameId)) return false
+    requireBoundary('store.setCanvasCover')
+    this.remember(c, ['coverFrameId', 'updatedAt'])
+    c.coverFrameId = frameId
+    c.updatedAt = Date.now()
+    this.saveCanvasLater(c)
+    return true
+  }
+
   renameCanvas(id: string, name: string) {
     const c = this.canvases.get(id)
     if (!c) return undefined
@@ -1796,6 +1810,7 @@ class Store {
        *  in front of everything on the page when unset */
       z?: number
       rotation?: number
+      layoutGuides?: LayoutGuide[]
     },
     by: string,
   ): Frame | undefined {
@@ -1832,6 +1847,7 @@ class Store {
     if (input.hidden) frame.hidden = true
     if (input.locked) frame.locked = true
     if (input.rotation) frame.rotation = input.rotation
+    if (input.layoutGuides?.length) frame.layoutGuides = input.layoutGuides
     requireBoundary('store.createFrame')
     c.frames.push(frame)
     c.frames.sort(byStack)
@@ -1863,6 +1879,7 @@ class Store {
         | 'locked'
         | 'z'
         | 'rotation'
+        | 'layoutGuides'
         | 'approval'
       >
     >,

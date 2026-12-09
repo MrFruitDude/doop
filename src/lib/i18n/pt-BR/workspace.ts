@@ -58,7 +58,8 @@ export const workspace: Catalog['workspace'] = {
   peopleDescription:
     'Todos aqui abrem todos os canvases do workspace. Admins convidam e removem pessoas; o dono cuida da cobrança.',
   oneSeatEach: ' Cada pessoa ocupa um assento.',
-  inviteByEmail: 'Convidar por e-mail',
+  inviteByEmail: 'E-mails separados por vírgulas',
+  invitedPeople: '{count} pessoas convidadas',
   emailToInvite: 'E-mail para convidar',
   role: 'Papel',
   inviting: 'Convidando…',

@@ -42,6 +42,10 @@ export const settings = {
   themeSystem: 'System',
   themeLight: 'Light',
   themeDark: 'Dark',
+  colorSchemeRow: 'Colour scheme',
+  colorSchemeAria: 'Colour scheme',
+  colorSchemeDoop: 'Doop',
+  colorSchemePapyrus: 'Papyrus',
 
   languageRow: 'Language',
   languageAria: 'Language',

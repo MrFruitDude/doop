@@ -7,6 +7,7 @@ import type { AgentRole } from './agents.ts'
 import type { DesignToken } from './designTokens.ts'
 import type { RunnerPick } from './agentRunner.ts'
 import type { PageIconName } from './pageLook.ts'
+import type { LayoutGuide } from './layoutGuides.ts'
 
 export interface Frame {
   id: string
@@ -38,6 +39,9 @@ export interface Frame {
   /** Degrees clockwise about the frame's centre (shared/frameRotation.ts);
    *  `x`/`y`/`width`/`height` stay the unrotated box. Unset is 0. */
   rotation?: number
+  /** Column, row and grid guides drawn over the frame on the canvas, never in
+   *  its HTML (shared/layoutGuides.ts). Unset or empty is none. */
+  layoutGuides?: LayoutGuide[]
   /** Human sign-off for implementation. Missing/null means draft. Design
    * edits retain the attribution but change the status to needs_review. */
   approval?: FrameApproval | null
@@ -167,6 +171,7 @@ export interface CanvasGuide {
 }
 
 export interface Canvas {
+  coverFrameId?: string
   id: string
   name: string
   ownerId?: string

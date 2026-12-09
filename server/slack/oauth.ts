@@ -112,3 +112,13 @@ export async function getInstallation(userId: string) {
   const [row] = await db.select().from(slackInstallations).where(eq(slackInstallations.userId, userId))
   return row
 }
+
+/** Point the agent's designs at a team (null: the installer's own rule). False: not installed. */
+export async function setDesignsWorkspace(userId: string, workspaceId: string | null): Promise<boolean> {
+  const rows = await db
+    .update(slackInstallations)
+    .set({ workspaceId })
+    .where(eq(slackInstallations.userId, userId))
+    .returning({ userId: slackInstallations.userId })
+  return rows.length > 0
+}

@@ -26,9 +26,12 @@ import type {
   PickedLayerEdit,
   PlacementOrigin,
   ScannedHotspot,
+  SelectionColors,
   StylePatch,
 } from '../lib/frameBridge'
 import type { DropTarget, FlowPlacement } from '../lib/layers'
+import type { StyledNode } from '../lib/copyAs'
+import type { LayoutBox } from '../lib/layoutHandles'
 import type { TextFormatCommand, TextFormatState } from '../lib/richText'
 import type { DrawingHit, HitInfo, HoverHit } from './hit'
 import type { ImageCropQuery, ImageCropTarget } from './images'
@@ -50,6 +53,11 @@ export interface FrameRequests {
   'doop:inspect': { send: { selector: string }; reply: { info: ElementInfo | null } }
   /** the frame's own fill: what its root paints */
   'doop:root-fill': { send: NoFields; reply: { fill: FrameFill | null } }
+  /** a layer's subtree with its own computed styles, and an <svg> layer's markup (Copy as …) */
+  'doop:style-tree': {
+    send: { selector: string }
+    reply: { tree: StyledNode | null; svg: string | null }
+  }
   /** computed values, a text run's own where asked (what ⌥⌘C copies) */
   'doop:computed': {
     send: { selector: string; properties: string[]; fromTextRun: boolean }
@@ -93,17 +101,22 @@ export interface FrameRequests {
   }
   'doop:visibility': { send: { selector: string; hidden: boolean }; reply: { ok: boolean } }
   'doop:lock': { send: { selector: string; locked: boolean }; reply: { ok: boolean } }
-  /** what a click at (x, y) picks; `grouped` picks a group as a whole */
-  'doop:probe': { send: { x: number; y: number; grouped?: boolean } & Picked; reply: { hit: HitInfo | null } }
+  /** what a click at (x, y) picks; `grouped` picks at the picked layers' level (Paper's outside-in), `deep` (⌘) the deepest layer */
+  'doop:probe': {
+    send: { x: number; y: number; grouped?: boolean; deep?: boolean } & Picked
+    reply: { hit: HitInfo | null }
+  }
   'doop:link-hit': { send: { x: number; y: number }; reply: { href: string | null } }
-  /** a double-click: the layer one level into a picked group */
+  /** a double-click: the layer one level in from where a click at (x, y) lands */
   'doop:enter-group': { send: { x: number; y: number } & Picked; reply: { hit: HitInfo | null } }
   'doop:context-hit': { send: { x: number; y: number } & Picked; reply: { hit: HitInfo | null } }
   'doop:drawing-hit': {
     send: { x: number; y: number; standalone?: boolean } & Picked
     reply: { hit: DrawingHit | null }
   }
-  'doop:move-hit': { send: { x: number; y: number } & Picked; reply: { hit: HitInfo | null } }
+  /** a picked container's padding, gap and children, for the stage's spacing handles */
+  'doop:layout-box': { send: { selector: string }; reply: { box: LayoutBox | null } }
+  'doop:move-hit': { send: { x: number; y: number; deep?: boolean } & Picked; reply: { hit: HitInfo | null } }
   'doop:placement-origin': { send: NoFields; reply: { origin: PlacementOrigin } }
   'doop:layer-placement': { send: { selector: string; target: DropTarget }; reply: { styles: FlowPlacement | null } }
   /** where a drop at (x, y) puts the layer; `at` is where a drag draws its copy */
@@ -120,10 +133,17 @@ export interface FrameRequests {
   /** the crop editor draws its own copy: hide the underlying image/background while cropping */
   'doop:crop-editing': { send: { selector: string | null; kind?: 'img' | 'background' }; reply: NoFields }
   'doop:drawing-moving': { send: { selector: string | null }; reply: NoFields }
-  'doop:hover': { send: { x: number; y: number } & Picked; reply: { hit: HoverHit | null } }
+  'doop:hover': { send: { x: number; y: number; deep?: boolean } & Picked; reply: { hit: HoverHit | null } }
   'doop:measure': {
     send: { selector: string; x: number; y: number; selected: string[] }
     reply: { measure: ElementMeasure | null }
+  }
+  /** every colour painted inside the picked layers (the Selection colors section) */
+  'doop:selection-colors': { send: { selectors: string[] }; reply: { colors: SelectionColors | null } }
+  /** one of those colours replaced everywhere it is used, saved as one edit */
+  'doop:replace-color': {
+    send: { selectors: string[]; key: string; to: string }
+    reply: { colors: SelectionColors | null }
   }
   /** the element behind a selector, as a click on it would pick it */
   'doop:select': { send: { selector: string }; reply: { hit: HitInfo | null } }

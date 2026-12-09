@@ -25,6 +25,18 @@ const artboards = readdirSync(here)
     }
   })
 
+if (process.env.PAPER_MEASURE) {
+  artboards.push({
+    id: 'auto-0',
+    name: 'Poster',
+    width: 620,
+    height: null,
+    worldX: 80,
+    worldY: 160,
+    jsx: '<div style={{ backgroundColor: "#123456", position: "relative" }}><div style={{ position: "absolute", top: 20 }}>Poster</div></div>',
+  })
+}
+
 /* PAPER_TWIN: a second artboard named as the first, as real files have */
 if (process.env.PAPER_TWIN && artboards[0]) artboards.push({ ...artboards[0], id: '9-0', worldY: 1000 })
 
@@ -56,6 +68,9 @@ const TOOLS = {
     const jsx = artboards.find((artboard) => artboard.id === nodeId)?.jsx
     return jsx === undefined ? undefined : `(\n${jsx}\n)`
   }),
+  inspect_node: needsFile(({ nodeId }) =>
+    nodeId === 'auto-0' ? JSON.stringify({ node: { id: nodeId, bounds: { w: 620, h: 311 } } }) : undefined,
+  ),
   get_tokens: needsFile(() => JSON.stringify({ tokens: TOKENS })),
 }
 

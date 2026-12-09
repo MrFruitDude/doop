@@ -23,6 +23,7 @@ import type { NotificationPrefs, NotificationSettings } from '../../shared/notif
 import type { WebhookDeliveryResult, WebhookEventType, WebhookInfo } from '../../shared/webhooks'
 import type { AgentFeedbackKind, AgentFeedbackReport } from '../../shared/agentFeedback'
 import type { ProductFeedbackInput } from '../../shared/productFeedback'
+import type { ImageOpKind, UpscaleSize } from '../../shared/modelMenu'
 import type {
   ApprovalPolicy,
   FolderAccess,
@@ -425,6 +426,68 @@ export interface ImageModels {
   customProviders?: boolean
 }
 
+/** A picture an image operation reads: an /a/ asset on this origin, or an element of a frame on the canvas
+ *  (its `data-doop-id`). The client's copy of server/imageOps.ts's `ImageInput`. */
+type ImageOpInput = { url: string } | { frameId: string; elementId: string }
+
+/** One image operation, as POST /api/canvases/:id/image-ops takes it (server/imageOpsRoutes.ts). */
+export type ImageOpRequest =
+  | {
+      kind: 'edit'
+      source: ImageOpInput
+      prompt: string
+      region?: { x: number; y: number; width: number; height: number }
+      references?: ImageOpInput[]
+    }
+  | { kind: 'cutout'; source: ImageOpInput; subject?: string }
+  | { kind: 'layers'; source: ImageOpInput }
+  | { kind: 'design'; source: ImageOpInput }
+  | { kind: 'upscale'; source: ImageOpInput; size: UpscaleSize }
+
+/** Where the server lands the result: in place of this element of this frame. */
+export interface ImageOpTarget {
+  frameId: string
+  elementId: string
+}
+
+interface ImageOpAsset {
+  url: string
+  assetId: string
+  width: number
+  height: number
+  mime: string
+  size: number
+  offset?: { x: number; y: number }
+  label?: string
+}
+
+interface ImageOpResult {
+  kind: ImageOpKind
+  assets: ImageOpAsset[]
+  sourceSize?: { width: number; height: number }
+  billedTo: string
+  model: string
+  notes: string[]
+}
+
+/** 200: the result, and the frame as written when a target was given; 202: a job to poll. */
+/** `before`: the frame's HTML the result was landed onto, for the editor's undo */
+export type ImageOpAnswer = { result: ImageOpResult; frame?: Frame; before?: string } | { jobId: string }
+
+export interface ImageJob {
+  id: string
+  kind: ImageOpKind
+  state: 'running' | 'done' | 'failed' | 'cancelled'
+  result?: ImageOpResult
+  /** set once the server landed the result, before `state` becomes done */
+  frame?: Frame
+  /** the HTML the job's result was landed onto */
+  before?: string
+  /** why the result could not be placed (it is kept as an asset) */
+  landError?: string
+  error?: string
+}
+
 export interface WebsiteImportResult {
   frames: Frame[]
   failures: { url: string; error: string }[]
@@ -680,6 +743,8 @@ export const api = {
     req(`/api/canvases/${id}/folder`, { method: 'PUT', body: JSON.stringify({ folderId }) }),
   duplicateCanvas: (id: string) => req<ClientCanvas>(`/api/canvases/${id}/duplicate`, { method: 'POST' }),
   claimCanvas: (id: string) => req(`/api/canvases/${id}/claim`, { method: 'POST' }),
+  setCanvasCover: (id: string, frameId: string) =>
+    req(`/api/canvases/${id}/cover`, { method: 'PUT', body: JSON.stringify({ frameId }) }),
   renameCanvas: (id: string, name: string) =>
     req('/api/canvases/' + id, { method: 'PATCH', body: JSON.stringify({ name, actor: actor() }) }),
   /* owner-only: what the share link grants people who aren't invited */
@@ -836,6 +901,14 @@ export const api = {
     }),
   deleteGuide: (canvasId: string, guideId: string) =>
     req<{ ok: true }>(`/api/canvases/${canvasId}/guides/${guideId}`, { method: 'DELETE' }),
+  deletePage: (canvasId: string, pageId: string, expectedFrameIds: string[]) =>
+    req<import('../../shared/types').CanvasPageInfo[]>(
+      `/api/canvases/${canvasId}/pages/${encodeURIComponent(pageId)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ expectedFrameIds }),
+      },
+    ),
   duplicatePage: (canvasId: string, pageId: string) =>
     req<{
       page: import('../../shared/types').CanvasPageInfo
@@ -1076,6 +1149,18 @@ export const api = {
   imageModels: () => req<ImageModels>('/api/image-model'),
   setImageModel: (model: string) =>
     req<ImageModels>('/api/image-model', { method: 'PUT', body: JSON.stringify({ model }) }),
+  /** run an image operation on a picture of the canvas; with `target` the server lands the result there */
+  runImageOp: (canvasId: string, op: ImageOpRequest, target?: ImageOpTarget) =>
+    req<ImageOpAnswer>(`/api/canvases/${encodeURIComponent(canvasId)}/image-ops`, {
+      method: 'POST',
+      body: JSON.stringify({ op, ...(target ? { target } : {}) }),
+    }),
+  imageJob: (canvasId: string, jobId: string) =>
+    req<{ job: ImageJob }>(`/api/canvases/${encodeURIComponent(canvasId)}/image-jobs/${encodeURIComponent(jobId)}`),
+  cancelImageJob: (canvasId: string, jobId: string) =>
+    req<{ job: ImageJob }>(`/api/canvases/${encodeURIComponent(canvasId)}/image-jobs/${encodeURIComponent(jobId)}`, {
+      method: 'DELETE',
+    }),
   addCard: (
     canvasId: string,
     title: string,
@@ -1269,6 +1354,8 @@ export interface AdminStats {
   canvases: number
   frames: number
   agentFeedback: number
+  /** the server's own image keys this month: spent, and the limit (null = none) */
+  imageBudget?: { month: string; spentUsd: number; limitUsd: number | null }
 }
 
 /** Admin → Sign-in: the policy, and what it depends on. */

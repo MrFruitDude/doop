@@ -241,7 +241,18 @@ export function Admin() {
                 {stats
                   ? `${t('admin.accountCount', { count: stats.users })} · ${t('admin.canvasCount', {
                       count: stats.canvases,
-                    })} · ${t('admin.frameCount', { count: stats.frames })}`
+                    })} · ${t('admin.frameCount', { count: stats.frames })}${
+                      stats.imageBudget && (stats.imageBudget.limitUsd !== null || stats.imageBudget.spentUsd > 0)
+                        ? ` · ${
+                            stats.imageBudget.limitUsd !== null
+                              ? t('admin.imageSpendOfLimit', {
+                                  spent: stats.imageBudget.spentUsd.toFixed(2),
+                                  limit: stats.imageBudget.limitUsd.toFixed(0),
+                                })
+                              : t('admin.imageSpend', { spent: stats.imageBudget.spentUsd.toFixed(2) })
+                          }`
+                        : ''
+                    }`
                   : '…'}
               </DashSubtitle>
             </div>

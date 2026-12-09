@@ -1,7 +1,7 @@
 import type { ElementMeasure } from '../lib/frameBridge'
 import { viewX } from './bleed'
 import { isLocked, styleTarget } from './dom'
-import { editing } from './edit'
+import { candidate, editing } from './edit'
 import { cssPath, designRect, elementGeometry, ownRotation, parentBounds, renderedBox, sizable } from './geometry'
 import type { Rect, Size } from './types'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
@@ -28,6 +28,9 @@ export interface HitInfo {
   box: Size
   locked: boolean
   snapRects?: Rect[]
+  /** the layer's parent when it lays its children out (flex, grid, block),
+   *  dashed around a pick as Paper does; null at the frame's top */
+  parentRect: Rect | null
 }
 
 export interface DrawingHit {
@@ -49,6 +52,9 @@ export interface HoverHit {
   rect: Rect
   href: string | null
   linkRect: Rect | null
+  /** the hovered layer's own layers, dashed under the hover as Paper draws
+   *  them: empty for a text block, an image or a free (absolute) layout */
+  children: Rect[]
 }
 
 /** the editor's picked layers: one selector, or every selector of a multi-pick */
@@ -73,7 +79,49 @@ export function hitInfo(el: Element): HitInfo {
     rotation: canSize ? ownRotation(el) || 0 : 0,
     box: renderedBox(el, designRect(el)),
     locked: isLocked(el),
+    parentRect: flowParentRect(el),
   }
+}
+
+/* a box that lays out its children: block, flex or grid flow, not a text
+   run, a replaced element or an SVG */
+function isFlowParent(el: Element): boolean {
+  if (!(el instanceof HTMLElement) || /^(IMG|VIDEO|IFRAME|CANVAS|INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false
+  const display = getComputedStyle(el).display
+  return display !== 'inline' && display !== 'contents' && display !== 'none'
+}
+
+function flowParentRect(el: Element): Rect | null {
+  let parent = el.parentElement
+  while (parent && getComputedStyle(parent).display === 'contents') parent = parent.parentElement
+  if (!parent || parent === document.body || parent === document.documentElement) return null
+  return isFlowParent(parent) ? designRect(parent) : null
+}
+
+/* The layers inside a hovered box, Paper's dashed child outlines: its
+   element children (through display: contents wrappers) that take space,
+   not the picked ones, which wear the selection outline. A text block shows
+   none: its runs are text, not layers. */
+function flowChildRects(el: Element, selected: Selected): Rect[] {
+  if (!isFlowParent(el) || leafAt(el) !== el || candidate(el) === el) return []
+  const picked = new Set(selectorList(selected).map(styleTarget))
+  const rects: Rect[] = []
+  const visit = (parent: Element) => {
+    for (let i = 0; i < parent.children.length && rects.length < 200; i++) {
+      const child = parent.children[i]!
+      if (/^(SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(child.tagName) || child.hasAttribute(DOOP_ATTR.defs)) continue
+      const cs = getComputedStyle(child)
+      if (cs.display === 'contents') {
+        visit(child)
+        continue
+      }
+      if (cs.display === 'none' || cs.visibility !== 'visible' || picked.has(child as HTMLElement)) continue
+      const r = designRect(child)
+      if (r.width > 0 || r.height > 0) rects.push(r)
+    }
+  }
+  visit(el)
+  return rects
 }
 
 /* what a moved element lines up with: its parent box and the visible
@@ -121,8 +169,7 @@ export function drawingHit(x: number, y: number, standalone: unknown, selected: 
   // A press inside a group drags the group, as a click there picks it.
   const el = standalone
     ? document.body.firstElementChild
-    : top &&
-      groupLevel(top.closest(`[${DOOP_ATTR.drawing}]:not([${DOOP_ATTR.drawing}="group"])`) || top, selected, false)
+    : top && groupLevel(top.closest(`[${DOOP_ATTR.drawing}]:not([${DOOP_ATTR.drawing}="group"])`) || top, selected)
   if (!el || !el.matches(`[${DOOP_ATTR.drawing}]`) || isLocked(el)) return null
   // A drawing inside a box (a group) moves as a layer: its box may lay it
   // out, and a drop reorders it there or places it where it lands.
@@ -211,9 +258,10 @@ function elementAt(x: number, y: number, selected: Selected): Element | null {
 /* Groups pick as a whole, as in a design tool: a click lands on the
    outermost group around the hit, unless something inside that group is
    already picked, which puts the click at that level (the picked layer's
-   siblings). Deeper (a double-click) steps one level into a picked
-   group. Only groups made on the canvas (⌘G, ⇧A, an SVG import) count. */
-function groupLevel(el: Element, selected: Selected, deeper: boolean): Element {
+   siblings). Only groups made on the canvas (⌘G, ⇧A, an SVG import) count:
+   a drawing's press resolves its group this way (drawingHit), while a click
+   picks through pickLevel, whose levels include these groups. */
+function groupLevel(el: Element, selected: Selected): Element {
   const chain = [el]
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
     if (p.matches(`[${DOOP_ATTR.drawing}="group"]`) && !isLocked(p)) chain.unshift(p)
@@ -224,27 +272,101 @@ function groupLevel(el: Element, selected: Selected, deeper: boolean): Element {
     .filter(Boolean) as Element[]
   for (let i = 0; i < chain.length - 1; i++) {
     const group = chain[i]!
-    const within = picked.some((s) => s !== group && group.contains(s))
-    const entering = deeper && picked.indexOf(group) !== -1
-    if (!within && !entering) return group
+    if (!picked.some((s) => s !== group && group.contains(s))) return group
   }
   return chain[chain.length - 1]!
 }
 
-export function probeTarget(
-  x: number,
-  y: number,
-  grouped: boolean,
-  selected: Selected,
-  deeper: boolean,
-): Element | null {
-  let el = elementAt(x, y, selected)
-  if (el) el = el.closest(`[${DOOP_ATTR.drawing}]:not([${DOOP_ATTR.drawing}="group"])`) || el
-  return el && grouped ? groupLevel(el, selected, deeper) : el
+/* the element a click picks the way Paper picks: layers from the outside
+   in. A click lands on the top-level layer around the hit, the frame's own
+   children. With layers picked it lands at their level instead: on a
+   sibling of a picked layer, or of one of its ancestors, so a click beside
+   the pick stays at that depth and a click inside the pick keeps it. ⌘ held
+   (`deep`) picks the deepest layer under the point at once. A level whose
+   own box misses the point (a child drawn outside its parent, an empty
+   wrapper of a fixed layer) is not picked: the outermost layer on the way
+   up that the point is on stands in for it. */
+function pickLevel(deepest: Element, selected: Selected, deep: boolean, hits: Set<Element>): Element {
+  if (deep) return deepest
+  const picked = selectorList(selected)
+    .map(styleTarget)
+    .filter((el): el is HTMLElement => !!el && el !== document.body && el !== document.documentElement)
+  /* the levels a click may land on: the picked layers' parents and every
+     ancestor of those, or, with nothing picked, the frame's top */
+  const levels = new Set<Element>()
+  for (const el of picked) {
+    for (let p = el.parentElement; p; p = p.parentElement) levels.add(p)
+  }
+  if (!picked.length) for (const top of frameTops()) levels.add(top)
+  let outermost = deepest
+  for (let el: Element = deepest; el.parentElement; el = el.parentElement) {
+    if (hits.has(el)) outermost = el
+    if (levels.has(el.parentElement)) return outermost
+  }
+  return deepest
 }
 
-export function probe(x: number, y: number, grouped: boolean, selected: Selected): HitInfo | null {
-  const el = probeTarget(x, y, grouped, selected, false)
+/* what the frame itself is, for picking: its body, and a lone wrapper that
+   fills it (a page's root <div>), which a click goes through as if it were
+   the frame, the way an artboard's own box is not a layer you hit first */
+function frameTops(): Element[] {
+  const tops: Element[] = [document.body]
+  const frame = designRect(document.body)
+  for (let el: Element = document.body; ;) {
+    const kids = Array.prototype.filter.call(
+      el.children,
+      (child: Element) =>
+        !/^(SCRIPT|STYLE|LINK|META|TEMPLATE)$/.test(child.tagName) && !child.hasAttribute(DOOP_ATTR.defs),
+    ) as Element[]
+    const only = kids.length === 1 ? kids[0]! : null
+    if (!only || isLocked(only) || only.matches(`[${DOOP_ATTR.drawing}]`)) return tops
+    const r = designRect(only)
+    if (Math.abs(r.width - frame.width) > 1 || r.height < frame.height - 1) return tops
+    tops.push(only)
+    el = only
+  }
+}
+
+/* the layer the point is on before levels: a drawn shape (a path of a
+   drawing) or an SVG is one layer, never its inner parts */
+function leafAt(el: Element): Element {
+  const drawing = el.closest(`[${DOOP_ATTR.drawing}]:not([${DOOP_ATTR.drawing}="group"])`)
+  if (drawing) return drawing
+  let svg: Element | null = el.closest('svg')
+  for (let outer = svg?.parentElement?.closest('svg'); outer; outer = outer.parentElement?.closest('svg')) svg = outer
+  return svg || el
+}
+
+/* every element whose box the point is on */
+function hitsAt(x: number, y: number): Set<Element> {
+  return new Set(document.elementsFromPoint(viewX(x), viewX(y)))
+}
+
+export function probeTarget(x: number, y: number, grouped: boolean, selected: Selected, deep = false): Element | null {
+  const el = elementAt(x, y, selected)
+  if (!el) return null
+  const leaf = leafAt(el)
+  return grouped ? pickLevel(leaf, selected, deep, hitsAt(x, y)) : leaf
+}
+
+/* A double-click goes one level in, as in Paper: from the layer a click at
+   the point lands on to its child under the point, which is picked. Null
+   when that layer has nothing to go into (a text block, an image, an SVG),
+   so the double-click edits it instead. */
+export function enterTarget(x: number, y: number, selected: Selected): Element | null {
+  const el = elementAt(x, y, selected)
+  if (!el) return null
+  const leaf = leafAt(el)
+  const level = pickLevel(leaf, selected, false, hitsAt(x, y))
+  if (level === leaf) return null
+  if (candidate(leaf) === level) return null
+  let inner: Element = leaf
+  while (inner.parentElement && inner.parentElement !== level) inner = inner.parentElement
+  return inner.parentElement === level && !isLocked(inner) ? inner : null
+}
+
+export function probe(x: number, y: number, grouped: boolean, selected: Selected, deep = false): HitInfo | null {
+  const el = probeTarget(x, y, grouped, selected, deep)
   return el ? hitInfo(el) : null
 }
 
@@ -271,12 +393,12 @@ export function contextHit(x: number, y: number, selected: Selected): HitInfo | 
   return hitInfo(el)
 }
 
-export function moveHit(x: number, y: number, selected: Selected): HitInfo | null {
+export function moveHit(x: number, y: number, selected: Selected, deep = false): HitInfo | null {
   let el = elementAt(x, y, selected)
-  // A selected group moves as a whole even when the press hits a child.
-  const picked = el && pickedAround(selected, el)
+  // A picked layer moves as a whole even when the press hits a child, unless ⌘ reaches past it.
+  const picked = el && !deep && pickedAround(selected, el)
   if (picked) el = picked
-  else if (el) el = groupLevel(el, selected, false)
+  else if (el) el = pickLevel(leafAt(el), selected, deep, hitsAt(x, y))
   while (el && el !== document.body && el !== document.documentElement) {
     if (elementGeometry(el).enabled) {
       const info = hitInfo(el)
@@ -299,8 +421,8 @@ export function describe(selector: unknown): HitInfo | null {
 /* hover inspection, fired on every (throttled) pointer move: outlines what
    a click there would pick (a drawing is hovered as a whole, the way
    probe() picks it, so the hover and the pick agree) */
-export function hoverProbe(x: number, y: number, selected: Selected): HoverHit | null {
-  const el = probeTarget(x, y, true, selected, false)
+export function hoverProbe(x: number, y: number, selected: Selected, deep = false): HoverHit | null {
+  const el = probeTarget(x, y, true, selected, deep)
   if (!el) return null
   /* the link around the pointer, so the editor can outline the link itself
      (not the span inside it) while its follow modifier is held */
@@ -311,6 +433,7 @@ export function hoverProbe(x: number, y: number, selected: Selected): HoverHit |
     rect: designRect(el),
     href: link ? link.getAttribute('href') : null,
     linkRect: link ? designRect(link) : null,
+    children: flowChildRects(el, selected),
   }
 }
 

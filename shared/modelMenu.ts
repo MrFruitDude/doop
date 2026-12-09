@@ -288,7 +288,100 @@ export const DEFAULT_LECHAT_MODEL = 'mistral-large-4-0'
  * subscription cannot choose: it gets the one `openai` entry, and the models
  * an API key can pick are their own family.
  */
-export type ImageProvider = 'openai' | 'openai-api' | 'gemini' | 'ark'
+export type ImageProvider = 'openai' | 'openai-api' | 'gemini' | 'ark' | 'quiver'
+
+/** An image size as Google names it: the long side's class, not pixels. */
+export type ImageSize = '1K' | '2K' | '4K' | '8K'
+export type UpscaleSize = Exclude<ImageSize, '1K'>
+
+/** What an image operation does: draw a new picture, or work on one already on the canvas. */
+export type ImageOpKind = 'generate' | 'edit' | 'cutout' | 'layers' | 'design' | 'upscale'
+export const IMAGE_OP_KINDS: readonly ImageOpKind[] = ['generate', 'edit', 'cutout', 'layers', 'design', 'upscale']
+
+/** The most reference images one call takes (Nano Banana 3: 10 objects and 4 characters). */
+export const MAX_IMAGE_REFERENCES = 14
+
+/** The operations that take a minute or more: they run as jobs (server/imageJobs.ts). */
+export const LONG_IMAGE_OPS: ReadonlySet<ImageOpKind> = new Set(['layers', 'design'])
+
+/** The ratios Nano Banana 3 draws at, from the API's own refusal (spike, 2026-12-08). */
+export const GEMINI_IMAGE_ASPECTS = [
+  '1:1',
+  '2:3',
+  '3:2',
+  '3:4',
+  '4:3',
+  '4:5',
+  '5:4',
+  '9:16',
+  '16:9',
+  '21:9',
+  '1:8',
+  '8:1',
+  '1:4',
+  '4:1',
+] as const
+
+/** What a model can do beyond drawing from a prompt. Anything false is refused with the fix, never run on
+ *  another model. */
+export interface ImageCapabilities {
+  /** input images and a prompt: edit, cutout */
+  edit: boolean
+  /** most reference images one call takes (0 = none) */
+  references: number
+  /** a binary PNG mask limits an edit to a region */
+  mask: boolean
+  /** transparent output: a sticker, an icon, a cutout */
+  background: boolean
+  /** a flat picture split into layers, the hidden parts filled in */
+  layers: boolean
+  /** a flat design made editable: named layers and live text (Google's svg_layering) */
+  design: boolean
+  /** the sizes an upscale reaches; empty = no upscale */
+  upscale: readonly UpscaleSize[]
+  /** the sizes a generation may ask for */
+  sizes: readonly ImageSize[]
+  /** the ratios a generation may ask for, as "w:h" */
+  aspects: readonly string[]
+}
+
+/** A model that draws from a prompt and nothing more (the GPT Image and Seedream rows until their edit
+ *  paths are wired and tested). */
+const DRAWS_ONLY: ImageCapabilities = {
+  edit: false,
+  references: 0,
+  mask: false,
+  background: false,
+  layers: false,
+  design: false,
+  upscale: [],
+  sizes: ['1K'],
+  aspects: ['1:1', '3:2', '2:3'],
+}
+
+/** What a custom provider's gateway can do with a catalogue model: draw from a prompt, through its
+ *  /images/generations, and nothing more (server/imageGen.ts; the editor greys the rest). */
+export const GATEWAY_CAPABILITIES: ImageCapabilities = { ...DRAWS_ONLY }
+
+const NANO_BANANA_3: ImageCapabilities = {
+  edit: true,
+  references: MAX_IMAGE_REFERENCES,
+  mask: true,
+  background: true,
+  layers: true,
+  design: true,
+  upscale: ['2K', '4K', '8K'],
+  sizes: ['1K', '2K', '4K'],
+  aspects: GEMINI_IMAGE_ASPECTS,
+}
+
+const NANO_BANANA_2: ImageCapabilities = {
+  ...DRAWS_ONLY,
+  edit: true,
+  references: MAX_IMAGE_REFERENCES,
+  sizes: ['1K', '2K', '4K'],
+  aspects: GEMINI_IMAGE_ASPECTS,
+}
 
 export interface ImageModelOption {
   id: string
@@ -298,6 +391,7 @@ export interface ImageModelOption {
   /** the Settings row it sits in: a family with several entries is one row,
    *  the entry picked from its dropdown by name; the pick is still its id */
   family?: string
+  capabilities: ImageCapabilities
 }
 
 export const IMAGE_MODELS: ImageModelOption[] = [
@@ -307,6 +401,7 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image via ChatGPT subscription',
     blurb: 'ChatGPT picks the model (GPT Image 2 today). Also runs on an OpenAI API key.',
     provider: 'openai',
+    capabilities: DRAWS_ONLY,
   },
   {
     id: 'gpt-image-2.6-sunburst',
@@ -314,6 +409,7 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'OpenAI’s newest image model — detailed visual work and editing.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
   },
   {
     id: 'gpt-image-2.6-flare',
@@ -321,6 +417,15 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'OpenAI’s newest image model, tuned for fast iteration.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
+  },
+  {
+    id: 'arrow-2',
+    name: 'Quiver Arrow 2',
+    family: 'QuiverAI',
+    blurb: 'Generate editable SVG illustrations.',
+    provider: 'quiver',
+    capabilities: DRAWS_ONLY,
   },
   {
     id: 'gpt-image-2.5-sunburst',
@@ -328,6 +433,7 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'OpenAI’s most capable image model — precise edits and detail.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
   },
   {
     id: 'gpt-image-2.5-flare',
@@ -335,6 +441,7 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'Fast, high-quality everyday images from OpenAI.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
   },
   {
     id: 'chatgpt-image-latest',
@@ -342,6 +449,7 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'The image model ChatGPT uses now, kept current by OpenAI.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
   },
   {
     id: 'gpt-image-1.5',
@@ -349,6 +457,7 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'OpenAI’s previous-generation image model.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
   },
   {
     id: 'gpt-image-1-mini',
@@ -356,21 +465,62 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     family: 'GPT Image API',
     blurb: 'OpenAI’s low-cost image model, for drafts and volume.',
     provider: 'openai-api',
+    capabilities: DRAWS_ONLY,
+  },
+  {
+    id: 'gemini-nano-banana-3',
+    name: 'Nano Banana 3',
+    family: 'Nano Banana',
+    blurb: 'Google’s newest image model — edits in place, cutouts, layers, editable designs, 8K.',
+    provider: 'gemini',
+    capabilities: NANO_BANANA_3,
   },
   {
     id: 'gemini-3.1-flash-image',
     name: 'Nano Banana 2',
+    family: 'Nano Banana',
     blurb: 'Google’s image model — photoreal scenes, editing, 4K.',
     provider: 'gemini',
+    capabilities: NANO_BANANA_2,
   },
   {
     id: 'seedream-5-0-pro',
     name: 'Seedream 5 Pro',
     blurb: 'ByteDance’s top image model — rich, painterly quality.',
     provider: 'ark',
+    capabilities: DRAWS_ONLY,
   },
-  { id: 'seedream-5-0-lite', name: 'Seedream 5 Lite', blurb: 'Faster, cheaper Seedream tier.', provider: 'ark' },
+  {
+    id: 'seedream-5-0-lite',
+    name: 'Seedream 5 Lite',
+    blurb: 'Faster, cheaper Seedream tier.',
+    provider: 'ark',
+    capabilities: DRAWS_ONLY,
+  },
 ]
+
+/** Whether a model can run an operation: the one check the server, the tools and the editor share. */
+export function canRunImageOp(capabilities: ImageCapabilities, kind: ImageOpKind): boolean {
+  switch (kind) {
+    case 'generate':
+      return true
+    case 'edit':
+      return capabilities.edit
+    case 'cutout':
+      return capabilities.edit && capabilities.background
+    case 'layers':
+      return capabilities.layers
+    case 'design':
+      return capabilities.design
+    case 'upscale':
+      return capabilities.upscale.length > 0
+  }
+}
+
+/** The registry entries that can run an operation, for the refusal's "needs …". */
+export function imageModelsFor(kind: ImageOpKind): ImageModelOption[] {
+  return IMAGE_MODELS.filter((option) => canRunImageOp(option.capabilities, kind))
+}
 
 /** One place for "what do we call this account kind" — Settings, meter lines. */
 /** Claude API (a user's Anthropic key): full ids, which the Messages API

@@ -153,6 +153,7 @@ import { isLocalProvider, localAgentKindOf } from '../shared/localAgent.ts'
 import { productFeedbackEnabled, productFeedbackRouter } from './productFeedback.ts'
 import { serverTierInfo } from './agentModel.ts'
 import { imageModelAvailability, serverImageGenEnabled } from './imageGen.ts'
+import { imageOpsRouter } from './imageOpsRoutes.ts'
 import { setImagePref } from './imagePrefs.ts'
 import { accountsView, listRunners } from './agentRunners.ts'
 import { customProvidersEnabled } from './customProviderFetch.ts'
@@ -862,6 +863,12 @@ onCanvasEvent(imageDescriptions.onCanvasEvent)
 /* ------------------------------------------------- http api */
 
 const app = express()
+app.use(
+  '/fonts/paper-mono',
+  express.static(path.resolve(env.isProduction ? 'dist' : 'public', 'fonts/paper-mono'), {
+    setHeaders: (res) => res.setHeader('Access-Control-Allow-Origin', '*'),
+  }),
+)
 
 /* Railway/Fly terminate TLS in front of us; trust the proxy so req.protocol
    and secure cookies see https, and OAuth metadata echoes the right origin */
@@ -1536,7 +1543,9 @@ function loadFirst(
 const HTML_FREE_CANVAS_ROUTES: readonly [method: string, path: RegExp][] = [
   ['GET', /^\/(activity|agents|fonts|members|component-libraries|components\/[^/]+\/revisions)$/],
   ['PUT', /^\/(thumbnail|page-dividers|guides\/[^/]+|pages\/[^/]+\/(background|flow-start|icon))$/],
-  ['DELETE', /^\/guides\/[^/]+$/],
+  ['DELETE', /^\/(guides|image-jobs)\/[^/]+$/],
+  /* an image job is read and cancelled from memory; the frame it lands in is loaded when it lands */
+  ['GET', /^\/image-jobs\/[^/]+$/],
   /* a canvas comment is pinned to a page point; a copy reads its own page (store.duplicatePage) */
   ['POST', /^\/(comments|pages\/[^/]+\/duplicate)$/],
 ]
@@ -1561,6 +1570,21 @@ function canvasRouteTarget(req: express.Request): LoadTarget | undefined {
     const named = (body as { pageId?: unknown } | undefined)?.pageId
     const pageId = typeof named === 'string' ? named : canvasPages(canvas)[0]!.id
     return { canvasId, load: () => store.loadForPage(canvasId, pageId), scope: store.pageScope(canvasId, pageId) }
+  }
+  if (req.method === 'POST' && req.path === '/image-ops') {
+    /* the frames an image operation reads and lands in: its source, mask and references, and its target */
+    const named = req.body as { op?: Record<string, unknown>; target?: unknown } | undefined
+    const inputs = [
+      named?.op?.source,
+      named?.op?.mask,
+      named?.target,
+      ...(Array.isArray(named?.op?.references) ? named.op.references : []),
+    ]
+    const ids = inputs.flatMap((input) => {
+      const frameId = (input as { frameId?: unknown } | undefined)?.frameId
+      return typeof frameId === 'string' && store.getFrame(frameId)?.canvasId === canvasId ? [frameId] : []
+    })
+    return ids.length ? framesOfCanvas(canvasId, [...new Set(ids)]) : contentOf(canvasId)
   }
   if (req.method === 'PUT' && req.path === '/stack') {
     const writes = (body as { frames?: unknown } | undefined)?.frames
@@ -2207,6 +2231,13 @@ app.delete('/api/canvases/:id', async (req, res) => {
   if (!c.ownerId) return res.status(403).json({ error: 'claim it first' })
   if (!(await canManageCanvas(req.user!.id, c))) return res.status(403).json({ error: 'not yours' })
   await actions.deleteCanvas(c.id)
+  res.json({ ok: true })
+})
+
+app.put('/api/canvases/:id/cover', async (req, res) => {
+  const c = await requireCanvas(req, res, req.params.id, 'edit')
+  if (!c) return
+  if (!actions.setCanvasCover(c.id, req.body?.frameId)) return res.status(400).json({ error: 'Unknown frame' })
   res.json({ ok: true })
 })
 
@@ -2897,6 +2928,22 @@ app.put('/api/canvases/:id/pages', async (req, res) => {
   res.json(actions.setCanvasPages(canvas.id, clean, actor, dividers))
 })
 
+app.delete('/api/canvases/:id/pages/:pageId', async (req, res) => {
+  const canvas = await requireCanvas(req, res, req.params.id, 'edit')
+  if (!canvas) return
+  const pages = canvasPages(canvas)
+  const remaining = pages.filter((p) => p.id !== req.params.pageId)
+  if (remaining.length === pages.length) return res.status(404).json({ error: 'Page not found.' })
+  if (!remaining.length) return res.status(400).json({ error: 'Keep at least one page.' })
+  const ids = pageFrames(canvas, req.params.pageId).map((frame) => frame.id)
+  const expected = req.body?.expectedFrameIds
+  if (!Array.isArray(expected)) return res.status(400).json({ error: 'Confirm the frames to delete.' })
+  const confirmed = new Set(expected)
+  if (ids.length !== expected.length || ids.some((id) => !confirmed.has(id)))
+    return res.status(409).json({ error: 'The frames on this page changed. Review the page and try again.' })
+  res.json(actions.deletePopulatedPage(canvas.id, remaining, ids, userActor(req)))
+})
+
 /* a page's own canvas colour (`#rrggbb`); null puts the theme paper back */
 app.put('/api/canvases/:id/pages/:pageId/background', async (req, res) => {
   const canvas = await requireCanvas(req, res, req.params.id, 'edit')
@@ -3025,7 +3072,7 @@ app.post(
     if (!(await requireCanvas(req, res, req.params.id, 'edit'))) return
     const body = validated(res, frameCreateSchema, req.body)
     if (!body) return
-    const { name, pageId, x, y, width, height, html, hidden, locked, z, rotation } = body
+    const { name, pageId, x, y, width, height, html, hidden, locked, z, rotation, layoutGuides } = body
     if (pageId !== undefined && !store.getCanvas(req.params.id)?.pages?.some((p) => p.id === pageId))
       return res.status(400).json({ error: 'page not found' })
     const actor = userActor(req)
@@ -3044,6 +3091,7 @@ app.post(
         locked: locked === true,
         z,
         rotation: normalizeRotation(rotation),
+        layoutGuides,
       },
       actor,
     })
@@ -3100,6 +3148,8 @@ app.patch(
     if (patch.z !== undefined) clean.z = patch.z
     /* a turn about the centre, stored in (-180, 180]; null or 0 straightens */
     if (patch.rotation !== undefined) clean.rotation = normalizeRotation(patch.rotation)
+    /* the frame's layout guides, whole; null or empty clears them */
+    if (patch.layoutGuides !== undefined) clean.layoutGuides = patch.layoutGuides ?? []
     const frame = await runCanvasWrite(current.canvasId, {
       type: 'write-frame',
       frameId: req.params.id,
@@ -4019,6 +4069,9 @@ for (const extension of extensions) {
     )
   }
 }
+
+/* AI image operations from the editor: edit, cut out, split, make editable, upscale (server/imageOpsRoutes.ts) */
+app.use('/api/canvases/:id', imageOpsRouter(requireCanvas, writeRoute))
 
 /* Imports write through the canvas write entry. Whatever fails (a capture, a file that cannot
    be read, a refused write) goes to `importRefusal`, which undoes the request first */

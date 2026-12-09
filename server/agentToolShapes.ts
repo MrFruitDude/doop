@@ -5,11 +5,13 @@ import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
 import { MAX_TOKEN_DESCRIPTION, TOKEN_TYPES } from '../shared/designTokens.ts'
 import { MAX_LAYER_SELECTOR_CHARS } from '../shared/elementId.ts'
 import { DEFAULT_EXPORT_SCALE, MAX_EXPORT_SCALE, MIN_EXPORT_SCALE } from '../shared/exportScale.ts'
+import { MAX_DIVIDERS, PAGE_ICONS } from '../shared/pageLook.ts'
 import { MAX_CANVAS_NAME, MAX_PAGE_NAME } from '../shared/pages.ts'
 import { MAX_GUIDELINE_CHARS, MAX_GUIDELINE_TITLE_CHARS } from './actions.ts'
 import { BACKGROUND_SLOTS, BACKGROUND_STYLES, BACKGROUND_TONES } from './backgrounds.ts'
 import { FIT_AXES, FIT_ON } from './frameFit.ts'
 import { IMAGE_ASPECTS, IMAGE_QUALITIES } from './imageGen.ts'
+import { GEMINI_IMAGE_ASPECTS, MAX_IMAGE_REFERENCES } from '../shared/modelMenu.ts'
 
 /**
  * The parameters of every tool that MCP agents (server/mcp.ts) and the Doop Agent (server/resident.ts) both call,
@@ -170,6 +172,28 @@ export const TOOL_SHAPES = {
   create_canvas_page: {
     name: z.string().trim().min(1).max(MAX_PAGE_NAME).describe('The page name shown in the Pages panel'),
   },
+  set_page_look: {
+    page_id: pageId('Page ID from get_canvas; defaults to the first page'),
+    icon: z
+      .enum(PAGE_ICONS)
+      .nullable()
+      .optional()
+      .describe('The icon beside the page name, or null for the plain page glyph'),
+    dividers_above: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_DIVIDERS)
+      .optional()
+      .describe('How many divider rows sit right above the page: 1 starts a new group there, 0 removes them'),
+    dividers_below: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_DIVIDERS)
+      .optional()
+      .describe('Last page only: how many divider rows end the list below it, 0 removes them'),
+  },
   get_prototype: {},
   set_prototype_start: {
     pageId: pageId("Page ID from get_canvas; defaults to the start frame's page"),
@@ -221,12 +245,64 @@ export const TOOL_SHAPES = {
     file_name: z.string().optional().describe('The file name the library shows, e.g. "Oxanium-Light.ttf"'),
   },
   generate_image: {
+    output_format: z
+      .enum(['gif'])
+      .optional()
+      .describe('Animated GIF with a selected GPT Image 2.6 API model. Omit for the model’s default format.'),
     prompt: z.string().describe('What to draw: subject, style, composition, palette, lighting, mood'),
     aspect: z
-      .enum(IMAGE_ASPECTS)
+      .enum([...IMAGE_ASPECTS, ...GEMINI_IMAGE_ASPECTS])
       .optional()
-      .describe('square 1024×1024 (default), landscape 1536×1024, portrait 1024×1536 — match the slot'),
+      .describe(
+        'square (1:1, default), landscape (3:2), portrait (2:3), or a ratio such as 16:9 or 4:5 where the model takes it — match the slot',
+      ),
     quality: z.enum(IMAGE_QUALITIES).optional().describe('low is fast and cheap; default medium'),
+    size: z.enum(['1K', '2K', '4K']).optional().describe('Resolution class where the model takes it; default 1K'),
+    background: z
+      .enum(['auto', 'transparent', 'opaque'])
+      .optional()
+      .describe('transparent for a sticker, icon or cutout to lay over a design (Nano Banana 3)'),
+    references: z
+      .array(z.string())
+      .max(MAX_IMAGE_REFERENCES)
+      .optional()
+      .describe(
+        'Up to 14 image URLs on this origin (assets, search_images results) to match: the same product or character, a style, a palette. Name them in the prompt as Image 1, Image 2…',
+      ),
+  },
+  edit_image: {
+    image: z.string().optional().describe('The picture to work on: a URL on this origin (an /a/ asset or a photo)'),
+    frame_id: z.string().optional().describe('Or the frame holding it, with element_id'),
+    element_id: z
+      .string()
+      .optional()
+      .describe("The picture element's data-doop-id: an <img>, an inline <svg>, or an element with a background image"),
+    mode: z
+      .enum(['edit', 'cutout', 'layers', 'design', 'upscale'])
+      .optional()
+      .describe(
+        'edit (default): change what the prompt says, keep the rest. cutout: the subject alone on transparency. layers: split into a background and one layer per object (a minute). design: a flat design or screenshot made editable, named layers and live text (one to three minutes). upscale: more pixels, same picture',
+      ),
+    prompt: z.string().optional().describe('edit: what to change, specifically; also what to keep'),
+    subject: z.string().optional().describe('cutout: what to keep, e.g. "the coffee cup"; default the main subject'),
+    mask: z.string().optional().describe('edit: a mask image URL on this origin, white where the picture may change'),
+    region: z
+      .object({ x: z.number(), y: z.number(), width: z.number().positive(), height: z.number().positive() })
+      .optional()
+      .describe("edit: the box that may change, in the picture's own pixels (instead of mask)"),
+    references: z
+      .array(z.string())
+      .max(MAX_IMAGE_REFERENCES)
+      .optional()
+      .describe('edit: up to 14 image URLs on this origin to take a product, a character or a style from'),
+    size: z.enum(['2K', '4K', '8K']).optional().describe('upscale: the size to reach; default 2K'),
+    apply: z
+      .boolean()
+      .optional()
+      .describe(
+        'true = land the result in the frame in place of the picture (needs frame_id and element_id): the element keeps its id. Layers become a group of image layers, a design inline SVG with live text',
+      ),
+    job_id: z.string().optional().describe('A long operation still running: its job_id, to wait for it again'),
   },
   search_images: {
     query: z.string().describe('Scene-level description of the photo you want'),

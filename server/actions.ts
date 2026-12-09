@@ -31,6 +31,7 @@ import * as persist from './db/persist.ts'
 import { accessWrite } from './accessReads.ts'
 import * as thumbs from './thumbs.ts'
 import { colorFor } from '../shared/types.ts'
+import type { LayoutGuide } from '../shared/layoutGuides.ts'
 import { agentKeyOf, isAgentsTask } from '../shared/agentIdentity.ts'
 import type { AgentBrand } from '../shared/agentBrand.ts'
 import type { StackWrite } from '../shared/frameStack.ts'
@@ -3129,6 +3130,17 @@ export const setCanvasPages = atomic(function setCanvasPages(
   return next
 })
 
+/** Remove the confirmed frames and their page in one mutation boundary. */
+export const deletePopulatedPage = atomic(function deletePopulatedPage(
+  canvasId: string,
+  remaining: import('../shared/types.ts').CanvasPageInfo[],
+  frameIds: string[],
+  actor: Actor,
+) {
+  for (const id of frameIds) deleteFrame(id, actor)
+  return setCanvasPages(canvasId, remaining, actor)
+})
+
 /** Add one page at the end of the canvas, named `name`, with a fresh id; peers
  *  get the page list. Returns the new page and the whole list. */
 export function createCanvasPage(canvasId: string, name: string, actor: Actor) {
@@ -3212,6 +3224,7 @@ export const createFrame = atomic(function createFrame(
     locked?: boolean
     z?: number
     rotation?: number
+    layoutGuides?: LayoutGuide[]
   },
   actor: Actor,
 ): Frame | undefined {
@@ -3262,7 +3275,21 @@ function refusesUnclosed(frameId: string, actor: Actor, replace: boolean): boole
 export const updateFrame = atomic(function updateFrame(
   frameId: string,
   patch: Partial<
-    Pick<Frame, 'name' | 'pageId' | 'x' | 'y' | 'width' | 'height' | 'html' | 'hidden' | 'locked' | 'z' | 'rotation'>
+    Pick<
+      Frame,
+      | 'name'
+      | 'pageId'
+      | 'x'
+      | 'y'
+      | 'width'
+      | 'height'
+      | 'html'
+      | 'hidden'
+      | 'locked'
+      | 'z'
+      | 'rotation'
+      | 'layoutGuides'
+    >
   >,
   actor: Actor,
   opts: { replace?: boolean } = {},
@@ -3463,6 +3490,8 @@ const dropCanvas = atomic(function dropCanvas(canvasId: string): boolean {
   dropKey(proposalLog, canvasId)
   return true
 })
+
+export const setCanvasCover = atomic((id: string, frameId: string) => store.setCanvasCover(id, frameId))
 
 export function renameCanvas(canvasId: string, name: string, actor: Actor) {
   /* the same name changes nothing, so nobody is told it did */

@@ -21,7 +21,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         /* the workhorse: white surface, ink hairline, fills on press */
-        default: 'border-transparent bg-surface text-ink shadow-ring hover:shadow-ring-hover active:bg-paper-deep',
+        default: 'border-transparent bg-control text-ink shadow-ring hover:shadow-ring-hover active:bg-paper-deep',
         primary: 'border-transparent bg-ink text-paper hover:bg-ink/85 active:bg-ink',
         /* the accent fill, for the one action a live signal is asking for (unpublished
            library changes, a waiting update); never a screen's ordinary primary */

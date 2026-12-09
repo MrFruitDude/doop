@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Frame } from '../../shared/types'
 import { pickedSelectors, useStore } from '../lib/store'
 import {
@@ -30,6 +30,25 @@ import {
   type SizeMode,
 } from '../lib/cssValues'
 import { flexSizeAxis } from '../lib/flexLayout'
+import {
+  canBeRelative,
+  canFill,
+  canFit,
+  combine,
+  fillPlaced,
+  fillsPlaced,
+  isPlaced,
+  relativeSize,
+  releaseEnd,
+} from '../lib/placement'
+import {
+  AbsolutePositionToggle,
+  alignPicked,
+  ArrangeMenu,
+  ConstraintsSection,
+  ResizeButtons,
+  RotateQuarterButton,
+} from './LayoutSections'
 import { cn } from '@/lib/utils'
 import { LayerKindIcon } from './LayerKindIcon'
 import { FlexLayoutControls, PaddingControls } from './FlexLayoutControls'
@@ -49,8 +68,21 @@ import { Input } from './ui/input'
 import { Pressable } from './ui/pressable'
 import { Textarea } from './ui/textarea'
 import { ImageFill } from './ImageFill'
+import { FillColorPicker, FillList, solidAt } from './FillList'
+import { opaque, parseColor } from '../lib/colorFormats'
 import { InteractionsPanel } from './InteractionsPanel'
 import { ComponentSection } from './ComponentSection'
+import {
+  BlendModeField,
+  BorderDetails,
+  CornerFields,
+  CornerToggle,
+  FilterSection,
+  OutlineSection,
+  ShadowSection,
+  TextDetails,
+  useCornerToggle,
+} from './EffectSections'
 import { Tooltip } from './ui/tooltip'
 import { familyWeights, fontStack, libraryFamilies } from '../../shared/fonts'
 import { WEB_FONTS, webFontStack } from '../../shared/webFonts'
@@ -115,6 +147,9 @@ import {
 } from './ui/property-field'
 import { useT, type PlainMessageKey } from '../lib/i18n'
 import { LayerExportSection } from './LayerExportSection'
+import { TypeDetails } from './TypeDetails'
+import { SelectionColors } from './SelectionColors'
+import { paintOrderFor, strokeBelowFill } from '../lib/selectionColors'
 
 const TAB_KEY = 'doop:element-panel-tab'
 /* Only refreshes wait for streaming chunks to settle; a new selection is
@@ -505,11 +540,13 @@ function fontOptions(
     return true
   })
 }
+/* Paper's order and names (Fixed, Fit, Fill, Relative), then CSS's auto */
 const SIZE_MODES: { value: SizeMode; label: PlainMessageKey }[] = [
-  { value: 'auto', label: 'inspector.sizeAuto' },
   { value: 'fixed', label: 'inspector.sizeFixed' },
-  { value: 'fill', label: 'inspector.sizeFill' },
   { value: 'hug', label: 'inspector.sizeHug' },
+  { value: 'fill', label: 'inspector.sizeFill' },
+  { value: 'relative', label: 'inspector.sizeRelative' },
+  { value: 'auto', label: 'inspector.sizeAuto' },
 ]
 
 function displayValue(info: ElementInfo): string {
@@ -827,12 +864,14 @@ export function FillSection({
 }: {
   frame: Frame
   selector: string
-  info: PaintInfo & { image?: ElementInfo['image'] }
+  info: PaintInfo & { image?: ElementInfo['image']; background?: ElementInfo['background'] }
   selection?: PaintInfo[]
   applyEach?: (patch: (info: PaintInfo) => StylePatch) => void
   apply: (styles: StylePatch) => void
 }) {
   const selection = picked ?? [info]
+  /* one box's fills are a list (FillList.tsx); a vector's paint and a multi-pick keep the one colour */
+  const listed = !info.vector && !picked && info.background ? info.background : null
   const t = useT()
   const paint = paintProperties(info)
   const samePaint = selection.every((el) => !!el.vector === !!info.vector)
@@ -851,55 +890,75 @@ export function FillSection({
     return fill && fillAlpha < 1 ? fillColor : fill
   }
   const { chip, menu } = useTokenFields(frame, selection, editPaint)
+  /* a modern colour (oklch, display-p3) the hex cannot show is shown as written in the list's picker */
+  const modern = listed && !shown ? parseColor(info.backgroundColor) : null
+  const colorRow = (
+    <div className={cn(COLOR_ROW, listed && 'min-w-0 flex-1')}>
+      <ColorField
+        label={t('inspector.fillColor')}
+        commitPickerOnChange={!!picked}
+        picker={listed ? FillColorPicker : undefined}
+        value={shown || (modern && modern.alpha > 0 ? opaque(info.backgroundColor) : null) || null}
+        mixed={shown === null}
+        placeholder={shown === null ? t('inspector.mixed') : undefined}
+        token={samePaint ? chip(paint.fill, fillLiteral) : undefined}
+        trailing={
+          samePaint &&
+          menu(
+            paint.fill,
+            ['color'],
+            fillLiteral,
+            'inline',
+            /* a token carries its own alpha: a vector's earlier fill-opacity goes */
+            info.vector ? { 'fill-opacity': '1' } : {},
+          )
+        }
+        onCommit={(v) =>
+          editPaint((item) => {
+            const { fill, fillAlpha } = fillOf(item)
+            const a = fillAlpha === 0 && (!fill || fill === '#000000') ? 1 : fillAlpha
+            /* a colour the picker gave in another format keeps it */
+            return v && !v.startsWith('#') && !item.vector
+              ? { 'background-color': solidAt(v, a) }
+              : fillPatch(item, v, a)
+          })
+        }
+      />
+      <NumberField
+        label={t('inspector.fillOpacity')}
+        prefix={<DropletIcon size="rail" />}
+        max={100}
+        slider={[0, 100]}
+        value={alpha}
+        placeholder={t('inspector.mixed')}
+        unit="%"
+        onCommit={(v) =>
+          editPaint((item) => {
+            const { fill, fillColor } = fillOf(item)
+            return item.vector && !fill
+              ? { 'fill-opacity': String(v / 100) }
+              : fillPatch(item, fill ?? fillColor, v / 100)
+          })
+        }
+      />
+    </div>
+  )
+  if (listed)
+    return (
+      <FillList
+        frame={frame}
+        selector={selector}
+        info={{ backgroundColor: info.backgroundColor, inline: info.inline, image: info.image, background: listed }}
+        apply={apply}
+        base={colorRow}
+      />
+    )
   return (
     <PropertySection title={t('inspector.sectionFill')}>
       {!picked && info.image && (
         <ImageFill key={`${frame.id}:${selector}`} frame={frame} selector={selector} image={info.image} apply={apply} />
       )}
-      <div className={COLOR_ROW}>
-        <ColorField
-          label={t('inspector.fillColor')}
-          commitPickerOnChange={!!picked}
-          value={shown || null}
-          mixed={shown === null}
-          placeholder={shown === null ? t('inspector.mixed') : undefined}
-          token={samePaint ? chip(paint.fill, fillLiteral) : undefined}
-          trailing={
-            samePaint &&
-            menu(
-              paint.fill,
-              ['color'],
-              fillLiteral,
-              'inline',
-              /* a token carries its own alpha: a vector's earlier fill-opacity goes */
-              info.vector ? { 'fill-opacity': '1' } : {},
-            )
-          }
-          onCommit={(v) =>
-            editPaint((item) => {
-              const { fill, fillAlpha } = fillOf(item)
-              return fillPatch(item, v, fillAlpha === 0 && (!fill || fill === '#000000') ? 1 : fillAlpha)
-            })
-          }
-        />
-        <NumberField
-          label={t('inspector.fillOpacity')}
-          prefix={<DropletIcon size="rail" />}
-          max={100}
-          slider={[0, 100]}
-          value={alpha}
-          placeholder={t('inspector.mixed')}
-          unit="%"
-          onCommit={(v) =>
-            editPaint((item) => {
-              const { fill, fillColor } = fillOf(item)
-              return item.vector && !fill
-                ? { 'fill-opacity': String(v / 100) }
-                : fillPatch(item, fill ?? fillColor, v / 100)
-            })
-          }
-        />
-      </div>
+      {colorRow}
     </PropertySection>
   )
 }
@@ -984,11 +1043,14 @@ function PickedDesign({ frame, picks }: { frame: Frame; picks: string[] }) {
   )
 }
 
+const AXIS_OF = { width: 'x', height: 'y' } as const
+
 function sizing(info: ElementInfo) {
   const ratio = aspectRatio(info.aspectRatio, info.naturalAspectRatio)
   const flexAxis = flexSizeAxis(info)
-  function modeFor(axis: 'width' | 'height') {
-    return flexAxis === axis && (info.flexGrow ?? 0) > 0 ? 'fill' : sizeMode(info[`${axis}Value`])
+  function modeFor(axis: 'width' | 'height'): SizeMode {
+    if (flexAxis === axis && (info.flexGrow ?? 0) > 0) return 'fill'
+    return fillsPlaced(info, AXIS_OF[axis]) ? 'fill' : sizeMode(info[`${axis}Value`])
   }
   function fixedSize(axis: 'width' | 'height', value: number): StylePatch {
     return {
@@ -1002,7 +1064,15 @@ function sizing(info: ElementInfo) {
       ...(axis === flexAxis ? { 'flex-grow': '0', 'flex-shrink': '0', 'flex-basis': 'auto' } : {}),
     }
   }
+  /* a layer pinned to both edges keeps only its start pin once it has a
+     size of its own (src/lib/placement.ts) */
   function setSize(axis: 'width' | 'height', mode: SizeMode, value = info[axis] ?? 0): StylePatch {
+    const patch = baseSize(axis, mode, value)
+    return mode === 'fixed' || mode === 'hug' || mode === 'relative'
+      ? { ...releaseEnd(info, AXIS_OF[axis]), ...patch }
+      : patch
+  }
+  function baseSize(axis: 'width' | 'height', mode: SizeMode, value: number): StylePatch {
     const other = axis === 'width' ? 'height' : 'width'
     const paired = ratio === null ? {} : automaticSize(other)
     const flex: StylePatch = axis === flexAxis ? { 'flex-grow': '0', 'flex-shrink': '0', 'flex-basis': 'auto' } : {}
@@ -1011,6 +1081,10 @@ function sizing(info: ElementInfo) {
         ...fixedSize(axis, value),
         ...(ratio === null ? {} : fixedSize(other, axis === 'width' ? value / ratio : value * ratio)),
       }
+    } else if (mode === 'relative') {
+      return { ...paired, ...flex, ...(relativeSize(info, AXIS_OF[axis]) ?? fixedSize(axis, value)) }
+    } else if (mode === 'fill' && isPlaced(info)) {
+      return { ...paired, ...fillPlaced(info, AXIS_OF[axis]) }
     } else if (mode === 'fill' && axis === flexAxis) {
       return {
         ...paired,
@@ -1048,13 +1122,15 @@ function sizing(info: ElementInfo) {
   return { modeFor, setSize, setLinked }
 }
 
-function DesignTab({
+export function DesignTab({
   frame,
   selector,
   info,
   apply,
   editGeometry,
   selection: picked,
+  asFrame = false,
+  fill,
 }: {
   frame: Frame
   selector: string
@@ -1062,6 +1138,11 @@ function DesignTab({
   selection?: ElementInfo[]
   apply: (styles: LayerStyles) => void
   editGeometry: (edit: GeometryEdit) => void
+  /** the frame Inspector's sections for the frame's root (Inspector.tsx): no
+   *  alignment, position, size or text, whose frame has its own box */
+  asFrame?: boolean
+  /** a Fill section in place of the layer's (the frame's own root fill) */
+  fill?: ReactNode
 }) {
   const selection = picked ?? [info]
   const library = useCanvasFonts((state) => state.fonts)
@@ -1079,6 +1160,19 @@ function DesignTab({
   const common = <V,>(read: (el: ElementInfo) => V) => commonValue(selection, read)
   const placeholder = multiple ? t('inspector.mixed') : undefined
   const sizeModes = SIZE_MODES.map(({ value, label }) => ({ value, label: t(label) }))
+  /* Paper's Resize to fit and fill: both axes at once, each layer from its own state */
+  const resizeToFit = () =>
+    apply((el) =>
+      canFit(el)
+        ? combine(el, [(l) => sizing(l).setSize('width', 'hug'), (l) => sizing(l).setSize('height', 'hug')])
+        : {},
+    )
+  const resizeToFill = () =>
+    apply((el) =>
+      canFill(el)
+        ? combine(el, [(l) => sizing(l).setSize('width', 'fill'), (l) => sizing(l).setSize('height', 'fill')])
+        : {},
+    )
   const linked = common((el) => aspectRatio(el.aspectRatio, el.naturalAspectRatio) !== null)
   const canLink = selection.every((el) => (el.width ?? 0) > 0 && (el.height ?? 0) > 0)
   const visible = common((el) => el.visibility !== 'hidden')
@@ -1101,6 +1195,7 @@ function DesignTab({
   const minWidth = common((el) => el.inline['min-width'] ?? (el.minWidth === '0px' ? '' : el.minWidth))
   const isFlex = selection.every((el) => el.display === 'flex' || el.display === 'inline-flex')
   const border = borderSummary(info.borderWidths)
+  const corners = useCornerToggle(info)
   const textAlign =
     common((el) =>
       el.textAlign === 'start'
@@ -1115,138 +1210,160 @@ function DesignTab({
     ) ?? ''
   return (
     <>
-      <PropertySection title={t('inspector.sectionAlignment')}>
-        <div className="flex gap-1" role="group" aria-label={t('inspector.layerAlignment')}>
-          {LAYER_ALIGNS.map(({ axis, edge, label, Icon }) => (
-            <Button
-              key={`${axis}-${edge}`}
-              variant="bare"
-              size="icon-sm"
-              className="h-[26px] min-w-0 flex-1 rounded-row bg-sub text-ink-soft hover:bg-paper-deep"
-              aria-label={t(label)}
-              title={t('inspector.withinParent', { label: t(label) })}
-              disabled={!selection.every((el) => el.geometry.canAlign)}
-              onClick={() => editGeometry({ kind: 'align', axis, edge })}
-            >
-              <Icon size="rail" />
-            </Button>
-          ))}
-        </div>
-      </PropertySection>
-      <PropertySection title={t('inspector.sectionPosition')}>
-        <div className="grid grid-cols-2 gap-1.5" title={t('inspector.positionTitle')}>
-          <NumberField
-            label={t('inspector.xPosition')}
-            min={-Infinity}
-            prefix="X"
-            value={common((el) => el.geometry.x)}
-            placeholder={placeholder}
-            unit="px"
-            disabled={!selection.every((el) => el.geometry.enabled)}
-            onCommit={(value) => editGeometry({ kind: 'position', axis: 'x', value })}
-          />
-          <NumberField
-            label={t('inspector.yPosition')}
-            min={-Infinity}
-            prefix="Y"
-            value={common((el) => el.geometry.y)}
-            placeholder={placeholder}
-            unit="px"
-            disabled={!selection.every((el) => el.geometry.enabled)}
-            onCommit={(value) => editGeometry({ kind: 'position', axis: 'y', value })}
-          />
-        </div>
-        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-          <NumberField
-            label={t('inspector.rotation')}
-            min={-Infinity}
-            prefix={<RotationIcon size="rail" />}
-            value={common((el) => el.geometry.rotation)}
-            placeholder={placeholder}
-            unit="°"
-            disabled={!selection.every((el) => el.geometry.enabled)}
-            onCommit={(value) => editGeometry({ kind: 'rotate', value })}
-          />
-          <div className="grid grid-cols-2 gap-1.5">
-            {(['x', 'y'] as const).map((axis) => {
-              const Icon = axis === 'x' ? FlipHorizontal2Icon : FlipVertical2Icon
-              const label = axis === 'x' ? t('inspector.flipHorizontally') : t('inspector.flipVertically')
-              const pressed = common((el) => (axis === 'x' ? el.geometry.scaleX : el.geometry.scaleY) < 0)
-              return (
+      {!asFrame && (
+        <>
+          <PropertySection
+            title={t('inspector.sectionAlignment')}
+            action={multiple && <ArrangeMenu selection={selection} onFit={resizeToFit} onFill={resizeToFill} />}
+          >
+            <div className="flex gap-1" role="group" aria-label={t('inspector.layerAlignment')}>
+              {LAYER_ALIGNS.map(({ axis, edge, label, Icon }) => (
                 <Button
-                  key={axis}
+                  key={`${axis}-${edge}`}
                   variant="bare"
                   size="icon-sm"
-                  aria-label={label}
-                  title={label}
-                  aria-pressed={pressed ?? 'mixed'}
-                  disabled={!selection.every((el) => el.geometry.enabled)}
-                  className={cn(
-                    'h-[26px] w-full rounded-row bg-sub text-ink-soft hover:bg-paper-deep',
-                    pressed && 'bg-paper-deep text-ink',
-                  )}
-                  onClick={() => editGeometry({ kind: 'flip', axis })}
+                  className="h-[26px] min-w-0 flex-1 rounded-row bg-sub text-ink-soft hover:bg-paper-deep"
+                  aria-label={t(label)}
+                  title={
+                    multiple
+                      ? t('inspector.layoutAlignPicked', { label: t(label) })
+                      : t('inspector.withinParent', { label: t(label) })
+                  }
+                  disabled={!selection.every((el) => el.geometry.canAlign)}
+                  onClick={() => (multiple ? alignPicked(axis, edge) : editGeometry({ kind: 'align', axis, edge }))}
                 >
                   <Icon size="rail" />
                 </Button>
-              )
-            })}
-          </div>
-        </div>
-        <PropertyRow label={t('inspector.rowType')}>
-          <SelectField
-            label={t('inspector.positionType')}
-            value={common((el) => el.position)}
-            placeholder={placeholder}
-            options={POSITIONS.map((p) => ({ value: p, label: p }))}
-            onChange={(v) => apply({ position: v })}
-          />
-        </PropertyRow>
-        {!multiple && (
-          <PropertyRow label={t('inspector.rowOrder')}>
-            <StaticField>
-              {info.index}
-              <FieldUnit>
-                {t('inspector.orderOf', { count: info.count })}
-                {parentLayout(info) && ` · ${parentLayout(info)}`}
-              </FieldUnit>
-            </StaticField>
-          </PropertyRow>
-        )}
-      </PropertySection>
+              ))}
+            </div>
+          </PropertySection>
+          <PropertySection title={t('inspector.sectionPosition')}>
+            <div className="grid grid-cols-2 gap-1.5" title={t('inspector.positionTitle')}>
+              <NumberField
+                label={t('inspector.xPosition')}
+                min={-Infinity}
+                prefix="X"
+                value={common((el) => el.geometry.x)}
+                placeholder={placeholder}
+                unit="px"
+                disabled={!selection.every((el) => el.geometry.enabled)}
+                onCommit={(value) => editGeometry({ kind: 'position', axis: 'x', value })}
+              />
+              <NumberField
+                label={t('inspector.yPosition')}
+                min={-Infinity}
+                prefix="Y"
+                value={common((el) => el.geometry.y)}
+                placeholder={placeholder}
+                unit="px"
+                disabled={!selection.every((el) => el.geometry.enabled)}
+                onCommit={(value) => editGeometry({ kind: 'position', axis: 'y', value })}
+              />
+            </div>
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+              <NumberField
+                label={t('inspector.rotation')}
+                min={-Infinity}
+                prefix={<RotationIcon size="rail" />}
+                value={common((el) => el.geometry.rotation)}
+                placeholder={placeholder}
+                unit="°"
+                disabled={!selection.every((el) => el.geometry.enabled)}
+                onCommit={(value) => editGeometry({ kind: 'rotate', value })}
+              />
+              <div className="grid grid-cols-3 gap-1.5">
+                <RotateQuarterButton
+                  disabled={!selection.every((el) => el.geometry.enabled)}
+                  editGeometry={editGeometry}
+                />
+                {(['x', 'y'] as const).map((axis) => {
+                  const Icon = axis === 'x' ? FlipHorizontal2Icon : FlipVertical2Icon
+                  const label = axis === 'x' ? t('inspector.flipHorizontally') : t('inspector.flipVertically')
+                  const pressed = common((el) => (axis === 'x' ? el.geometry.scaleX : el.geometry.scaleY) < 0)
+                  return (
+                    <Button
+                      key={axis}
+                      variant="bare"
+                      size="icon-sm"
+                      aria-label={label}
+                      title={label}
+                      aria-pressed={pressed ?? 'mixed'}
+                      disabled={!selection.every((el) => el.geometry.enabled)}
+                      className={cn(
+                        'h-[26px] w-full rounded-row bg-sub text-ink-soft hover:bg-paper-deep',
+                        pressed && 'bg-paper-deep text-ink',
+                      )}
+                      onClick={() => editGeometry({ kind: 'flip', axis })}
+                    >
+                      <Icon size="rail" />
+                    </Button>
+                  )
+                })}
+              </div>
+            </div>
+            <PropertyRow label={t('inspector.rowType')}>
+              <SelectField
+                label={t('inspector.positionType')}
+                value={common((el) => el.position)}
+                placeholder={placeholder}
+                options={POSITIONS.map((p) => ({ value: p, label: p }))}
+                onChange={(v) => apply({ position: v })}
+              />
+            </PropertyRow>
+            <AbsolutePositionToggle frameId={frame.id} selection={selection} />
+            {!multiple && (
+              <PropertyRow label={t('inspector.rowOrder')}>
+                <StaticField>
+                  {info.index}
+                  <FieldUnit>
+                    {t('inspector.orderOf', { count: info.count })}
+                    {parentLayout(info) && ` · ${parentLayout(info)}`}
+                  </FieldUnit>
+                </StaticField>
+              </PropertyRow>
+            )}
+          </PropertySection>
+          <ConstraintsSection selection={selection} apply={apply} />
+        </>
+      )}
       <PropertySection
-        title={t('inspector.sectionLayout')}
+        title={asFrame ? t('inspector.frameContentLayout') : t('inspector.sectionLayout')}
         action={
-          <Tooltip
-            label={
-              linked === true
-                ? t('inspector.unlinkSize')
-                : canLink
-                  ? t('inspector.linkSize')
-                  : t('inspector.linkSizeDisabled')
-            }
-          >
-            <span>
-              <Button
-                variant="bare"
-                size="icon-sm"
-                className={cn(
-                  'size-5 rounded-tag',
-                  linked === true ? 'bg-ink text-paper hover:bg-ink/85 hover:text-paper' : 'text-ink-faint',
-                )}
-                aria-label={t('inspector.linkSize')}
-                aria-pressed={linked ?? 'mixed'}
-                disabled={linked !== true && !canLink}
-                onClick={() => apply((el) => sizing(el).setLinked(linked !== true))}
+          !asFrame && (
+            <span className="flex items-center gap-0.5">
+              {!multiple && <ResizeButtons selection={selection} onFit={resizeToFit} onFill={resizeToFill} />}
+              <Tooltip
+                label={
+                  linked === true
+                    ? t('inspector.unlinkSize')
+                    : canLink
+                      ? t('inspector.linkSize')
+                      : t('inspector.linkSizeDisabled')
+                }
               >
-                {linked === true ? <LinkIcon size="rail" /> : <UnlinkIcon size="rail" />}
-              </Button>
+                <span>
+                  <Button
+                    variant="bare"
+                    size="icon-sm"
+                    className={cn(
+                      'size-5 rounded-tag',
+                      linked === true ? 'bg-ink text-paper hover:bg-ink/85 hover:text-paper' : 'text-ink-faint',
+                    )}
+                    aria-label={t('inspector.linkSize')}
+                    aria-pressed={linked ?? 'mixed'}
+                    disabled={linked !== true && !canLink}
+                    onClick={() => apply((el) => sizing(el).setLinked(linked !== true))}
+                  >
+                    {linked === true ? <LinkIcon size="rail" /> : <UnlinkIcon size="rail" />}
+                  </Button>
+                </span>
+              </Tooltip>
             </span>
-          </Tooltip>
+          )
         }
       >
         <div className="grid grid-cols-2 gap-1.5">
-          {(['width', 'height'] as const).map((axis) => (
+          {(asFrame ? [] : (['width', 'height'] as const)).map((axis) => (
             <div key={axis} className="flex min-w-0 flex-col gap-1">
               <NumberField
                 label={axis === 'width' ? t('inspector.width') : t('inspector.height')}
@@ -1260,20 +1377,28 @@ function DesignTab({
                 label={axis === 'width' ? t('inspector.widthSizing') : t('inspector.heightSizing')}
                 value={common((el) => sizing(el).modeFor(axis))}
                 placeholder={placeholder}
-                options={sizeModes}
+                options={sizeModes.filter(
+                  ({ value }) =>
+                    value !== 'relative' ||
+                    selection.every(
+                      (el) => canBeRelative(el, AXIS_OF[axis]) || sizing(el).modeFor(axis) === 'relative',
+                    ),
+                )}
                 onChange={(v) => apply((el) => sizing(el).setSize(axis, v))}
               />
             </div>
           ))}
         </div>
-        <PropertyRow label={t('inspector.rowMinWidth')}>
-          <LengthField
-            label={t('inspector.minimumWidth')}
-            value={minWidth}
-            placeholder={minWidth === null ? t('inspector.mixed') : 'auto'}
-            onCommit={(v) => apply({ 'min-width': lengthValue(v) })}
-          />
-        </PropertyRow>
+        {!asFrame && (
+          <PropertyRow label={t('inspector.rowMinWidth')}>
+            <LengthField
+              label={t('inspector.minimumWidth')}
+              value={minWidth}
+              placeholder={minWidth === null ? t('inspector.mixed') : 'auto'}
+              onCommit={(v) => apply({ 'min-width': lengthValue(v) })}
+            />
+          </PropertyRow>
+        )}
         <PropertyRow label={t('inspector.rowDisplay')}>
           <SelectField
             label={t('inspector.display')}
@@ -1313,17 +1438,20 @@ function DesignTab({
       <PropertySection
         title={t('inspector.sectionAppearance')}
         action={
-          <Button
-            variant="bare"
-            size="icon-sm"
-            className="size-5 rounded-tag text-ink-faint"
-            aria-label={visible === false ? t('inspector.showElement') : t('inspector.hideElement')}
-            title={visible === false ? t('inspector.showElement') : t('inspector.hideElement')}
-            aria-pressed={visible === null ? 'mixed' : !visible}
-            onClick={() => apply({ visibility: visible === false ? 'visible' : 'hidden' })}
-          >
-            {visible !== false ? <EyeIcon size="rail" /> : <EyeClosedIcon size="rail" />}
-          </Button>
+          <span className="flex items-center gap-0.5">
+            <CornerToggle open={corners.open} onToggle={corners.toggle} />
+            <Button
+              variant="bare"
+              size="icon-sm"
+              className="size-5 rounded-tag text-ink-faint"
+              aria-label={visible === false ? t('inspector.showElement') : t('inspector.hideElement')}
+              title={visible === false ? t('inspector.showElement') : t('inspector.hideElement')}
+              aria-pressed={visible === null ? 'mixed' : !visible}
+              onClick={() => apply({ visibility: visible === false ? 'visible' : 'hidden' })}
+            >
+              {visible !== false ? <EyeIcon size="rail" /> : <EyeClosedIcon size="rail" />}
+            </Button>
+          </span>
         }
       >
         <div className="grid grid-cols-2 gap-1.5">
@@ -1349,6 +1477,10 @@ function DesignTab({
             onCommit={(v) => apply({ 'border-radius': `${Math.max(0, v)}px` })}
           />
         </div>
+        {corners.open && <CornerFields selection={selection} apply={apply} />}
+        <PropertyRow label={t('inspector.rowBlend')}>
+          <BlendModeField selection={selection} apply={apply} />
+        </PropertyRow>
         <label className="mt-2 flex h-5 cursor-pointer items-center justify-between text-caption text-ink-soft">
           {t('inspector.clipContent')}
           {clipped === null && <span className="ml-auto mr-1 text-ink-faint">{t('inspector.mixed')}</span>}
@@ -1362,7 +1494,9 @@ function DesignTab({
           />
         </label>
       </PropertySection>
-      <FillSection frame={frame} selector={selector} info={info} selection={picked} apply={apply} applyEach={apply} />
+      {fill ?? (
+        <FillSection frame={frame} selector={selector} info={info} selection={picked} apply={apply} applyEach={apply} />
+      )}
       <PropertySection title={t('inspector.sectionStroke')}>
         <div className={COLOR_ROW}>
           <ColorField
@@ -1399,6 +1533,23 @@ function DesignTab({
             }
           />
         </div>
+        {selection.every((el) => el.vector) && (
+          <PropertyRow label={t('inspector.rowStrokePosition')}>
+            <SelectField
+              label={t('inspector.strokePosition')}
+              value={common((el) => (strokeBelowFill(el.vector?.paintOrder) ? 'below' : 'above'))}
+              placeholder={placeholder}
+              options={[
+                { value: 'above', label: t('inspector.strokeAboveFill') },
+                { value: 'below', label: t('inspector.strokeBelowFill') },
+              ]}
+              onChange={(v) => apply({ 'paint-order': paintOrderFor(v === 'below') })}
+            />
+          </PropertyRow>
+        )}
+        {!info.vector && selection.every((el) => !el.vector && borderSummary(el.borderWidths).width > 0) && (
+          <BorderDetails selection={selection} apply={apply} />
+        )}
         {!multiple && !info.vector && border.sides && (
           <p className="mt-1 text-micro text-ink-faint">
             {t('inspector.sides', {
@@ -1413,7 +1564,11 @@ function DesignTab({
           </p>
         )}
       </PropertySection>
-      {selection.every((el) => el.hasText) && (
+      <OutlineSection info={info} selection={selection} apply={apply} />
+      <ShadowSection info={info} apply={apply} inset={false} />
+      <ShadowSection info={info} apply={apply} inset />
+      <FilterSection info={info} apply={apply} />
+      {!asFrame && selection.every((el) => el.hasText) && (
         <PropertySection title={t('inspector.sectionText')}>
           <PropertyRow label={t('inspector.rowFont')}>
             <span className="group flex min-w-0 flex-1 items-center gap-1.5">
@@ -1512,8 +1667,24 @@ function DesignTab({
               ))}
             </Segmented>
           </PropertyRow>
+          <TextDetails selection={selection} apply={apply} />
+          <TypeDetails info={info} selection={selection} apply={apply} />
         </PropertySection>
       )}
+      <SelectionColors
+        frame={frame}
+        selector={selector}
+        tokenMenu={(literal, onPick) => (
+          <TokenMenu
+            canvasId={frame.canvasId}
+            types={['color']}
+            tokens={tokens}
+            theme={frameTheme(frame.html) ?? undefined}
+            literal={literal}
+            onPick={onPick}
+          />
+        )}
+      />
     </>
   )
 }

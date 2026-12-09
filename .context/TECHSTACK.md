@@ -86,6 +86,12 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   something matches; six-hour in-memory cache for the free plan's 1,000 requests a day. Every
   result credits One Page Love and the authors with the entry's link (their terms). Tests:
   `inspiration.test.ts`.
+- Tango (`.context/specs/tango.md`, guide topic `tango` in `server/guide.ts`): a person's agent
+  with Doop's and Tango's MCP servers round-trips frames through Tango, a Mac prototyping app,
+  to tune motion, then carries the changes back as tokens, frame edits and component updates. No
+  server code: Tango's server is local to the person's Mac. Springs come back as a `linear()`
+  curve from `TANGO_SPRING_CSS` plus an inert `--tango-spring` property for the next trip. Tests:
+  `tangoGuide.test.ts`.
 - Icons and stock photos from Doop's origin (`server/hostedCopies.ts`, `server/iconProxy.ts`,
   `server/photoProxy.ts`): `search_icons` hands out `/icons/iconify/<prefix>/<name>.svg` and `search_images`
   `/photos/pexels/<id>.jpeg?w=&h=` (the provider in the path, so another source can sit beside it), which the server fetches from Iconify or Pexels the first time
@@ -355,7 +361,8 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   got in their way; `share_feedback` (kind `feedback`: `idea`, `improvement`, `praise`, `other`) is
   for what would help or what worked. Each takes a message and optionally the tool and canvas
   involved. Both land in `agent_feedback` with the account and the MCP client's name. `/mcp` is
-  stateless (a fresh server per request), so `handleMcpRequest` remembers the `initialize`
+  stateless (no session; a server built for one request is reused for the next of the same account and client,
+  `takeServer`, and answers `tools/list` from its first answer, `keepToolList`), so `handleMcpRequest` remembers the `initialize`
   clientInfo name per credential (a hash of the bearer) and falls back to the OAuth application's
   name. Reports go to PostHog as `agent_feedback_reported` with `kind` and share a cap of 20 an hour
   per account. Instance admins read them at `GET /api/admin/agent-feedback` (Admin → Agent
@@ -373,6 +380,17 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   and deletes only the hooks on the canvas it names; account-wide hooks, pausing and secret
   rotation stay in Settings. The resident Doop Agent does not get the tools (comments start its
   runs). Tests: `webhooks.test.ts`, `webhookRoutes.test.ts`, `mcpWebhooks.test.ts`.
+- Where Slack's and Linear's designs go (`server/designHome.ts`, `shared/designHome.ts`): a mention in Slack or an
+  issue delegated in Linear makes a canvas owned by the installer, as before, filed in the team the installer picked
+  on the Integrations page ("Designs go to", `DesignsHomeField` in `src/integrations/ui.tsx`; `workspace_id` on
+  `slack_installations` and `linear_installations`, migration 0075; `PUT /api/integrations/<slack|linear>/designs`
+  with `{ workspaceId }`, null for the personal space). Unpicked, it follows the installer's own rule for new
+  canvases (`personalCanvasHome`: personal, unless a team keeps every canvas). A pick the installer can no longer
+  file in (left the team, the team cannot grow) falls back to that rule; two teams keeping every canvas with no pick
+  is refused in the thread or issue (`DesignHomeError`). A follow-up in a Slack thread stays on its canvas. The
+  team's members are pinged (`announceTeamCanvas`) and the result says who can open it (`whoOpens`). Tests:
+  `designHome.test.ts`, the team cases in `slackAgent.test.ts` and `linearAgent.test.ts`, the route in
+  `slackIntegration.server.test.ts`.
 - Claude Code on the desktop (`shared/localAgent.ts`, `server/localAgent.ts`,
   `desktop/src-tauri/src/claude.rs`): the model menu is the CLI's aliases (`CLAUDE_MODEL_ALIASES`),
   which `claude --model` resolves to the newest model the installed CLI knows, plus a pinned
@@ -532,11 +550,30 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   attempts per canvas per UTC day (counter resets on restart). A 20s deadline bounds storage,
   resizing and model work. Deleted canvases are skipped. Startup recovers unfinished assets;
   migration 0050 excludes pre-feature history. Settings uses `image_description_prefs` and
-  `GET`/`PUT /api/image-descriptions`. Agents read `images` on frame summaries and in resident
+  `GET`/`PUT /api/image-descriptions`. Agents read `images` on frame summaries (not in `get_canvas`'s
+  name-only listing of a canvas past `FULL_LISTING_MAX` frames: `page_id` lists a page in full) and in resident
   kickoff; only standalone image layers are marked pasted references. Success broadcasts
   `asset:described` without changing frame HTML. Tests: `imageDescriptions.test.ts`,
   `describerModels.test.ts`, `imageDescriptionsMcp.test.ts`, `imageDescriptionsHttp.test.ts`,
   `imageDescriptionsCard.test.tsx`.
+- AI image editing (`.context/specs/ai-image-editing.md`): every Gemini image model (Nano Banana 2 and 3) runs on
+  Google's Interactions API through `server/geminiImages.ts`, on a Gemini key or on Google Cloud (Vertex AI,
+  `v1beta1`, location `global`, billed to `GOOGLE_CLOUD_PROJECT` with a service account or application-default
+  credentials, the access token minted in-process). `IMAGE_MODELS` entries carry `capabilities`
+  (`canRunImageOp` in `shared/modelMenu.ts`); an operation the chosen model cannot do is refused naming one that
+  can. `server/imageOps.ts` `runImageOp` does generate, edit (mask or region box, composited back so outside
+  pixels are the original's), cutout, layers, design (`svg_layering`: embedded pictures stored as assets, scripts
+  stripped, Google Fonts imports dropped) and upscale; inputs are Doop's own pictures only; results are new WebP
+  assets capped at `GENERATED_IMAGE_BYTES`; migration 0074 `image_generations` records provenance and the
+  interaction a follow-up edit continues. Layers and design run as in-memory jobs (`server/imageJobs.ts`) shown
+  as canvas tasks. `server/imageLanding.ts` lands a result in place of the picture; `server/imageTools.ts` is
+  `generate_image` and `edit_image` for MCP and the resident; `server/imageOpsRoutes.ts` is
+  `POST /api/canvases/:id/image-ops` and `GET`/`DELETE /api/canvases/:id/image-jobs/:jobId` for the editor
+  (`IMAGE_OPS_PER_MIN`). `IMAGE_SERVER_KEY_WORKSPACES` scopes the server's image key to a team and `IMAGE_SERVER_BUDGET_USD` caps its monthly spend (`server/imageBudget.ts`, cost from token counts, shown in Admin); design SVGs are rebuilt from an allowlist (`server/svgSanitize.ts`). Editor: the image actions in the object menu and layer menu
+  (`src/lib/imageAi.ts`, `ImageEditDialog.tsx`), undoable through `recordUpdate`. Tests: `geminiImages.test.ts`,
+  `imageOps.test.ts`, `imageLanding.test.ts`, `imageTools.test.ts`, `imageOpsRoutes.test.ts`, `imageAi.test.ts`,
+  `imageEditDialog.test.tsx`, `actionRegistry.test.ts`, `imageJobs.test.ts`, `imageBudget.test.ts`, `svgSanitize.test.ts`; `scripts/measure-image-ops.ts` runs each operation on a
+  real key.
 - Connections and the default (`server/agentDefaults.ts`, `server/modelAccounts.ts`): a person can
   connect every provider at once, one `model_accounts` row per user and kind (composite key and an
   `enabled` flag, migration 0046), plus the Claude Plan on their desktop (`local_agent_preferences`,
@@ -979,7 +1016,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   runs a health probe outside the gate and is retried once if the probe kills the browser; a
   browser is recycled after 500 pages or an hour, and a local one is closed after
   `RENDER_IDLE_CLOSE_MS` (2 min) with no page open, freeing its memory (0 keeps it; the next
-  render launches it again). DevTools commands time out at 60s, not 180s.
+  render launches it again). An MCP write that is usually followed by a screenshot warms it (`warmRenderer`,
+  `WARMS_RENDERER` in `server/toolLoads.ts`): launched, or kept from its idle close, while the agent reads the
+  answer, since a cold launch was most of a first screenshot (p95 3.5 s, 0.7 s warm). DevTools commands time out at 60s, not 180s.
   Screenshots are capped at 50M device px (`server/renderLimits.ts`; MCP says when it cropped).
   Every render waits for its fonts before capturing (`settleFonts` in `server/renderFonts.ts`,
   for `/i/`, MCP screenshots, inspection and PDF export): `load` does not cover a face from a
@@ -1214,7 +1253,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   whole except the ones that read no frame HTML (`HTML_FREE_CANVAS_ROUTES`: guides, page colour and flow start, thumbnail, members, agents, fonts, canvas comments, page copies,
   which read their own page) and `POST /frames` (the page drawn on) and `PUT /stack` (the frames named); the
   room `join` and `page:load` (the page); every MCP tool naming `canvas_id`, `frame_id` or `frame_ids`
-  (`server/toolLoads.ts` wraps `registerTool`; the whole canvas), resident sweeps and automation pulls, ingest,
+  (`server/toolLoads.ts` wraps `registerTool`; the whole canvas, except a tool naming one frame and no canvas,
+  `FRAME_TOOLS`, and the agent API's frame read and write: that frame's page and the mains, as its REST routes;
+  `mcpPageLoading.server.test.ts`), resident sweeps and automation pulls, ingest,
   the local and Gemini agent endpoints (whole). `/i/` renders read the one frame's HTML
   (`store.renderableFrame`) instead of loading its page. Reading an unloaded frame's `html` throws
   `FrameHtmlNotLoadedError` and starts loading that frame's page, so a missed entry point fails loudly rather
@@ -1350,14 +1391,15 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   them side by side; a copy lands right below its source; a page added at the end lands below the dividers there).
   `PUT /api/canvases/:id/page-dividers` (`{ pageIds, slots }`, a 409 with the list when `pageIds` is stale) lays
   them out, and a page-list save may carry `dividers` for its own new list (a page dragged between two dividers;
-  undo and redo of a page-list step whose list is again the one it left). MCP `set_page_look` sets a page's icon
-  and `dividers_above`. In the panel, a page's menu has Add divider (right below it) and a Page icon submenu (Page,
+  undo and redo of a page-list step whose list is again the one it left). Agents set both with `set_page_look`, one
+  shared tool for MCP and the Doop Agent (`TOOL_SHAPES`, `setPageLook` in `server/pageTools.ts`): a page's `icon`,
+  its `dividers_above`, and on the last page `dividers_below`; `get_canvas` reads them back. In the panel, a page's menu has Add divider (right below it) and a Page icon submenu (Page,
   then the icons in Paper's four groups, each named, the current one checked); a divider's menu has Duplicate
   divider and Delete divider; pages and dividers drag between rows (`pageListRows`, `moveRow`, `listOfRows`). Each
   change is one undo step (`page-icon`, `page-dividers` in `history.ts`; a divider step refuses once the page list
   has changed). Paper was looked at in the running app only; nothing comes from its code. Tests: `pageLook.test.ts`,
-  the icon and divider cases in `storePages.test.ts` and `guideEdits.test.ts`, `pagesPanelLook.test.tsx`,
-  `pageLookHttp.server.test.ts`.
+  the icon and divider cases in `storePages.test.ts`, `guideEdits.test.ts` and `residentPageTools.test.ts`,
+  `pagesPanelLook.test.tsx`, `pageLookHttp.server.test.ts`.
 - Selection keys (`src/lib/selectionKeys.ts`, chords in `src/lib/keys.ts`), as Figma binds them: ↩
   goes into the selected frame or element (its first layer), ⇧↩ back out to the parent (a root
   layer's parent is the frame; a standalone shape has none), Tab / ⇧Tab to the next or previous

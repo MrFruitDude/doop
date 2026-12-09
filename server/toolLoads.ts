@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { settleForRead } from './propagation.ts'
-import { store } from './store.ts'
+import { warmRenderer } from './screenshot.ts'
+import { store, type HoldScope } from './store.ts'
 import { detached } from './journal.ts'
 import { runOperation } from './workBudget.ts'
 import { WriteRefusedError } from './writeRefusal.ts'
@@ -19,13 +20,63 @@ function argsCanvases(args: unknown): string[] {
   return [...ids]
 }
 
-/** Load the canvases a tool call names and hold them while `run` works, so
- *  tools keep reading the store synchronously and a slow one (an import
- *  waiting on another service) keeps its canvas (store.load, store.hold). */
+/** Tools that name one frame (`frame_id`, no `canvas_id`) and read or write only it. They load its page and the
+ *  canvas's component mains, as the frame's REST routes do (store.loadForFrames), not every page: the first call
+ *  after a canvas went idle read all of its frame HTML (270 ms on 300 frames). Deleting a frame and the instance
+ *  tools load the whole canvas, as their REST routes do. */
+const FRAME_TOOLS: ReadonlySet<string> = new Set([
+  'get_frame',
+  'set_frame_html',
+  'append_frame_html',
+  'edit_frame_html',
+  'update_frame',
+  'set_frame_approval',
+  'list_frame_versions',
+  'restore_frame_version',
+  'get_frame_screenshot',
+  'inspect_frame',
+  'export_layer',
+  /* the agent API's frame-as-file routes (server/agentApi.ts), get_frame and set_frame_html over HTTP */
+  'api frame.read',
+  'api frame.write',
+])
+
+/** Tools after which an agent is told to take a screenshot: the browser is launched while the agent reads the
+ *  answer, instead of when the screenshot arrives (a cold launch is seconds). */
+const WARMS_RENDERER: ReadonlySet<string> = new Set([
+  'create_frame',
+  'set_frame_html',
+  'append_frame_html',
+  'edit_frame_html',
+  'update_frame',
+  'insert_instance',
+  'update_instances',
+  'create_component',
+  'create_components',
+  'update_component',
+  'get_frame_screenshot',
+  'get_component_preview',
+])
+
+/** What a call loads and holds on one canvas: the frame a frame tool names, else the whole canvas. */
+function loadTarget(tool: string, args: unknown, canvasId: string): { load: () => Promise<unknown>; scope: HoldScope } {
+  const { canvas_id, frame_id } = (args ?? {}) as Record<string, unknown>
+  if (FRAME_TOOLS.has(tool) && canvas_id === undefined && typeof frame_id === 'string')
+    return {
+      load: () => store.loadForFrames(canvasId, [frame_id]),
+      scope: store.framesScope(canvasId, [frame_id]),
+    }
+  return { load: () => store.load(canvasId), scope: 'all' }
+}
+
+/** Load what a tool call names and hold it while `run` works, so tools keep reading the store synchronously and a
+ *  slow one (an import waiting on another service) keeps its canvas (store.load, store.hold). */
 export async function withArgsCanvases<T>(args: unknown, run: () => T | Promise<T>, tool = ''): Promise<T> {
   const canvasIds = argsCanvases(args)
-  await Promise.all(canvasIds.map((id) => store.load(id)))
-  const releases = canvasIds.map((id) => store.hold(id))
+  const targets = canvasIds.map((id) => ({ canvasId: id, ...loadTarget(tool, args, id) }))
+  await Promise.all(targets.map((target) => target.load()))
+  const releases = targets.map((target) => store.hold(target.canvasId, target.scope))
+  if (canvasIds.length && WARMS_RENDERER.has(tool)) warmRenderer()
   try {
     /* a check right after a component change sees it, not the frame as it was queued */
     await settleForRead(tool, canvasIds)

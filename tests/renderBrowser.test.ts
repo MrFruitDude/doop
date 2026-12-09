@@ -276,6 +276,25 @@ describe('a remote browser', () => {
     await c.close()
   })
 
+  it('is launched ahead of a render when warmed, kept open while warmed again, and closed when left alone', async () => {
+    const first = fakeBrowser('first')
+    const { renderer, launch } = rig([first], { idleCloseMs: 40 })
+
+    renderer.warm()
+    expect(launch).toHaveBeenCalledTimes(1)
+    await tick(25)
+    /* warmed again before its idle time ran out: the clock starts over */
+    renderer.warm()
+    await tick(25)
+    expect(first.close).not.toHaveBeenCalled()
+    const page = await renderer.openPage()
+    expect(label(page.page)).toBe('first')
+    expect(launch).toHaveBeenCalledTimes(1)
+    await page.close()
+    await tick(60)
+    expect(first.close).toHaveBeenCalled()
+  })
+
   it('is disconnected when closing its session stalls, having no process to kill', async () => {
     const stuck = fakeBrowser('stuck', { remote: true, stallContexts: true, stallClose: true })
     const { renderer } = rig([stuck, fakeBrowser('fresh', { remote: true })])

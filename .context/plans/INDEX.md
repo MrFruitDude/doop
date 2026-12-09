@@ -6,6 +6,9 @@ lists every file in this folder.
 
 ## Active
 
+- [ai-image-editing.md](ai-image-editing.md) - Nano Banana 3 in Doop, test-first in six phases after an API
+  spike: capabilities and the Interactions client, image operations with provenance, long-running image jobs, the
+  `edit_image` tool, editor actions with a mask editor, and Settings. One PR, one web release. Not started.
 - [image-descriptions.md](image-descriptions.md) - Three phases, test-first: storage and the
   describer worker, the agent read paths (`get_canvas`, `get_frame`, the resident kickoff), the
   Settings → Agents switch.

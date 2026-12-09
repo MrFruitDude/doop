@@ -233,7 +233,7 @@ export DOOP_KEY_FILE=<file holding the agent key> DOOP_WORKSPACE=<workspace id> 
 node scripts/board-import/paper-to-doop/import.mjs <paperFileId>[,<paperFileId>…]   # resumable via state.json
 ```
 
-- One canvas per Paper file, one Doop page per Paper page. Run nothing else against Paper while it runs: it
+- Each Paper file becomes a canvas with its page order, icons, and dividers. Run nothing else against Paper while it runs: it
   restarts the Paper gateway between files.
 - A page over 64 MB is refused. `fix-big.mjs <pulled.json> <canvasId> <pageName>` uploads its largest images
   separately until it fits.

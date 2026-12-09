@@ -107,13 +107,10 @@ it('copies the right-clicked layer even when another element is selected', async
   act(() => {
     row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
   })
-  /* the link sits under "Copy/Paste as", as in Figma's layer menu */
+  /* the link sits at the top level, as in Paper's layer menu */
   const menuItem = (label: string) =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.firstChild?.textContent === label)
-  const sub = menuItem('Copy/Paste as')!
-  expect(sub).toBeDefined()
-  act(() => sub.click())
-  const item = menuItem('Copy link to element')!
+  const item = menuItem('Copy link')!
   expect(item).toBeDefined()
   await act(async () => item.click())
   /* a Layers row names the element from the saved HTML itself: nothing live to vouch */

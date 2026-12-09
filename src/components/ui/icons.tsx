@@ -28,6 +28,8 @@ import {
   AlignEndHorizontal,
   FlipHorizontal2,
   FlipVertical2,
+  Shrink,
+  Expand,
   Droplet,
   AlignCenter,
   AlignJustify,
@@ -165,6 +167,15 @@ import {
   Spline,
   SwatchBook,
   Table,
+  Target,
+  /* the frame panel's quarter turn, orientation and layout guides */
+  RotateCcwSquare,
+  RectangleHorizontal,
+  RectangleVertical,
+  Columns3,
+  Rows3,
+  GripVertical,
+  ArrowLeftRight,
 } from 'lucide-react'
 
 type SvgProps = Omit<SVGProps<SVGSVGElement>, 'ref'>
@@ -241,6 +252,10 @@ export const AlignEndHorizontalIcon = icon(AlignEndHorizontal)
 export const FlipHorizontal2Icon = icon(FlipHorizontal2)
 export const FlipVertical2Icon = icon(FlipVertical2)
 export const RotationIcon = icon(Angle)
+/** Resize to fit: the box hugs what is inside it */
+export const ResizeToFitIcon = icon(Shrink)
+/** Resize to fill: the box fills its parent */
+export const ResizeToFillIcon = icon(Expand)
 export const DropletIcon = icon(Droplet)
 /** Stroke width as three rules, thin to thick. */
 export function StrokeWidthIcon(props: IconProps) {
@@ -450,3 +465,15 @@ export const BarChartIcon = icon(ChartColumn)
 export const LineChartIcon = icon(ChartLine)
 export const PieChartIcon = icon(ChartPie)
 export const DiscardedIcon = icon(FileX)
+/* the frame panel: rotate a quarter turn, orientation, layout guides */
+export const RotateQuarterIcon = icon(RotateCcwSquare)
+export const LandscapeIcon = icon(RectangleHorizontal)
+export const PortraitIcon = icon(RectangleVertical)
+export const ColumnsGuideIcon = icon(Columns3)
+export const RowsGuideIcon = icon(Rows3)
+/** the layers a selection colour is used on (Selection colors) */
+export const TargetIcon = icon(Target)
+/** a fill row's reorder handle */
+export const GripIcon = icon(GripVertical)
+/** reverse a gradient's stops */
+export const ReverseIcon = icon(ArrowLeftRight)

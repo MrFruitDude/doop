@@ -11,6 +11,7 @@ import {
   runtimePort,
   sendToEditor,
 } from './channel'
+import { replaceSelectionColor, selectionColors } from './colors'
 import { isLocked, styleTarget } from './dom'
 import { layerPlacement, moveTarget, placementOrigin } from './drop'
 import { activate, activeEl, candidate, deactivate, editing, editsSent, selectAllIn, setEdit } from './edit'
@@ -19,16 +20,17 @@ import {
   contextHit,
   describe,
   drawingHit,
+  enterTarget,
   hitInfo,
   hoverProbe,
   linkHrefAt,
   measure,
   moveHit,
   probe,
-  probeTarget,
 } from './hit'
 import { imageCropTarget, replaceImage, setCropEditing } from './images'
 import { inspect, rootFill } from './inspect'
+import { layoutBox } from './layout'
 import { render } from './morph'
 import { editGeometry } from './move'
 import { pathInfo, setMovingDrawing, setPathEditing } from './paths'
@@ -36,6 +38,7 @@ import { protoHtmlChanged, type ProtoMessageType } from './proto'
 import type { EditorMessage, EditorMessageOf, FrameRequests, FrameRequestType, ReqId } from './protocol'
 import { exportSnapshot } from './serialize'
 import { setCanvasCursor, setOutlines } from './sheets'
+import { styleTree, svgMarkup } from './styleTree'
 import {
   applyStyle,
   beginPanelEdit,
@@ -243,6 +246,8 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
     answer('doop:design-selection-result', d.reqId, { layers })
   },
   'doop:root-fill': (d) => answer('doop:root-fill-result', d.reqId, { fill: rootFill() }),
+  'doop:style-tree': (d) =>
+    answer('doop:style-tree-result', d.reqId, { tree: styleTree(d.selector), svg: svgMarkup(d.selector) }),
   'doop:outlines': (d) => setOutlines(d.on === true),
   'doop:bleed': (d) => {
     if (typeof d.px === 'number') setBleed(d.px)
@@ -330,19 +335,21 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
   'doop:rename': (d) => answer('doop:rename-result', d.reqId, { ok: rename(d.selector, d.name, d.elementId) }),
   'doop:visibility': (d) => answer('doop:visibility-result', d.reqId, { ok: setVisibility(d.selector, d.hidden) }),
   'doop:lock': (d) => answer('doop:lock-result', d.reqId, { ok: setLock(d.selector, d.locked) }),
-  'doop:probe': (d) => answer('doop:probe-result', d.reqId, { hit: probe(d.x, d.y, d.grouped === true, d.selected) }),
+  'doop:probe': (d) =>
+    answer('doop:probe-result', d.reqId, { hit: probe(d.x, d.y, d.grouped === true, d.selected, d.deep === true) }),
   'doop:link-hit': (d) => answer('doop:link-hit-result', d.reqId, { href: linkHrefAt(d.x, d.y) }),
   'doop:enter-group': (d) => {
-    /* a double-click: the layer one level into a picked group, or null
-       when the point is on no picked group (the double-click edits instead) */
-    const shallow = probeTarget(d.x, d.y, true, d.selected, false)
-    const inner = probeTarget(d.x, d.y, true, d.selected, true)
-    answer('doop:enter-group-result', d.reqId, { hit: inner && inner !== shallow ? hitInfo(inner) : null })
+    /* a double-click: the layer one level in from where a click lands, or
+       null when that layer has nothing to go into (the double-click edits) */
+    const inner = enterTarget(d.x, d.y, d.selected)
+    answer('doop:enter-group-result', d.reqId, { hit: inner ? hitInfo(inner) : null })
   },
   'doop:context-hit': (d) => answer('doop:context-hit-result', d.reqId, { hit: contextHit(d.x, d.y, d.selected) }),
   'doop:drawing-hit': (d) =>
     answer('doop:drawing-hit-result', d.reqId, { hit: drawingHit(d.x, d.y, d.standalone, d.selected) }),
-  'doop:move-hit': (d) => answer('doop:move-hit-result', d.reqId, { hit: moveHit(d.x, d.y, d.selected) }),
+  'doop:layout-box': (d) => answer('doop:layout-box-result', d.reqId, { box: layoutBox(d.selector) }),
+  'doop:move-hit': (d) =>
+    answer('doop:move-hit-result', d.reqId, { hit: moveHit(d.x, d.y, d.selected, d.deep === true) }),
   // where the body's absolute layers are placed from, for new drawings
   'doop:placement-origin': (d) =>
     answer('doop:placement-origin-result', d.reqId, { origin: placementOrigin(document.body) }),
@@ -364,8 +371,12 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
     setMovingDrawing(d.selector || null)
     answer('doop:drawing-moving-result', d.reqId, {})
   },
-  'doop:hover': (d) => answer('doop:hover-result', d.reqId, { hit: hoverProbe(d.x, d.y, d.selected) }),
+  'doop:hover': (d) => answer('doop:hover-result', d.reqId, { hit: hoverProbe(d.x, d.y, d.selected, d.deep === true) }),
   'doop:measure': (d) => answer('doop:measure-result', d.reqId, { measure: measure(d.selector, d.x, d.y, d.selected) }),
+  'doop:selection-colors': (d) =>
+    answer('doop:selection-colors-result', d.reqId, { colors: selectionColors(d.selectors) }),
+  'doop:replace-color': (d) =>
+    answer('doop:replace-color-result', d.reqId, { colors: replaceSelectionColor(d.selectors, d.key, d.to) }),
   'doop:select': (d) => answer('doop:select-result', d.reqId, { hit: describe(d.selector) }),
   'doop:snapshot': (d) => {
     /* the document as it stands, script-made elements included, for an

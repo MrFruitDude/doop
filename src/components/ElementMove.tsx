@@ -31,7 +31,7 @@ import { iframeBleed } from '../lib/frameBleed'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom } from '../lib/layoutZoom'
 import { visibleGuides } from '../lib/guides'
 import { snapFrame } from '../lib/snap'
-import { replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
+import { MOD_KEY, replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
 import { useT } from '../lib/i18n'
 import {
   copyLayerOut,
@@ -47,6 +47,7 @@ import {
 import { currentPageCanvas } from '../lib/pages'
 import { pickedSelectors, useStore } from '../lib/store'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
+import { guideTrackRects } from '../../shared/layoutGuides'
 
 interface Preview {
   rect: DrawingRect
@@ -280,7 +281,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     let snapTargets: DrawingRect[] = [frame]
     const toSnapTargets = (rects: DrawingRect[] | undefined) => [
       frame,
-      ...(rects ?? []).map((r) => ({ ...r, x: frame.x + r.x, y: frame.y + r.y })),
+      /* the frame's column and row guides: a layer snaps to a track's edges */
+      ...[...(rects ?? []), ...guideTrackRects(frame.layoutGuides, frame.width, frame.height)].map((r) => ({
+        ...r,
+        x: frame.x + r.x,
+        y: frame.y + r.y,
+      })),
     ]
 
     /* while ⌥ is held a copy of every dragged layer shows at its origin, each
@@ -941,6 +947,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
         requestFrame(frame.id, 'doop:move-hit', {
           ...frameDesignPoint(origin, frame),
           selected: pickedHere.length > 1 ? pickedHere : selected,
+          /* ⌘ reaches the deepest layer under the press, as in Paper */
+          deep: MOD_KEY === '⌘' ? press.metaKey : press.ctrlKey,
         })
       /* a drawn shape the layer move takes as it is moves as a layer while
          over its frame (`leaving`); one it would not take floats from the start */
