@@ -36,7 +36,7 @@ import { groupedOrder } from './tabGroups'
 
 /** An open canvas in the strip. `team`: the workspace it lives in, null for a
  *  personal canvas, unset until it has been opened and said (src/lib/tabGroups.ts). */
-export type CanvasTab = { id: string; name: string; team?: string | null }
+export type CanvasTab = { id: string; name: string; team?: string | null; pageId?: string }
 
 type ShellWindow = Window & {
   /** the shell's own `open_external` command is there (desktop/src-tauri/src/external.rs) */
@@ -71,9 +71,10 @@ function load(id: string): CanvasTab[] {
     if (!Array.isArray(parsed)) return []
     return parsed
       .filter((t): t is CanvasTab => typeof t?.id === 'string')
-      .map(({ id, name, team }) => ({
+      .map(({ id, name, team, pageId }) => ({
         id,
         name: typeof name === 'string' ? name : 'Untitled canvas',
+        ...(typeof pageId === 'string' ? { pageId } : {}),
         ...(typeof team === 'string' || team === null ? { team } : {}),
       }))
   } catch {
@@ -115,21 +116,30 @@ export function setTabsUser(id: string | null) {
  *  and renames (and a canvas moved to another team) flow into the strip.
  *  `team`: the canvas's workspace, null for a personal one; left out, the
  *  tab keeps what it knew. A new tab joins the end of its team's group. */
-export function ensureTab(id: string, name?: string, team?: string | null) {
+export function ensureTab(id: string, name?: string, team?: string | null, pageId?: string) {
   if (!isDesktopShell()) return
   const { tabs } = useTabs.getState()
   const tab = tabs.find((t) => t.id === id)
   if (!tab) {
-    const added = { id, name: name || 'Untitled canvas', ...(team !== undefined ? { team } : {}) }
+    const added = { id, pageId, name: name || 'Untitled canvas', ...(team !== undefined ? { team } : {}) }
     setTabs([...tabs, added])
     return
   }
   const renamed = Boolean(name) && tab.name !== name
   const moved = team !== undefined && tab.team !== team
-  if (!renamed && !moved) return
-  const next = { ...tab, ...(renamed ? { name } : {}), ...(moved ? { team } : {}) }
+  if (!renamed && !moved && (pageId === undefined || pageId === tab.pageId)) return
+  const next = {
+    ...tab,
+    ...(pageId !== undefined ? { pageId } : {}),
+    ...(renamed ? { name } : {}),
+    ...(moved ? { team } : {}),
+  }
   /* a tab that changed team goes to the end of its new group */
   setTabs(moved ? [...tabs.filter((t) => t.id !== id), next] : tabs.map((t) => (t.id === id ? next : t)))
+}
+
+export function tabPath(tab: CanvasTab): string {
+  return `/c/${tab.id}${tab.pageId ? `?page=${encodeURIComponent(tab.pageId)}` : ''}`
 }
 
 /** Open (or switch to) the tab for a canvas. False in plain browsers so
@@ -137,7 +147,8 @@ export function ensureTab(id: string, name?: string, team?: string | null) {
 export function openCanvasTab(id: string, name?: string): boolean {
   if (!isDesktopShell()) return false
   ensureTab(id, name)
-  navigate(`/c/${id}`)
+  const tab = useTabs.getState().tabs.find((t) => t.id === id)!
+  navigate(tabPath(tab))
   return true
 }
 
@@ -164,7 +175,7 @@ export function closeTab(id: string, currentPath: string) {
   /* closing the tab you're on lands you on its right neighbour, like Chrome */
   if (currentPath === `/c/${id}`) {
     const neighbour = next[Math.min(at, next.length - 1)]
-    navigate(neighbour ? `/c/${neighbour.id}` : '/')
+    navigate(neighbour ? tabPath(neighbour) : '/')
   }
 }
 
@@ -175,7 +186,7 @@ export function closeOtherTabs(id: string, currentPath: string) {
   const keep = useTabs.getState().tabs.find((t) => t.id === id)
   if (!keep) return
   setTabs([keep])
-  if (currentPath !== `/c/${id}`) navigate(`/c/${id}`)
+  if (currentPath !== `/c/${id}`) navigate(tabPath(keep))
 }
 
 /** Move a tab to a new position in the strip — DesktopTabs' drag-and-drop
@@ -213,7 +224,7 @@ export function tabShortcutTarget(
   if (slot < 0) return null
   if (slot === 0) return '/'
   const tab = tabs[slot - 1]
-  return tab ? `/c/${tab.id}` : null
+  return tab ? tabPath(tab) : null
 }
 
 /** ⌘, (Ctrl+, elsewhere) opens Settings, as every Mac app and most desktop
@@ -483,7 +494,7 @@ export function initDesktopShell() {
       const target = shellShortcutTarget(e, useTabs.getState().tabs)
       if (target === null) return
       e.preventDefault()
-      if (target !== location.pathname) navigate(target)
+      if (target.split('?')[0] !== location.pathname) navigate(target)
     },
     true,
   )

@@ -61,3 +61,19 @@ it('persists the new order under the signed-in account', () => {
   const stored = JSON.parse(localStorage.getItem('doop-open-tabs:u1') ?? '[]') as { id: string }[]
   expect(stored.map((t) => t.id)).toEqual(['b', 'c', 'a'])
 })
+
+it('returns to each board’s last page after switching tabs and restoring the session', async () => {
+  const { ensureTab, openCanvasTab } = await import('../src/lib/desktop')
+  const { navigate } = await import('../src/App')
+  setTabsUser('u1')
+  ensureTab('a', 'A', null, 'first')
+  ensureTab('b', 'B', null, 'second')
+  ensureTab('a', 'A', null, 'updated page')
+  setTabsUser(null)
+  setTabsUser('u1')
+  openCanvasTab('b')
+  expect(navigate).toHaveBeenLastCalledWith('/c/b?page=second')
+  openCanvasTab('a')
+  expect(navigate).toHaveBeenLastCalledWith('/c/a?page=updated%20page')
+  expect(tabShortcutTarget(mod2, useTabs.getState().tabs, true)).toBe('/c/a?page=updated%20page')
+})

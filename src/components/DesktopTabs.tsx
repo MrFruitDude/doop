@@ -21,6 +21,7 @@ import {
   moveTab,
   openExternal,
   openNewCanvas,
+  tabPath,
   useTabs,
 } from '../lib/desktop'
 import { chordHint } from '../lib/actions/chords'
@@ -91,7 +92,7 @@ export function DesktopTabs({ path }: { path: string }) {
       const after = tabs.slice(on + 1).find(shows)
       const before = tabs.slice(0, on).reverse().find(shows)
       const to = after ?? before
-      navigate(to ? `/c/${to.id}` : '/')
+      navigate(to ? tabPath(to) : '/')
     }
     setCollapsed(next)
   }
@@ -315,8 +316,8 @@ export function DesktopTabs({ path }: { path: string }) {
                       )}
                       style={grouped && group.team !== undefined ? { boxShadow: `inset 0 -2px 0 ${color}` } : undefined}
                       onPointerDown={(e) => onTabPointerDown(e, tab, index)}
-                      onClick={() => navigate(`/c/${tab.id}`)}
-                      onKeyDown={(e) => e.key === 'Enter' && navigate(`/c/${tab.id}`)}
+                      onClick={() => navigate(tabPath(tab))}
+                      onKeyDown={(e) => e.key === 'Enter' && navigate(tabPath(tab))}
                       onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
                     >
                       <span className="min-w-0 flex-1 truncate">{tab.name}</span>
