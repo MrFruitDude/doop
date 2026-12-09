@@ -361,7 +361,8 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   got in their way; `share_feedback` (kind `feedback`: `idea`, `improvement`, `praise`, `other`) is
   for what would help or what worked. Each takes a message and optionally the tool and canvas
   involved. Both land in `agent_feedback` with the account and the MCP client's name. `/mcp` is
-  stateless (a fresh server per request), so `handleMcpRequest` remembers the `initialize`
+  stateless (no session; a server built for one request is reused for the next of the same account and client,
+  `takeServer`, and answers `tools/list` from its first answer, `keepToolList`), so `handleMcpRequest` remembers the `initialize`
   clientInfo name per credential (a hash of the bearer) and falls back to the OAuth application's
   name. Reports go to PostHog as `agent_feedback_reported` with `kind` and share a cap of 20 an hour
   per account. Instance admins read them at `GET /api/admin/agent-feedback` (Admin → Agent
@@ -549,7 +550,8 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   attempts per canvas per UTC day (counter resets on restart). A 20s deadline bounds storage,
   resizing and model work. Deleted canvases are skipped. Startup recovers unfinished assets;
   migration 0050 excludes pre-feature history. Settings uses `image_description_prefs` and
-  `GET`/`PUT /api/image-descriptions`. Agents read `images` on frame summaries and in resident
+  `GET`/`PUT /api/image-descriptions`. Agents read `images` on frame summaries (not in `get_canvas`'s
+  name-only listing of a canvas past `FULL_LISTING_MAX` frames: `page_id` lists a page in full) and in resident
   kickoff; only standalone image layers are marked pasted references. Success broadcasts
   `asset:described` without changing frame HTML. Tests: `imageDescriptions.test.ts`,
   `describerModels.test.ts`, `imageDescriptionsMcp.test.ts`, `imageDescriptionsHttp.test.ts`,
@@ -1014,7 +1016,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   runs a health probe outside the gate and is retried once if the probe kills the browser; a
   browser is recycled after 500 pages or an hour, and a local one is closed after
   `RENDER_IDLE_CLOSE_MS` (2 min) with no page open, freeing its memory (0 keeps it; the next
-  render launches it again). DevTools commands time out at 60s, not 180s.
+  render launches it again). An MCP write that is usually followed by a screenshot warms it (`warmRenderer`,
+  `WARMS_RENDERER` in `server/toolLoads.ts`): launched, or kept from its idle close, while the agent reads the
+  answer, since a cold launch was most of a first screenshot (p95 3.5 s, 0.7 s warm). DevTools commands time out at 60s, not 180s.
   Screenshots are capped at 50M device px (`server/renderLimits.ts`; MCP says when it cropped).
   Every render waits for its fonts before capturing (`settleFonts` in `server/renderFonts.ts`,
   for `/i/`, MCP screenshots, inspection and PDF export): `load` does not cover a face from a
@@ -1249,7 +1253,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   whole except the ones that read no frame HTML (`HTML_FREE_CANVAS_ROUTES`: guides, page colour and flow start, thumbnail, members, agents, fonts, canvas comments, page copies,
   which read their own page) and `POST /frames` (the page drawn on) and `PUT /stack` (the frames named); the
   room `join` and `page:load` (the page); every MCP tool naming `canvas_id`, `frame_id` or `frame_ids`
-  (`server/toolLoads.ts` wraps `registerTool`; the whole canvas), resident sweeps and automation pulls, ingest,
+  (`server/toolLoads.ts` wraps `registerTool`; the whole canvas, except a tool naming one frame and no canvas,
+  `FRAME_TOOLS`, and the agent API's frame read and write: that frame's page and the mains, as its REST routes;
+  `mcpPageLoading.server.test.ts`), resident sweeps and automation pulls, ingest,
   the local and Gemini agent endpoints (whole). `/i/` renders read the one frame's HTML
   (`store.renderableFrame`) instead of loading its page. Reading an unloaded frame's `html` throws
   `FrameHtmlNotLoadedError` and starts loading that frame's page, so a missed entry point fails loudly rather

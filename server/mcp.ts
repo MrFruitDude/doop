@@ -102,7 +102,7 @@ import {
   findComponent,
   instancesIn,
 } from './componentActions.ts'
-import { canvasOverview, frameSummary } from './canvasOverview.ts'
+import { canvasOverview, frameSummary, FULL_LISTING_MAX } from './canvasOverview.ts'
 import {
   COMPONENT_TOOLS,
   componentWriteNotes,
@@ -342,11 +342,10 @@ const generations = rateLimiter({ limit: env.MCP_GENERATIONS_PER_MIN, windowMs: 
    conservative per-user rate as the browser UI's import endpoint */
 const imports = rateLimiter({ limit: env.MCP_IMPORTS_PER_MIN, windowMs: 60_000 })
 
-const agentName = z
-  .string()
-  .describe(
-    'Your display name, shown live to everyone on the canvas (e.g. "Claude", "Codex"). Reuse the SAME name on every call so your work is attributed consistently.',
-  )
+const agentName = z.string().describe(
+  /* short: it is repeated on some 70 tools in every tools/list, and the server's instructions say the rest */
+  'Your name on the canvas, e.g. "Claude"; the same on every call',
+)
 
 /** owner is the connecting user's display name (for attribution); ownerId is
  *  their user id — canvases the agent creates or lists are scoped to it, the
@@ -483,6 +482,9 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   }
 
   const server = new McpServer({ name: 'doop-canvas', version: packageJson.version }, { instructions: INSTRUCTIONS })
+  /* a built server is reused for this account's later requests (takeServer): what one request's gates read
+     is not the next one's */
+  beforeEachRequest.set(server, () => roles.clear())
   loadToolTargets(server)
   registerFramePreview(server)
   /* only for a client that shows the card inside the conversation (embedsPreview) */
@@ -706,8 +708,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     {
       title: 'Get a canvas and its frames',
       _meta: previewMeta('Reading the canvas…', 'Canvas loaded'),
-      description:
-        "Get a canvas: its name, its pages (id, name, prototype start frame) and its frames with pageId, position, size, approvalStatus and human approval attribution (not the HTML — use get_frame for that). Pass page_id to see one page's frames only; filter approval_status to ready_for_dev to find screens approved for implementation. Use this to see the current layout before adding or editing frames. Pass your agent_name so the result can tell you when human feedback is waiting (claim it with get_feedback).",
+      description: `Get a canvas: its name, its pages (id, name, prototype start frame) and its frames with pageId, position, size, approvalStatus and human approval attribution (not the HTML — use get_frame for that). Pass page_id to see one page's frames only; on a canvas of more than ${FULL_LISTING_MAX} frames, frames without page_id are listed by id, page and name only. Filter approval_status to ready_for_dev to find screens approved for implementation. Use this to see the current layout before adding or editing frames. Pass your agent_name so the result can tell you when human feedback is waiting (claim it with get_feedback).`,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),
@@ -2592,7 +2593,57 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     },
   )
 
+  keepToolList(server)
   return server
+}
+
+/** What a built server resets before each request it serves. */
+const beforeEachRequest = new WeakMap<McpServer, () => void>()
+
+type RequestHandler = (request: unknown, extra: unknown) => Promise<unknown>
+
+/** Answer tools/list from the first answer this server gave: the SDK turns every tool's zod shape into JSON Schema
+ *  on each call (most of a 27 ms tools/list), and a built server's tools never change. The SDK keeps its handlers
+ *  in a private map; one that keeps them elsewhere answers every tools/list itself, as before. */
+function keepToolList(server: McpServer): void {
+  const handlers = (server.server as unknown as { _requestHandlers?: Map<string, RequestHandler> })._requestHandlers
+  const list = handlers?.get('tools/list')
+  if (!handlers || !list) return
+  let kept: Promise<unknown> | undefined
+  handlers.set('tools/list', (request, extra) => {
+    kept ??= list(request, extra).catch((error: unknown) => {
+      kept = undefined
+      throw error
+    })
+    return kept
+  })
+}
+
+/* Built servers waiting for their next request, by the account and client they act for. Building one registers
+   every tool (1.3 ms of a 3.5 ms ping), and one is built per request: an agent's task is dozens of calls. A server
+   serves one request at a time, so requests at the same moment take one each; a few wait per account. */
+const idleServers = new Map<string, McpServer[]>()
+const MAX_IDLE_PER_ACCOUNT = 4
+const MAX_IDLE_ACCOUNTS = 500
+
+function takeServer(owner?: string, ownerId?: string, clientName?: string): { server: McpServer; key: string } {
+  const key = JSON.stringify([owner ?? '', ownerId ?? '', clientName ?? ''])
+  const server = idleServers.get(key)?.pop() ?? buildMcpServer(owner, ownerId, clientName)
+  beforeEachRequest.get(server)?.()
+  return { server, key }
+}
+
+function giveBack(key: string, server: McpServer): void {
+  let idle = idleServers.get(key)
+  if (!idle) {
+    if (idleServers.size >= MAX_IDLE_ACCOUNTS) {
+      const oldest = idleServers.keys().next().value
+      if (oldest !== undefined) idleServers.delete(oldest)
+    }
+    idle = []
+    idleServers.set(key, idle)
+  }
+  if (idle.length < MAX_IDLE_PER_ACCOUNT) idle.push(server)
 }
 
 /** Stateless streamable-HTTP MCP endpoint. */
@@ -2751,7 +2802,7 @@ export async function handleMcpRequest(req: Request, res: Response) {
   const clientName =
     (bearer ? clientNamesByCredential.get(credentialKey(bearer)) : undefined) ??
     (oauthClientId ? await oauthClientName(oauthClientId) : undefined)
-  const server = buildMcpServer(owner, session?.userId ?? undefined, clientName)
+  const { server, key } = takeServer(owner, session?.userId ?? undefined, clientName)
   /* Stateless, and plain JSON rather than an SSE stream per response: no
      tool here sends notifications mid-call, so a stream carries nothing a
      JSON body does not, and JSON is what every client — including ChatGPT's
@@ -2759,14 +2810,23 @@ export async function handleMcpRequest(req: Request, res: Response) {
      refuse with 406 — can read. The header is normalised to match. */
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   req.headers.accept = 'application/json, text/event-stream'
+  let served = false
   res.on('close', () => {
-    /* the client is gone; there is nobody left to report a close failure to */
-    void transport.close()
-    void server.close()
+    /* Closing the server closes its transport, and it can connect the next request's. Only a server whose
+       answer went out whole is reused: one whose client left mid-call may still be running that call. The
+       client is gone either way; there is nobody left to report a close failure to. */
+    const reuse = served && res.writableFinished
+    server.close().then(
+      () => {
+        if (reuse) giveBack(key, server)
+      },
+      () => {},
+    )
   })
   try {
     await server.connect(transport)
     await transport.handleRequest(req, res, req.body)
+    served = true
   } catch (e) {
     reportError(e, { where: 'mcp.request', req })
     if (!res.headersSent) {

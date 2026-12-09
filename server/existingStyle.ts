@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { canvasPages, COMPONENTS_PAGE, framePageId } from '../shared/pages.ts'
 import type { Canvas } from '../shared/types.ts'
 import { authoredCss, hexesIn } from './reuseNotes.ts'
@@ -62,6 +63,39 @@ function tally(perFrame: Set<string>[], limit: number): { value: string; frames:
     .slice(0, limit)
 }
 
+interface FrameLook {
+  /** the HTML it was read from, as a hash: keeping the HTML itself would hold every frame's markup in memory
+   *  after the store lets a page go */
+  digest: string
+  colours: Set<string>
+  fonts: Set<string>
+}
+
+/* Reading a frame's colours and fonts runs a dozen regular expressions over its HTML; get_canvas asks on every
+   call, so each frame's answer is kept until its HTML changes (140 ms a call on 300 frames, then ~5 ms of
+   hashing).
+   Bounded: past the limit the cache starts again rather than growing with every frame ever read. */
+const looks = new Map<string, FrameLook>()
+const MAX_LOOKS = 5_000
+
+function frameLook(frameId: string, html: string): FrameLook {
+  const digest = createHash('sha1').update(html).digest('base64')
+  const kept = looks.get(frameId)
+  if (kept?.digest === digest) return kept
+  const { sheets, inline } = authoredCss(html)
+  const look: FrameLook = {
+    digest,
+    colours: new Set([
+      ...sheets.flatMap((sheet) => [...hexesIn(sheet, { sheet: true })]),
+      ...inline.flatMap((style) => [...hexesIn(style, { sheet: false })]),
+    ]),
+    fonts: new Set([...sheets, ...inline].flatMap((block) => [...fontsIn(block)])),
+  }
+  if (looks.size >= MAX_LOOKS) looks.clear()
+  looks.set(frameId, look)
+  return look
+}
+
 /** The established style of a canvas, or null when it has fewer than two of the user's frames. */
 export function existingStyle(canvas: Canvas): ExistingStyle | null {
   /* the Components page holds the library's mains, not screens in the canvas's style */
@@ -74,19 +108,13 @@ export function existingStyle(canvas: Canvas): ExistingStyle | null {
   if (frames.length < MIN_FRAMES) return null
   /* with tokens the palette is already named: nothing to read off the frames */
   if ((canvas.tokens ?? []).length) return { frames: frames.length, colours: [], fonts: [] }
-  const css = frames.map((frame) => authoredCss(frame.html))
+  const read = frames.map((frame) => frameLook(frame.id, frame.html))
   const colours = tally(
-    css.map(
-      ({ sheets, inline }) =>
-        new Set([
-          ...sheets.flatMap((sheet) => [...hexesIn(sheet, { sheet: true })]),
-          ...inline.flatMap((style) => [...hexesIn(style, { sheet: false })]),
-        ]),
-    ),
+    read.map((look) => look.colours),
     MAX_COLOURS,
   )
   const fonts = tally(
-    css.map(({ sheets, inline }) => new Set([...sheets, ...inline].flatMap((block) => [...fontsIn(block)]))),
+    read.map((look) => look.fonts),
     MAX_FONTS,
   ).map(({ value, frames }) => ({ family: value, frames }))
   return { frames: frames.length, colours, fonts }
