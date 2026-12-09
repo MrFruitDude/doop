@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/MrFruitDude/doop/compare/v0.28.1...v0.29.0) (2026-12-09)
+
+
+### Features
+
+* match Paper canvas tools, typography and image formats ([#55](https://github.com/MrFruitDude/doop/issues/55)) ([a80e885](https://github.com/MrFruitDude/doop/commit/a80e8859e09c6d01931ec3a0e42c8a6471df71a1))
+
 ## [0.28.1](https://github.com/MrFruitDude/doop/compare/v0.28.0...v0.28.1) (2026-12-09)
 
 
