@@ -926,7 +926,7 @@ workspacesRouter.post(
       const image = await storeFaceImage(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), req.user!.id)
       setWorkspaceImage(ws.id, image)
       notifyMembers(ws.id)
-      res.json(summaryFor(ws, req.user!.id))
+      res.json(await summaryFor(ws, req.user!.id))
     } catch (e) {
       if (e instanceof AvatarInputError) return res.status(400).json({ error: e.message })
       reportError(e, { where: 'workspace.image', req })
@@ -935,12 +935,12 @@ workspacesRouter.post(
   },
 )
 
-workspacesRouter.delete('/:id/image', (req, res) => {
+workspacesRouter.delete('/:id/image', async (req, res) => {
   const ws = requireWorkspace(req, res, req.params.id, 'admin')
   if (!ws) return
   setWorkspaceImage(ws.id, null)
   notifyMembers(ws.id)
-  res.json(summaryFor(ws, req.user!.id))
+  res.json(await summaryFor(ws, req.user!.id))
 })
 
 workspacesRouter.delete('/:id', async (req, res) => {
