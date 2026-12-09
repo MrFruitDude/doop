@@ -140,6 +140,16 @@ export const home: Catalog['home'] = {
     'Prefere conduzir o canvas você mesmo pelo Claude Code, Codex ou outro cliente MCP? Esse agente desenha conforme você o instrui — as tarefas na fila ficam com o Doop Agent.',
   wallMcpLink: 'Veja como conectá-lo',
 
+  /* uma equipe nova: aqui, ou num servidor só dela (.context/specs/launch.md) */
+  newTeamEyebrow: 'Nova equipe',
+  newTeamWhere: 'Onde esta equipe vai ficar?',
+  newTeamWhereLede:
+    'Uma equipe aqui divide este servidor com suas outras equipes. Uma equipe num servidor só dela tem endereço, dados e login próprios, e ninguém daqui enxerga o que há nela.',
+  newTeamHere: 'Em {host}',
+  newTeamHereLine: 'Ao lado das suas outras equipes, com o mesmo login. Pronta na hora.',
+  newTeamOwnServer: 'Num servidor só dela',
+  newTeamOwnServerLine: 'Seu computador, um servidor seu, Google Cloud, AWS ou Railway. Poucos minutos, sem chaves.',
+
   /* create a workspace */
   workspacesEyebrow: 'Workspaces',
   nameWorkspace: 'Dê um nome ao seu workspace',

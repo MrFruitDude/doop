@@ -1,12 +1,17 @@
+import * as React from 'react'
 import { useEffect, useState } from 'react'
 import type { WorkspaceDetail, WorkspaceSummary } from '../../shared/types'
 import { billedSeats, formatUsd, seatPerMonth, TEAM_SEAT_PRICE } from '../../shared/billing'
 import type { BillingInterval } from '../../shared/billing'
 import { api, errorMessage, paywalledWorkspace, type PlansResponse } from '../lib/api'
 import { authClient } from '../lib/auth'
+import { serverHost } from '../lib/desktopServer'
+import { useMe } from '../lib/me'
 import { posthog } from '../lib/posthog'
 import { Button } from './ui/button'
 import { Callout } from './ui/callout'
+import { ChoiceList, ChoiceRow } from './ui/choice-list'
+import { ServerIcon, UsersIcon } from './ui/icons'
 import { Input } from './ui/input'
 import { Modal, ModalActions, ModalEyebrow, ModalLede, ModalTitle } from './ui/modal'
 import { Segmented, SegmentedItem } from './ui/segmented'
@@ -44,6 +49,50 @@ export function CreateWorkspaceModal({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const t = useT()
+  const { data: session } = authClient.useSession()
+  /* where a team of its own server starts: this server's wizard or its launch host (.context/specs/launch.md) */
+  const launchUrl = useMe(session?.user.id)?.team?.launch ?? null
+  /* with a launch host, the team's home is asked first: here, or a server of its own */
+  const [where, setWhere] = useState<'ask' | 'here'>('ask')
+
+  function launchOwnServer() {
+    if (!launchUrl) return
+    posthog.capture('new_team_where', { where: 'own-server' })
+    onClose()
+    if (launchUrl.startsWith('/')) navigate(launchUrl)
+    else window.open(launchUrl, '_blank', 'noopener')
+  }
+
+  if (launchUrl && where === 'ask')
+    return (
+      <Modal size="md" onClose={onClose}>
+        <>
+          <ModalEyebrow>{t('home.newTeamEyebrow')}</ModalEyebrow>
+          <ModalTitle className="mt-2">{t('home.newTeamWhere')}</ModalTitle>
+          <ModalLede>{t('home.newTeamWhereLede')}</ModalLede>
+          <ChoiceList className="mt-5">
+            <ChoiceRow
+              icon={<ChoiceGlyph icon={<UsersIcon />} />}
+              title={t('home.newTeamHere', { host: serverHost(location.origin) })}
+              description={t('home.newTeamHereLine')}
+              onClick={() => {
+                posthog.capture('new_team_where', { where: 'here' })
+                setWhere('here')
+              }}
+            />
+            <ChoiceRow
+              icon={<ChoiceGlyph icon={<ServerIcon />} />}
+              title={t('home.newTeamOwnServer')}
+              description={t('home.newTeamOwnServerLine')}
+              onClick={launchOwnServer}
+            />
+          </ChoiceList>
+          <ModalActions>
+            <Button onClick={onClose}>{t('common.cancel')}</Button>
+          </ModalActions>
+        </>
+      </Modal>
+    )
 
   async function create() {
     const clean = name.trim()
@@ -80,8 +129,8 @@ export function CreateWorkspaceModal({
         />
         {error && <p className="mt-2 text-label text-accent-ink">{error}</p>}
         <ModalActions>
-          <Button onClick={onClose} disabled={busy}>
-            {t('common.cancel')}
+          <Button onClick={launchUrl ? () => setWhere('ask') : onClose} disabled={busy}>
+            {t(launchUrl ? 'common.back' : 'common.cancel')}
           </Button>
           <Button variant="primary" onClick={create} disabled={busy || !name.trim()}>
             {busy ? t('home.creating') : t('home.createWorkspace')}
@@ -90,6 +139,11 @@ export function CreateWorkspaceModal({
       </>
     </Modal>
   )
+}
+
+/** A choice row's icon: a glyph on the quiet tile an `AppIcon` would fill. */
+function ChoiceGlyph({ icon }: { icon: React.ReactNode }) {
+  return <span className="flex size-8 items-center justify-center rounded-row bg-sub text-ink shadow-ring">{icon}</span>
 }
 
 /* ---- name it, once Pro is paid ---- */

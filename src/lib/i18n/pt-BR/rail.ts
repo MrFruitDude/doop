@@ -11,7 +11,6 @@ export const rail: Catalog['rail'] = {
   personal: 'Pessoal',
   switchTeam: 'Trocar de equipe',
   newTeam: 'Nova equipe',
-  launchTeamServer: 'Lançar um servidor de equipe…',
   teamMenu: 'Equipe: {name}',
   otherServers: 'Outros servidores',
   planFree: 'Free',
