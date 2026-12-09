@@ -72,6 +72,9 @@ const MISSING = [
   'list_storybook_components',
   'import_storybook',
   'sync_storybook',
+  /* a canvas-wide write is the person's own agent's, asked for in their words; a resident run must look at
+     every frame it changed before it finishes (server/changeChecks.ts), which dozens of frames at once defeats */
+  'replace_in_frames',
 ]
 
 /* A tool both surfaces have takes the same parameters on both, compared by their top-level

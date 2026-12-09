@@ -17,7 +17,8 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { store } from './store.ts'
 import { composedHtml, stampRender } from './frameCompose.ts'
-import { TOOL_SHAPES, type SharedToolName } from './agentToolShapes.ts'
+import { FRAME_SEARCH_FIELDS, TOOL_SHAPES, type SharedToolName } from './agentToolShapes.ts'
+import { replaceInFrames } from './frameSearch.ts'
 import { sharedToolHandler } from './sharedToolHandlers.ts'
 import { isImportWriteFailure, runCanvasWrite } from './canvasWrites.ts'
 import { FIT_NEEDS_HTML, type FittedFrame, fitNotes, fitWrittenFrame, updateFrameMetaWithFit } from './frameFit.ts'
@@ -807,7 +808,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     {
       title: 'List design tokens',
       description:
-        "A canvas's design tokens: its named design values (colour, opacity, radius, spacing, container, breakpoint, font family/weight/size, line height, letter spacing), each a CSS custom property frames use as var(--name), with its value per theme (light, dark, …) where one differs. Filter by type or a name glob; export as JSON (default), a :root CSS block with one block per theme, a Tailwind v4 @theme block, or markdown tables for a styleguide.",
+        "A canvas's design tokens: its named design values (colour, opacity, radius, spacing, container, breakpoint, font family/weight/size, line height, letter spacing), each a CSS custom property frames use as var(--name), with its value per theme (light, dark, …) where one differs. Filter by type or a name glob; export as JSON (default), a :root CSS block with one block per theme, a Tailwind v4 @theme block, or markdown tables for a styleguide. usage: true adds where each token is used.",
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),
@@ -816,6 +817,64 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       },
     },
     sharedHandler('get_tokens'),
+  )
+
+  server.registerTool(
+    'find_in_frames',
+    {
+      title: 'Find text or a colour across frames',
+      description:
+        'Search every frame of a canvas at once (or the pages and frames named) for a piece of text or a colour, in the HTML get_frame answers. Answers each frame holding it, with its page, approval, last editor, how many times and a snippet, and the totals; frames that hold it only through a component instance and the components holding it are listed apart (change those with update_component). Use it instead of reading frames one by one before a change that reaches many frames, then replace_in_frames to change them.',
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        ...TOOL_SHAPES.find_in_frames,
+        agent_name: agentName.optional(),
+      },
+    },
+    sharedHandler('find_in_frames'),
+  )
+
+  server.registerTool(
+    'replace_in_frames',
+    {
+      title: 'Replace text or a colour across frames',
+      description:
+        'Replace every occurrence of a piece of text or a colour in many frames at once, in the HTML get_frame answers. Two calls: first dry_run: true, which writes nothing and answers each frame it would change with a before and after, the ready-for-dev frames that would need review again, and `expect`; then the same find and replace with that `expect`, which writes only those frames, each only while it is unchanged since the dry run. Each frame is its own write and files its earlier design as a version (restore_frame_version undoes one). In colour mode a colour found with transparency keeps it, and replace can be a token: "var(--color-ground)" moves hardcoded colours onto the token. Up to 200 frames a call. Text inside a component\'s own markup is not changed: use update_component.',
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        ...FRAME_SEARCH_FIELDS,
+        replace: z.string().max(2000).describe('What each match becomes; may be empty to delete it'),
+        dry_run: z.boolean().optional().describe('true = write nothing, answer the plan and its `expect`'),
+        expect: z
+          .array(z.object({ frame_id: z.string(), updated_at: z.number() }))
+          .max(200)
+          .optional()
+          .describe('The `expect` a dry run answered; required to write'),
+        agent_name: agentName,
+      },
+    },
+    async ({ canvas_id, find, mode, case_sensitive, page_ids, frame_ids, replace, dry_run, expect, agent_name }) => {
+      const canvas = await canvasFor(canvas_id, 'edit')
+      if (!canvas) return noCanvas(canvas_id)
+      arrive(canvas_id, agent_name)
+      const actor = actorFrom(agent_name)
+      const outcome = await replaceInFrames(canvas, {
+        find,
+        mode: mode ?? 'text',
+        caseSensitive: case_sensitive ?? false,
+        pageIds: page_ids,
+        frameIds: frame_ids,
+        replace,
+        dryRun: dry_run ?? false,
+        expect,
+        actor,
+        surface: 'mcp',
+      })
+      if (!outcome.ok) return err(outcome.error)
+      return await withFeedback(text(outcome.data), canvas.id, actor)
+    },
   )
 
   server.registerTool(
@@ -839,7 +898,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     {
       title: 'Change, rename or delete design tokens',
       description:
-        'Update existing design tokens by name, applied in order: set `value` (or `type`, `description`, `themes`) to change one, `new_name` to rename it (every frame and alias follows), `delete: true` to remove it (refused while another token aliases it). Every frame that names a changed token is restyled at once. Returns one result per entry; errors are reported in-band.',
+        'Update existing design tokens by name, applied in order: set `value` (or `type`, `description`, `themes`) to change one, `new_name` to rename it (every frame and alias follows), `delete: true` to remove it (refused while another token aliases it). Every frame that names a changed token is restyled at once, and no frame version is filed, so pass dry_run: true first to see what each entry reaches (`used_by`). The answer carries `undo`: the set_tokens (and create_tokens) entries that put the tokens back. Returns one result per entry; errors are reported in-band.',
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),

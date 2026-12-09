@@ -34,6 +34,21 @@ const messageToTheTeam = (description: string) => z.string().min(1).max(MAX_AGEN
 
 const toolInvolved = z.string().max(80).optional().describe('The Doop tool involved, if any (e.g. "edit_frame_html").')
 
+/** What find_in_frames and replace_in_frames (server/frameSearch.ts) look for, and where. */
+export const FRAME_SEARCH_FIELDS = {
+  find: z
+    .string()
+    .min(1)
+    .max(2000)
+    .describe(
+      'The text to look for, matched literally; or with mode "colour", a hex or rgb() colour, matched however a frame spells it (#F4E8EB, #f4e8eb, rgb(244 232 235), rgba(244,232,235,.5)). A colour with no alpha of its own matches every alpha. hsl() and named colours are not matched.',
+    ),
+  mode: z.enum(['text', 'colour']).optional().describe('"text" (default) or "colour"'),
+  case_sensitive: z.boolean().optional().describe('Text mode only; default false'),
+  page_ids: z.array(z.string()).max(100).optional().describe('Only frames on these pages'),
+  frame_ids: z.array(z.string()).max(500).optional().describe('Only these frames'),
+}
+
 export const TOOL_SHAPES = {
   search_inspiration: {
     query: z
@@ -67,6 +82,22 @@ export const TOOL_SHAPES = {
       .optional()
       .describe('Glob on the full name, case-insensitive, * wildcard: "--color-*", "*-500", "*brand*"'),
     format: z.enum(['json', 'css', 'tailwind', 'markdown']).optional(),
+    usage: z
+      .boolean()
+      .optional()
+      .describe(
+        'JSON only: add `used_by` to each token: the frames that render it (directly, through a component, or through a token aliasing it), the components naming it and the tokens aliasing it. Read it before changing a token that many frames use.',
+      ),
+  },
+  find_in_frames: {
+    ...FRAME_SEARCH_FIELDS,
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Frames to list, default 50; the totals count every match'),
   },
   create_tokens: {
     tokens: z
@@ -103,6 +134,12 @@ export const TOOL_SHAPES = {
       )
       .min(1)
       .max(200),
+    dry_run: z
+      .boolean()
+      .optional()
+      .describe(
+        'true = write nothing: answer what each entry would change and the frames and components it reaches (`used_by`)',
+      ),
   },
   set_token_themes: {
     themes: z
