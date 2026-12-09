@@ -11,6 +11,7 @@ import {
   runtimePort,
   sendToEditor,
 } from './channel'
+import { replaceSelectionColor, selectionColors } from './colors'
 import { isLocked, styleTarget } from './dom'
 import { layerPlacement, moveTarget, placementOrigin } from './drop'
 import { activate, activeEl, candidate, deactivate, editing, editsSent, selectAllIn, setEdit } from './edit'
@@ -37,6 +38,7 @@ import { protoHtmlChanged, type ProtoMessageType } from './proto'
 import type { EditorMessage, EditorMessageOf, FrameRequests, FrameRequestType, ReqId } from './protocol'
 import { exportSnapshot } from './serialize'
 import { setCanvasCursor, setOutlines } from './sheets'
+import { styleTree, svgMarkup } from './styleTree'
 import {
   applyStyle,
   beginPanelEdit,
@@ -244,6 +246,8 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
     answer('doop:design-selection-result', d.reqId, { layers })
   },
   'doop:root-fill': (d) => answer('doop:root-fill-result', d.reqId, { fill: rootFill() }),
+  'doop:style-tree': (d) =>
+    answer('doop:style-tree-result', d.reqId, { tree: styleTree(d.selector), svg: svgMarkup(d.selector) }),
   'doop:outlines': (d) => setOutlines(d.on === true),
   'doop:bleed': (d) => {
     if (typeof d.px === 'number') setBleed(d.px)
@@ -369,6 +373,10 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
   },
   'doop:hover': (d) => answer('doop:hover-result', d.reqId, { hit: hoverProbe(d.x, d.y, d.selected, d.deep === true) }),
   'doop:measure': (d) => answer('doop:measure-result', d.reqId, { measure: measure(d.selector, d.x, d.y, d.selected) }),
+  'doop:selection-colors': (d) =>
+    answer('doop:selection-colors-result', d.reqId, { colors: selectionColors(d.selectors) }),
+  'doop:replace-color': (d) =>
+    answer('doop:replace-color-result', d.reqId, { colors: replaceSelectionColor(d.selectors, d.key, d.to) }),
   'doop:select': (d) => answer('doop:select-result', d.reqId, { hit: describe(d.selector) }),
   'doop:snapshot': (d) => {
     /* the document as it stands, script-made elements included, for an

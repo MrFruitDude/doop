@@ -7,6 +7,7 @@ import { TooltipProvider } from './components/ui/tooltip'
 import { ErrorBoundary } from './components/ui/error-boundary'
 import { watchForUpdates } from './lib/desktopUpdate'
 import { initTheme } from './lib/theme'
+import { initColorScheme } from './lib/colorScheme'
 import { initLocale } from './lib/i18n'
 import { installTranslateGuard } from './lib/translateGuard'
 import { reloadOnStaleBundle } from './lib/staleBundle'
@@ -17,6 +18,7 @@ reloadOnStaleBundle()
 initDesktopShell()
 watchForUpdates()
 initTheme()
+initColorScheme()
 
 /* `bun run local`'s sign-in link (src/lib/localSignIn.ts), redeemed before the app asks who is signed in. Only a
    dev server or a build made with VITE_LOCAL_SIGN_IN=true (`bun run local up --prod`) has it: in any other build

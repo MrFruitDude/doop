@@ -13,6 +13,9 @@
           var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
           document.documentElement.classList.toggle('dark', dark)
           document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+          /* src/lib/colorScheme.ts owns this key */
+          var scheme = localStorage.getItem('doop-color-scheme')
+          if (scheme === 'papyrus') document.documentElement.setAttribute('data-scheme', scheme)
         } catch (e) {}
       })()
     </script>

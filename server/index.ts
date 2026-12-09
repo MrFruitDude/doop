@@ -3072,7 +3072,7 @@ app.post(
     if (!(await requireCanvas(req, res, req.params.id, 'edit'))) return
     const body = validated(res, frameCreateSchema, req.body)
     if (!body) return
-    const { name, pageId, x, y, width, height, html, hidden, locked, z, rotation } = body
+    const { name, pageId, x, y, width, height, html, hidden, locked, z, rotation, layoutGuides } = body
     if (pageId !== undefined && !store.getCanvas(req.params.id)?.pages?.some((p) => p.id === pageId))
       return res.status(400).json({ error: 'page not found' })
     const actor = userActor(req)
@@ -3091,6 +3091,7 @@ app.post(
         locked: locked === true,
         z,
         rotation: normalizeRotation(rotation),
+        layoutGuides,
       },
       actor,
     })
@@ -3147,6 +3148,8 @@ app.patch(
     if (patch.z !== undefined) clean.z = patch.z
     /* a turn about the centre, stored in (-180, 180]; null or 0 straightens */
     if (patch.rotation !== undefined) clean.rotation = normalizeRotation(patch.rotation)
+    /* the frame's layout guides, whole; null or empty clears them */
+    if (patch.layoutGuides !== undefined) clean.layoutGuides = patch.layoutGuides ?? []
     const frame = await runCanvasWrite(current.canvasId, {
       type: 'write-frame',
       frameId: req.params.id,

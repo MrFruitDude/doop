@@ -77,7 +77,7 @@ export const stage: Catalog['stage'] = {
   copyLink: 'Copiar link',
   copyLinkToElement: 'Copiar link do elemento',
   linkCopied: 'Link copiado',
-  copyPasteAs: 'Copiar/colar como',
+  copyAs: 'Copiar como…',
   moveToPage: 'Mover para a página',
   deleteElement: 'Excluir elemento',
   deleteFrame: 'Excluir frame',

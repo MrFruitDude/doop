@@ -23,7 +23,7 @@ function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) 
 }
 
 const selectTriggerVariants = cva(
-  'flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-control bg-surface pl-[11px] pr-2.5 text-left font-medium text-ink shadow-ring transition-shadow outline-none select-none hover:shadow-ring-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 data-[placeholder]:font-normal data-[placeholder]:text-ink-faint *:data-[slot=select-value]:truncate',
+  'flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-control bg-control pl-[11px] pr-2.5 text-left font-medium text-ink shadow-ring transition-shadow outline-none select-none hover:shadow-ring-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 data-[placeholder]:font-normal data-[placeholder]:text-ink-faint *:data-[slot=select-value]:truncate',
   {
     variants: {
       size: {
@@ -31,7 +31,7 @@ const selectTriggerVariants = cva(
         md: 'h-9 text-copy',
         /* the inspector's property well, as `SelectField` draws it */
         field:
-          'h-[26px] gap-1 rounded-[7px] bg-sub px-2 font-sans text-[11.5px] font-normal shadow-none hover:shadow-none [&>svg]:size-2.5',
+          'h-[26px] gap-1 rounded-row bg-field px-2 font-sans text-[11.5px] font-normal shadow-field hover:shadow-field [&>svg]:size-2.5',
       },
     },
     defaultVariants: { size: 'md' },

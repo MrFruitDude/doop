@@ -61,7 +61,7 @@ describe('sizeMode', () => {
     expect(sizeMode(undefined)).toBe('auto')
     expect(sizeMode('auto')).toBe('auto')
     expect(sizeMode('fit-content')).toBe('hug')
-    expect(sizeMode('50%')).toBe('fixed')
+    expect(sizeMode('50%')).toBe('relative')
     expect(sizeMode('calc(100% - 24px)')).toBe('fill')
     expect(sizeMode('100%')).toBe('fill')
     expect(sizeMode('236px')).toBe('fixed')

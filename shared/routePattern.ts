@@ -138,6 +138,7 @@ const ROUTES = [
   '/api/feedback/:id/retry',
   '/api/fonts',
   '/api/fonts/:id',
+  '/api/fonts/details',
   '/api/frames',
   '/api/frames/:id',
   '/api/frames/:id/approval',

@@ -59,8 +59,8 @@ function fail(message: string): never {
 
 /** Takes a wanted table's slot in the directory; a second entry for the same
  *  table is malformed, and refusing it is what bounds the inflate work. */
-function claim(tables: Tables, tag: string): boolean {
-  if (!WANTED.has(tag)) return false
+function claim(tables: Tables, tag: string, wanted: ReadonlySet<string> = WANTED): boolean {
+  if (!wanted.has(tag)) return false
   if (tables.has(tag)) fail('the font file is malformed')
   return true
 }
@@ -70,24 +70,24 @@ function slice(buf: Buffer, offset: number, length: number): Buffer {
   return buf.subarray(offset, offset + length)
 }
 
-function sfntTables(buf: Buffer): Tables {
+function sfntTables(buf: Buffer, wanted: ReadonlySet<string> = WANTED): Tables {
   const count = buf.readUInt16BE(4)
   const tables: Tables = new Map()
   for (let i = 0; i < count; i++) {
     const at = 12 + i * 16
     const tag = slice(buf, at, 4).toString('latin1')
-    if (claim(tables, tag)) tables.set(tag, slice(buf, buf.readUInt32BE(at + 8), buf.readUInt32BE(at + 12)))
+    if (claim(tables, tag, wanted)) tables.set(tag, slice(buf, buf.readUInt32BE(at + 8), buf.readUInt32BE(at + 12)))
   }
   return tables
 }
 
-function woffTables(buf: Buffer): Tables {
+function woffTables(buf: Buffer, wanted: ReadonlySet<string> = WANTED): Tables {
   const count = buf.readUInt16BE(12)
   const tables: Tables = new Map()
   for (let i = 0; i < count; i++) {
     const at = 44 + i * 20
     const tag = slice(buf, at, 4).toString('latin1')
-    if (!claim(tables, tag)) continue
+    if (!claim(tables, tag, wanted)) continue
     const data = slice(buf, buf.readUInt32BE(at + 4), buf.readUInt32BE(at + 8))
     const origLength = buf.readUInt32BE(at + 12)
     if (origLength > MAX_TABLE_BYTES) fail('the font file is malformed')
@@ -96,7 +96,7 @@ function woffTables(buf: Buffer): Tables {
   return tables
 }
 
-function woff2Tables(buf: Buffer): Tables {
+function woff2Tables(buf: Buffer, wanted: ReadonlySet<string> = WANTED): Tables {
   if (buf.toString('latin1', 4, 8) === 'ttcf') fail('font collections are not supported — upload one face per file')
   const count = buf.readUInt16BE(12)
   const compressedLength = buf.readUInt32BE(20)
@@ -129,7 +129,7 @@ function woff2Tables(buf: Buffer): Tables {
   const tables: Tables = new Map()
   let offset = 0
   for (const { tag, length } of entries) {
-    if (claim(tables, tag)) tables.set(tag, slice(stream, offset, length))
+    if (claim(tables, tag, wanted)) tables.set(tag, slice(stream, offset, length))
     offset += length
   }
   return tables
@@ -221,4 +221,74 @@ export function readFontFile(buf: Buffer): FontFileInfo {
   const family = (names.get(16) ?? names.get(1) ?? '').replace(/\s+/g, ' ').slice(0, 100)
   if (!family) fail('the font does not name its family')
   return { format, ...FORMATS[format], family, weight: weightOf(tables), style: italicOf(tables) ? 'italic' : 'normal' }
+}
+
+/** What the Design panel's Font features and Variable axes controls need
+ *  from a library face: its variation axes (from `fvar`) and the OpenType
+ *  feature tags its layout tables carry (`GSUB` and `GPOS`). */
+export interface FontDetails {
+  axes: { tag: string; min: number; default: number; max: number }[]
+  features: string[]
+}
+
+const DETAIL_TABLES = new Set(['fvar', 'GSUB', 'GPOS'])
+
+function fixed(table: Buffer, at: number): number {
+  return Math.round((table.readInt32BE(at) / 65536) * 100) / 100
+}
+
+function axesOf(fvar: Buffer | undefined): FontDetails['axes'] {
+  if (!fvar || fvar.length < 16) return []
+  const axesAt = fvar.readUInt16BE(4)
+  const axisCount = fvar.readUInt16BE(8)
+  const axisSize = fvar.readUInt16BE(10)
+  const axes: FontDetails['axes'] = []
+  for (let i = 0; i < axisCount; i++) {
+    const at = axesAt + i * axisSize
+    if (at + 20 > fvar.length) break
+    /* flag 0x0001 hides an axis from people (an engineering axis) */
+    if (fvar.readUInt16BE(at + 16) & 1) continue
+    const tag = fvar.toString('latin1', at, at + 4)
+    if (!/^[\x20-\x7e]{4}$/.test(tag)) continue
+    const min = fixed(fvar, at + 4)
+    const max = fixed(fvar, at + 12)
+    if (min < max) axes.push({ tag, min, default: Math.min(max, Math.max(min, fixed(fvar, at + 8))), max })
+  }
+  return axes
+}
+
+/* GSUB and GPOS share their header: version, then the script, feature and
+   lookup list offsets; the feature list is a count and (tag, offset) records */
+function featureTags(table: Buffer | undefined, into: Set<string>): void {
+  if (!table || table.length < 10) return
+  const listAt = table.readUInt16BE(6)
+  if (listAt + 2 > table.length) return
+  const count = table.readUInt16BE(listAt)
+  for (let i = 0; i < count; i++) {
+    const at = listAt + 2 + i * 6
+    if (at + 6 > table.length) break
+    const tag = table.toString('latin1', at, at + 4)
+    if (/^[\x20-\x7e]{4}$/.test(tag)) into.add(tag)
+  }
+}
+
+/** A face's axes and features; empty lists for anything it lacks or that
+ *  cannot be read, since the panel then falls back to its common list. */
+export function readFontDetails(buf: Buffer): FontDetails {
+  try {
+    const format = formatOf(buf)
+    if (!format) return { axes: [], features: [] }
+    const tables =
+      format === 'woff2'
+        ? woff2Tables(buf, DETAIL_TABLES)
+        : format === 'woff'
+          ? woffTables(buf, DETAIL_TABLES)
+          : sfntTables(buf, DETAIL_TABLES)
+    const features = new Set<string>()
+    featureTags(tables.get('GSUB'), features)
+    featureTags(tables.get('GPOS'), features)
+    return { axes: axesOf(tables.get('fvar')), features: [...features].sort() }
+  } catch {
+    return { axes: [], features: [] }
+  }
 }

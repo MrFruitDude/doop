@@ -26,9 +26,11 @@ import type {
   PickedLayerEdit,
   PlacementOrigin,
   ScannedHotspot,
+  SelectionColors,
   StylePatch,
 } from '../lib/frameBridge'
 import type { DropTarget, FlowPlacement } from '../lib/layers'
+import type { StyledNode } from '../lib/copyAs'
 import type { LayoutBox } from '../lib/layoutHandles'
 import type { TextFormatCommand, TextFormatState } from '../lib/richText'
 import type { DrawingHit, HitInfo, HoverHit } from './hit'
@@ -51,6 +53,11 @@ export interface FrameRequests {
   'doop:inspect': { send: { selector: string }; reply: { info: ElementInfo | null } }
   /** the frame's own fill: what its root paints */
   'doop:root-fill': { send: NoFields; reply: { fill: FrameFill | null } }
+  /** a layer's subtree with its own computed styles, and an <svg> layer's markup (Copy as …) */
+  'doop:style-tree': {
+    send: { selector: string }
+    reply: { tree: StyledNode | null; svg: string | null }
+  }
   /** computed values, a text run's own where asked (what ⌥⌘C copies) */
   'doop:computed': {
     send: { selector: string; properties: string[]; fromTextRun: boolean }
@@ -130,6 +137,13 @@ export interface FrameRequests {
   'doop:measure': {
     send: { selector: string; x: number; y: number; selected: string[] }
     reply: { measure: ElementMeasure | null }
+  }
+  /** every colour painted inside the picked layers (the Selection colors section) */
+  'doop:selection-colors': { send: { selectors: string[] }; reply: { colors: SelectionColors | null } }
+  /** one of those colours replaced everywhere it is used, saved as one edit */
+  'doop:replace-color': {
+    send: { selectors: string[]; key: string; to: string }
+    reply: { colors: SelectionColors | null }
   }
   /** the element behind a selector, as a click on it would pick it */
   'doop:select': { send: { selector: string }; reply: { hit: HitInfo | null } }

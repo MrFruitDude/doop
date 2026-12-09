@@ -46,6 +46,10 @@ export const settings: Catalog['settings'] = {
   themeSystem: 'Sistema',
   themeLight: 'Claro',
   themeDark: 'Escuro',
+  colorSchemeRow: 'Esquema de cores',
+  colorSchemeAria: 'Esquema de cores',
+  colorSchemeDoop: 'Doop',
+  colorSchemePapyrus: 'Papyrus',
 
   languageRow: 'Idioma',
   languageAria: 'Idioma',

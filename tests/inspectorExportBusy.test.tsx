@@ -39,7 +39,10 @@ function mount() {
   )
 }
 const exportButton = () =>
-  [...container.querySelectorAll('button')].find((button) => /^Export(ing…)?$/.test(button.textContent?.trim() ?? ''))!
+  /* not the Export section's own title, which folds the section */
+  [...container.querySelectorAll<HTMLButtonElement>('button:not([aria-expanded])')].find((button) =>
+    /^Export(ing…)?$/.test(button.textContent?.trim() ?? ''),
+  )!
 
 beforeEach(() => {
   useStore.getState().setCanvas({ id: 'c', name: 'Canvas', frames: [frame], createdAt: 1, updatedAt: 10 })

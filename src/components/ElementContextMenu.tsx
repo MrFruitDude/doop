@@ -83,8 +83,9 @@ function cutLayers(frame: Frame, selectors: string[]) {
 /** Radix mounts these children only while the menu is open. Closed layer
  *  rows must not parse their frame HTML just to render a dormant menu.
  *
- *  The order follows Figma's and Paper's layer menus: selection, clipboard,
- *  structure, stacking, transform, visibility. Commands that act on the
+ *  The order follows Paper's layer menu: copy (the link at the top level,
+ *  other formats under Copy as…), paste, styles, structure, stacking,
+ *  transform, visibility. Commands that act on the
  *  selection are registry rows (`ActionMenuItem`); the right-click picked the
  *  layer first, or kept the multi-pick it landed in. */
 function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItemsProps) {
@@ -143,41 +144,41 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
         </ContextMenuItem>
       )}
       {selector && exists && (
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>{t('stage.copyPasteAs')}</ContextMenuSubTrigger>
-          <ContextMenuSubContent>
-            <ContextMenuItem onSelect={() => void copyElementLink(frame, { selector, ...hit })}>
-              {t('stage.copyLinkToElement')}
-              <ActionHint id="copy-link" />
-            </ContextMenuItem>
-            <ContextMenuItem
-              onSelect={() => {
-                const html = elementHtml(frame.html, selector)
-                if (html) navigator.clipboard.writeText(html).catch(console.error)
-              }}
-            >
-              {t('stage.copyHtml')}
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={() => navigator.clipboard.writeText(selector).catch(console.error)}>
-              {t('stage.copySelector')}
-            </ContextMenuItem>
-            <ContextMenuItem
-              onSelect={() => {
-                trackPngCopy('element', 'element_menu')
-                void copyElementPng(frame, elementExportTarget(frame, selector), scale)
-              }}
-            >
-              {t('stage.copyAsPng')}
-              <ActionHint id="copy-as-png" />
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ActionMenuItem id="copy-properties" />
-            <ActionMenuItem id="paste-properties" disabled={locked} />
-          </ContextMenuSubContent>
-        </ContextMenuSub>
+        <>
+          <ContextMenuItem onSelect={() => void copyElementLink(frame, { selector, ...hit })}>
+            {t('stage.copyLink')}
+            <ActionHint id="copy-link" />
+          </ContextMenuItem>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>{t('stage.copyAs')}</ContextMenuSubTrigger>
+            <ContextMenuSubContent>
+              <ContextMenuItem
+                onSelect={() => {
+                  trackPngCopy('element', 'element_menu')
+                  void copyElementPng(frame, elementExportTarget(frame, selector), scale)
+                }}
+              >
+                {t('stage.copyAsPng')}
+                <ActionHint id="copy-as-png" />
+              </ContextMenuItem>
+              <ContextMenuItem
+                onSelect={() => {
+                  const html = elementHtml(frame.html, selector)
+                  if (html) navigator.clipboard.writeText(html).catch(console.error)
+                }}
+              >
+                {t('stage.copyHtml')}
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => navigator.clipboard.writeText(selector).catch(console.error)}>
+                {t('stage.copySelector')}
+              </ContextMenuItem>
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        </>
       )}
       {!readOnly && (
         <>
+          <ContextMenuSeparator />
           <ContextMenuItem
             disabled={frameClip ? false : locked || !hasElementClip() || (!!selector && !exists)}
             onSelect={() => {
@@ -194,6 +195,13 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
               <ActionMenuItem id="duplicate" disabled={locked} />
             </>
           )}
+        </>
+      )}
+      {selector && exists && (
+        <>
+          <ContextMenuSeparator />
+          <ActionMenuItem id="copy-properties" />
+          {!readOnly && <ActionMenuItem id="paste-properties" disabled={locked} />}
         </>
       )}
       {selector && exists && !readOnly && (
@@ -244,9 +252,9 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
           <ContextMenuSeparator />
           {standalone && <MoveToPageMenu frames={shapeFrames} />}
           <ActionMenuItem id="bring-to-front" disabled={locked} />
+          <ActionMenuItem id="send-to-back" disabled={locked} />
           <ActionMenuItem id="bring-forward" disabled={locked} />
           <ActionMenuItem id="send-backward" disabled={locked} />
-          <ActionMenuItem id="send-to-back" disabled={locked} />
           <ContextMenuSeparator />
           <ActionMenuItem id="flip-horizontal" disabled={locked} />
           <ActionMenuItem id="flip-vertical" disabled={locked} />

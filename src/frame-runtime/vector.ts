@@ -13,6 +13,8 @@ export interface VectorPaint {
   fillOpacity: number | null
   stroke: string
   strokeWidth: number | null
+  /** Paper's stroke position: `stroke` first draws it below the fill */
+  paintOrder: string
   inline: Record<string, string>
 }
 
@@ -23,7 +25,7 @@ interface SplitPaint {
   rest: StylePatch
 }
 
-const VECTOR_PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity']
+const VECTOR_PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'paint-order']
 const VECTOR_SHAPE = /^(path|rect|circle|ellipse|line|polyline|polygon)$/
 const VECTOR_SKIP =
   /^(defs|clippath|mask|symbol|pattern|marker|lineargradient|radialgradient|filter|foreignobject|text)$/
@@ -59,6 +61,7 @@ export function vectorInfo(el: Element): VectorPaint | null {
     fillOpacity: px(scs.fillOpacity),
     stroke: scs.stroke,
     strokeWidth: px(scs.strokeWidth),
+    paintOrder: scs.paintOrder,
     inline,
   }
 }

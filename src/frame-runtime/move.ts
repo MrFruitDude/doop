@@ -18,6 +18,8 @@ export interface GeometryCommand {
   y?: number
   dx?: number
   dy?: number
+  /** a rotate's value is a turn from where the layer is */
+  by?: boolean
 }
 
 const ALIGN_FRACTIONS: Record<string, number> = { start: 0, center: 0.5, end: 1 }
@@ -30,7 +32,8 @@ export function editGeometry(selector: unknown, edit: GeometryCommand | null | u
   const cs = getComputedStyle(el)
   if (edit.kind === 'rotate' && isFinite(edit.value!)) {
     const current = cs.rotate === 'none' ? 0 : parseFloat(cs.rotate)
-    return applyStyle(selector, { rotate: current + edit.value! - geometry.rotation! + 'deg' })
+    const turn = edit.by ? edit.value! : edit.value! - geometry.rotation!
+    return applyStyle(selector, { rotate: current + turn + 'deg' })
   }
   if (edit.kind === 'flip' && (edit.axis === 'x' || edit.axis === 'y')) {
     return applyStyle(selector, {
@@ -112,40 +115,80 @@ export function editGeometry(selector: unknown, edit: GeometryCommand | null | u
   return finalTranslate !== null
 }
 
-function isAutoOffset(el: HTMLElement, prop: 'right' | 'bottom'): boolean {
-  // Typed OM keeps 'auto' where getComputedStyle reports the used px.
+type Inset = 'left' | 'right' | 'top' | 'bottom'
+
+function authoredOffset(el: HTMLElement, prop: Inset): string {
+  // Typed OM keeps 'auto' and percentages where getComputedStyle reports the used px.
   try {
-    if (el.computedStyleMap) return String(el.computedStyleMap().get(prop)) === 'auto'
+    if (el.computedStyleMap) return String(el.computedStyleMap().get(prop))
   } catch {
     /* an engine without Typed OM for this property */
   }
-  const v = el.style.getPropertyValue(prop)
-  return !v || v === 'auto'
+  return el.style.getPropertyValue(prop) || 'auto'
 }
 
-/* An absolutely placed layer (a drawn shape, a group) is anchored by its
-   left and top, as a design tool writes it: a move rewrites those rather
-   than piling a translate on top. One stretched between opposite offsets
-   would resize instead, so it keeps the translate path. */
+function isAutoOffset(el: HTMLElement, prop: Inset): boolean {
+  return authoredOffset(el, prop) === 'auto'
+}
+
+/* An absolutely placed layer (a drawn shape, a group) is anchored by the
+   insets it is pinned with, as a design tool writes it: a move rewrites
+   those rather than piling a translate on top. One stretched between
+   opposite offsets would resize instead, so it keeps the translate path. */
 function offsetAnchored(el: HTMLElement, cs: CSSStyleDeclaration): boolean {
   return (
     (cs.position === 'absolute' || cs.position === 'fixed') &&
     el !== document.body &&
-    isAutoOffset(el, 'right') &&
-    isAutoOffset(el, 'bottom')
+    (isAutoOffset(el, 'left') || isAutoOffset(el, 'right')) &&
+    (isAutoOffset(el, 'top') || isAutoOffset(el, 'bottom'))
   )
+}
+
+/* An inset moved by `by` px in the form it was written in: a share of the
+   parent keeps its share and moves its px part (a layer pinned to the
+   centre is calc(50% - 40px)), anything else becomes the used px moved. */
+function shiftedInset(authored: string, used: number, by: number): string {
+  const round = (n: number) => Math.round(n * 100) / 100 || 0
+  const terms = authored.includes('%') ? authored.replace(/calc\(|\)/g, ' ') : ''
+  if (!terms || /[a-oq-z]/i.test(terms.replace(/px/g, ''))) return round(used + by) + 'px'
+  let pct = 0
+  let px = 0
+  let sign = 1
+  for (const token of terms.match(/[+-]?\s*-?[\d.]+(?:px|%)?|[+-]/g) || []) {
+    const t = token.replace(/\s+/g, '')
+    if (t === '+' || t === '-') {
+      sign = t === '-' ? -1 : 1
+      continue
+    }
+    if (t.endsWith('%')) pct += sign * parseFloat(t)
+    else px += sign * parseFloat(t)
+    sign = 1
+  }
+  const offset = round(px + by)
+  if (offset === 0) return round(pct) + '%'
+  return 'calc(' + round(pct) + '% ' + (offset < 0 ? '- ' : '+ ') + Math.abs(offset) + 'px)'
 }
 
 function moveByOffsets(el: HTMLElement, selector: unknown, rect: Rect, dx: number, dy: number): boolean {
   // The same probe as the translate path: left/top through any scaled or
   // turned ancestor, restored synchronously before painting or saving.
   const original = el.getAttribute('style')
-  let next: { left: string; top: string } | null = null
+  let next: Partial<Record<Inset, string>> | null = null
   try {
     el.style.setProperty('transition', 'none', 'important')
     const cs = getComputedStyle(el)
     const left = parseFloat(cs.left) || 0
     const top = parseFloat(cs.top) || 0
+    const usedRight = parseFloat(cs.right) || 0
+    const usedBottom = parseFloat(cs.bottom) || 0
+    const authored = {
+      left: authoredOffset(el, 'left'),
+      right: authoredOffset(el, 'right'),
+      top: authoredOffset(el, 'top'),
+      bottom: authoredOffset(el, 'bottom'),
+    }
+    el.style.setProperty('right', 'auto', 'important')
+    el.style.setProperty('bottom', 'auto', 'important')
     el.style.setProperty('left', left + 'px', 'important')
     el.style.setProperty('top', top + 'px', 'important')
     const zero = designRect(el)
@@ -162,9 +205,17 @@ function moveByOffsets(el: HTMLElement, selector: unknown, rect: Rect, dx: numbe
     if (Math.abs(determinant) >= 0.000001) {
       const x = rect.x + dx - zero.x
       const y = rect.y + dy - zero.y
+      const dl = (d * x - c * y) / determinant
+      const dt = (a * y - b * x) / determinant
+      /* each axis moves the inset it is pinned by: the far edge's for a
+         layer pinned to its right or bottom, else its left or top */
       next = {
-        left: Math.round((left + (d * x - c * y) / determinant) * 100) / 100 + 'px',
-        top: Math.round((top + (a * y - b * x) / determinant) * 100) / 100 + 'px',
+        ...(authored.left === 'auto' && authored.right !== 'auto'
+          ? { right: shiftedInset(authored.right, usedRight, -dl) }
+          : { left: shiftedInset(authored.left, left, dl) }),
+        ...(authored.top === 'auto' && authored.bottom !== 'auto'
+          ? { bottom: shiftedInset(authored.bottom, usedBottom, -dt) }
+          : { top: shiftedInset(authored.top, top, dt) }),
       }
     }
   } finally {

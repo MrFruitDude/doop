@@ -92,9 +92,9 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
   }
 
   /* right-click an element of the target frame and take its menu's link item:
-     the layer menu of an element in the saved HTML keeps it under "Copy/Paste
-     as", as Figma's does; a reader's frame menu and a script-made element's
-     menu list it at the top */
+     the layer menu of an element in the saved HTML names it "Copy link", as
+     Paper's does; a reader's frame menu and a script-made element's menu
+     name it "Copy link to element" */
   async function copyLinkTo(selector: string, { nested = false } = {}) {
     const iframe = (await page.$('iframe[title="target"]'))!
     const doc = (await iframe.contentFrame())!
@@ -102,8 +102,7 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
     const outer = await iframe.evaluate((el) => el.getBoundingClientRect().toJSON())
     const zoom = outer.width / 200
     await page.mouse.click(outer.x + (inner.x + 5) * zoom, outer.y + (inner.y + 5) * zoom, { button: 'right' })
-    if (nested) await (await (await menuItem('Copy/Paste as')).asElement()!.toElement('div')).click()
-    const item = await menuItem('Copy link to element')
+    const item = await menuItem(nested ? 'Copy link' : 'Copy link to element')
     await (await item.asElement()!.toElement('div')).click()
   }
 

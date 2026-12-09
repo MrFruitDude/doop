@@ -1,3 +1,4 @@
+import type { LayoutGuide } from '../../shared/layoutGuides'
 import type { Frame } from '../../shared/types'
 import { api } from './api'
 import { useStore } from './store'
@@ -22,6 +23,8 @@ interface ClipFrame {
   height: number
   /** degrees clockwise about the centre, when the copied frame was turned */
   rotation?: number
+  /** the copied frame's layout guides */
+  layoutGuides?: LayoutGuide[]
 }
 
 interface FrameClip {
@@ -47,6 +50,7 @@ export function copyFrames(frames: Frame[]): boolean {
       width: f.width,
       height: f.height,
       ...(f.rotation ? { rotation: f.rotation } : {}),
+      ...(f.layoutGuides?.length ? { layoutGuides: f.layoutGuides } : {}),
     })),
   }
   localStorage.setItem(CLIP_KEY, JSON.stringify(clip))
@@ -111,6 +115,7 @@ function createFromClip(canvasId: string, x: number, y: number) {
         x: Math.round(x + f.x),
         y: Math.round(y + f.y),
         ...(f.rotation ? { rotation: f.rotation } : {}),
+        ...(f.layoutGuides?.length ? { layoutGuides: f.layoutGuides } : {}),
       },
     })),
   ).then((created) => {
@@ -433,6 +438,7 @@ export function duplicateFrames(frames: Frame[]) {
         width: frame.width,
         height: frame.height,
         ...(frame.rotation ? { rotation: frame.rotation } : {}),
+        ...(frame.layoutGuides?.length ? { layoutGuides: frame.layoutGuides } : {}),
       },
     })),
   ).then((created) => {
@@ -482,6 +488,7 @@ export function replaceFramesWithClip(canvasId: string, targets: Frame[]): boole
             x: Math.round(target.x + f.x),
             y: Math.round(target.y + f.y),
             ...(f.rotation ? { rotation: f.rotation } : {}),
+            ...(f.layoutGuides?.length ? { layoutGuides: f.layoutGuides } : {}),
           }),
         ),
       )
