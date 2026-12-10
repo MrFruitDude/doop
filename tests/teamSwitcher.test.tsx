@@ -87,10 +87,9 @@ function desktop(saved: { url: string; name?: string | null }[], choose: (url: s
 it('switches between the person’s own space and their teams, the one in view checked', async () => {
   state.me = { team: { name: null, servers: [] } }
   const { onPick, onCreate } = await openSwitcher({ current: 'acme' })
-  /* the trigger is the team's picture alone: its name is for hover and screen readers */
+  /* the trigger is a rail row: the team's name alone, no picture beside it */
   const trigger = container.querySelector('[aria-label="Team: Acme"]')!
-  expect(trigger.getAttribute('title')).toBe('Acme')
-  expect(trigger.textContent).not.toContain('Acme')
+  expect(trigger.textContent).toBe('Acme')
   /* each row is a face and a name: the name is its last part */
   expect(items('menuitemradio').map((r) => [r.row.querySelector('.truncate')?.textContent, r.checked])).toEqual([
     ['Personal', false],
@@ -217,4 +216,10 @@ it('opens a team’s settings from its menu, and offers none for Personal', asyn
   expect(onSettings).toHaveBeenCalled()
   await openSwitcher({ current: 'personal' })
   expect(items('menuitem').map((r) => r.text)).not.toContain('Team settings')
+})
+
+it('keeps the account row to the account: no server beside it, wherever its teams live', async () => {
+  state.me = { team: lumo }
+  await act(async () => root.render(<AccountMenu named />))
+  expect([...container.querySelectorAll('.truncate')].map((line) => line.textContent)).toEqual(['Alice Doe'])
 })

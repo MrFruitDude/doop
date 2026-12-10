@@ -14,7 +14,14 @@ import { isResidentLimit } from '../components/TeamAllowance'
 import { canvasNameFromPrompt, draftsCardTitle, type DraftCount } from '../lib/homePrompt'
 import { currentRunnerPick } from '../lib/runnerPick'
 import { AgentTile } from '../components/AgentIcon'
-import { AppRail, openingScope, railLayout, scopeParts, type HomeScope } from '../components/AppRail'
+import { AppRail, railLayout } from '../components/AppRail'
+import {
+  isPersonalScope,
+  newCanvasWorkspace as landsIn,
+  scopeFromQuery,
+  scopeParts,
+  type HomeScope,
+} from '../lib/homeScope'
 import {
   FolderNameModal,
   FolderShareModal,
@@ -46,6 +53,7 @@ import { MetaLine, Tile, TileBody, TileCover } from '../components/ui/tile'
 import { Skeleton } from '../components/ui/skeleton'
 import { Callout } from '../components/ui/callout'
 import { SegmentedIconItem, SegmentedIcons } from '../components/ui/segmented'
+import { ToggleChipGroup, ToggleChipItem } from '../components/ui/toggle-chip'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -96,12 +104,21 @@ function workspaceOf(scope: Scope): string | undefined {
   return scopeParts(scope).workspaceId
 }
 
+/** where a new canvas made from this scope lands (lib/homeScope.ts) */
+function newCanvasWorkspace(scope: Scope, workspaces: readonly WorkspaceSummary[]): string | undefined {
+  return landsIn(
+    scope,
+    workspaces.map((w) => w.id),
+    readLastTeam(),
+  )
+}
+
 export function Home() {
   const [canvases, setCanvases] = useState<CanvasMeta[] | null>(null)
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([])
   /* an empty list is an answer too: someone removed from their last workspace */
   const [workspacesLoaded, setWorkspacesLoaded] = useState(false)
-  const [scope, setScope] = useState<Scope>(() => openingScope(location.search, readLastTeam()))
+  const [scope, setScope] = useState<Scope>(() => scopeFromQuery(location.search))
   const [sort, setSort] = useState<Sort>('updated')
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [shareCanvas, setShareCanvas] = useState<ClientCanvas | null>(null)
@@ -171,7 +188,7 @@ export function Home() {
   /* inside a workspace view the new canvas is filed there — and a workspace
      without a plan answers with the wall instead */
   async function createCanvas() {
-    const workspaceId = workspaceOf(scope)
+    const workspaceId = newCanvasWorkspace(scope, workspaces)
     try {
       const canvas = await api.createCanvas('Untitled canvas', workspaceId, addingTo())
       posthog.capture('canvas_created', { workspace: !!workspaceId })
@@ -194,7 +211,7 @@ export function Home() {
   async function promptCanvas(text: string, drafts: DraftCount) {
     if (starting) return
     setStarting(true)
-    const workspaceId = workspaceOf(scope)
+    const workspaceId = newCanvasWorkspace(scope, workspaces)
     try {
       const canvas = await api.createCanvas(canvasNameFromPrompt(text), workspaceId, addingTo())
       try {
@@ -233,7 +250,7 @@ export function Home() {
   async function importInto(source: string) {
     if (starting) return
     setStarting(true)
-    const workspaceId = workspaceOf(scope)
+    const workspaceId = newCanvasWorkspace(scope, workspaces)
     try {
       const canvas = await api.createCanvas('Imported design', workspaceId, addingTo())
       posthog.capture('canvas_created', { workspace: !!workspaceId, via: 'import', source })
@@ -367,6 +384,7 @@ export function Home() {
 
   const first = session?.user.name?.split(' ')[0]
   const scopedWorkspace = workspaceOf(scope)
+  const newWorkspace = newCanvasWorkspace(scope, workspaces)
   const scopedFolder = scopeParts(scope).folderId
   const currentWorkspace = scopedWorkspace ? workspaces.find((w) => w.id === scopedWorkspace) : undefined
   /* the folders of the workspace in view; another workspace's are not shown while its own load */
@@ -403,7 +421,7 @@ export function Home() {
   const [seenScopeGone, setSeenScopeGone] = useState(false)
   if (scopeGone !== seenScopeGone) {
     setSeenScopeGone(scopeGone)
-    if (scopeGone) setScope('all')
+    if (scopeGone) setScope('recent')
   }
 
   const visible = useMemo(() => {
@@ -418,10 +436,12 @@ export function Home() {
        teams: a team's canvases are under that team in the switcher. A canvas
        of a workspace they are not in (one they were invited to) stays here. */
     const teamIds = new Set(workspaces.map((w) => w.id))
+    /* Recents is every canvas on this server, whichever team it is in */
     const list = (canvases ?? []).filter((c) =>
       ws
         ? inView(c)
-        : isPersonalCanvas(c, teamIds) && (scope === 'mine' ? !c.shared : scope === 'shared' ? !!c.shared : true),
+        : scope === 'recent' ||
+          (isPersonalCanvas(c, teamIds) && (scope === 'mine' ? !c.shared : scope === 'shared' ? !!c.shared : true)),
     )
     if (sort === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name))
     if (sort === 'created') return [...list].sort((a, b) => b.createdAt - a.createdAt)
@@ -435,13 +455,6 @@ export function Home() {
   const mayAddFolder = !!currentWorkspace && (!currentFolder || folderRoleAllows(currentFolder.role, 'edit'))
 
   const empty = canvases !== null && canvases.length === 0
-  const listTitle = currentWorkspace
-    ? currentWorkspace.name
-    : scope === 'mine'
-      ? t('home.ownedByMe')
-      : scope === 'shared'
-        ? t('home.sharedWithMe')
-        : t('home.allCanvases')
 
   const createActions = (
     <>
@@ -479,7 +492,7 @@ export function Home() {
             firstName={first}
             busy={starting}
             focusAt={composerFocusAt}
-            skillScope={scopedWorkspace ? { workspaceId: scopedWorkspace } : { personal: true }}
+            skillScope={newWorkspace ? { workspaceId: newWorkspace } : { personal: true }}
             actions={{
               onPrompt: promptCanvas,
               onImport: () => setImporting(true),
@@ -543,9 +556,27 @@ export function Home() {
                     {accessSummary(currentFolder.access, currentWorkspace.name)}
                   </span>
                 </nav>
+              ) : isPersonalScope(scope) ? (
+                /* Personal, narrowed here rather than by rows of its own in the rail */
+                <ToggleChipGroup
+                  aria-label={t('home.personalFilter')}
+                  className="min-w-0 flex-1 gap-1.5"
+                  value={scope}
+                  onValueChange={(next) => isPersonalScope(next as Scope) && setScope(next as Scope)}
+                >
+                  <ToggleChipItem size="sm" value="all">
+                    {t('home.allCanvases')}
+                  </ToggleChipItem>
+                  <ToggleChipItem size="sm" value="mine">
+                    {t('home.ownedByMe')}
+                  </ToggleChipItem>
+                  <ToggleChipItem size="sm" value="shared">
+                    {t('home.sharedWithMe')}
+                  </ToggleChipItem>
+                </ToggleChipGroup>
               ) : (
                 <DashTitle className="min-w-0 flex-1 truncate text-ink">
-                  {listTitle}
+                  {currentWorkspace ? currentWorkspace.name : scope === 'recent' ? t('home.recents') : null}
                   {currentWorkspace && (
                     <span className="ml-2.5 text-body font-normal tracking-normal text-ink-faint">
                       {t('home.people', { count: currentWorkspace.memberCount })} ·{' '}
@@ -973,9 +1004,12 @@ function Meta({ canvas: c, onClaim, workspace }: { canvas: CanvasMeta; onClaim: 
       }
     >
       {c.shared && !workspace && !c.workspaceId && owner ? (
-        <span title={t('home.sharedByTitle')}>{t('home.sharedBy', { name: owner.name })}</span>
+        <span className="min-w-0 truncate" title={t('home.sharedByTitle')}>
+          {t('home.sharedBy', { name: owner.name })}
+        </span>
       ) : (
-        <span>{t('home.edited', { time: timeAgo(c.updatedAt) })}</span>
+        /* the time keeps its line; a team's name beside it (Recents lists every team's) gives way */
+        <span className="flex-none whitespace-nowrap">{t('home.edited', { time: timeAgo(c.updatedAt) })}</span>
       )}
       {workspace && (
         <span className="inline-flex min-w-0 items-center gap-1 truncate" title={t('home.inWorkspace', { workspace })}>

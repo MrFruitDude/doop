@@ -73,7 +73,7 @@ export function AccountMenu({
                finds the row; "Account" stands in only until the session loads */
               aria-label={name ? undefined : t('shell.account')}
               focus="ring"
-              className="group flex items-center gap-2.5 rounded-row p-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+              className="group flex w-full min-w-0 items-center gap-2.5 rounded-row p-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
             >
               <Avatar
                 name={name}

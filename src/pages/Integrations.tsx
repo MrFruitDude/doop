@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { CanvasMeta } from '../../shared/types'
 import type { Automation } from '../../shared/automations'
 import { api, type IntegrationsStatus } from '../lib/api'
 import { posthog } from '../lib/posthog'
 import { connectIntegration } from '../lib/integrationConnect'
 import { MetaTile } from '../components/AutomateShell'
-import { AppRail, railLayout } from '../components/AppRail'
 import { clientIntegrations } from '../integrations'
 import { DisconnectButton, IntegrationCard } from '../integrations/ui'
 import { Button } from '../components/ui/button'
@@ -13,7 +11,6 @@ import { Callout } from '../components/ui/callout'
 import { Skeleton } from '../components/ui/skeleton'
 import { Toast } from '../components/ui/toast'
 import { ConfirmDialog } from '../components/ui/alert-dialog'
-import { DashContent, DashHeader, DashLayout, DashMain, DashTitle } from '../components/ui/dash'
 import { t as translate, useT } from '../lib/i18n'
 
 /** Meta plus every registered extension — what the disconnect dialog names. */
@@ -33,14 +30,14 @@ function readNotice(): { tone: 'error' | 'success'; text: string } | null {
 }
 
 /**
- * Integrations: the outside services this account is connected to, one
- * card each. Connections are per user, not per canvas — an automation or
- * an import you start draws on them wherever it runs.
+ * Integrations, a pane of Settings: the outside services this account is
+ * connected to, one card each. Connections are per user, not per canvas — an
+ * automation or an import you start draws on them wherever it runs. The
+ * OAuth round trips still land on /integrations, which opens Settings here.
  */
-export function Integrations() {
+export function IntegrationsPane() {
   const t = useT()
   const [status, setStatus] = useState<IntegrationsStatus | null>(null)
-  const [canvases, setCanvases] = useState<CanvasMeta[]>([])
   const [automations, setAutomations] = useState<Automation[]>([])
   const [busy, setBusy] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState<Disconnectable | null>(null)
@@ -53,7 +50,6 @@ export function Integrations() {
 
   useEffect(() => {
     api.integrations().then(setStatus).catch(console.error)
-    api.listCanvases().then(setCanvases).catch(console.error)
     api.listAutomations().then(setAutomations).catch(console.error)
     if (notice) history.replaceState(null, '', location.pathname)
   }, [notice])
@@ -106,117 +102,106 @@ export function Integrations() {
   const usedBy = automations.filter((a) => a.steps.some((s) => s.type === 'pull')).length
 
   return (
-    <DashLayout className={railLayout}>
-      <AppRail active="integrations" canvases={canvases} />
-      <DashMain className="[background:var(--paper)]">
-        <DashHeader variant="bare">
-          <span className="flex-1" />
-        </DashHeader>
+    <>
+      {notice && (
+        <Callout tone={notice.tone} className="mb-4 max-w-[720px]">
+          {notice.text}
+        </Callout>
+      )}
 
-        <DashContent className="pt-2 md:pt-3">
-          <DashTitle className="mb-5">{t('rail.integrations')}</DashTitle>
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {!meta || !status ? (
+          <>
+            <Skeleton shape="card" />
+            <Skeleton shape="card" />
+          </>
+        ) : (
+          <>
+            {clientIntegrations.map((integration) => (
+              <integration.SettingsCard
+                key={integration.id}
+                status={status}
+                busy={busy}
+                setBusy={setBusy}
+                setStatus={setStatus}
+                showToast={showToast}
+                requestDisconnect={() =>
+                  requestDisconnect(
+                    {
+                      name: integration.name,
+                      copy: t(integration.disconnectCopy),
+                      disconnect: integration.disconnect,
+                    },
+                    integration.id,
+                  )
+                }
+              />
+            ))}
 
-          {notice && (
-            <Callout tone={notice.tone} className="mb-4 max-w-[720px]">
-              {notice.text}
-            </Callout>
-          )}
-
-          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {!meta || !status ? (
-              <>
-                <Skeleton shape="card" />
-                <Skeleton shape="card" />
-              </>
-            ) : (
-              <>
-                {clientIntegrations.map((integration) => (
-                  <integration.SettingsCard
-                    key={integration.id}
-                    status={status}
-                    busy={busy}
-                    setBusy={setBusy}
-                    setStatus={setStatus}
-                    showToast={showToast}
-                    requestDisconnect={() =>
-                      requestDisconnect(
-                        {
-                          name: integration.name,
-                          copy: t(integration.disconnectCopy),
-                          disconnect: integration.disconnect,
-                        },
-                        integration.id,
-                      )
-                    }
-                  />
-                ))}
-
-                <IntegrationCard
-                  tile={<MetaTile size={36} />}
-                  name="Meta Ads"
-                  detail={
-                    meta.connected
-                      ? t('automations.metaAccounts', {
-                          name: meta.accountName ?? 'Meta',
-                          count: meta.accounts?.length ?? 0,
-                        })
-                      : t('automations.metaPitch')
-                  }
-                  connected={meta.connected}
-                  footnote={
-                    meta.connected
-                      ? usedBy > 0
-                        ? t('automations.usedBy', { count: usedBy })
-                        : t('automations.notUsedYet')
-                      : ''
-                  }
-                  actions={
-                    meta.connected ? (
-                      <>
-                        <Button
-                          variant="bare"
-                          size="sm"
-                          disabled={busy || !meta.enabled}
-                          onClick={() => void connectMeta()}
-                        >
-                          {t('automations.reconnect')}
-                        </Button>
-                        <DisconnectButton
-                          disabled={busy}
-                          onClick={() =>
-                            requestDisconnect(
-                              {
-                                name: 'Meta',
-                                copy: t('automations.metaDisconnectCopy'),
-                                disconnect: api.disconnectMeta,
-                              },
-                              'meta',
-                            )
-                          }
-                        />
-                      </>
-                    ) : (
-                      <Button
-                        variant="default"
-                        size="sm"
-                        disabled={busy || !meta.enabled}
-                        onClick={() => void connectMeta()}
-                      >
-                        {t('automations.connect')}
-                      </Button>
-                    )
-                  }
-                >
-                  {meta.connected && meta.expiresAt && meta.expiresAt < soon && (
-                    <p className="text-caption text-accent-ink">{t('automations.metaExpiresSoon')}</p>
-                  )}
-                  {!meta.enabled && <p className="text-caption text-ink-faint">{t('automations.metaNotConfigured')}</p>}
-                </IntegrationCard>
-              </>
-            )}
-          </div>
-        </DashContent>
-      </DashMain>
+            <IntegrationCard
+              tile={<MetaTile size={36} />}
+              name="Meta Ads"
+              detail={
+                meta.connected
+                  ? t('automations.metaAccounts', {
+                      name: meta.accountName ?? 'Meta',
+                      count: meta.accounts?.length ?? 0,
+                    })
+                  : t('automations.metaPitch')
+              }
+              connected={meta.connected}
+              footnote={
+                meta.connected
+                  ? usedBy > 0
+                    ? t('automations.usedBy', { count: usedBy })
+                    : t('automations.notUsedYet')
+                  : ''
+              }
+              actions={
+                meta.connected ? (
+                  <>
+                    <Button
+                      variant="bare"
+                      size="sm"
+                      disabled={busy || !meta.enabled}
+                      onClick={() => void connectMeta()}
+                    >
+                      {t('automations.reconnect')}
+                    </Button>
+                    <DisconnectButton
+                      disabled={busy}
+                      onClick={() =>
+                        requestDisconnect(
+                          {
+                            name: 'Meta',
+                            copy: t('automations.metaDisconnectCopy'),
+                            disconnect: api.disconnectMeta,
+                          },
+                          'meta',
+                        )
+                      }
+                    />
+                  </>
+                ) : (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={busy || !meta.enabled}
+                    onClick={() => void connectMeta()}
+                  >
+                    {t('automations.connect')}
+                  </Button>
+                )
+              }
+            >
+              {meta.connected && meta.expiresAt && meta.expiresAt < soon && (
+                <p className="text-caption text-accent-ink">{t('automations.metaExpiresSoon')}</p>
+              )}
+              {!meta.enabled && <p className="text-caption text-ink-faint">{t('automations.metaNotConfigured')}</p>}
+            </IntegrationCard>
+          </>
+        )}
+      </div>
       <ConfirmDialog
         open={!!confirmDisconnect}
         onOpenChange={(open) => !open && setConfirmDisconnect(null)}
@@ -231,6 +216,6 @@ export function Integrations() {
         }}
       />
       {toast && <Toast>{toast}</Toast>}
-    </DashLayout>
+    </>
   )
 }

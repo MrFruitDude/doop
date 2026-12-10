@@ -1,21 +1,23 @@
-// @vitest-environment happy-dom
-import { expect, it, vi } from 'vitest'
-vi.mock('../src/lib/auth', () => ({ authClient: { useSession: () => ({ data: null }), signOut: vi.fn() } }))
-import { openingScope } from '../src/components/AppRail'
+import { expect, it } from 'vitest'
+import { isPersonalScope, scopeFromQuery } from '../src/lib/homeScope'
 
-it('a plain / opens Home on the team picked last', () => {
-  expect(openingScope('', 'ws_123')).toBe('ws:ws_123')
-  expect(openingScope('', 'personal')).toBe('all')
-  expect(openingScope('', '')).toBe('all')
+/* A plain / (the tab strip's Home button, Go to files) once opened on All
+   canvases, a Personal scope, and the rail then saved Personal as the team
+   picked last. It opens on Recents now, which is no team's, so the rail goes
+   on showing the team picked last. */
+
+it('a plain / opens Home on Recents, which leaves the team picked last alone', () => {
+  expect(scopeFromQuery('')).toBe('recent')
+  expect(isPersonalScope(scopeFromQuery(''))).toBe(false)
 })
 
-it('a scope the URL names wins over the team picked last', () => {
-  expect(openingScope('?scope=all', 'ws_123')).toBe('all')
-  expect(openingScope('?scope=mine', 'ws_123')).toBe('mine')
-  expect(openingScope('?scope=shared', 'personal')).toBe('shared')
-  expect(openingScope('?scope=ws%3Aws_9%2Ff1', 'ws_123')).toBe('ws:ws_9/f1')
+it('a scope the URL names wins', () => {
+  expect(scopeFromQuery('?scope=all')).toBe('all')
+  expect(scopeFromQuery('?scope=mine')).toBe('mine')
+  expect(scopeFromQuery('?scope=shared')).toBe('shared')
+  expect(scopeFromQuery('?scope=ws%3Aws_9%2Ff1')).toBe('ws:ws_9/f1')
 })
 
-it('a scope it does not know falls back to the team picked last', () => {
-  expect(openingScope('?scope=bogus', 'ws_123')).toBe('ws:ws_123')
+it('a scope it does not know opens Recents', () => {
+  expect(scopeFromQuery('?scope=bogus')).toBe('recent')
 })

@@ -225,7 +225,7 @@ in `.github/actions/setup-desktop`:
   (`claimNewCanvas`): an open canvas makes it the way File → New canvas does, in that canvas's
   workspace, or in the account's own space when they are not a member of it (`createCanvasBeside`),
   and not while presenting; Home makes it the way its New canvas button does, in the workspace on
-  screen, with the upgrade wall for a workspace without a plan. Any other page gets a canvas of the
+  screen (from Recents, the team picked last: `newCanvasWorkspace` in `src/lib/homeScope.ts`), with the upgrade wall for a workspace without a plan. Any other page gets a canvas of the
   account's own in a new tab (`openNewCanvas`, the tab strip's +), which takes a signed-in account.
   A press while a canvas is still being made is dropped. File → New canvas shows the chord in the
   canvas menu, the palette, the shortcuts sheet and the macOS menu bar. Web-only, no desktop

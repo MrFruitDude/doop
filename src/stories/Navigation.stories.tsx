@@ -14,7 +14,14 @@ import {
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { ListItem, ListMeta, ListRow, ListSection, ListSummary, ListTitle } from '@/components/ui/list'
-import { DashNavItem, DashSection, DashSectionLabel, DashSidebarBrand } from '@/components/ui/dash'
+import {
+  DashNavItem,
+  DashRailRule,
+  DashSearchRow,
+  DashSection,
+  DashSectionLabel,
+  DashSidebarBrand,
+} from '@/components/ui/dash'
 import { Dot } from '@/components/ui/dot'
 import {
   BuildingIcon,
@@ -148,6 +155,8 @@ function SidebarDemo() {
       {/* the app rail's rows: DashNavItem density="rail" on a rail-variant sidebar's bg-sub */}
       <div className="w-[236px] rounded-card bg-sub px-3 pb-3 pt-3.5">
         <DashSidebarBrand onHome={() => {}} />
+        {/* the search row opens the ⌘K palette; the rule splits the rail's blocks */}
+        <DashSearchRow label="Search" shortcut="⌘K" className="mb-2.5" />
         <nav className="flex flex-col gap-0.5">
           <DashNavItem
             density="rail"
@@ -166,6 +175,7 @@ function SidebarDemo() {
             Shared with me
           </DashNavItem>
         </nav>
+        <DashRailRule />
         <DashSection id="story-workspaces" label="Workspaces">
           <DashNavItem
             density="rail"

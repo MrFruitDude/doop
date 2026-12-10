@@ -16,9 +16,11 @@ import { FontLibrary } from '../components/FontLibrary'
 import { CustomAgents } from '../components/CustomAgents'
 import { Skills } from '../components/Skills'
 import { AccountMenu } from '../components/DashShell'
-import { RailFooter, railLayout } from '../components/AppRail'
+import { RailFooter, RailTop, railLayout } from '../components/AppRail'
+import { IntegrationsPane } from './Integrations'
 import {
   BellIcon,
+  BlocksIcon,
   ChevronLeftIcon,
   CreditCardIcon,
   KeyIcon,
@@ -39,11 +41,10 @@ import {
   DashNavItem,
   DashSectionLabel,
   DashSidebar,
-  DashSidebarBrand,
   DashTitle,
 } from '../components/ui/dash'
 
-type Pane = 'general' | 'account' | 'plan' | 'appearance' | 'agent' | 'keys' | 'webhooks' | 'fonts'
+type Pane = 'general' | 'account' | 'plan' | 'appearance' | 'agent' | 'keys' | 'webhooks' | 'fonts' | 'integrations'
 
 /* the heading over each pane */
 const panes: Record<Pane, { title: PlainMessageKey }> = {
@@ -52,6 +53,7 @@ const panes: Record<Pane, { title: PlainMessageKey }> = {
   fonts: { title: 'settings.fontsTitle' },
   keys: { title: 'settings.keysTitle' },
   webhooks: { title: 'settings.webhooksTitle' },
+  integrations: { title: 'settings.integrationsTitle' },
   account: { title: 'settings.accountTitle' },
   plan: { title: 'plans.settingsTitle' },
   appearance: { title: 'settings.appearanceTitle' },
@@ -61,10 +63,11 @@ function isPane(value: string | null): value is Pane {
   return value !== null && value in panes
 }
 
-/** ?pane= deep-links a section — the connect modal sends people to ?pane=keys. */
-function initialPane(): Pane {
+/** ?pane= deep-links a section — the connect modal sends people to ?pane=keys;
+ *  /integrations (where OAuth round trips land) opens on Integrations. */
+function initialPane(fallback: Pane): Pane {
   const pane = new URLSearchParams(location.search).get('pane')
-  return isPane(pane) ? pane : 'agent'
+  return isPane(pane) ? pane : fallback
 }
 
 /**
@@ -76,10 +79,10 @@ function initialPane(): Pane {
  * It wears the same shell as the home dashboard: same rail, same top bar, same
  * account menu. Only the rail's middle changes, to a settings sub-nav.
  */
-export function Settings() {
+export function Settings({ pane: opening = 'agent' }: { pane?: Pane } = {}) {
   /* the sub-nav switches panes rather than scrolling to an anchor — on a page
      this short an anchor jump looks like nothing happened */
-  const [pane, setPane] = useState<Pane>(initialPane)
+  const [pane, setPane] = useState<Pane>(() => initialPane(opening))
   const t = useT()
   const { allowance, refresh } = useAllowance()
   const left = allowance ? Math.max(0, allowance.limit - allowance.used) : null
@@ -106,7 +109,7 @@ export function Settings() {
     <DashLayout className={railLayout}>
       {/* Settings is its own screen: a rail of its panes, and the way back */}
       <DashSidebar variant="rail">
-        <DashSidebarBrand />
+        <RailTop />
         <nav className="flex flex-col gap-0.5">
           <DashNavItem density="rail" icon={<ChevronLeftIcon size="rail" />} onClick={() => navigate(back)}>
             {back === '/' ? t('settings.backToCanvases') : t('settings.backToCanvas')}
@@ -178,6 +181,14 @@ export function Settings() {
           >
             {t('settings.fontsTitle')}
           </DashNavItem>
+          <DashNavItem
+            density="rail"
+            icon={<BlocksIcon size="rail" />}
+            active={pane === 'integrations'}
+            onClick={() => setPane('integrations')}
+          >
+            {t('settings.integrationsTitle')}
+          </DashNavItem>
         </nav>
         <RailFooter />
       </DashSidebar>
@@ -215,6 +226,9 @@ export function Settings() {
               </TabsTrigger>
               <TabsTrigger value="webhooks">
                 <BellIcon size="rail" /> {t('settings.webhooksTitle')}
+              </TabsTrigger>
+              <TabsTrigger value="integrations">
+                <BlocksIcon size="rail" /> {t('settings.integrationsTitle')}
               </TabsTrigger>
               <TabsTrigger value="account">
                 <UserIcon size="rail" /> {t('settings.accountTab')}
@@ -261,6 +275,10 @@ export function Settings() {
             </>
           ) : pane === 'webhooks' ? (
             <Webhooks />
+          ) : pane === 'integrations' ? (
+            <div className="mt-5">
+              <IntegrationsPane />
+            </div>
           ) : pane === 'account' ? (
             <AccountSettings />
           ) : pane === 'plan' ? (

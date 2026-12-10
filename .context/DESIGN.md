@@ -195,10 +195,11 @@ Each has a story.
   that folds under its caption, the chevron turning aside; folded groups are kept per browser under
   `doop-rail-sections`, `src/lib/railSections.ts`), `DashSectionLabel density="rail"` (a static group caption, no chevron) and `DashNavItem density="rail"` (the 31px
   row; `as="div"` for a static row such as an agent, `count` for a mono number, `trailing` for
-  anything else). `DashHeader variant="bare"` drops the fill and the rule on the rail pages.
-  Home, Automations, Integrations, Community and Workspace all mount `AppRail`; Settings and Admin
-  draw their own rails from the same parts and end them on its `RailFooter` (feedback, Pro, the named
-  account row).
+  anything else), `DashSearchRow` (the filled search well that opens ⌘K, with its key cap) and
+  `DashRailRule` (the hairline between the rail's blocks). `DashHeader variant="bare"` drops the fill
+  and the rule on the rail pages. Home, Automations, Community and Workspace all mount `AppRail`;
+  Settings and Admin draw their own rails from the same parts, opening on its `RailTop` (the named
+  account row) and ending on its `RailFooter` (one card: Pro, else the native app).
   `src/components/FramePreview.tsx` is the one frame-image-with-fallbacks (empty / failed, failure
   keyed per frame id) every thumbnail, card cover and gallery figure renders through. Its
   `FrameThumb` is the boxed well a row or menu item leads with (`rounded-row`, `shadow-ring`,

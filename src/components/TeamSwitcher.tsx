@@ -40,9 +40,9 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
 
 /**
  * The team switcher at the top of the rail, in place of the Doop logo, as Paper's sidebar opens with its
- * team: the team in view (its picture, its name on hover and for screen readers, its plan beside it) is the
- * trigger, and its menu upgrades the team, opens its settings, switches to another team or the
- * person's own space and makes a new team; the plan badge beside it opens the
+ * team: the team in view (its name in the full rail, its picture in the collapsed one, its plan beside it) is
+ * the trigger, and its menu upgrades the team, opens its settings, switches to another team (on this server or
+ * another) or the person's own space and makes a new team; the plan badge beside it opens the
  * upgrade too, and Team settings opens the team's people and settings.
  *
  * Every team the person can reach is in this one list, whichever server it
@@ -120,7 +120,7 @@ export function TeamSwitcher({
   return (
     <>
       <DropdownMenu>
-        <span className="flex min-w-0 items-center gap-1">
+        <span className={compact ? 'flex min-w-0 items-center gap-1' : 'flex min-w-0 flex-1 items-center gap-1'}>
           <DropdownMenuTrigger asChild>
             {compact ? (
               <IconButton aria-label={t('rail.teamMenu', { name })} title={name}>
@@ -131,10 +131,10 @@ export function TeamSwitcher({
                 focus="ring"
                 aria-label={t('rail.teamMenu', { name })}
                 title={name}
-                className="group -ml-1 flex flex-none items-center gap-1 rounded-row px-1 py-0.5 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+                className="group flex h-[31px] min-w-0 flex-1 items-center gap-2 rounded-row px-2 text-body text-ink transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
               >
-                {/* the Doop logo's size and place, so the picture lines up as the logo did */}
-                {face(26)}
+                {/* a rail row heading the team's own rows: its name alone, as Paper's does */}
+                <span className="min-w-0 truncate font-medium">{name}</span>
                 <ChevronDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
               </Pressable>
             )}
@@ -146,7 +146,7 @@ export function TeamSwitcher({
               focus="ring"
               disabled={plan === 'pro'}
               aria-label={plan === 'free' ? t('plans.upgradeToPro') : undefined}
-              className="flex-none rounded-tag"
+              className="ml-auto mr-1 flex-none rounded-tag"
               onClick={() => openUpgrade({ source: 'team-switcher', workspaceId: team?.id })}
             >
               <Badge tone={plan === 'pro' ? 'accent' : 'outline'}>

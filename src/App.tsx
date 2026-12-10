@@ -25,7 +25,6 @@ import { DESKTOP_HANDOFF_PATH, DESKTOP_SIGNIN_PATH } from './lib/desktopAuth'
 import { Admin } from './pages/Admin'
 import { Automations } from './pages/Automations'
 import { AutomationEditor } from './pages/AutomationEditor'
-import { Integrations } from './pages/Integrations'
 import { Workspace } from './pages/Workspace'
 import { Launch } from './pages/Launch'
 import { UpgradeHost } from './components/UpgradeHost'
@@ -264,11 +263,11 @@ export function App() {
   ) : path.startsWith('/admin') ? (
     <Admin />
   ) : path.startsWith('/settings') ? (
-    <Settings />
+    <Settings key="settings" />
   ) : path.startsWith('/community') ? (
     <Community />
   ) : path.startsWith('/integrations') ? (
-    <Integrations />
+    <Settings key="integrations" pane="integrations" />
   ) : path.match(/^\/w\/([^/]+)/) ? (
     <Workspace workspaceId={path.match(/^\/w\/([^/]+)/)![1]!} key={path} />
   ) : path.match(/^\/automations\/([^/]+)/) ? (

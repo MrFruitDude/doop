@@ -27,6 +27,7 @@ vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 vi.mock('../src/components/AppRail', () => ({
   AppRail: ({ children }: { children?: ReactNode }) => <aside>{children}</aside>,
   RailFooter: () => null,
+  RailTop: () => null,
   railLayout: '',
 }))
 vi.mock('../src/lib/api', async (importOriginal) => {

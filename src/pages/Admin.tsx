@@ -11,7 +11,7 @@ import {
 } from '../lib/api'
 import { navigate } from '../App'
 import { timeAgo } from '../lib/time'
-import { RailFooter, railLayout } from '../components/AppRail'
+import { RailFooter, RailTop, railLayout } from '../components/AppRail'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -42,7 +42,6 @@ import {
   DashNavItem,
   DashSectionLabel,
   DashSidebar,
-  DashSidebarBrand,
   DashSubtitle,
   DashTitle,
 } from '../components/ui/dash'
@@ -158,7 +157,7 @@ export function Admin() {
   return (
     <DashLayout className={railLayout}>
       <DashSidebar variant="rail">
-        <DashSidebarBrand />
+        <RailTop />
         <nav className="flex flex-col gap-0.5">
           <DashNavItem density="rail" icon={<ChevronLeftIcon size="rail" />} onClick={() => navigate('/')}>
             {t('admin.backToCanvases')}
