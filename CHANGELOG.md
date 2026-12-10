@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.35.0](https://github.com/MrFruitDude/doop/compare/v0.34.0...v0.35.0) (2026-12-10)
+
+
+### Features
+
+* **brand:** zoop name and character everywhere, and a zoop colour scheme ([#77](https://github.com/MrFruitDude/doop/issues/77)) ([5ba656b](https://github.com/MrFruitDude/doop/commit/5ba656b391deeae758fd6c5cb0badf19ab92fa34))
+* **code:** recapture a baselined dev screen into a built frame beside the design ([#72](https://github.com/MrFruitDude/doop/issues/72)) ([32ff673](https://github.com/MrFruitDude/doop/commit/32ff673d8da671f1b62e62f20aec47659558b6d8))
+* **code:** source stamps and design-to-code changes for coding agents ([#71](https://github.com/MrFruitDude/doop/issues/71)) ([1111182](https://github.com/MrFruitDude/doop/commit/1111182f527a7ce60552ee4b042773a24546dbd7))
+
+
+### Bug Fixes
+
+* restore each board tab's last page ([b0009ba](https://github.com/MrFruitDude/doop/commit/b0009ba74b4bbeaa2aede60935ba45fd913c005a))
+
 ## [0.34.0](https://github.com/MrFruitDude/doop/compare/v0.33.0...v0.34.0) (2026-12-09)
 
 
