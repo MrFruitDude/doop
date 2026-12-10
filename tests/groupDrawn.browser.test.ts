@@ -106,6 +106,8 @@ describe.skipIf(!findBrowserPath())('grouping drawn layers', { timeout: 30_000 }
     await page.mouse.click(x, y)
     await expect.poll(picked).toMatch(/div:nth-of-type\(\d\)$/)
     expect(await picked()).not.toBe('#c')
+    /* a pause, so the double-click is not the click above's second press */
+    await new Promise((resolve) => setTimeout(resolve, 600))
     await page.mouse.click(x, y, { count: 2 })
     await expect.poll(picked).toBe('#c')
     /* inside the group, a click picks the sibling, not the group again */

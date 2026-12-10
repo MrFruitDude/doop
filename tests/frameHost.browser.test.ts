@@ -225,6 +225,28 @@ describe.skipIf(!findBrowserPath())('frames mounted in the host document', { tim
     await page.waitForSelector('[data-frame-selection], [data-rotate-handle]')
   })
 
+  it('goes one level in on the second press of a double-click, before it is let go', async () => {
+    const card =
+      '<body style="margin:0"><section id="card" style="margin:20px;padding:20px;width:200px;background:#eee">' +
+      '<div id="row" style="padding:10px;background:#ccc"><div id="cell" style="height:40px;background:#999"></div>' +
+      '</div></section></body>'
+    await openCanvasPage(page, [design('one', 0, card)], HOSTED)
+    await (await hostedDocument(page, 'one')).waitForSelector('#cell')
+    const cell = await onScreen(page, 'one', '#cell')
+    const outlined = () =>
+      page.evaluate(() => {
+        const r = document.querySelector('[data-resize-handles]')?.getBoundingClientRect()
+        return r ? Math.round(r.height) : null
+      })
+    await page.mouse.move(...centre(cell))
+    await page.mouse.click(...centre(cell))
+    await expect.poll(outlined).toBe(Math.round((await onScreen(page, 'one', '#card')).height))
+    /* the second press, still held: the row is picked */
+    await page.mouse.down()
+    await expect.poll(outlined).toBe(Math.round((await onScreen(page, 'one', '#row')).height))
+    await page.mouse.up()
+  })
+
   it('edits text in the hosted document and gives the canvas back on a click outside', async () => {
     await openCanvasPage(page, [design('one', 0, BLOCKS)], HOSTED)
     const doc = await hostedDocument(page, 'one')
