@@ -4,6 +4,7 @@ import { roleAllows } from '../../shared/canvasRole'
 import { canvasPages, framePageId } from '../../shared/pages'
 import { getIdentity } from './identity'
 import { pageReady } from './pages'
+import { currentKeptPages } from './livePages'
 import { pickedSelectors, useStore } from './store'
 import { MAX_SELECTED_ELEMENTS, MAX_SELECTED_FRAMES, type RoomSelection } from '../../shared/selection'
 import { noteTheirSave } from './theirSaves'
@@ -35,6 +36,10 @@ const SELECTION_SETTLE_MS = 150
 const PAGE_RETRY_MS = 2000
 /* how long `loadPages` waits for the room before it gives up */
 const PAGE_WAIT_MS = 30_000
+/* how long the open page has to be here and left alone before the pages kept
+   alive beside it (keptPages.ts) are read: opening a page comes first */
+const PREFETCH_AFTER_MS = 900
+let prefetchTimer: number | null = null
 
 export function connect(canvasId: string, guest = false) {
   currentCanvasId = canvasId
@@ -176,12 +181,27 @@ function announceShown(pageIds: readonly string[]) {
   sendWs({ type: 'pages:shown', pageIds: [...pageIds] })
 }
 
-/** The pages on screen, and the ones something waits on. */
+/** The pages on screen, and the ones something waits on. The pages kept alive
+ *  in the background are held too (the room keeps them current here), and
+ *  read once the open page has been here a moment. */
 function requestWantedPages() {
   const shown = shownPageIds()
-  announceShown(shown)
+  const kept = currentKeptPages()
+  announceShown([...new Set([...shown, ...kept])].sort())
   for (const pageId of shown) requestPage(pageId)
   for (const pageId of awaited.keys()) requestPage(pageId)
+  if (prefetchTimer !== null) window.clearTimeout(prefetchTimer)
+  prefetchTimer = kept.some((pageId) => useStore.getState().stalePages[pageId])
+    ? window.setTimeout(prefetchKeptPages, PREFETCH_AFTER_MS)
+    : null
+}
+
+/** Read the kept pages that are not here, unless the open page is still on its way. */
+function prefetchKeptPages() {
+  prefetchTimer = null
+  const state = useStore.getState()
+  if (!joined || !state.canvas || !state.activePageId || !pageReady(state, state.activePageId)) return
+  for (const pageId of currentKeptPages()) requestPage(pageId)
 }
 
 /** What this person has selected, for their own coding agent (MCP get_selection): the room keeps it for this
@@ -215,7 +235,12 @@ useStore.subscribe((state, previous) => {
 useStore.subscribe((state, previous) => {
   /* a shown frame may move to another page */
   const moved = shownFrames.size > 0 && state.canvas !== previous.canvas
-  if (moved || state.activePageId !== previous.activePageId || state.stalePages !== previous.stalePages)
+  /* the pages kept alive follow the page list, the pages left and whether pages are still being switched */
+  const kept =
+    state.pageVisits !== previous.pageVisits ||
+    state.canvas?.pages !== previous.canvas?.pages ||
+    state.keepingPages !== previous.keepingPages
+  if (moved || kept || state.activePageId !== previous.activePageId || state.stalePages !== previous.stalePages)
     requestWantedPages()
 })
 

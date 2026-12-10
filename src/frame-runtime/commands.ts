@@ -57,8 +57,27 @@ function notifyFrameUpdated(): void {
   postToEditor({ type: 'doop:frame-updated' })
 }
 
+/* The editor draws a frame at another pixel density when its page is zoomed far in or out. Lengths the browser
+   rounds to device px (a font's line height) then move by a fraction of a px each, a few px down a long page,
+   so what the editor placed by an element's box is placed again. A resolution query matches one value only:
+   it is asked again for each new one. */
+function watchPixelDensity(): void {
+  let query: MediaQueryList | null = null
+  const changed = () => {
+    arm()
+    notifyFrameUpdated()
+  }
+  const arm = () => {
+    query?.removeEventListener('change', changed)
+    query = matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
+    query.addEventListener('change', changed)
+  }
+  arm()
+}
+
 export function installFrameUpdates(): void {
   document.fonts.addEventListener('loadingdone', notifyFrameUpdated)
+  watchPixelDensity()
   /* A linked sheet can declare unused faces without loading any font files.
      Capture its non-bubbling load event, including links added by later renders. */
   document.addEventListener(

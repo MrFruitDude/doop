@@ -11,6 +11,8 @@
     "server/geminiCloudWorkerMain.ts",
     // bundled by esbuild into every frame's srcdoc (src/frame-runtime/vitePlugin.ts)
     "src/frame-runtime/main.ts",
+    // bundled the same way into the document frames are hosted in (src/lib/frameHost.ts)
+    "src/frame-runtime/host.ts",
     // bundled by scripts/build-*.mjs
     "cli/doop.ts",
     "cli/doop-vite.ts",

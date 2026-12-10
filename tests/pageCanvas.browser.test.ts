@@ -170,6 +170,55 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
     expect(await page.$('iframe[title="original"]')).toBeNull()
   })
 
+  it('outlines the layer the pointer comes to rest on, however fast it got there', async () => {
+    const source = {
+      ...frame('rows', 'first', 0),
+      width: 1200,
+      height: 800,
+      html: `<style>body{margin:0;padding:100px}div{width:400px;height:80px;margin:0 0 40px;background:#ddd}</style>
+        <div id="first"></div><div id="second"></div><div id="third"></div>`,
+    }
+    await load(canvas([source]), '?frame=rows')
+    const host = (await page.waitForSelector('iframe[title="rows"]'))!
+    const doc = (await host.contentFrame())!
+    /* a layer's box on the page, through the frame's place and scale on it */
+    const boxOf = async (selector: string) => {
+      const node = (await doc.waitForSelector(selector))!
+      const rect = await node.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return { x: box.x, y: box.y, w: box.width, h: box.height, width: innerWidth, height: innerHeight }
+      })
+      return host.evaluate((el, r) => {
+        const box = el.getBoundingClientRect()
+        const sx = box.width / r.width
+        const sy = box.height / r.height
+        return { x: box.left + r.x * sx, y: box.top + r.y * sy, width: r.w * sx, height: r.h * sy }
+      }, rect)
+    }
+    const first = await boxOf('#first')
+    const third = await boxOf('#third')
+    const outline = () =>
+      page.evaluate(() => {
+        const box = document.querySelector('[data-hover-outline]')?.getBoundingClientRect()
+        return box ? Math.round(box.top) : null
+      })
+    await page.mouse.move(first.x + 60, first.y + first.height / 2)
+    await page.waitForFunction(() => !!document.querySelector('[data-hover-outline]'))
+    expect(await outline()).toBe(Math.round(first.y))
+    /* two moves in one task, as a fast pointer sends them: the second lands while the first is being answered */
+    const cdp = await page.createCDPSession()
+    const move = (x: number, y: number) => cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+    await Promise.all([move(first.x + 80, first.y + first.height / 2), move(third.x + 60, third.y + third.height / 2)])
+    await page.waitForFunction(
+      (top) => {
+        const box = document.querySelector('[data-hover-outline]')?.getBoundingClientRect()
+        return !!box && Math.round(box.top) === top
+      },
+      { timeout: 5_000 },
+      Math.round(third.y),
+    )
+  })
+
   it('opens the web link under a ⌘-click, not the one hovered a moment before', async () => {
     const source = {
       ...frame('links', 'first', 0),
@@ -207,7 +256,7 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
     await page.keyboard.down(mod)
     await page.mouse.move(first.x, first.y)
     await waitState('the first link is outlined', () => !!document.querySelector('[data-link-outline]'))
-    // inside the hover throttle: the outline still shows the first link
+    // the press lands before the frame has answered for this spot: the outline may still show the first link
     await page.mouse.move(second.x, second.y)
     await page.mouse.down()
     await page.mouse.up()
@@ -293,8 +342,7 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
       }
     })
     const opened = () => page.evaluate(() => (window as unknown as { opened: string[] }).opened)
-    // hover probes are throttled to one per 40ms with no trailing probe, so each
-    // arrival waits for the last one to age out, as a real pointer would
+    // a real pointer rests a moment before it presses: time for the frame to answer the hover at each spot
     const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
     await page.keyboard.down(mod)
     // a web address opens in a new tab and leaves the canvas where it is

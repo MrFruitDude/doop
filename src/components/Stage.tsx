@@ -1,11 +1,33 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { roleOf, toolAllowed, useStore, type Viewport } from '../lib/store'
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
+import { roleOf, toolAllowed, useStore, type State, type Viewport } from '../lib/store'
 import { takeResumedCamera } from '../lib/updateResume'
 import { usePaper, type Paper } from '../lib/paper'
 import { roleAllows } from '../../shared/canvasRole'
 import { onViewCommand } from '../lib/viewMenu'
 import type { Frame } from '../../shared/types'
 import { usePageCanvas, currentPageCanvas, usePageLoading } from '../lib/pages'
+import { useKeptPages, usePageFrames, usePagesKeptWhileInUse } from '../lib/livePages'
+import { stableOrder } from '../lib/keptPages'
+import { pageLayer, registerPageLayer, worldTransform } from '../lib/pageLayers'
+import {
+  FRAMES_HOSTED,
+  FRAME_HOST_DOCUMENT,
+  attachFrameHost,
+  dropHostedPage,
+  frameClock,
+  hostCamera,
+  hostPage,
+} from '../lib/frameHost'
 import { sendWs } from '../lib/ws'
 import { wheelScrollUnder } from '../lib/wheelScroll'
 import { throttle } from '../lib/throttle'
@@ -17,7 +39,7 @@ import { isCanvasComment, type CanvasComment } from '../../shared/comments'
 import { elementIdSelector, isElementId } from '../../shared/elementId'
 import { resolveFrameLink } from '../lib/elementLink'
 import { openExternal } from '../lib/desktop'
-import { canvasPages, framePageId } from '../../shared/pages'
+import { canvasPages, framePageId, pageFrames } from '../../shared/pages'
 import { FlowOverlay } from './FlowOverlay'
 import { PrototypeOverlay } from './PrototypeOverlay'
 import { PrototypeAnchorPreview } from './PrototypeAnchorPreview'
@@ -64,14 +86,19 @@ import { TOOLS, isDrawingTool, resolvePointerAction, toolForKey, type Tool } fro
 import { useCanvasDrawing } from './CanvasDrawing'
 import { CommentThreadLayer, FrameLabelLayer } from './FrameLabelLayer'
 import { pixelGridLines } from './PixelGrid'
-import { layoutZoomFor } from '../lib/layoutZoom'
+import { exactFrameDensity, frameDensityFor, layoutZoomFor } from '../lib/layoutZoom'
+import { useDevicePixelRatio } from '../hooks/use-device-pixel-ratio'
 import {
+  FLUSH_FOR_MS,
   WARM_AFTER_MS,
   WARM_BATCH,
   WARM_EVERY_MS,
   applyCulling,
   culledFrames,
+  resetCulling,
+  framesOnScreen,
   framesToCull,
+  framesToFlush,
   nearestFirst,
 } from '../lib/frameCulling'
 import { useT, type PlainMessageKey } from '../lib/i18n'
@@ -104,15 +131,6 @@ const PEN_CURSOR = {
   'pen-close': 'cursor-pen-close! [&_:not([data-comment-ui]_*)]:cursor-pen-close!',
   'pen-anchor': 'cursor-pen-anchor! [&_:not([data-comment-ui]_*)]:cursor-pen-anchor!',
 } as const
-
-/* The world is laid out at CSS zoom k, the settled camera zoom, and its
-   transform carries only what the camera has moved since. WebKit rasterizes a
-   composited layer at its CSS size and stretches it under a scale transform,
-   so a world scaled by its transform alone went soft in the desktop app past
-   100%. The element's own zoom also scales its translate, hence the /k. */
-function worldTransform(vp: Viewport, k: number): string {
-  return `translate(${vp.x / k}px, ${vp.y / k}px) scale(${vp.zoom / k})`
-}
 
 /* The pixel grid, as Figma draws it zoomed in: a hairline on every design-px
    boundary. Below PIXEL_GRID_FROM the cells are too small to read as anything
@@ -316,8 +334,38 @@ export function Stage({
      only once the zoom settles, and never below 1, where scaling down a 1×
      raster stays sharp and nothing needs a relayout; the ref serves the
      per-frame viewport writes */
-  const [layoutZoom, setLayoutZoom] = useState(1)
+  /* each page has its own (pageLayers.ts): the open page's follows its camera,
+     a page kept in the background keeps the one it was left with */
+  const [pageZooms, setPageZooms] = useState<Record<string, number>>({})
+  const layoutZoom = (activePageId && pageZooms[activePageId]) || 1
+  /* and its own density for its frame documents (frameDensityFor): half on a page zoomed far out */
+  const [pageDensities, setPageDensities] = useState<Record<string, number>>({})
+  const devicePixelRatio = useDevicePixelRatio()
+  const dprRef = useRef(devicePixelRatio)
+  // oxlint-disable-next-line react/refs -- the latest ratio, for a camera settling later
+  dprRef.current = devicePixelRatio
+  /* lays the open page out for a camera zoom that has settled */
+  const settleZoom = useCallback((zoom: number) => {
+    const pageId = useStore.getState().activePageId
+    if (!pageId) return
+    const k = layoutZoomFor(zoom, MAX_ZOOM)
+    setPageZooms((zooms) => ((zooms[pageId] ?? 1) === k ? zooms : { ...zooms, [pageId]: k }))
+    setPageDensities((densities) => {
+      /* frames in the host document are drawn with it, at the camera's own scale */
+      const density = FRAMES_HOSTED ? 1 : frameDensityFor(zoom, dprRef.current, densities[pageId])
+      return densities[pageId] === density ? densities : { ...densities, [pageId]: density }
+    })
+  }, [])
   const layoutZoomRef = useRef(1)
+  /* a page was just opened and its camera is not placed yet (the entry effect
+     below does that before the next paint): until then the store's viewport
+     is the reset one, which no layer should ever be laid out with */
+  const entering = useRef(false)
+  /* the window on another screen, or the browser zoomed: the open page's frames take the density for it */
+  useEffect(() => {
+    if (!entering.current) settleZoom(useStore.getState().viewport.zoom)
+  }, [devicePixelRatio, settleZoom])
+  const applyViewport = useRef<(vp: Viewport) => void>(() => {})
   const pageCameras = useRef(new Map<string, Viewport>())
   const cameraPage = useRef<string | null>(null)
   const deepLinkHandled = useRef(false)
@@ -338,16 +386,29 @@ export function Stage({
      labels/pins/cursors from CSS), and the zoom pill's % directly. */
   useLayoutEffect(() => {
     let appliedZoom = 0
+    let zoomedLayer: HTMLElement | null = null
+    let gridLayer: HTMLElement | null = null
+    let appliedGrid = ''
     function apply(vp: { x: number; y: number; zoom: number }) {
       const world = worldRef.current
       const stage = ref.current
       if (!world || !stage) return
-      world.style.transform = worldTransform(vp, layoutZoomRef.current)
+      const transform = worldTransform(vp, layoutZoomRef.current)
+      world.style.transform = transform
+      /* the open page's frames, in their own layer under the world's overlays */
+      const layer = pageLayer(useStore.getState().activePageId)
+      if (layer) layer.style.transform = transform
       /* a custom property inherits into every frame's chrome, so writing one
          on the stage restyles all of it: --zoom only when a zoom changed it */
       if (vp.zoom !== appliedZoom) {
         stage.style.setProperty('--zoom', String(vp.zoom))
         appliedZoom = vp.zoom
+      }
+      /* Each page's layer carries the variables too, so a page in the background keeps the ones it was left
+         with: the stage's then stop at its layer, and a zoom on the open page restyles none of its chrome. */
+      if (layer && (layer !== zoomedLayer || layer.style.getPropertyValue('--zoom') !== String(vp.zoom))) {
+        layer.style.setProperty('--zoom', String(vp.zoom))
+        zoomedLayer = layer
       }
       /* the camera's offset changes on every pan step, so it goes on the one
          layer that reads it (FrameLabelLayer, chrome drawn in screen px) and
@@ -361,6 +422,11 @@ export function Stage({
         pixels.style.opacity = String(opacity)
         /* the frames' own grids read the same fade */
         stage.style.setProperty('--pixel-grid', String(opacity))
+        if (layer && (layer !== gridLayer || String(opacity) !== appliedGrid)) {
+          layer.style.setProperty('--pixel-grid', String(opacity))
+          gridLayer = layer
+          appliedGrid = String(opacity)
+        }
         pixels.style.backgroundSize = `${vp.zoom}px ${vp.zoom}px`
         const px = (((vp.x % vp.zoom) + vp.zoom) % vp.zoom) - vp.zoom
         const py = (((vp.y % vp.zoom) + vp.zoom) % vp.zoom) - vp.zoom
@@ -372,7 +438,51 @@ export function Stage({
       if (zoomLabelRef.current && zoomLabelRef.current.textContent !== zoomText)
         zoomLabelRef.current.textContent = zoomText
     }
-    apply(useStore.getState().viewport)
+    /* Where frames are mounted in the host document (frameHost.ts) a camera step reaches them as a message, in
+       another process. Written here at once, the stage's own layers (the frames' chrome, the world's overlays,
+       the grid) show the step a screen frame before the frames do, and an outline leads its frame; so both
+       sides show a step in the first screen frame that begins after it was made, by a clock both can read
+       (`frameClock`). Measured on screen recordings of a zoom: at once, the outline was a whole step ahead of
+       its frame; held two frames, a whole step behind; this way it is on it. */
+    const tellHost = (vp: Viewport, after?: number) => {
+      const pageId = useStore.getState().activePageId
+      if (FRAMES_HOSTED && pageId) hostCamera(pageId, { x: vp.x, y: vp.y, zoom: vp.zoom, after })
+    }
+    let waiting: { vp: Viewport; after: number }[] = []
+    let stepping = 0
+    const step = (timestamp: number) => {
+      stepping = 0
+      const began = frameClock(timestamp)
+      let due: Viewport | null = null
+      const later: typeof waiting = []
+      for (const entry of waiting) {
+        if (entry.after < began) due = entry.vp
+        else later.push(entry)
+      }
+      waiting = later
+      if (due) apply(due)
+      if (waiting.length) stepping = window.requestAnimationFrame(step)
+    }
+    /* a camera step from the store */
+    const follow = (vp: Viewport) => {
+      if (!FRAMES_HOSTED) return apply(vp)
+      const after = frameClock()
+      tellHost(vp, after)
+      waiting.push({ vp, after })
+      /* no screen frames while the tab is out of sight (a followed camera keeps stepping): the last ones do */
+      if (waiting.length > 16) waiting = waiting.slice(-8)
+      if (!stepping) stepping = window.requestAnimationFrame(step)
+    }
+    /* a camera placed outright (a page opened, the layout zoom settled): nothing waits */
+    const place = (vp: Viewport) => {
+      window.cancelAnimationFrame(stepping)
+      stepping = 0
+      waiting = []
+      tellHost(vp)
+      apply(vp)
+    }
+    applyViewport.current = place
+    place(useStore.getState().viewport)
     let settle = 0
     const unsub = useStore.subscribe((s, prev) => {
       const sameCanvas = s.canvas?.id === prev.canvas?.id
@@ -388,48 +498,57 @@ export function Stage({
         }
         cameraPage.current = null
         refitRef.current = null
+        entering.current = true
       }
       /* a (re)connect needs the camera announced afresh — the server only
          knows what this socket has sent */
       if (s.connected && !prev.connected && ref.current) sendViewport(s.viewport, ref.current)
-      if (s.viewOptions.pixelGrid !== prev.viewOptions.pixelGrid) apply(s.viewport)
-      if (s.viewport === prev.viewport) return
-      apply(s.viewport)
+      if (s.viewOptions.pixelGrid !== prev.viewOptions.pixelGrid) place(s.viewport)
+      if (s.viewport === prev.viewport || entering.current) return
+      follow(s.viewport)
       if (ref.current) sendViewport(s.viewport, ref.current)
       window.clearTimeout(settle)
       settle = window.setTimeout(() => {
-        setLayoutZoom(layoutZoomFor(useStore.getState().viewport.zoom, MAX_ZOOM))
+        settleZoom(useStore.getState().viewport.zoom)
       }, 250)
     })
     return () => {
       unsub()
       window.clearTimeout(settle)
+      window.cancelAnimationFrame(stepping)
     }
-  }, [])
+  }, [settleZoom])
 
   /* a new layout zoom lands in the same commit as the frames' counter-zoom
-     (FrameView), so no paint sees one without the other */
+     (FrameView) and their layer's own zoom (PageStack), so no paint sees one
+     without the others */
   useLayoutEffect(() => {
     layoutZoomRef.current = layoutZoom
     const world = worldRef.current
     if (!world) return
+    const layer = pageLayer(useStore.getState().activePageId)
     /* a new zoom recomputes every length inside the world: anything with a
        transition (a peer's cursor glides between positions) would animate
        from its old-zoom value while the world itself snaps, so it jumped
        off its spot and slid back. Transitions are off for this one change. */
     world.dataset.rezoom = ''
+    if (layer) layer.dataset.rezoom = ''
     world.style.zoom = String(layoutZoom)
-    world.style.transform = worldTransform(useStore.getState().viewport, layoutZoom)
+    /* a page just opened gets its camera from the entry effect */
+    if (!entering.current) applyViewport.current(useStore.getState().viewport)
     void world.offsetWidth
     delete world.dataset.rezoom
+    if (layer) delete layer.dataset.rezoom
   }, [layoutZoom])
 
   /* frames far off screen leave the page's rendering (frameCulling.ts): on
      every camera step, on a new page or frame list, and when what must stay
      shown changes. The stage's size comes from a ResizeObserver, never read
      on a camera step, where it would force a layout. Once the camera is still,
-     the frames left out come back a batch at a time (`warm`), and stay back
-     until the camera next moves. */
+     the frames that were on screen and no longer are leave it once too (they
+     hold what they last drew), and then the frames left out come back a batch
+     at a time (`warm`), and stay back until the camera next moves. A page left
+     for another gets the same a moment later, for the camera it was left with. */
   const cullFramesRef = useRef<readonly Frame[]>([])
   const recullRef = useRef(() => {})
   useLayoutEffect(() => {
@@ -438,17 +557,31 @@ export function Stage({
     const size = { width: el.clientWidth, height: el.clientHeight }
     /* brought back while the camera was still: no other change leaves them out again */
     const warmed = new Set<string>()
+    /* on screen at some point since they were last out of display, on any page */
+    const drawn = new Set<string>()
     let warmTimer: ReturnType<typeof setTimeout> | undefined
+    const parking = new Map<string, ReturnType<typeof setTimeout>>()
     const view = () => ({ ...useStore.getState().viewport, ...size })
+    const held = (s: State, id: string) => s.selectedIds.includes(id) || !!s.streams[id] || s.ctxMenu?.frameId === id
     const recull = () => {
       const s = useStore.getState()
-      const next = framesToCull(
-        cullFramesRef.current,
-        view(),
-        culledFrames(),
-        (id) => warmed.has(id) || s.selectedIds.includes(id) || !!s.streams[id] || s.ctxMenu?.frameId === id,
-      )
-      applyCulling(next)
+      const frames = cullFramesRef.current
+      const camera = view()
+      const next = framesToCull(frames, camera, culledFrames(), (id) => warmed.has(id) || held(s, id))
+      applyCulling(next, frames)
+      for (const id of next) drawn.delete(id)
+      for (const id of framesOnScreen(frames, camera)) drawn.add(id)
+    }
+    /* takes `ids` out of display; they come back like any frame left out */
+    const flush = (ids: readonly string[], frames: readonly Frame[]) => {
+      if (!ids.length) return
+      const out = new Set(culledFrames())
+      for (const id of ids) {
+        out.add(id)
+        drawn.delete(id)
+        warmed.delete(id)
+      }
+      applyCulling(out, frames)
     }
     const warm = (queue: string[]) => {
       const out = new Set(culledFrames())
@@ -459,12 +592,38 @@ export function Stage({
         warmed.add(id)
         shown++
       }
-      if (shown) applyCulling(out)
+      if (shown) applyCulling(out, cullFramesRef.current)
       warmTimer = queue.length ? setTimeout(() => warm(queue), WARM_EVERY_MS) : undefined
     }
     const warmWhenStill = () => {
       clearTimeout(warmTimer)
-      warmTimer = setTimeout(() => warm(nearestFirst(cullFramesRef.current, view(), culledFrames())), WARM_AFTER_MS)
+      warmTimer = setTimeout(() => {
+        const s = useStore.getState()
+        const frames = cullFramesRef.current
+        const stale = framesToFlush(frames, view(), drawn, (id) => held(s, id))
+        flush(stale, frames)
+        const start = () => warm(nearestFirst(cullFramesRef.current, view(), culledFrames()))
+        if (stale.length) warmTimer = setTimeout(start, FLUSH_FOR_MS)
+        else start()
+      }, WARM_AFTER_MS)
+    }
+    /* a page in the background keeps its frames as they were left (keptPages.ts); the ones that were on
+       screen there and were not when it was left give up what they drew */
+    const park = (pageId: string, camera: Viewport) => {
+      clearTimeout(parking.get(pageId))
+      parking.set(
+        pageId,
+        setTimeout(() => {
+          parking.delete(pageId)
+          const s = useStore.getState()
+          if (!s.canvas || s.activePageId === pageId) return
+          const frames = pageFrames(s.canvas, pageId)
+          flush(
+            framesToFlush(frames, { ...camera, ...size }, drawn, (id) => !!s.streams[id]),
+            frames,
+          )
+        }, PARK_FLUSH_AFTER_MS),
+      )
     }
     recullRef.current = () => {
       recull()
@@ -478,6 +637,19 @@ export function Stage({
     })
     ro.observe(el)
     const unsub = useStore.subscribe((s, prev) => {
+      if (s.canvas?.id !== prev.canvas?.id) {
+        drawn.clear()
+        for (const timer of parking.values()) clearTimeout(timer)
+        parking.clear()
+      } else if (s.activePageId !== prev.activePageId) {
+        if (prev.activePageId) park(prev.activePageId, prev.viewport)
+        if (s.activePageId) {
+          clearTimeout(parking.get(s.activePageId))
+          parking.delete(s.activePageId)
+        }
+      }
+      /* a page being opened is culled once its camera is placed (the entry effect) */
+      if (entering.current) return
       if (s.viewport !== prev.viewport) {
         warmed.clear()
         recull()
@@ -490,13 +662,17 @@ export function Stage({
       unsub()
       ro.disconnect()
       clearTimeout(warmTimer)
+      for (const timer of parking.values()) clearTimeout(timer)
       recullRef.current = () => {}
-      applyCulling(new Set())
+      resetCulling()
     }
   }, [])
   useLayoutEffect(() => {
     cullFramesRef.current = canvas?.frames ?? []
-    recullRef.current()
+    /* a page whose camera is not placed yet is culled by the entry effect,
+       for the camera it gets: culled for the reset one, most of its frames
+       would leave the rendering and come straight back */
+    if (!entering.current && cameraPage.current === useStore.getState().activePageId) recullRef.current()
   }, [canvas])
 
   /* following a peer: whenever their camera (or, lacking one, their cursor)
@@ -703,16 +879,15 @@ export function Stage({
     [setViewport],
   )
 
-  /* fit a set of frames (with their name labels above) into the open part
-     of the view; an empty set resets to the origin at 100% */
-  const fitFrames = useCallback(
-    (frames: { x: number; y: number; width: number; height: number }[], entering = false) => {
+  /* the camera that fits a set of frames (with their name labels above) into
+     the open part of the view; for an empty set, the origin at 100% */
+  const fitCamera = useCallback(
+    (frames: readonly { x: number; y: number; width: number; height: number }[], entering = false): Viewport | null => {
       const el = ref.current
-      if (!el) return
+      if (!el) return null
       if (!frames.length) {
         const { left, top } = insetsRef.current
-        setViewport({ x: left + 80, y: top + 80, zoom: 1 })
-        return
+        return { x: left + 80, y: top + 80, zoom: 1 }
       }
       let minX = Infinity
       let minY = Infinity
@@ -739,10 +914,19 @@ export function Stage({
               max: 1,
             })
           : null
-      setViewport(start ?? fitView(el, box, 1.25))
+      return start ?? fitView(el, box, 1.25)
     },
-    [setViewport, fitView],
+    [fitView],
   )
+  const fitFrames = useCallback(
+    (frames: readonly { x: number; y: number; width: number; height: number }[], entering = false) => {
+      const camera = fitCamera(frames, entering)
+      if (camera) setViewport(camera)
+    },
+    [setViewport, fitCamera],
+  )
+  /* the camera a page is first opened with, for a page warming up in the background */
+  const entryCamera = useCallback((frames: readonly Frame[]) => fitCamera(frames, true), [fitCamera])
 
   const fit = useCallback(() => {
     const c = currentPageCanvas()
@@ -760,7 +944,7 @@ export function Stage({
   /* On page entry a link wins over the saved camera, which wins over the
      first-visit view. Lay it out before the new page paints, and not before
      the page's frames have arrived from the room. */
-  useLayoutEffect(() => {
+  const placeEntryCamera = () => {
     if (!canvas || !activePageId || pageLoading) return
     if (deepLinkHandled.current && cameraPage.current === activePageId) return
     const state = useStore.getState()
@@ -803,7 +987,25 @@ export function Stage({
     const saved = resumed ?? pageCameras.current.get(activePageId)
     if (saved) setViewport(saved)
     else fitFrames(canvas.frames, true)
-  }, [canvas, activePageId, pageLoading, fitFrames, focusFrame, focusPoint, linkSearch, setViewport])
+  }
+  useLayoutEffect(() => {
+    const opened = entering.current
+    const placed = cameraPage.current === activePageId
+    /* from here the store's viewport is the page's own again, and camera
+       steps reach the page's layer */
+    entering.current = false
+    placeEntryCamera()
+    if (opened) {
+      const viewport = useStore.getState().viewport
+      applyViewport.current(viewport)
+      if (ref.current) sendViewport(viewport, ref.current)
+      /* the page is laid out for its camera at once, not when a zoom next
+         settles: its frames then lay out once, before they are painted */
+      if (cameraPage.current === activePageId) settleZoom(viewport.zoom)
+    }
+    /* the frames far off this camera leave the rendering before the paint */
+    if (opened || !placed) recullRef.current()
+  }, [canvas, activePageId, pageLoading, fitFrames, focusFrame, focusPoint, linkSearch, setViewport]) // oxlint-disable-line react-hooks/exhaustive-deps -- placeEntryCamera reads exactly these
 
   /* wheel: pan / pinch-zoom — needs a non-passive listener. Trackpads fire
      wheel events faster than the display refreshes, so deltas accumulate and
@@ -1128,7 +1330,8 @@ export function Stage({
     const isBackground =
       e.target === e.currentTarget ||
       target.classList.contains('world') ||
-      !!target.closest('[data-frame-locked], [data-frame-failed]')
+      /* the floor a frame lays around itself while its document holds the pointer (FrameView) */
+      !!target.closest('[data-frame-locked], [data-frame-failed], [data-stage-floor]')
     const s = useStore.getState()
     const action = resolvePointerAction({
       tool: s.tool,
@@ -1384,7 +1587,10 @@ export function Stage({
               /* frames stop the event on their own trigger, so anything arriving
                  here is the empty canvas — except a right-click on a frame's
                  chrome overlay, which is not a menu target at all */
-              const isBackground = e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('world')
+              const isBackground =
+                e.target === e.currentTarget ||
+                (e.target as HTMLElement).classList.contains('world') ||
+                !!(e.target as HTMLElement).closest('[data-stage-floor]')
               /* Paste and New frame are both edits */
               if (!isBackground || readOnly) return e.preventDefault()
               /* Paste drops the frame where the click landed. The menu's own
@@ -1406,11 +1612,40 @@ export function Stage({
             />
             {/* `world` is likewise a behaviour hook: pan hit-testing checks
             classList.contains('world') to tell background from frame */}
-            <div className="world absolute left-0 top-0 origin-top-left data-rezoom:**:transition-none!" ref={worldRef}>
+            {/* the frames, each page's in a layer with its own camera (pageLayers.ts),
+                under the world's overlays */}
+            {/* where frames run out of process, the one document that draws them all (frameHost.ts): it
+                covers the stage under everything the stage draws itself, and takes the pointer only while a
+                frame's text is edited */}
+            {FRAMES_HOSTED && (
+              <iframe
+                ref={attachFrameHost}
+                data-frame-host=""
+                title={t('stage.framesHost')}
+                tabIndex={-1}
+                sandbox="allow-scripts"
+                srcDoc={FRAME_HOST_DOCUMENT}
+                className="pointer-events-none absolute inset-0 size-full border-none bg-transparent"
+                /* its document is light whatever the editor's theme: an iframe whose colour scheme
+                   differs from its document's is painted on an opaque backdrop */
+                style={{ colorScheme: 'light' }}
+              />
+            )}
+            <div data-page-layers className="absolute left-0 top-0">
               <CommentThreadLayer.Provider value={threadLayer}>
                 <FrameLabelLayer.Provider value={labelLayer}>
-                  <FrameStack frames={canvas?.frames ?? []} layoutZoom={layoutZoom} onFollowLink={followFrameLink} />
+                  <PageStacks
+                    pageZooms={pageZooms}
+                    pageDensities={pageDensities}
+                    devicePixelRatio={devicePixelRatio}
+                    entryCamera={entryCamera}
+                    onFollowLink={followFrameLink}
+                  />
                 </FrameLabelLayer.Provider>
+              </CommentThreadLayer.Provider>
+            </div>
+            <div className="world absolute left-0 top-0 origin-top-left data-rezoom:**:transition-none!" ref={worldRef}>
+              <CommentThreadLayer.Provider value={threadLayer}>
                 <GhostFrames />
                 <FlowOverlay />
                 <GuideLines stage={ref} />
@@ -1625,39 +1860,240 @@ function byCreation(a: Frame, b: Frame) {
   return a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 }
 
-/** The page's frames, `frames` in paint order (back to front, as the store
- *  keeps them). They mount in creation order and stack by z-index: moving
- *  an iframe in the DOM reloads it, so a restack must not move any. The
- *  layer isolates the stack, so the overlays after it (cursors, guides, the
- *  marquee) stay above every frame. */
-function FrameStack({
-  frames,
-  layoutZoom,
+/** how long a page kept in the background waits before its frames start to mount, how many mount at a time
+ *  and how often: the open page's own work comes first, and no batch holds the editor for long */
+/** how long after a page is left its frames that are off its screen give up what they drew: the switch itself
+ *  comes first */
+const PARK_FLUSH_AFTER_MS = 1200
+const WARM_PAGE_AFTER_MS = 600
+const WARM_PAGE_BATCH = 3
+const WARM_PAGE_EVERY_MS = 80
+/** how long a warmed page stays rendered (transparent) before it goes invisible: long enough for its frame
+ *  documents to take their HTML, lay it out and paint it once */
+const WARM_PAGE_RENDER_MS = 1500
+
+/** Run `work` when the editor is idle, within `withinMs` either way; returns the cancel. */
+function whenIdle(work: () => void, withinMs: number): () => void {
+  if (typeof window.requestIdleCallback !== 'function') {
+    const timer = window.setTimeout(work, Math.min(withinMs, 120))
+    return () => window.clearTimeout(timer)
+  }
+  const handle = window.requestIdleCallback(work, { timeout: withinMs })
+  return () => window.cancelIdleCallback(handle)
+}
+
+/** The open page's frames, and beside them, invisible, the frames of the pages kept alive (keptPages.ts):
+ *  opening one of those shows documents that are already there, laid out and painted. A page's layer is added
+ *  and removed, never moved: a frame document reloads when its iframe moves in the DOM. */
+function PageStacks({
+  pageZooms,
+  pageDensities,
+  devicePixelRatio,
+  entryCamera,
   onFollowLink,
 }: {
-  frames: Frame[]
-  layoutZoom: number
+  /** each page's layout zoom, 1 for a page not listed */
+  pageZooms: Record<string, number>
+  /** each page's frame density; a page not listed was never open and takes its entry camera's */
+  pageDensities: Record<string, number>
+  devicePixelRatio: number
+  entryCamera: (frames: readonly Frame[]) => Viewport | null
   onFollowLink: (source: Frame, href: string) => void
 }) {
-  const mounted = useMemo(() => [...frames].sort(byCreation), [frames])
-  const rank = useMemo(() => new Map(frames.map((f, i) => [f.id, i + 1])), [frames])
+  const activePageId = useStore((s) => (s.canvas ? (s.activePageId ?? canvasPages(s.canvas)[0]!.id) : null))
+  usePagesKeptWhileInUse()
+  const kept = useKeptPages()
+  const [order, setOrder] = useState<string[]>([])
+  const live = stableOrder(order, activePageId ? [activePageId, ...kept] : [])
+  if (live.length !== order.length || live.some((id, i) => id !== order[i])) setOrder(live)
+  return live.map((pageId) => (
+    <PageStack
+      key={pageId}
+      pageId={pageId}
+      active={pageId === activePageId}
+      layoutZoom={pageZooms[pageId] ?? 1}
+      density={pageDensities[pageId]}
+      devicePixelRatio={devicePixelRatio}
+      entryCamera={entryCamera}
+      onFollowLink={onFollowLink}
+    />
+  ))
+}
+
+/** One page's frames, in a layer with the page's own camera (pageLayers.ts). The open page's layer follows the
+ *  store's viewport; in the background the layer is invisible and keeps the camera it was left with, so its
+ *  frames stay laid out and painted as they were and are sent nothing while the open page moves. Their own
+ *  chrome is parked (no popovers, nothing in the layers over the world). A page that was never on screen mounts
+ *  its frames a few at a time, where its first visit will show them. */
+const PageStack = memo(function PageStack({
+  pageId,
+  active,
+  layoutZoom,
+  density,
+  devicePixelRatio,
+  entryCamera,
+  onFollowLink,
+}: {
+  pageId: string
+  active: boolean
+  layoutZoom: number
+  density: number | undefined
+  devicePixelRatio: number
+  entryCamera: (frames: readonly Frame[]) => Viewport | null
+  onFollowLink: (source: Frame, href: string) => void
+}) {
+  const frames = usePageFrames(pageId)
+  /* a page that was never open is laid out for the camera its first visit fits it with */
+  const frameDensity = useMemo(
+    () => (FRAMES_HOSTED ? 1 : (density ?? frameDensityFor(entryCamera(frames)?.zoom ?? 1, devicePixelRatio))),
+    [density, entryCamera, frames, devicePixelRatio],
+  )
+  /* how many frames are mounted: all of them from the first time the page is on screen */
+  const [limit, setLimit] = useState(active ? Infinity : 0)
+  if (active && limit !== Infinity) setLimit(Infinity)
+  const shownOnce = limit === Infinity
+  const waiting = !active && limit < frames.length
+  useEffect(() => {
+    if (!waiting) return
+    let cancelIdle = () => {}
+    const timer = window.setTimeout(
+      () => (cancelIdle = whenIdle(() => setLimit((mounted) => mounted + WARM_PAGE_BATCH), 1000)),
+      limit === 0 ? WARM_PAGE_AFTER_MS : WARM_PAGE_EVERY_MS,
+    )
+    return () => {
+      window.clearTimeout(timer)
+      cancelIdle()
+    }
+  }, [waiting, limit])
+  /* A frame document that has been invisible since it was made is never laid out or painted (Chromium leaves
+     a hidden frame's rendering for when it is shown), so a page warming up is rendered once first, fully
+     transparent, and only then made invisible: its first visit then finds layout and paint done, as a return
+     does. Invisible, a document's own animations cost nothing; transparent they would keep running. */
+  const [rendered, setRendered] = useState(false)
+  const rendering = !shownOnce && !waiting && frames.length > 0 && !rendered
+  useEffect(() => {
+    if (!rendering) return
+    const timer = window.setTimeout(() => setRendered(true), WARM_PAGE_RENDER_MS)
+    return () => window.clearTimeout(timer)
+  }, [rendering])
+  /* frames added to it since are rendered the same way */
+  if (rendered && waiting) setRendered(false)
+  const invisible = shownOnce || rendered
+  const layer = useRef<HTMLDivElement | null>(null)
+  const bindLayer = useCallback(
+    (el: HTMLDivElement | null) => {
+      layer.current = el
+      registerPageLayer(pageId, el)
+    },
+    [pageId],
+  )
+  /* a page that was never on screen waits under the camera its first visit fits it with, so its frames are
+     laid out and painted at the place and scale they will be shown at. From its first visit on, the camera is
+     the Stage's to write. */
+  useLayoutEffect(() => {
+    if (shownOnce || !layer.current) return
+    const camera = entryCamera(frames)
+    if (!camera) return
+    layer.current.style.transform = worldTransform(camera, layoutZoom)
+    if (FRAMES_HOSTED) hostCamera(pageId, camera)
+    layer.current.style.setProperty('--zoom', String(camera.zoom))
+    layer.current.style.setProperty('--pixel-grid', '0')
+  }, [shownOnce, frames, entryCamera, layoutZoom, pageId])
+  /* the host document shows the page's frames as this layer shows what is drawn over them */
+  useLayoutEffect(() => {
+    if (FRAMES_HOSTED) hostPage(pageId, active ? 'open' : invisible ? 'parked' : 'warming')
+  }, [pageId, active, invisible])
+  useLayoutEffect(() => {
+    if (!FRAMES_HOSTED) return
+    return () => dropHostedPage(pageId)
+  }, [pageId])
+  /* the layers over the world (size badges, open threads) take nothing of a page in the background. The
+     tree is the same either way: a different one would mount the page's frames afresh on every switch */
+  const labelLayer = useContext(FrameLabelLayer)
+  const threadLayer = useContext(CommentThreadLayer)
   return (
-    <div className="absolute top-0 left-0 isolate">
-      {mounted.map((f) =>
-        f.hidden ? (
-          <HiddenFrameView key={f.id} frame={f} stack={rank.get(f.id)} />
-        ) : (
-          /* one frame that fails to draw shows in its own box; the rest of
-             the page keeps working. A new version of it gets a fresh try. */
-          <ErrorBoundary
-            key={f.id}
-            resetKey={f}
-            fallback={(retry) => <FrameFailed frame={f} stack={rank.get(f.id)} retry={retry} />}
-          >
-            <FrameView frame={f} stack={rank.get(f.id)} layoutZoom={layoutZoom} onFollowLink={onFollowLink} />
-          </ErrorBoundary>
-        ),
+    <div
+      ref={bindLayer}
+      data-page-stack={pageId}
+      data-parked={active ? undefined : ''}
+      /* nothing in a page in the background takes the pointer or the keyboard's focus */
+      inert={!active}
+      style={{ zoom: layoutZoom }}
+      className={cn(
+        'absolute top-0 left-0 isolate origin-top-left data-rezoom:**:transition-none!',
+        /* out of sight with its layout kept: `display: none` would have every frame document of the page
+           rebuild its layout and paint when the page is opened */
+        !active && (invisible ? 'pointer-events-none invisible' : 'pointer-events-none opacity-0'),
       )}
+    >
+      <FrameLabelLayer.Provider value={active ? labelLayer : null}>
+        <CommentThreadLayer.Provider value={active ? threadLayer : null}>
+          <FrameStack
+            pageId={pageId}
+            frames={frames}
+            limit={active ? Infinity : limit}
+            parked={!active}
+            layoutZoom={layoutZoom}
+            density={frameDensity}
+            devicePixelRatio={devicePixelRatio}
+            onFollowLink={onFollowLink}
+          />
+        </CommentThreadLayer.Provider>
+      </FrameLabelLayer.Provider>
     </div>
+  )
+})
+
+/** A page's frames, `frames` in paint order (back to front, as the store
+ *  keeps them). They mount in creation order and stack by z-index: moving
+ *  an iframe in the DOM reloads it, so a restack must not move any. The
+ *  page's layer (PageStack) isolates the stack, and the world's overlays
+ *  (cursors, guides, the marquee) are drawn over every layer. `limit` mounts
+ *  only the first so many, for a page warming up in the background. */
+function FrameStack({
+  pageId,
+  frames,
+  limit,
+  parked,
+  layoutZoom,
+  density,
+  devicePixelRatio,
+  onFollowLink,
+}: {
+  pageId: string
+  frames: Frame[]
+  limit: number
+  parked: boolean
+  layoutZoom: number
+  /** the page's frame density, which each frame takes where its box stays on whole px (exactFrameDensity) */
+  density: number
+  devicePixelRatio: number
+  onFollowLink: (source: Frame, href: string) => void
+}) {
+  const created = useMemo(() => [...frames].sort(byCreation), [frames])
+  const mounted = limit < created.length ? created.slice(0, limit) : created
+  const rank = useMemo(() => new Map(frames.map((f, i) => [f.id, i + 1])), [frames])
+  return mounted.map((f) =>
+    f.hidden ? (
+      <HiddenFrameView key={f.id} frame={f} stack={rank.get(f.id)} />
+    ) : (
+      /* one frame that fails to draw shows in its own box; the rest of
+         the page keeps working. A new version of it gets a fresh try. */
+      <ErrorBoundary
+        key={f.id}
+        resetKey={f}
+        fallback={(retry) => <FrameFailed frame={f} stack={rank.get(f.id)} retry={retry} />}
+      >
+        <FrameView
+          frame={f}
+          pageId={pageId}
+          stack={rank.get(f.id)}
+          parked={parked}
+          layoutZoom={layoutZoom}
+          density={exactFrameDensity(density, f.width, f.height, devicePixelRatio)}
+          onFollowLink={onFollowLink}
+        />
+      </ErrorBoundary>
+    ),
   )
 }

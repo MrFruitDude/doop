@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { HIDE_MARGIN, SHOW_MARGIN, framesToCull, nearestFirst, type CullBox } from '../src/lib/frameCulling'
+import {
+  FLUSH_MARGIN,
+  HIDE_MARGIN,
+  SHOW_MARGIN,
+  applyCulling,
+  culledFrames,
+  framesOnScreen,
+  framesToCull,
+  framesToFlush,
+  nearestFirst,
+  registerCullable,
+  resetCulling,
+  type CullBox,
+} from '../src/lib/frameCulling'
 
 const view = { x: 0, y: 0, zoom: 1, width: 1000, height: 800 }
 const none = () => false
@@ -10,6 +23,46 @@ const box = (id: string, x: number, y: number, width = 100, height = 100, rotati
   width,
   height,
   rotation,
+})
+
+describe('framesOnScreen', () => {
+  it('names the frames with any part on the stage', () => {
+    const frames = [box('in', 10, 10), box('edge', 950, 750), box('off', 1001, 0), box('above', 0, -101)]
+    expect(framesOnScreen(frames, view)).toEqual(['in', 'edge'])
+  })
+
+  it('follows the camera', () => {
+    const panned = { ...view, x: -2000, zoom: 2 }
+    expect(framesOnScreen([box('in', 10, 10), box('right', 1100, 100)], panned)).toEqual(['right'])
+  })
+
+  it('sees nothing on a stage that is not measured', () => {
+    expect(framesOnScreen([box('in', 10, 10)], { ...view, width: 0 })).toEqual([])
+  })
+})
+
+describe('framesToFlush', () => {
+  const past = 1000 + 1000 * FLUSH_MARGIN
+  const frames = [
+    box('on', 10, 10),
+    box('just-off', 1000 + 50, 0),
+    box('gone', past + 50, 0),
+    box('never', past + 50, 300),
+  ]
+  const drawn = new Set(['on', 'just-off', 'gone'])
+
+  it('names the frames that drew on screen and are now well off it', () => {
+    expect(framesToFlush(frames, view, drawn, none)).toEqual(['gone'])
+  })
+
+  it('leaves a frame that never drew, and one that must stay as it is', () => {
+    expect(framesToFlush(frames, view, new Set(['never', 'gone']), (id) => id === 'gone')).toEqual(['never'])
+    expect(framesToFlush(frames, view, new Set(), none)).toEqual([])
+  })
+
+  it('flushes nothing on a stage that is not measured', () => {
+    expect(framesToFlush(frames, { ...view, height: 0 }, drawn, none)).toEqual([])
+  })
 })
 
 describe('framesToCull', () => {
@@ -62,5 +115,53 @@ describe('nearestFirst', () => {
     expect(nearestFirst(frames, view, out)).toEqual(['near', 'mid', 'far'])
     /* panned so the view's middle sits at world (9000, 0) */
     expect(nearestFirst(frames, { ...view, x: -8550, y: 400 }, out)).toEqual(['far', 'near', 'mid'])
+  })
+})
+
+describe('applyCulling', () => {
+  /** a stand-in for a frame's wrapper: only the mark is read */
+  function wrapper() {
+    const marks = new Set<string>()
+    const el = {
+      toggleAttribute: (name: string, on: boolean) => (on ? marks.add(name) : marks.delete(name)),
+      removeAttribute: (name: string) => marks.delete(name),
+    }
+    return { el: el as unknown as HTMLElement, culled: () => marks.has('data-culled') }
+  }
+
+  it('marks only the frames of the page it is given, so a page in the background stays as it was left', () => {
+    const [a, b, c] = [wrapper(), wrapper(), wrapper()]
+    registerCullable('a', a.el)
+    registerCullable('b', b.el)
+    registerCullable('c', c.el)
+    const pageOne = [{ id: 'a' }, { id: 'b' }]
+    const pageTwo = [{ id: 'c' }]
+    applyCulling(new Set(['b']), pageOne)
+    expect([a.culled(), b.culled(), c.culled()]).toEqual([false, true, false])
+    /* the other page is open now: its answer says nothing about the first page's frames */
+    applyCulling(new Set(['c']), pageTwo)
+    expect([a.culled(), b.culled(), c.culled()]).toEqual([false, true, true])
+    expect([...culledFrames()].sort()).toEqual(['b', 'c'])
+    applyCulling(new Set(), pageTwo)
+    expect([a.culled(), b.culled(), c.culled()]).toEqual([false, true, false])
+    /* back on the first page */
+    applyCulling(new Set(['a']), pageOne)
+    expect([a.culled(), b.culled(), c.culled()]).toEqual([true, false, false])
+    resetCulling()
+    expect([a.culled(), b.culled(), c.culled()]).toEqual([false, false, false])
+    expect(culledFrames().size).toBe(0)
+  })
+
+  it('forgets a frame that unmounts, and marks a culled one as it mounts', () => {
+    const first = wrapper()
+    registerCullable('x', first.el)
+    applyCulling(new Set(['x']), [{ id: 'x' }])
+    /* a wrapper mounting for a frame still out of display wears the mark at once */
+    const again = wrapper()
+    registerCullable('x', again.el)
+    expect(again.culled()).toBe(true)
+    registerCullable('x', null)
+    expect(culledFrames().has('x')).toBe(false)
+    resetCulling()
   })
 })

@@ -25,9 +25,15 @@ import { normalizePath, type Plugin } from 'vite'
  * vitest, Storybook's dev server) keeps it readable for the debugger.
  */
 
-const FRAME_RUNTIME_MODULE = 'virtual:frame-runtime'
-const RESOLVED_ID = '\0' + FRAME_RUNTIME_MODULE
-const ENTRY = fileURLToPath(new URL('./main.ts', import.meta.url))
+/* Two scripts are built this way: the runtime every frame runs, and the script of the document frames are
+   hosted in where they run out of process (host.ts, `virtual:frame-host`, inlined by src/lib/frameHost.ts). */
+const SCRIPTS = {
+  runtime: { module: 'virtual:frame-runtime', entry: fileURLToPath(new URL('./main.ts', import.meta.url)) },
+  host: { module: 'virtual:frame-host', entry: fileURLToPath(new URL('./host.ts', import.meta.url)) },
+} as const
+type ScriptName = keyof typeof SCRIPTS
+const SCRIPT_NAMES = Object.keys(SCRIPTS) as ScriptName[]
+const resolvedId = (name: ScriptName) => '\0' + SCRIPTS[name].module
 
 export interface BuiltFrameRuntime {
   code: string
@@ -38,11 +44,16 @@ export interface BuiltFrameRuntime {
 export interface FrameRuntimeBuildOptions {
   /** shorten names and drop comments and whitespace: production builds */
   minify?: boolean
+  /** which script: the frame runtime unless said */
+  script?: ScriptName
 }
 
-export async function buildFrameRuntime({ minify = false }: FrameRuntimeBuildOptions = {}): Promise<BuiltFrameRuntime> {
+export async function buildFrameRuntime({
+  minify = false,
+  script = 'runtime',
+}: FrameRuntimeBuildOptions = {}): Promise<BuiltFrameRuntime> {
   const result = await build({
-    entryPoints: [ENTRY],
+    entryPoints: [SCRIPTS[script].entry],
     bundle: true,
     format: 'iife',
     platform: 'browser',
@@ -71,16 +82,22 @@ export async function buildFrameRuntime({ minify = false }: FrameRuntimeBuildOpt
 }
 
 export function frameRuntime(): Plugin {
-  let built: Promise<BuiltFrameRuntime> | null = null
-  let inputs = new Set<string>()
+  const built = new Map<ScriptName, Promise<BuiltFrameRuntime>>()
+  const inputs = new Map<ScriptName, Set<string>>()
   let minify = false
-  function current(): Promise<BuiltFrameRuntime> {
-    built ??= buildFrameRuntime({ minify }).catch((error: unknown) => {
-      built = null // a syntax error mid-edit: build again on the next request
-      throw error
-    })
-    return built
+  function current(script: ScriptName): Promise<BuiltFrameRuntime> {
+    let building = built.get(script)
+    if (!building) {
+      building = buildFrameRuntime({ minify, script }).catch((error: unknown) => {
+        built.delete(script) // a syntax error mid-edit: build again on the next request
+        throw error
+      })
+      built.set(script, building)
+    }
+    return building
   }
+  /** the scripts a source file is bundled into */
+  const builtFrom = (file: string) => SCRIPT_NAMES.filter((name) => inputs.get(name)?.has(normalizePath(file)))
   return {
     name: 'doop:frame-runtime',
     /* Vite's own notion of production: NODE_ENV=production, which `vite
@@ -93,28 +110,35 @@ export function frameRuntime(): Plugin {
       minify = config.isProduction
     },
     resolveId(id) {
-      return id === FRAME_RUNTIME_MODULE ? RESOLVED_ID : null
+      const name = SCRIPT_NAMES.find((script) => SCRIPTS[script].module === id)
+      return name ? resolvedId(name) : null
     },
     async load(id) {
-      if (id !== RESOLVED_ID) return null
-      const runtime = await current()
-      inputs = new Set(runtime.inputs)
-      for (const input of runtime.inputs) this.addWatchFile(input)
-      return `export default ${JSON.stringify(runtime.code)}`
+      const name = SCRIPT_NAMES.find((script) => resolvedId(script) === id)
+      if (!name) return null
+      const script = await current(name)
+      inputs.set(name, new Set(script.inputs))
+      for (const input of script.inputs) this.addWatchFile(input)
+      return `export default ${JSON.stringify(script.code)}`
     },
     /* `vite build --watch` */
     watchChange(id) {
-      if (inputs.has(normalizePath(id))) built = null
+      for (const name of builtFrom(id)) built.delete(name)
     },
     /* the dev server: a changed runtime file rebuilds the script and updates
        the modules that inline it, so open frames load the new runtime */
     handleHotUpdate({ file, server, modules }) {
-      if (!inputs.has(normalizePath(file))) return
-      built = null
-      const runtime = server.moduleGraph.getModuleById(RESOLVED_ID)
-      if (!runtime) return
-      server.moduleGraph.invalidateModule(runtime)
-      return [...modules, runtime]
+      const stale = builtFrom(file)
+      if (stale.length === 0) return
+      const rebuilt = []
+      for (const name of stale) {
+        built.delete(name)
+        const script = server.moduleGraph.getModuleById(resolvedId(name))
+        if (!script) continue
+        server.moduleGraph.invalidateModule(script)
+        rebuilt.push(script)
+      }
+      return rebuilt.length ? [...modules, ...rebuilt] : undefined
     },
   }
 }

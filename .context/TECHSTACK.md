@@ -1427,6 +1427,151 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   fly-tos fit into the stage area the top bar and floating panels leave open: `CanvasPage` passes
   `Stage` the `insets` its chrome covers and `fitBox` (`src/lib/viewFit.ts`) centres there.
   Tests: `viewFit.test.ts`, `fitSelectionBrowser.test.ts`.
+- Page switching (`src/lib/keptPages.ts`, `src/lib/livePages.ts`, `src/lib/pageLayers.ts`, `PageStacks` /
+  `PageStack` in `Stage.tsx`): a page switch used to unmount every frame of the page left and mount every frame
+  of the page opened, and each frame is an iframe document that boots the runtime, takes its HTML, lays it out
+  and paints it (290-400 ms a switch on the test canvases, the screen empty meanwhile). Now the page left last
+  and the pages beside the open one in the page list stay mounted (`keptPages`: the page left, the next, the
+  previous, then older visits and further neighbours, within 2 pages and a weight of 240 between them, 1 page
+  and 80 where `navigator.deviceMemory` is 4 or less, none at 2 or less; an empty page is never kept).
+  `frameWeight` is roughly a frame document's MB, 2 plus one per 230 elements counted off its HTML, so three
+  light pages or one page of sixteen 2,500-element frames fit. They are kept while pages are being switched:
+  five minutes after the last switch, or half a minute after the tab went out of sight, they are let go
+  (`keepingPages` in the store, `usePagesKeptWhileInUse`), and the next switch keeps pages again. Frames no
+  longer sit in `.world` (which keeps the overlays) but in `[data-page-layers]` beside
+  it, one `[data-page-stack]` per page with a camera of its own: the open page's follows the store's viewport,
+  and a page in the background is `invisible`, `inert` and keeps the transform, layout zoom k (`pageZooms`),
+  `--zoom` and culling marks it was left with, so nothing reaches its documents while the open page pans and
+  zooms. Not `display: none`: Chromium drops an out-of-process frame's layout with it, and showing the page
+  again rebuilt it (150 ms on heavy frames). A neighbour never opened is read from the room 900 ms after the
+  open page is here (`prefetchKeptPages` in `ws.ts`; kept pages ride in `pages:shown`, so the room keeps them
+  current), mounts a few frames at a time while the browser is idle, under the camera its first visit fits
+  (`entryCamera`), and is rendered once fully transparent before it goes invisible, since a document that was
+  never visible has never been laid out or painted. A frame going to the background ends its text edit and
+  closes its popovers, path and crop editors (`parked` on `FrameView`). Page stacks are only appended and
+  removed (`stableOrder`), never reordered: moving an iframe in the DOM reloads it. Measured on a page of 24
+  frames and on one of 16 frames of 2,500 elements each, key press to the screen complete through a screencast:
+  about 30 ms either way, first visit or return, which is what the same tool reads for a key that repaints one
+  button; pan and zoom cost the same as with nothing kept. Tests: `keptPages.test.ts`, `livePages.test.tsx`, the
+  `applyCulling` cases in `frameCulling.test.ts`, the kept-page cases in `pageWaits.test.ts` and
+  `pageLoading.browser.test.ts`.
+- Canvas memory (`src/lib/frameCulling.ts`, `frameDensityFor` in `src/lib/layoutZoom.ts`, `src/lib/keptPages.ts`):
+  what a canvas holds in Chromium, measured as the private footprint of every Chrome process
+  (`Tracing.requestMemoryDump`) on test boards of 24 light frames a page, 16 frames of 2,500 elements a page, and
+  200 frames on one page. With the canvas open and every frame unloaded Chrome holds about 475 MB (its window's
+  buffers, the browser process, the editor's page), so that is the floor. Above it: each frame document (2 to 4
+  MB light, 13 MB at 2,500 elements, in the frames' process, plus 0.5 MB in the browser's), the tiles frames are
+  drawn into, and decoded images (full size whatever the zoom, up to Chromium's own 256 MB cache).
+  - A frame that leaves the screen kept the tiles it was last drawn with for as long as it stayed in display, and
+    one that comes into display off screen draws none: zoomed in on the 200-frame page the GPU process held 1.2 GB
+    three seconds after the zoom and about 500 MB ten seconds after it (Chromium lets some go by itself). Once the
+    camera rests (`WARM_AFTER_MS`), the frames that were on screen since they were last out of display and are now
+    more than `FLUSH_MARGIN` past it go out of display for `FLUSH_FOR_MS` and come back with the frames culled
+    earlier, laid out and holding no tiles (`framesToFlush`, the Stage's `drawn` set): about 320 MB there. A page
+    left for another gets the same 1.2 s later, for the camera it was left with.
+  - Chromium draws an out-of-process frame at a quarter of its size at the least, however far out the camera is:
+    at a page's fit (often 8 to 15%) every frame is drawn with three to ten times the pixels shown. On a screen of
+    two or more device px per px, a page whose settled zoom is 20% or less gives its frames `zoom: 0.5` undone by
+    `scale(2)` on the iframe (`density` on `FrameView`; full again from 25%, kept in between): the document keeps
+    its design-px viewport, is laid out as a 1x screen lays it out, and is drawn with a quarter of the pixels.
+    Never below one device px per px, where hairlines thicken. `exactFrameDensity` leaves a frame whose box would
+    come off whole device px at 1. Text metrics are rounded to device px, so a long page is a few px shorter or
+    longer at 1x than at 2x (16 px in 6,700 on the heavy test frames): the runtime says when its pixel density
+    changed (`watchPixelDensity`, `doop:frame-updated`) and `FrameView` reads its pins and pick outlines again.
+  - Pages kept in the background are budgeted by weight and let go when unused (Page switching, above).
+    Totals, two runs each, read ten seconds after the last action, before these changes and the kept pages → with
+    both → with no page kept (a machine of 2 GB, or five minutes after the last switch): the light board opened
+    965 → 1,000 → 900 MB, zoomed to 100% 760 → 920 → 705; the heavy board opened 895 → 895 → 760; the 200-frame
+    page opened 1,670 → 1,600 → 1,595, zoomed to 100% 1,760 → 1,690 → 1,620. The GPU process varies by 100 MB and
+    more between runs. So the changes pay for the pages kept, and save 5 to 15% once those are let go.
+    Not done, and what each would take: frame documents far from the screen stay loaded (unmounting them bounds a
+    huge page, and makes a zoom-out to the whole page load them again); at a page's fit every frame is live (a
+    bitmap in its place would free its document and its decoded images, and needs a way to make that bitmap).
+    Tests: the `framesOnScreen` and `framesToFlush` cases in `frameCulling.test.ts`, `frameDensity.test.ts`, the
+    density and flush cases in `pageLoading.browser.test.ts`.
+- What a camera step costs where frames run out of process (Chrome, Edge, the desktop apps), measured 2026-12-09
+  against Paper on a copy of the same pages: a pan shows every step, a zoom shows 18 to 23 of 30. Each frame is
+  a compositor surface of its own, and Chromium gives it a new surface whenever the scale from the frame to the
+  window changes (`RemoteFrameView::UpdateCompositingScaleFactor`, a synchronized visual property): the frames'
+  process redraws its tiles at the new scale, and the screen holds the editor's frame until that lands, four
+  frames at most. So every zoom step waits about a frame on the frames' process. The scale is clamped to 0.25
+  to 5, so only a zoom that stays under a quarter is free. With the frames in the editor's process
+  (`--disable-features=IsolateSandboxedIframes`) 26 to 29 of 30 steps show, as in Paper (30 of 30, one
+  document). Hosted frames (next) are what came of it.
+- Hosted frames (`src/lib/frameHost.ts`, `src/frame-runtime/host.ts`, `src/frame-runtime/hostProtocol.ts`): where
+  frames run out of the editor's process, they are not mounted in the editor's page. `FRAMES_HOSTED` is decided
+  once per page load: a Chromium user agent (Chrome, Edge, the macOS and Windows desktop apps), or this browser's
+  override, `?frameHost=on|off`, else `localStorage['doop:frame-host']`. Safari, Firefox and the Linux desktop app
+  keep frames in the page. The Stage mounts one sandboxed iframe (`[data-frame-host]`, `allow-scripts`, no same
+  origin, `pointer-events: none`) under everything it draws; it covers the stage and never moves. Its script
+  (`host.ts`, built by `vitePlugin.ts` as `virtual:frame-host` and inlined in `FRAME_HOST_DOCUMENT`) lays out a
+  layer per page, that page's camera as its transform, and in it each frame's box holding the frame's own
+  sandboxed iframe (`HOSTED_FRAME_BOOTSTRAP`, the same runtime). The frames are then iframes of one document,
+  drawn by one compositor, and a camera step is that document's transform: on the measuring page the frames'
+  process shows 29 or 30 of 30 zoom steps where it showed 18 to 23.
+  - The editor's side keeps what the host should show (pages and their look, cameras, frames, which are out of
+    display, who holds the pointer) and sends what changed once per turn of the event loop over a `MessagePort`
+    only the host holds; a host that starts again is sent everything. `FrameView` renders a stand-in `div`
+    (`data-doop-frame`, `data-hosted`) where its iframe was, so whatever measures the frame's box is unchanged,
+    tells the host its box in a layout effect (`hostFrame`), and reaches its document through `hostedWindow`: the
+    host's child of that name, which a browser hands out across origins. The name is random (`newHostKey`), and a
+    `doop:frame-ready` is taken at its word only when the host's child of the name it carries is the window that
+    posted it (`adoptHostedWindow`), so a design's script cannot pass for another frame. A hosted runtime
+    (`channel.ts`) posts to the editor, two windows up, and takes commands only from it; the host does as the
+    editor's port says and reads nothing a frame posts.
+  - Camera: the frames' process and the editor's page draw on their own, so both show a step of a moving camera
+    in the first screen frame that begins after the step was made, by a clock both can read (`frameClock`:
+    `performance.timeOrigin` plus a timestamp; an animation frame callback's is when its screen frame began, the
+    same moment in every process). The host is sent the step with that time (`after`) and applies it in its
+    animation frame callback; the Stage writes its own layers (the world's transform, the page layer, `--zoom`,
+    the labels, the pixel grid) in its (`follow` in `Stage.tsx`). A camera placed outright (`place`: a page
+    opened, the layout zoom settled) is written and sent at once. Measured 2026-12-10 on screen recordings of
+    30 zoom steps at 60 Hz, a selected frame's ring against a block its document draws: written at once the ring
+    was a whole step ahead of its frame, held two frames a whole step behind, held one frame on it in 18 of 21
+    gestures, and by the clock on it in every zoom of six runs (0.8 px median, 1.8 px at worst, as with frames
+    in the page). The two processes read `performance.timeOrigin` off bases taken when each started, so the
+    editor asks the host what its clock reads (`clock`, a few times after the host starts and once a minute,
+    keeping the fastest answer) and sends `after` on the host's clock; until it has an answer, and for a time
+    more than 100 ms ahead, the host shows a step as it hears of it.
+  - Pointer and keyboard: the host takes no pointer, so every gesture is the editor's as before. While a frame's
+    text is edited its document takes the pointer (`hostPointer`): the host iframe and that one nested iframe take
+    pointer events, the frame's wrapper lets them through, and the frame lays a floor of four strips around
+    itself (`data-stage-floor`) that is still the canvas to the Stage. The keyboard goes with `focusHosted` (the
+    page focuses the host element, the host its nested iframe) and comes back when the page blurs the host
+    element; the host never blurs a frame itself, which would hand the page's focus to the host's own document.
+  - Stacking: every document lies under every mark the editor draws, so what a frame draws in the page (its
+    name, pins, outlines) is no longer hidden by a frame in front of it. A comment pin on a point a frame
+    stacked above covers is left out (`coveredAt`; only a frame with a ground of its own covers, not a canvas
+    shape), and comes back when the frame moves away; other marks of a covered frame show through. Cutting the
+    wrapper open with a `clip-path` instead was tried and costs the compositor a mask the size of the frame's
+    box at full resolution (750 MB for nine 1440 x 3000 frames on a 2x screen), so the only clip left is
+    `pointerClip`, on the frames under the one whose text is being edited.
+  - Culling and kept pages are mirrored (`cullHosted`; `hostPage` with a look: `open`, `warming`, `parked`). A
+    hosted frame's density is always 1 and the layout zoom k is only the editor's own layers': the host draws
+    its documents at the camera's scale, so the half-density step under Canvas memory applies only to frames
+    in the page.
+  - Memory, measured 2026-12-10 as under Canvas memory (two runs each, one build, frames in the page → hosted):
+    the light board opened 955 → 1,075 MB and at 100% 970 → 1,120; the heavy board opened 995 → 790; the
+    200-frame page opened 1,650 → 1,570 and at 100% 1,750 → 1,950; ten frames piled on each other 480 → 465. So
+    a page of pictures costs about a tenth more hosted and a page of large documents a fifth less. The extra is
+    in the GPU process; its image textures (`gpu/transfer_cache`) read anywhere from 65 to 255 MB between runs
+    of either mode, so the cause is not pinned down.
+  - Steps shown, measured 2026-12-10 on the measuring page (30 steps a gesture, two runs): a zoom 28 to 30 in
+    the editor's page and every one in the frames' process; a pan at 100% 30; a pan at the page's fit 25 or 26.
+  - Session replay: the page tells the host (`frameReplay.ts` treats `[data-frame-host]` as a frame document),
+    the host records itself and, once it does, tells each frame (`installReplay`'s relay in `replay.ts`); a
+    frame's recorder posts to the host's, and the host's to the page's. The nested iframes carry `data-doop-frame`
+    so a replay rebuilds them from the recording instead of loading the runtime again.
+  - The older browser tests run with frames in the page (`tests/browser.ts` sets the override to `off`; they
+    reach for `iframe[data-doop-frame]`), and the canvas bench reads either. Tests of the hosted path:
+    `frameHost.browser.test.ts` (boxes against the page's, the camera, picking, a text edit and the click that
+    ends it, frames under the edited one, a pin under a frame in front, a dragged frame, page switches, culling,
+    a shape's stroke), `frameHostReplay.browser.test.ts` (fixture `tests/fixtures/frameHostReplay.html`).
+- Hover outlines (`sendHover` in `FrameView.tsx`): one `doop:hover` probe is out at a time, and the spot the
+  pointer has reached when it is answered is asked next (again after `HOVER_PATIENCE_MS` when a frame is slow),
+  so the outline follows the pointer as fast as the frame answers and always ends on the layer the pointer
+  rests on. A fixed 40 ms throttle before this dropped the last move of a fast pointer and left the outline on
+  the layer it had passed. Test: the resting-pointer case in `pageCanvas.browser.test.ts`.
 - Following (`src/lib/follow.ts`, the loop in `Stage.tsx`, `FollowFrame.tsx`): every face in the
   presence stack is a toggle. A person is followed by their camera (`cameraToFollow`). An agent is
   followed to the frame it works on (`agentFollowFrame`, by `locatePresence`), fitted into the open
@@ -2481,7 +2626,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   hit testing, text editing, styles, the key relay, prototype triggers), written as TypeScript modules
   and type-checked and linted with the rest of `src/`. `vitePlugin.ts` (registered in `vite.config.ts`,
   so dev, `vite build`, vitest, the fixture build and Storybook all get it) bundles `main.ts` with
-  esbuild into one strict IIFE served as `virtual:frame-runtime`, and `FRAME_BOOTSTRAP`
+  esbuild into one strict IIFE served as `virtual:frame-runtime` (and `host.ts`, the document hosted frames
+  are mounted in, as `virtual:frame-host`: Hosted frames, under Canvas Drawing), and `FRAME_BOOTSTRAP`
   (`src/lib/frameRuntime.ts`) inlines it in each frame's `srcdoc`: frames stay sandboxed
   (`allow-scripts`, no same origin), so the script is never loaded from Doop's origin. Every module
   only declares; `main.ts` sets everything up in one order, since listeners on one target run in the

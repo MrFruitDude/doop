@@ -30,6 +30,8 @@
         setComponent: (component) => useStore.getState().setComponentLocal(component.id, component),
         /* the agents' tasks as the room's init would carry them */
         setTasks: (tasks) => useStore.getState().setTasks(tasks),
+        /* the canvas's comments as the room's init would carry them */
+        setComments: (comments) => useStore.getState().setComments(comments),
         frameHtml: (id) => useStore.getState().canvas.frames.find((frame) => frame.id === id).html,
         tool: () => useStore.getState().tool,
       }

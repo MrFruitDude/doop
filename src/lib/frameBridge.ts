@@ -18,6 +18,7 @@ import type {
   FrameRequestType,
   ReqId,
 } from '../frame-runtime/protocol'
+import { adoptHostedWindow } from './frameHost'
 
 export interface LayoutDrop {
   target: DropTarget
@@ -287,6 +288,9 @@ function listen() {
   window.addEventListener('message', (ev: MessageEvent) => {
     const message = frameMessage(ev.data)
     if (!message) return
+    /* a frame mounted in the host document is known by its window from here on, before anyone is asked
+       whether this message is theirs */
+    if (message.type === 'doop:frame-ready') adoptHostedWindow(message.name, ev.source)
     if (message.type === 'doop:frame-updated' || message.type === 'doop:text-selection') {
       const listeners = message.type === 'doop:frame-updated' ? changeListeners : selectionListeners
       for (const [frameId, win] of windows) {

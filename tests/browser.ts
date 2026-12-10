@@ -201,6 +201,17 @@ export async function openBrowser(): Promise<TestBrowser> {
          focused, as it was alone in its own browser. */
       const session = await page.createCDPSession()
       await session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+      /* In Chromium the editor mounts frames in a host document (src/lib/frameHost.ts). Most files here reach a
+         frame through its own iframe in the page, which is how every other engine still mounts one, so they
+         run that way; DOOP_TEST_FRAME_HOST=on runs a file hosted, and frameHost.browser.test.ts asks for the
+         host by its page's URL. A sandboxed frame has no storage to write to. */
+      await page.evaluateOnNewDocument((mode) => {
+        try {
+          localStorage.setItem('doop:frame-host', mode)
+        } catch {
+          /* a frame's own document */
+        }
+      }, process.env.DOOP_TEST_FRAME_HOST ?? 'off')
       /* DOOP_TEST_CPU_THROTTLE=6 slows the page's main thread the way a busy
          CI runner does, for chasing a race locally */
       const rate = Number(process.env.DOOP_TEST_CPU_THROTTLE ?? '0')
