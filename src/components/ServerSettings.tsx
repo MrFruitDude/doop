@@ -13,10 +13,12 @@ import {
   serverStatus,
   type ServerStatus,
 } from '../lib/desktopServer'
+import { hasSessions } from '../lib/sessionState'
 
 /* The sign-in screen's cog in the desktop app: which Doop server the app
-   opens (src/lib/desktopServer.ts). The shell does the checking, the
-   confirming and the restart; this only collects the address. Browsers and
+   opens (src/lib/desktopServer.ts). The shell does the checking and the
+   confirming, then opens it beside the others (or, on a shell from before
+   sessions, restarts onto it); this only collects the address. Browsers and
    shells that cannot switch never draw it. */
 export function ServerSettings() {
   const t = useT()
@@ -65,8 +67,11 @@ export function ServerModal({
     setBusy(true)
     setError(null)
     try {
-      /* true: the app is restarting onto it; false: same server, or a no */
-      if (!(await chooseServer(url))) setBusy(false)
+      /* true: the server is open beside this one (a shell from before
+         sessions restarts onto it); false: same server, or a no */
+      const opened = await chooseServer(url)
+      if (!opened) setBusy(false)
+      else if (hasSessions()) onClose()
     } catch (err) {
       setError(serverErrorMessage(err, t('auth.serverFailed')))
       setBusy(false)

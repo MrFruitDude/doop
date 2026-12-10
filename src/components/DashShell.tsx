@@ -38,9 +38,14 @@ import {
 import { offersFeedback, openFeedback } from '../lib/feedback'
 import { PRIORITY_SUPPORT } from '../../shared/billing'
 import { DOWNLOAD_URL, WEBSITE_URL } from '../lib/siteLinks'
+import { AccountRows, AddAccountModal, useAccountList } from './AccountSwitch'
+import { ServerModal } from './ServerSettings'
 
 /** The account menu the signed-in shell repeats on every page: in the rail
- *  and in the settings header. It lives here so they cannot drift apart. */
+ *  and in the settings header. It lives here so they cannot drift apart. It
+ *  opens on who you are and where: this account, the other servers and
+ *  accounts you can switch to and Add account or server (AccountSwitch.tsx);
+ *  teams stay in the team switcher at the top of the rail. */
 
 export function AccountMenu({
   face = false,
@@ -62,6 +67,8 @@ export function AccountMenu({
   const t = useT()
   const name = session?.user.name ?? ''
   const image = avatarUrl(session?.user.image)
+  const accounts = useAccountList()
+  const [modal, setModal] = React.useState<'add' | { address: string; error: string } | null>(null)
 
   return (
     <>
@@ -115,21 +122,25 @@ export function AccountMenu({
           )}
         </DropdownMenuTrigger>
         <DropdownMenuContent side={side} align={align} width="lg">
-          <DropdownMenuLabel className="px-2.5 pb-2.5 pt-2">
-            <PersonRow
-              avatar={
-                <Avatar
-                  name={name}
-                  image={image}
-                  color={colorFor(session?.user.id ?? name)}
-                  size={32}
-                  className="shadow-none"
-                />
-              }
-              name={name}
-              detail={me?.email ?? session?.user.email}
-            />
-          </DropdownMenuLabel>
+          {accounts.shows ? (
+            <AccountRows onAdd={() => setModal('add')} onError={(address, error) => setModal({ address, error })} />
+          ) : (
+            <DropdownMenuLabel className="px-2.5 pb-2.5 pt-2">
+              <PersonRow
+                avatar={
+                  <Avatar
+                    name={name}
+                    image={image}
+                    color={colorFor(session?.user.id ?? name)}
+                    size={32}
+                    className="shadow-none"
+                  />
+                }
+                name={name}
+                detail={me?.email ?? session?.user.email}
+              />
+            </DropdownMenuLabel>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => navigate('/settings')}>
             <GearIcon size="rail" /> {t('shell.settings')}
@@ -199,6 +210,8 @@ export function AccountMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {modal === 'add' && <AddAccountModal onClose={() => setModal(null)} />}
+      {modal && modal !== 'add' && <ServerModal onClose={() => setModal(null)} initial={modal} />}
     </>
   )
 }

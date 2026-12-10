@@ -189,15 +189,20 @@ in `.github/actions/setup-desktop`:
   a key the menu does get keeps the canvas keyboard's rules (nothing while typing or presenting).
   Until a page sets it the bar is the old fixed one, whose View menu (`view_menu.rs`,
   `src/lib/viewMenu.ts`, `__DOOP_VIEW_MENU__`) an older page still drives. Needs a desktop release.
-- Server choice (`desktop/src-tauri/src/server.rs`, `src/components/ServerSettings.tsx`): the
-  sign-in screen's cog (shells advertising `__DOOP_SERVER_CHOOSE__`) points an official build at a
-  self-hosted server. `server_choose` normalizes the address to an origin (https, or http on loopback only),
-  checks `/api/locale-config` answers and takes the origin any redirect lands on, confirms natively, writes `server.json` in the app data dir and
-  restarts; at launch the chosen origin gets `capabilities/default.json` as a runtime capability
-  and the navigation allowlist. A chosen server that does not answer at launch gets a native Try Again / Use doop.design dialog
-  (`check_on_launch`, every platform); macOS also has "Use doop.design…" in the app menu. Official builds
-  keep updating from the doop.design feed whatever server is chosen. Tests: the Rust unit tests in
-  `server.rs`, `serverSettings.test.tsx`.
+- Servers and accounts (`desktop/src-tauri/src/server.rs`, `desktop/src-tauri/src/sessions.rs`,
+  `src/lib/desktopSessions.ts`, `src/components/ServerSettings.tsx`): one window holds several Doop servers and
+  accounts at once, each a session with a child webview of its own, only the active one shown, so switching never
+  restarts or signs anyone out. `server_choose` (the sign-in screen's cog, `__DOOP_SERVER_CHOOSE__`) and
+  `sessions_open` (the account menu's Add account or server…, `src/components/AccountSwitch.tsx`) normalize the address to an
+  origin (https, or http on loopback only), check `/api/locale-config` answers, take the origin any redirect lands
+  on and confirm natively the first time a server is opened; the session's webview gets the server's navigation
+  allowlist and `capabilities/default.json` for its origin as a runtime capability. A second account on a server
+  gets a browser store of its own (`data_directory`). Every page draws every session's tabs (`doop-sessions`).
+  The server on screen at launch that does not answer gets a native Try Again / Use doop.design dialog
+  (`check_on_launch`, every platform); macOS also has "Use doop.design…" in the app menu. Official builds keep
+  updating from the doop.design feed whatever servers are open. Needs a desktop release; older shells restart
+  onto a chosen server as before. Tests: the Rust unit tests in `server.rs` and `sessions.rs`,
+  `serverSettings.test.tsx`, `desktopSessions.test.tsx`.
 - A fork releases a shell for its own server through the same workflow, without Blacksmith, Apple or Azure:
   repository variables name the server (`DESKTOP_APP_URL`), the cookie store (`DESKTOP_COOKIE_STORE=mock`), its
   updater key (`DESKTOP_UPDATER_PUBKEY`, which points the app at the fork's own `desktop-updates` feed through

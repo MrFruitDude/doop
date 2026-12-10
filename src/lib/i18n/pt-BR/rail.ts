@@ -12,7 +12,6 @@ export const rail: Catalog['rail'] = {
   switchTeam: 'Trocar de equipe',
   newTeam: 'Nova equipe',
   teamMenu: 'Equipe: {name}',
-  otherServers: 'Outros servidores',
   planFree: 'Free',
   planPro: 'Pro',
   workspaceCanvases: 'Todos os canvases',

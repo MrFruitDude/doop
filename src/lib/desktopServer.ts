@@ -2,7 +2,9 @@
  * Which Doop server the desktop shell opens (desktop/src-tauri/src/server.rs).
  * The sign-in screen's server settings read it with `server_status` and change
  * it with `server_choose`: the shell checks the address answers as a Doop
- * server, asks the person in a native dialog, saves it and restarts onto it.
+ * server, asks the person in a native dialog about a new one and opens it
+ * beside the window's other servers (desktop/src-tauri/src/sessions.rs).
+ * Shells from before sessions restart onto it instead.
  * Shells advertise this with `__DOOP_SERVER_CHOOSE__`; browsers and older
  * shells never see the settings.
  */
@@ -34,7 +36,7 @@ export function serverStatus(): Promise<ServerStatus> {
   return invoke<ServerStatus>('server_status')
 }
 
-/** Resolves true when the app is restarting onto `url`, false when nothing
+/** Resolves true when the app opened `url` (or, before sessions, is restarting onto it), false when nothing
  *  changed (the same server, or the person cancelled the dialog). Rejects
  *  with the shell's reason: not an address, or no Doop server answered. */
 export function chooseServer(url: string): Promise<boolean> {

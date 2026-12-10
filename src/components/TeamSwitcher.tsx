@@ -3,17 +3,13 @@ import { authClient } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { offersUpgrade, useMe } from '../lib/me'
 import { openUpgrade } from '../lib/upgrade'
-import { canChooseServer, serverErrorMessage } from '../lib/desktopServer'
-import { switchTeamServer, useTeamServers } from '../lib/teamServers'
 import { avatarUrl } from '../../shared/avatar'
 import { colorFor, type WorkspaceSummary } from '../../shared/types'
-import { ServerModal } from './ServerSettings'
 import { TeamAvatar } from './TeamAvatar'
 import { Avatar } from './ui/avatar'
 import { Badge } from './ui/badge'
 import {
   DropdownMenu,
-  DropdownMenuCaption,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -21,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-import { ChevronDownIcon, CirclePlusIcon, GearIcon, RocketIcon, ServerIcon } from './ui/icons'
+import { ChevronDownIcon, CirclePlusIcon, GearIcon, RocketIcon } from './ui/icons'
 import { IconButton } from './ui/icon-button'
 import { Pressable } from './ui/pressable'
 
@@ -42,8 +38,8 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
  * trigger, and its menu upgrades the team, opens its settings, switches to another team or the
  * person's own space and makes a new team; the plan badge beside it opens the
  * upgrade too, and Team settings opens the team's people and settings. Other
- * Doop servers (each with its own sign-in) are listed below the teams, since
- * to the person they are more teams.
+ * Doop servers and accounts are the account menu's, at the foot of the rail
+ * (AccountSwitch.tsx): this one is teams only.
  */
 export function TeamSwitcher({
   current,
@@ -65,14 +61,10 @@ export function TeamSwitcher({
   const t = useT()
   const { data: session } = authClient.useSession()
   const me = useMe(session?.user.id)
-  const servers = useTeamServers(me)
-  const [serverModal, setServerModal] = React.useState<{ address: string; error: string } | 'new' | null>(null)
   const team = current === PERSONAL ? undefined : teams.find((w) => w.id === current)
   const name = team?.name ?? t('rail.personal')
   const plan = team && me?.billing ? teamPlan(team) : null
   const upgrade = team ? plan === 'free' : offersUpgrade(me)
-  const otherServers = servers.servers.filter((s) => s.url !== servers.current.url)
-  const showServers = otherServers.length > 0 || canChooseServer()
 
   const you = (size: number) => (
     <Avatar
@@ -87,12 +79,6 @@ export function TeamSwitcher({
 
   function pick(next: string) {
     if (next !== current) onPick(next)
-  }
-
-  function openServer(url: string) {
-    switchTeamServer(url).catch((error: unknown) =>
-      setServerModal({ address: url, error: serverErrorMessage(error, t('auth.serverFailed')) }),
-    )
   }
 
   return (
@@ -163,29 +149,8 @@ export function TeamSwitcher({
           <DropdownMenuItem onSelect={onCreate}>
             <CirclePlusIcon size="rail" /> {t('rail.newTeam')}
           </DropdownMenuItem>
-          {showServers && (
-            <>
-              <DropdownMenuSeparator />
-              {/* each one its own Doop server with its own sign-in: the desktop
-                  app restarts onto a pick, a browser goes there */}
-              <DropdownMenuCaption>{t('rail.otherServers')}</DropdownMenuCaption>
-              {otherServers.map((server) => (
-                <DropdownMenuItem key={server.url} onSelect={() => openServer(server.url)}>
-                  <ServerIcon size="rail" /> <span className="min-w-0 truncate">{server.name}</span>
-                </DropdownMenuItem>
-              ))}
-              {canChooseServer() && (
-                <DropdownMenuItem onSelect={() => setServerModal('new')}>
-                  <CirclePlusIcon size="rail" /> {t('shell.teamsConnect')}
-                </DropdownMenuItem>
-              )}
-            </>
-          )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {serverModal && (
-        <ServerModal onClose={() => setServerModal(null)} initial={serverModal === 'new' ? undefined : serverModal} />
-      )}
     </>
   )
 }

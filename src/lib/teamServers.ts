@@ -71,8 +71,9 @@ export function useTeamServers(me: Me | null): TeamList {
 }
 
 /**
- * Opens another team's server. The desktop app checks it answers, confirms
- * and restarts onto it (true), or nothing changes (false: a cancel); it rejects
+ * Opens another team's server. The desktop app checks it answers, confirms a
+ * new one and opens it beside the others, or on a shell from before sessions
+ * restarts onto it (true), or nothing changes (false: a cancel); it rejects
  * with the reason when the server does not answer. A browser just goes there,
  * where that server's own sign-in applies.
  */

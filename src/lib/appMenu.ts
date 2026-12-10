@@ -15,6 +15,7 @@
    (no `__DOOP_APP_MENU__`) keep their fixed View menu (viewMenu.ts). */
 
 import { firstChord, matchesChord, type Chord } from './actions/chords'
+import { isActiveSession, onSessionShown } from './sessionState'
 import {
   ACTIONS,
   MENUS,
@@ -198,7 +199,10 @@ const SYNC_DELAY_MS = 120
 const shown = new Map<string, string>()
 let syncTimer: ReturnType<typeof setTimeout> | null = null
 
+/* the menu bar is the window's: a page behind another session's keeps quiet
+   until it shows again, and builds the whole bar then */
 function invoke(command: string, args: Record<string, unknown>) {
+  if (!isActiveSession()) return
   bridge.__TAURI__?.core?.invoke?.(command, args).catch(console.error)
 }
 
@@ -233,6 +237,7 @@ export function initAppMenu() {
   if (!hasAppMenu()) return
   buildAppMenu()
   onLocaleChange(buildAppMenu)
+  onSessionShown(buildAppMenu)
   onActionHostChange(scheduleSync)
   useStore.subscribe(scheduleSync)
   /* what Paste can take changes outside the store */
@@ -241,7 +246,7 @@ export function initAppMenu() {
   window.addEventListener('keydown', hearKey, true)
   bridge.__TAURI__?.event
     ?.listen?.<{ id?: unknown; key?: unknown }>('app-menu', ({ payload }) => {
-      if (typeof payload?.id === 'string') runNativeItem(payload.id, payload.key === true)
+      if (typeof payload?.id === 'string' && isActiveSession()) runNativeItem(payload.id, payload.key === true)
     })
     .catch(console.error)
 }

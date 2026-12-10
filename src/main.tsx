@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import './lib/posthog'
 import { App } from './App'
 import { initDesktopShell } from './lib/desktop'
+import { initDesktopSessions } from './lib/desktopSessions'
 import { TooltipProvider } from './components/ui/tooltip'
 import { ErrorBoundary } from './components/ui/error-boundary'
 import { watchForUpdates } from './lib/desktopUpdate'
@@ -16,6 +17,7 @@ import './styles.css'
 installTranslateGuard()
 reloadOnStaleBundle()
 initDesktopShell()
+initDesktopSessions()
 watchForUpdates()
 initTheme()
 initColorScheme()

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sessions-report"
+description = "Enables the sessions_report command without any pre-configured scope."
+commands.allow = ["sessions_report"]
+
+[[permission]]
+identifier = "deny-sessions-report"
+description = "Denies the sessions_report command without any pre-configured scope."
+commands.deny = ["sessions_report"]

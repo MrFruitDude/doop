@@ -11,7 +11,6 @@ export const rail = {
   switchTeam: 'Switch team',
   newTeam: 'New team',
   teamMenu: 'Team: {name}',
-  otherServers: 'Other servers',
   planFree: 'Free',
   planPro: 'Pro',
   workspaceCanvases: 'All canvases',

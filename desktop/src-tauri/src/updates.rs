@@ -338,7 +338,7 @@ fn dialog(app: &AppHandle, title: &str, description: &str) -> AsyncMessageDialog
     let dialog = AsyncMessageDialog::new()
         .set_title(title)
         .set_description(description);
-    match app.get_webview_window("main") {
+    match app.get_window(crate::sessions::WINDOW) {
         Some(window) => dialog.set_parent(&window),
         None => dialog,
     }

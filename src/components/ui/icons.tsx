@@ -133,6 +133,7 @@ import {
   Unlink,
   Unplug,
   User,
+  UserPlus,
   Users,
   UsersRound,
   Bot,
@@ -351,6 +352,7 @@ export const ChevronLeftIcon = icon(ChevronLeft)
 export const GridIcon = icon(LayoutGrid)
 export const ListIcon = icon(Menu)
 export const UserIcon = icon(User)
+export const UserPlusIcon = icon(UserPlus)
 export const UsersIcon = icon(Users)
 /** a user group: a named set of a workspace's members */
 export const GroupIcon = icon(UsersRound)

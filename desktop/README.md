@@ -11,13 +11,48 @@ service at doop.design. Self-hosting your own doop instance? The cog on the
 sign-in screen points the same app at it: the shell checks that the address
 answers as a Doop server (`/api/locale-config`, following redirects to where
 the pages really load; https only, plain http only on this computer), asks for confirmation in a
-native dialog (the server gets the app's IPC, Claude Code included), saves it
-as `server.json` in the app's data directory and restarts onto it
-(`src-tauri/src/server.rs`). The server gets `capabilities/default.json` for
-its own origin at runtime. If a chosen server does not answer at launch, a
+native dialog the first time (the server gets the app's IPC, Claude Code included) and opens it
+without a restart (`src-tauri/src/server.rs`). The server gets `capabilities/default.json` for
+its own origin at runtime. If the server on screen does not answer at launch, a
 native dialog offers Try Again or Use doop.design (on every platform), and on
-macOS the app menu has "Use doop.design…" while one is chosen. Shells advertise this with
-`__DOOP_SERVER_CHOOSE__`. Debug builds keep their pick in `server-dev.json`.
+macOS the app menu has "Use doop.design…" when the app launched on another. Shells advertise this with
+`__DOOP_SERVER_CHOOSE__`. `server.json` (`server-dev.json` for debug builds) is
+the server an older version was pointed at, which the first launch with
+sessions opens.
+
+### Several servers and accounts in one window
+
+The window keeps every server and account it has open side by side
+(`src-tauri/src/sessions.rs`): a session is one server signed in as one
+account, and each is a webview of its own, a child of the main window, with
+only the active one shown. The others stay loaded underneath, so switching
+is instant, a canvas keeps its realtime room and nobody is signed out. The
+open sessions, their tabs and the last place each was are kept in
+`sessions.json` (`sessions-dev.json` for debug builds); after a relaunch the
+active session loads and the rest load when first shown.
+
+Sessions on different servers share the browser store (cookies belong to an
+origin). A second account on a server the window already has gets a store of
+its own, a webview `data_directory` (`Session-<id>` directly inside CEF's root
+cache path on macOS, the app's local data directory elsewhere), deleted when
+the session closes and swept at launch. Touch ID keeps one key per account
+(`<server>#<session>` for a second one).
+
+The tab strip stays the page's: every page reports its own tab list, team
+name and account (`sessions_report`) and draws every session's tabs, each
+session led by a chip, from the list the shell sends to every loaded page as
+a `doop-sessions` DOM event (`Webview::eval`: a Tauri event reaches every page
+that listens, so it cannot be sent to one page). A tab of another session
+shows it at that canvas (`sessions_activate`). The account menu at the foot
+of the rail lists the servers and accounts open in the window, and Add account
+or server… (`src/components/AccountSwitch.tsx`); the team switcher keeps to
+teams. Window-wide
+inputs (Close Tab, the menu bar, the View menu, doop:// links) are taken by
+the page on screen alone (`isActiveSession` in `src/lib/sessionState.ts`). A
+local agent run uses the server of the page that took the job. Shells
+advertise sessions with `__DOOP_SESSIONS__`, and tell each page its session
+(`__DOOP_SESSION__`) and whether it is the one the app launched with
+(`__DOOP_SESSION_LAUNCH__`, the only one that takes the launch link).
 
 You can also build a shell that opens your instance by default, without
 patching anything:

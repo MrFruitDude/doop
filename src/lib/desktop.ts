@@ -33,6 +33,7 @@ import { NEW_CANVAS_SHORTCUT } from './actions/registry'
 import { api } from './api'
 import { posthog } from './posthog'
 import { groupedOrder } from './tabGroups'
+import { isActiveSession, isLaunchSession } from './sessionState'
 
 /** An open canvas in the strip. `team`: the workspace it lives in, null for a
  *  personal canvas, unset until it has been opened and said (src/lib/tabGroups.ts). */
@@ -416,10 +417,14 @@ async function handleDesktopLinks(urls: readonly string[]) {
 function listenForDesktopLinks() {
   const tauri = shellWindow.__TAURI__
   tauri?.event
-    ?.listen?.<string[]>('deep-link://new-url', (e) => void handleDesktopLinks(e.payload).catch(console.error))
+    ?.listen?.<string[]>('deep-link://new-url', (e) => {
+      /* every session's page hears the link; the one on screen takes it */
+      if (isActiveSession()) void handleDesktopLinks(e.payload).catch(console.error)
+    })
     .catch(console.error)
   /* the link that launched the app: the person quit doop while the browser
      was still busy, and the callback relaunched it */
+  if (!isLaunchSession()) return
   tauri?.deepLink
     ?.getCurrent?.()
     .then((urls) => (urls ? handleDesktopLinks(urls) : undefined))
@@ -465,7 +470,11 @@ export function initDesktopShell() {
   /* Cmd+W: on macOS the shell's menu owns the shortcut (main.rs) and relays
      it as an event — the page never sees the keystroke. Windows has no menu
      bar, so Ctrl+W arrives as a plain keydown. Both close the active tab. */
-  shellWindow.__TAURI__?.event?.listen?.('close-tab', closeActiveTab).catch(console.error)
+  shellWindow.__TAURI__?.event
+    ?.listen?.('close-tab', () => {
+      if (isActiveSession()) closeActiveTab()
+    })
+    .catch(console.error)
   /* the macOS menu bar, built from the action registry (appMenu.ts); a shell
      older than that has only the View menu (view_menu.rs), which a reload
      leaves showing the last canvas until a canvas reports in again, so it
@@ -474,7 +483,7 @@ export function initDesktopShell() {
   syncViewMenu(NO_CANVAS)
   shellWindow.__TAURI__?.event
     ?.listen?.<unknown>('view-command', (e) => {
-      if (isViewCommand(e.payload)) runViewCommand(e.payload)
+      if (isViewCommand(e.payload) && isActiveSession()) runViewCommand(e.payload)
     })
     .catch(console.error)
   listenForDesktopLinks()
