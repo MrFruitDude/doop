@@ -12,6 +12,7 @@ export const settings = {
   fontsTitle: 'Fonts',
   keysTitle: 'Agent keys',
   webhooksTitle: 'Webhooks',
+  integrationsTitle: 'Integrations',
   accountTitle: 'Your account',
   accountTab: 'Account',
   appearanceTitle: 'Appearance',

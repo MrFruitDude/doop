@@ -120,7 +120,7 @@ export function TeamSwitcher({
   return (
     <>
       <DropdownMenu>
-        <span className="flex min-w-0 items-center gap-1">
+        <span className={compact ? 'flex min-w-0 items-center gap-1' : 'flex min-w-0 flex-1 items-center gap-1'}>
           <DropdownMenuTrigger asChild>
             {compact ? (
               <IconButton aria-label={t('rail.teamMenu', { name })} title={name}>
@@ -131,10 +131,11 @@ export function TeamSwitcher({
                 focus="ring"
                 aria-label={t('rail.teamMenu', { name })}
                 title={name}
-                className="group -ml-1 flex flex-none items-center gap-1 rounded-row px-1 py-0.5 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+                className="group flex h-[31px] min-w-0 flex-1 items-center gap-2 rounded-row px-2 text-body text-ink transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
               >
-                {/* the Doop logo's size and place, so the picture lines up as the logo did */}
-                {face(26)}
+                {/* a rail row: the picture where the rows' icons sit, then the team's name */}
+                {face(18)}
+                <span className="min-w-0 truncate font-medium">{name}</span>
                 <ChevronDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
               </Pressable>
             )}
@@ -146,7 +147,7 @@ export function TeamSwitcher({
               focus="ring"
               disabled={plan === 'pro'}
               aria-label={plan === 'free' ? t('plans.upgradeToPro') : undefined}
-              className="flex-none rounded-tag"
+              className="ml-auto mr-1 flex-none rounded-tag"
               onClick={() => openUpgrade({ source: 'team-switcher', workspaceId: team?.id })}
             >
               <Badge tone={plan === 'pro' ? 'accent' : 'outline'}>

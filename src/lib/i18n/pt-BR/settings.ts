@@ -13,6 +13,7 @@ export const settings: Catalog['settings'] = {
   fontsTitle: 'Fontes',
   keysTitle: 'Chaves de agente',
   webhooksTitle: 'Webhooks',
+  integrationsTitle: 'Integrações',
   accountTitle: 'Sua conta',
   accountTab: 'Conta',
   appearanceTitle: 'Aparência',

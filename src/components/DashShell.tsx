@@ -73,7 +73,7 @@ export function AccountMenu({
                finds the row; "Account" stands in only until the session loads */
               aria-label={name ? undefined : t('shell.account')}
               focus="ring"
-              className="group flex items-center gap-2.5 rounded-row p-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
+              className="group flex w-full min-w-0 items-center gap-2.5 rounded-row p-1 transition-colors hover:bg-paper-deep data-[state=open]:bg-paper-deep"
             >
               <Avatar
                 name={name}
@@ -82,8 +82,14 @@ export function AccountMenu({
                 size={28}
                 className="shadow-none"
               />
-              <span className="min-w-0 flex-1 truncate text-body text-ink-soft group-hover:text-ink group-data-[state=open]:text-ink">
-                {name}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-body text-ink-soft group-hover:text-ink group-data-[state=open]:text-ink">
+                  {name}
+                </span>
+                {/* once there is another server or account to be on, say which one this is */}
+                {(accounts.others.length > 0 || accounts.closed.length > 0) && (
+                  <span className="truncate text-caption text-ink-faint">{accounts.current.name}</span>
+                )}
               </span>
               <ChevronsUpDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
             </Pressable>

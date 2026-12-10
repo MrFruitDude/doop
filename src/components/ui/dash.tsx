@@ -9,7 +9,8 @@ import { useT } from '@/lib/i18n'
 import { Logo } from '../Logo'
 import { IconButton } from './icon-button'
 import { Pressable } from './pressable'
-import { ChevronDownIcon, PanelLeftIcon } from './icons'
+import { ChevronDownIcon, PanelLeftIcon, SearchIcon } from './icons'
+import { Kbd } from './kbd'
 import { Wordmark } from './wordmark'
 
 /* The signed-in shell: a fixed rail on the left, a dot-grid working area on
@@ -232,6 +233,46 @@ function DashNavItem(props: DashNavItemProps) {
   )
 }
 
+/** The rail's search, as Paper's sidebar draws it: a field-shaped button
+ *  under the account row that opens the search palette, with its shortcut at
+ *  the right edge. It is a button, not an input: typing happens in the
+ *  palette, so the rail never holds half a query. */
+function DashSearchRow({
+  label,
+  shortcut,
+  className,
+  ...props
+}: Omit<React.ComponentProps<'button'>, 'children'> & { label: React.ReactNode; shortcut?: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      data-slot="dash-search-row"
+      className={cn(
+        'flex h-8 w-full flex-none items-center gap-2 rounded-control bg-paper-deep px-2.5 text-left text-body text-ink-faint transition-colors hover:text-ink-soft focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40',
+        className,
+      )}
+      {...props}
+    >
+      <SearchIcon width={15} height={15} className="flex-none" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {shortcut ? <Kbd className="shadow-none">{shortcut}</Kbd> : null}
+    </button>
+  )
+}
+
+/** A thin rule across the rail between its groups, reaching its edges as
+ *  Paper's does: what is yours above, a team's below. */
+function DashRailRule({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dash-rail-rule"
+      role="separator"
+      className={cn('-mx-3 my-2.5 h-px flex-none bg-line-soft', className)}
+      {...props}
+    />
+  )
+}
+
 /** The working area: dot grid with the brand's glow in the corner. */
 function DashMain({ className, ...props }: React.ComponentProps<'section'>) {
   return (
@@ -355,6 +396,8 @@ export {
   DashSectionLabel,
   DashSection,
   DashNavItem,
+  DashSearchRow,
+  DashRailRule,
   DashMain,
   DashHeader,
   DashContent,

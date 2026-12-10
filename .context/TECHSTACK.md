@@ -2669,8 +2669,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `DEFAULT_LOCALE` (`GET /api/locale-config`, asked once before React mounts), else `en`; the list
   lives in `shared/locales.ts`. `tests/i18n.test.ts` checks every catalog against English. Screens
   not yet converted still render English.
-- Home (`src/pages/Home.tsx`, `src/components/HomeHero.tsx`): a 12.5px rail (canvases, workspaces,
-  explore, resources, agents, an Ask Doop pill bound to ⌘/), Import + New canvas in the top bar, and
+- Home (`src/pages/Home.tsx`, `src/components/HomeHero.tsx`): the rail (below), Import + New canvas in the top bar, and
   a hero over the brand's gradient wave: Zoop looking around, a greeting, a strip of suggestion chips
   (the "on" chip wears the drifting colour beam from `src/styles.css`) and a composer. A prompt makes
   a canvas named after it (`src/lib/homePrompt.ts`), queues it as the first board card asking for N
@@ -2680,24 +2679,33 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   Settings → General → Show Prompt Box restores it. The preference also updates other open tabs.
   Import makes a canvas and opens it with `?import=1`, which `CanvasPage` turns into the import
   picker. `GET /api/canvases` adds `people` (owner, then members) for the tiles' avatar stacks.
-  The rail is `src/components/AppRail.tsx`, mounted by Home, Automations, Integrations, Community,
-  Workspace and Admin alike (a page's own group, such as the admin indexes, goes in as children;
-  Settings draws its own rail from the same `ui/dash.tsx` parts); it owns
-  the ⌘K search palette (`CanvasSearchModal.tsx`), the connect-an-agent modal, the collapsed
-  narrow state (remembered in `localStorage` under `doop-rail`) and the account row at the bottom: face,
-  name and an up/down chevron, all one trigger for the account menu (`AccountMenu named`; the narrow
-  rail keeps the face alone).
-  From another page the rail sends scope picks home as `/?scope=` and new workspaces as
-  `/?workspace=new`.
+  The rail is `src/components/AppRail.tsx`, mounted by Home, Automations, Community, Workspace and Admin alike (a
+  page's own group, such as the admin indexes, goes in as children; Settings draws its own rail from the same
+  `ui/dash.tsx` parts), laid out as Paper's sidebar is. At the top the account row (`RailTop`: face, name and an
+  up/down chevron, all one trigger for `AccountMenu named`, which holds the servers and accounts this person can
+  switch to; once there is another, the row names this server on a second line), then the search row
+  (`DashSearchRow`, the ⌘K palette, `CanvasSearchModal.tsx`), Recents (Home's default scope: every canvas the
+  person reaches on this server, newest first) and Community. Under a rule (`DashRailRule`) the team block: the
+  team switcher as a named row, then that team's Canvases, its top folders, Automations and Settings (the
+  Workspace page's first pane for a team, `/settings` for Personal, whose All / Owned by me / Shared with me
+  are filter chips over Home's list). Under another rule the two most recent agents and Connect an agent, then
+  one card at the foot: Upgrade to Pro where offered, else the native app. Integrations are a Settings pane
+  (`IntegrationsPane`; `/integrations` opens Settings on it, so OAuth returns still land there). The collapsed
+  narrow state is remembered in `localStorage` under `doop-rail`, and keeps the account face, the icons and the
+  agents' faces. From another page the rail sends scope picks home as `/?scope=` and new workspaces as
+  `/?workspace=new`; a canvas made from Recents goes to the last team picked (`src/lib/homeScope.ts`, with the
+  scope rules; `homeScope.test.ts`).
   Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, as in Paper, and the
   rail opens with the team in view, its picture and name the trigger of a menu that upgrades it (where
   the server bills; its Free or Pro badge sits beside the name, and a Free one opens the upgrade too),
   switches to another team or to Personal (the canvases outside their teams, `isPersonalCanvas`: All, Owned by
-  me, Shared with me), makes a new team and lists the other Doop servers (`shared/teamServers.ts`, each with its
-  own sign-in; the account menu no longer carries them, nor the plan). The team in view is the page's workspace, Personal
+  me, Shared with me) and makes a new team. Teams are this server's: other Doop servers and accounts
+  (`shared/teamServers.ts`, each with its own sign-in) are the account menu's (`AccountSwitch.tsx`), so switching
+  server changes the whole rail beneath it. The team in view is the page's workspace, Personal
   on the personal scopes, else the last one picked (`readLastTeam`, `doop-team`). Home at a bare `/` (the tab strip's
-  Home button, Go to files) opens on that last team (`openingScope`; the rail names `?scope=all` for Personal), and
-  falls back to Personal once the list shows the person has left it (`homeOpeningScope.test.ts`). A team has a picture
+  Home button, Go to files) opens on Recents, which is no team's, so the rail keeps the team picked last and falls
+  back to Personal only once the list shows the person has left it; every other scope is named in the URL
+  (`scopeFromQuery`, `homeOpeningScope.test.ts`). A team has a picture
   (`workspaces.image`, migration `0073_workspace_image`; `POST`/`DELETE /api/workspaces/:id/image`, owners
   and admins, stored like a profile photo through `storeFaceImage` and admitted by `avatarUrl`), shown
   as an app-icon square (`TeamAvatar`, `Avatar shape="square"`), else its initial; the Workspace page's
@@ -2710,9 +2718,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   in its colour, as Chrome's tab groups are; a click folds the group to its chip (the tab you are on
   stays), and a tab drags within its group. Tests: `tabGroups.test.tsx`, `teamSwitcher.test.tsx`,
   `teamPicture.server.test.ts`.
-  The team in view shows its rows: All canvases, its folders, People, Fonts, Libraries, and for its owner and admins Plan & billing and Settings (`workspacePanesFor`); on the Workspace page
-  they switch its pane in place, elsewhere they go to `/w/<id>?pane=…`, and the page keeps the
-  pane in its URL. The rail keeps the last lists it drew (`lastLists`), so a page change does not
+  The team in view's Settings row opens the Workspace page, whose panes (`workspacePanesFor`: People, Fonts,
+  Libraries, Plan & billing, Settings) switch in place, and the page keeps the pane in its URL. The rail keeps the last lists it drew (`lastLists`), so a page change does not
   blink its rows out, and fades only when collapsed or expanded. Home warms the Workspace page's
   detail while a workspace's canvases are in view (`src/lib/workspaceCache.ts`), so its panes draw on
   the first frame instead of a skeleton; the page refetches on arrival.

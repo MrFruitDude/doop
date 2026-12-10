@@ -30,6 +30,8 @@ export const home = {
   ownedByMe: 'Owned by me',
   sharedWithMe: 'Shared with me',
   allCanvases: 'All canvases',
+  recents: 'Recents',
+  personalFilter: 'Personal canvases',
 
   /* a workspace without a plan */
   noPlanTitle: '{name} has no plan yet.',

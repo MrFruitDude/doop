@@ -31,6 +31,8 @@ export const home: Catalog['home'] = {
   ownedByMe: 'Meus canvases',
   sharedWithMe: 'Compartilhados comigo',
   allCanvases: 'Todos os canvases',
+  recents: 'Recentes',
+  personalFilter: 'Canvases pessoais',
 
   /* a workspace without a plan */
   noPlanTitle: '{name} ainda não tem plano.',
