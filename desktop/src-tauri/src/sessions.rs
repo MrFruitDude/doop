@@ -68,6 +68,27 @@ pub struct Tab {
     pub team: Option<String>,
 }
 
+/// A canvas in the session account's personal space, as its page reports it:
+/// every account's personal canvases show together, as one Personal.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonalCanvas {
+    pub id: String,
+    pub name: String,
+    /// milliseconds since the epoch, as the server answers them
+    #[serde(default)]
+    pub created_at: f64,
+    #[serde(default)]
+    pub updated_at: f64,
+    #[serde(default)]
+    pub frame_count: u32,
+    /// on the list because someone invited the account to it
+    #[serde(default)]
+    pub shared: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview_frame_id: Option<String>,
+}
+
 /// A team the session's account is in, as its page reports it: to the person
 /// every team is one list, whichever server it lives on.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -98,6 +119,8 @@ pub struct Session {
     pub tabs: Vec<Tab>,
     #[serde(default)]
     pub teams: Vec<Team>,
+    #[serde(default)]
+    pub personal: Vec<PersonalCanvas>,
     /// where the page was, for the next load
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
@@ -298,6 +321,7 @@ fn view(state: &State) -> Value {
             "account": s.account,
             "tabs": s.tabs,
             "teams": s.teams,
+            "personal": s.personal,
             "loaded": state.loaded.contains(&s.id),
         })).collect::<Vec<_>>(),
     })
@@ -483,6 +507,7 @@ pub fn start(app: &AppHandle, landing: Option<Url>) -> Result<(), String> {
             account: None,
             tabs: Vec::new(),
             teams: Vec::new(),
+            personal: Vec::new(),
             path: None,
         });
         saved.active = id;
@@ -560,6 +585,7 @@ pub fn open(app: &AppHandle, from: Option<&str>, server: &str, new_account: bool
                 account: None,
                 tabs: Vec::new(),
                 teams: Vec::new(),
+                personal: Vec::new(),
                 path: None,
             },
         );
@@ -597,6 +623,7 @@ pub fn retarget_session(app: &AppHandle, id: &str, server: &str) -> Result<(), S
         session.account = None;
         session.tabs.clear();
         session.teams.clear();
+        session.personal.clear();
         session.path = None;
         let session = session.clone();
         write(app, &state.saved);
@@ -683,8 +710,13 @@ pub struct Report {
     #[serde(default)]
     teams: Option<Vec<Team>>,
     #[serde(default)]
+    personal: Option<Vec<PersonalCanvas>>,
+    #[serde(default)]
     path: Option<String>,
 }
+
+/// The most personal canvases a page may report for its account.
+const MAX_PERSONAL: usize = 300;
 
 /// The most teams a page may report for its account.
 const MAX_TEAMS: usize = 100;
@@ -741,6 +773,20 @@ fn apply(session: &mut Session, report: Report) -> bool {
                 name: clip(&t.name, 80),
                 image: own_image(t.image, &session.server),
                 id: t.id,
+            })
+            .collect();
+    }
+    if let Some(personal) = report.personal {
+        session.personal = personal
+            .into_iter()
+            .filter(|c| plain_id(&c.id))
+            .take(MAX_PERSONAL)
+            .map(|c| PersonalCanvas {
+                name: clip(&c.name, 120),
+                created_at: if c.created_at.is_finite() { c.created_at } else { 0.0 },
+                updated_at: if c.updated_at.is_finite() { c.updated_at } else { 0.0 },
+                preview_frame_id: c.preview_frame_id.filter(|f| plain_id(f)),
+                ..c
             })
             .collect();
     }
@@ -835,6 +881,7 @@ mod tests {
             account: None,
             tabs: Vec::new(),
             teams: Vec::new(),
+            personal: Vec::new(),
             path: None,
         }
     }
@@ -921,6 +968,26 @@ mod tests {
                     image: Some("https://evil.example/a.png".into()),
                 }),
                 signed_out: false,
+                personal: Some(vec![
+                    PersonalCanvas {
+                        id: "c9".into(),
+                        name: "Moodboard".into(),
+                        created_at: 1.0,
+                        updated_at: f64::NAN,
+                        frame_count: 3,
+                        shared: false,
+                        preview_frame_id: Some("bad frame!".into()),
+                    },
+                    PersonalCanvas {
+                        id: "no good".into(),
+                        name: "x".into(),
+                        created_at: 0.0,
+                        updated_at: 0.0,
+                        frame_count: 0,
+                        shared: false,
+                        preview_frame_id: None,
+                    },
+                ]),
                 teams: Some(vec![
                     Team { id: "ws_1".into(), name: "Kitchen ops".into(), image: Some("https://doop.design/a/k.png".into()) },
                     Team { id: "ws 2".into(), name: "bad id".into(), image: None },
@@ -935,6 +1002,10 @@ mod tests {
         );
         assert!(changed);
         assert_eq!(s.name.as_deref(), Some("Lumo"));
+        // personal canvases keep to plain ids and finite times
+        assert_eq!(s.personal.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["c9"]);
+        assert_eq!(s.personal[0].preview_frame_id, None);
+        assert_eq!(s.personal[0].updated_at, 0.0);
         // a picture from another server is dropped
         assert_eq!(s.account.as_ref().unwrap().image, None);
         assert_eq!(s.tabs, vec![Tab { id: "abc".into(), name: "Home".into(), team: Some("ws_1".into()) }]);
@@ -949,11 +1020,11 @@ mod tests {
         );
 
         // moving around alone changes nothing another page draws
-        let moved = apply(&mut s, Report { name: None, account: None, signed_out: false, tabs: None, teams: None, path: Some("/".into()) });
+        let moved = apply(&mut s, Report { name: None, account: None, signed_out: false, tabs: None, teams: None, personal: None, path: Some("/".into()) });
         assert!(!moved);
         assert_eq!(s.path.as_deref(), Some("/"));
 
-        let out = apply(&mut s, Report { name: None, account: None, signed_out: true, tabs: None, teams: None, path: None });
+        let out = apply(&mut s, Report { name: None, account: None, signed_out: true, tabs: None, teams: None, personal: None, path: None });
         assert!(out);
         assert!(s.account.is_none());
     }

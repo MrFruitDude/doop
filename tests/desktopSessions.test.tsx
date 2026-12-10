@@ -35,6 +35,7 @@ const lumo = {
   account: { name: 'Simon', email: 'simon@lumo.example', image: 'https://doop.lumomeals.com/a/me.png' },
   tabs: [{ id: 'c1', name: 'Menu board', team: null }],
   teams: [],
+  personal: [],
   loaded: true,
 }
 const fiq = {
@@ -48,6 +49,7 @@ const fiq = {
     { id: 'c8', name: 'Coach view', team: 'coach' },
   ],
   teams: [{ id: 'coach', name: 'Coaching' }],
+  personal: [],
   loaded: false,
 }
 

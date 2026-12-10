@@ -7,6 +7,10 @@ import { api, errorMessage, paywalledWorkspace } from '../lib/api'
 import { authClient } from '../lib/auth'
 import { useUserEvents } from '../hooks/use-user-events'
 import { isPersonalCanvas, readLastTeam } from '../lib/teams'
+import { reportPersonal } from '../lib/desktopSessions'
+import { ownSessionId, useSessions } from '../lib/sessionState'
+import { mergePersonal, otherPersonalCanvases, type PersonalItem } from '../lib/personalEverywhere'
+import { OtherCanvasRow, OtherCanvasTile } from '../components/OtherCanvases'
 import { navigate } from '../App'
 import { timeAgo } from '../lib/time'
 import { useStore } from '../lib/store'
@@ -448,13 +452,35 @@ export function Home() {
     return list
   }, [canvases, scope, sort, folderList, workspaces])
 
+  /* Personal is one across every account signed in in the desktop window:
+     the others' personal canvases sit among this account's (src/lib/personalEverywhere.ts) */
+  const sessions = useSessions((st) => st.sessions)
+  const others = useMemo(
+    () =>
+      scopedWorkspace
+        ? []
+        : otherPersonalCanvases(sessions, ownSessionId(), scope === 'mine' || scope === 'shared' ? scope : 'all'),
+    [sessions, scope, scopedWorkspace],
+  )
+  const items: PersonalItem[] = useMemo(
+    () =>
+      others.length
+        ? mergePersonal(visible, others, sort)
+        : visible.map((canvas) => ({ kind: 'here' as const, canvas })),
+    [visible, others, sort],
+  )
+  /* and this account's personal canvases go to the others, whenever the list here loads */
+  useEffect(() => {
+    if (canvases && workspacesLoaded) reportPersonal(canvases, new Set(workspaces.map((w) => w.id)))
+  }, [canvases, workspaces, workspacesLoaded])
+
   /* the folders shown above the canvases: the workspace's top-level ones, or the one in view's own */
   const shownFolders = scopedWorkspace ? (folderList ?? []).filter((f) => f.parentId === scopedFolder) : []
   const folderMoveWorkspace = folderMove ? workspaces.find((w) => w.id === folderMove.workspaceId) : undefined
   /* a new folder goes where the person is, if they may add there */
   const mayAddFolder = !!currentWorkspace && (!currentFolder || folderRoleAllows(currentFolder.role, 'edit'))
 
-  const empty = canvases !== null && canvases.length === 0
+  const empty = canvases !== null && canvases.length === 0 && others.length === 0
 
   const createActions = (
     <>
@@ -467,6 +493,78 @@ export function Home() {
         <span className="hidden max-md:inline">{t('home.newShort')}</span>
       </Button>
     </>
+  )
+
+  /* one of this account's canvases, in the grid and in the list */
+  const hereTile = (c: CanvasMeta) => (
+    <Tile key={c.id} tone="flat">
+      <Pressable focus="none" onClick={() => open(c.id, c.name)}>
+        {/* the right of the title line is kept for the faces and, on hover, the actions */}
+        <TileBody className="flex items-start gap-2 pb-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-body font-medium">{c.name}</div>
+            <Meta canvas={c} onClaim={reload} workspace={scopedWorkspace ? undefined : workspaceName(c.workspaceId)} />
+          </div>
+          <span className="flex h-[18px] min-w-6 flex-none justify-end transition-opacity md:group-hover:opacity-0 md:group-has-[[data-state=open]]:opacity-0">
+            <PeopleStack canvas={c} besides={session?.user.id} />
+          </span>
+        </TileBody>
+        <TileCover aspect="5/3" variant="inset">
+          <FramePreview frameId={c.previewFrameId} empty={null} />
+        </TileCover>
+      </Pressable>
+      <CanvasActions
+        canvas={c}
+        duplicating={duplicatingId === c.id}
+        onShare={() => share(c)}
+        onDuplicate={() => duplicate(c)}
+        onRename={() => setRenameCanvas(c)}
+        onMove={workspaces.length && canManage(c) ? () => setMoveCanvas(c) : undefined}
+        onMoveToFolder={c.workspaceId && canManage(c) ? () => setFolderMove(c) : undefined}
+        onDelete={canManage(c) ? () => setDeleteCanvas(c) : undefined}
+      />
+    </Tile>
+  )
+  const hereRow = (c: CanvasMeta) => (
+    <div
+      key={c.id}
+      className="group flex w-full items-center border-b border-line-soft transition-colors last:border-b-0 hover:bg-paper"
+    >
+      <Pressable
+        className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 md:gap-[13px] md:px-3.5 md:py-[9px]"
+        onClick={() => open(c.id, c.name)}
+      >
+        <FrameThumb frameId={c.previewFrameId} />
+        <span className="min-w-0 flex-1 truncate text-body font-medium">{c.name}</span>
+        <span className="hidden w-[82px] flex-none text-caption text-ink-faint sm:block">
+          {t('home.frames', { count: c.frameCount })}
+        </span>
+        <span className="hidden w-[72px] flex-none xs:flex">
+          <PeopleStack canvas={c} />
+        </span>
+        <span className="hidden w-[62px] flex-none gap-[3px] xs:flex">
+          {(c.agents ?? []).slice(0, 3).map((a) => (
+            <AgentTile key={a.name} name={a.name} size={14} />
+          ))}
+        </span>
+        <span className="w-auto flex-none text-right text-caption text-ink-faint md:w-[66px]">
+          {timeAgo(c.updatedAt)}
+        </span>
+      </Pressable>
+      <div className="mr-3 flex-none md:mr-3.5">
+        <CanvasActions
+          canvas={c}
+          compact
+          duplicating={duplicatingId === c.id}
+          onShare={() => share(c)}
+          onDuplicate={() => duplicate(c)}
+          onRename={() => setRenameCanvas(c)}
+          onMove={workspaces.length && canManage(c) ? () => setMoveCanvas(c) : undefined}
+          onMoveToFolder={c.workspaceId && canManage(c) ? () => setFolderMove(c) : undefined}
+          onDelete={canManage(c) ? () => setDeleteCanvas(c) : undefined}
+        />
+      </div>
+    </div>
   )
 
   return (
@@ -692,7 +790,7 @@ export function Home() {
                   </Button>
                 }
               />
-            ) : canvases !== null && visible.length === 0 ? (
+            ) : canvases !== null && items.length === 0 ? (
               shownFolders.length ? null : (
                 <p className="mt-7 text-copy text-ink-soft">
                   {currentFolder ? t('folders.emptyFolder') : t('home.nothingHere')}
@@ -707,83 +805,23 @@ export function Home() {
               >
                 {canvases === null &&
                   [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} index={i} shape="flatTile" aspect="5/3" />)}
-                {visible.map((c) => (
-                  <Tile key={c.id} tone="flat">
-                    <Pressable focus="none" onClick={() => open(c.id, c.name)}>
-                      {/* the right of the title line is kept for the faces and, on hover, the actions */}
-                      <TileBody className="flex items-start gap-2 pb-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-body font-medium">{c.name}</div>
-                          <Meta
-                            canvas={c}
-                            onClaim={reload}
-                            workspace={scopedWorkspace ? undefined : workspaceName(c.workspaceId)}
-                          />
-                        </div>
-                        <span className="flex h-[18px] min-w-6 flex-none justify-end transition-opacity md:group-hover:opacity-0 md:group-has-[[data-state=open]]:opacity-0">
-                          <PeopleStack canvas={c} besides={session?.user.id} />
-                        </span>
-                      </TileBody>
-                      <TileCover aspect="5/3" variant="inset">
-                        <FramePreview frameId={c.previewFrameId} empty={null} />
-                      </TileCover>
-                    </Pressable>
-                    <CanvasActions
-                      canvas={c}
-                      duplicating={duplicatingId === c.id}
-                      onShare={() => share(c)}
-                      onDuplicate={() => duplicate(c)}
-                      onRename={() => setRenameCanvas(c)}
-                      onMove={workspaces.length && canManage(c) ? () => setMoveCanvas(c) : undefined}
-                      onMoveToFolder={c.workspaceId && canManage(c) ? () => setFolderMove(c) : undefined}
-                      onDelete={canManage(c) ? () => setDeleteCanvas(c) : undefined}
-                    />
-                  </Tile>
-                ))}
+                {items.map((item) =>
+                  item.kind === 'other' ? (
+                    <OtherCanvasTile key={item.canvas.key} canvas={item.canvas} />
+                  ) : (
+                    hereTile(item.canvas)
+                  ),
+                )}
               </div>
             ) : (
               <div className="mt-6 overflow-hidden rounded-panel border border-line bg-surface shadow-card">
-                {visible.map((c) => (
-                  <div
-                    key={c.id}
-                    className="group flex w-full items-center border-b border-line-soft transition-colors last:border-b-0 hover:bg-paper"
-                  >
-                    <Pressable
-                      className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 md:gap-[13px] md:px-3.5 md:py-[9px]"
-                      onClick={() => open(c.id, c.name)}
-                    >
-                      <FrameThumb frameId={c.previewFrameId} />
-                      <span className="min-w-0 flex-1 truncate text-body font-medium">{c.name}</span>
-                      <span className="hidden w-[82px] flex-none text-caption text-ink-faint sm:block">
-                        {t('home.frames', { count: c.frameCount })}
-                      </span>
-                      <span className="hidden w-[72px] flex-none xs:flex">
-                        <PeopleStack canvas={c} />
-                      </span>
-                      <span className="hidden w-[62px] flex-none gap-[3px] xs:flex">
-                        {(c.agents ?? []).slice(0, 3).map((a) => (
-                          <AgentTile key={a.name} name={a.name} size={14} />
-                        ))}
-                      </span>
-                      <span className="w-auto flex-none text-right text-caption text-ink-faint md:w-[66px]">
-                        {timeAgo(c.updatedAt)}
-                      </span>
-                    </Pressable>
-                    <div className="mr-3 flex-none md:mr-3.5">
-                      <CanvasActions
-                        canvas={c}
-                        compact
-                        duplicating={duplicatingId === c.id}
-                        onShare={() => share(c)}
-                        onDuplicate={() => duplicate(c)}
-                        onRename={() => setRenameCanvas(c)}
-                        onMove={workspaces.length && canManage(c) ? () => setMoveCanvas(c) : undefined}
-                        onMoveToFolder={c.workspaceId && canManage(c) ? () => setFolderMove(c) : undefined}
-                        onDelete={canManage(c) ? () => setDeleteCanvas(c) : undefined}
-                      />
-                    </div>
-                  </div>
-                ))}
+                {items.map((item) =>
+                  item.kind === 'other' ? (
+                    <OtherCanvasRow key={item.canvas.key} canvas={item.canvas} />
+                  ) : (
+                    hereRow(item.canvas)
+                  ),
+                )}
               </div>
             )}
           </div>

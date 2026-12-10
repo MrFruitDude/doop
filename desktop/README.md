@@ -48,7 +48,11 @@ detail: each page also reports its account's teams, and the team switcher
 lists every team from every session in one list (`src/lib/teamDirectory.ts`),
 the strip groups every session's tabs by team, and nothing names a server.
 Join a team… opens a team from its invite link or address, at the invite's
-page (`sessions_open` carries the link's path). Window-wide
+page (`sessions_open` carries the link's path).
+Personal is one across the window's signed-in accounts: each page also
+reports its account's personal canvases, and Personal on any page shows them
+beside its own, sorted together, a click opening one in its account's session
+(`src/lib/personalEverywhere.ts`). Their previews load from their own server. Window-wide
 inputs (Close Tab, the menu bar, the View menu, doop:// links) are taken by
 the page on screen alone (`isActiveSession` in `src/lib/sessionState.ts`). A
 local agent run uses the server of the page that took the job. Shells

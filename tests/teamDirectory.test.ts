@@ -8,6 +8,7 @@ const session = (over: Partial<DesktopSession> & Pick<DesktopSession, 'id' | 'se
   account: null,
   tabs: [],
   teams: [],
+  personal: [],
   loaded: true,
   ...over,
 })
@@ -41,7 +42,6 @@ it('lists every other session’s teams as teams, never their servers', () => {
     own: 'here',
     viewer: me,
     closed: [{ name: 'Studio', url: 'https://studio.example.com' }],
-    personal: 'Personal',
   })
   expect(rows.map((r) => [r.kind, r.label, 'trail' in r ? r.trail : undefined])).toEqual([
     /* the person's own account elsewhere: just the teams, whatever the email's case */
@@ -49,8 +49,7 @@ it('lists every other session’s teams as teams, never their servers', () => {
     ['team', 'Ops', undefined],
     /* someone else's account says whose */
     ['team', 'Kitchen ops', 'Ana'],
-    /* an account with no team: its personal space, told apart by where it is */
-    ['team', 'Personal', 'doop.design'],
+    /* an account with no team adds none: its personal canvases are in the one Personal */
     /* signed out: its teams are not known yet */
     ['signin', 'Northwind', undefined],
     /* a team's server not open now */
@@ -62,7 +61,7 @@ it('lists every other session’s teams as teams, never their servers', () => {
 
 it('names someone else sharing the viewer’s first name in full', () => {
   const sam = session({ ...ana, id: 'sam', account: { name: 'Simon Adler', email: 'sa@lumomeals.com' } })
-  const rows = otherTeams({ sessions: [sam], own: null, viewer: me, closed: [], personal: 'Personal' })
+  const rows = otherTeams({ sessions: [sam], own: null, viewer: me, closed: [] })
   expect(rows[0]).toMatchObject({ label: 'Kitchen ops', trail: 'Simon Adler' })
 })
 
