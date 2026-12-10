@@ -50,7 +50,8 @@ function start(): () => void {
       x: e.clientX,
       y: e.clientY,
       pressed: e.buttons !== 0,
-      onCanvas: e.target instanceof Element && e.target.closest('.world') !== null,
+      /* the world's overlays, or a frame in its page's layer */
+      onCanvas: e.target instanceof Element && e.target.closest('.world, [data-page-stack]') !== null,
     }
     /* a key-up the window never saw (⌥ let go in another app) is caught here */
     setHeld(measuring(e))

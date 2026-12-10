@@ -1,5 +1,5 @@
 import { installBleed } from './bleed'
-import { postToEditor } from './channel'
+import { hostedName, postToEditor } from './channel'
 import { installCommands, installFrameUpdates } from './commands'
 import { installEdit } from './edit'
 import { installKeyRelay } from './keyRelay'
@@ -30,4 +30,4 @@ installKeyRelay()
 installWheelRelay()
 installFrameUpdates()
 installCommands()
-postToEditor({ type: 'doop:frame-ready' })
+postToEditor(hostedName === null ? { type: 'doop:frame-ready' } : { type: 'doop:frame-ready', name: hostedName })

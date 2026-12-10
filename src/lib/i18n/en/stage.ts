@@ -3,6 +3,7 @@
 export const stage = {
   /* the tool rail */
   canvasTools: 'Canvas tools',
+  framesHost: 'Frames',
   toolTooltip: '{label} ({key})',
   canvasMode: 'Canvas mode',
   modeEdit: 'Edit mode',

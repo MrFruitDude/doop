@@ -3,6 +3,7 @@ import type { Catalog } from '..'
 export const stage: Catalog['stage'] = {
   /* the tool rail */
   canvasTools: 'Ferramentas do canvas',
+  framesHost: 'Quadros',
   toolTooltip: '{label} ({key})',
   canvasMode: 'Modo do canvas',
   modeEdit: 'Modo de edição',

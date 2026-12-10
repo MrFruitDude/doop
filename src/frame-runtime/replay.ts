@@ -29,11 +29,25 @@ let replayRetryTimer: number | null = null
 let replayAttempts = 0
 let replayUrl = ''
 let replaySnapshot = false
+/** who passes the recording on to documents nested in this one (the frames' host); null in a frame */
+let relay: ((command: ReplayCommand) => void) | null = null
+
+/** What this document was told, for the documents inside it: sent on once this one records, since the
+ *  recorder in a nested document posts to this one and is heard only by a recorder running here. */
+function pass(snapshot: boolean): void {
+  relay?.({
+    type: 'doop:replay',
+    generation: replayGeneration as number,
+    options: replayOptions,
+    url: replayUrl,
+    snapshot,
+  })
+}
 
 function syncReplay(): void {
   const extensions = (window as ReplayWindow).__PosthogExtensions__
   const rr = extensions && extensions.rrweb
-  if (!replayOptions) return
+  if (!replayOptions) return pass(false)
   if (!rr) {
     loadReplay()
     return
@@ -47,8 +61,11 @@ function syncReplay(): void {
         errorHandler: () => true,
       }),
     )
+    pass(false)
   } else if (replaySnapshot) {
     rr.record.takeFullSnapshot()
+    /* a snapshot of this document holds none of what its nested documents show: they take their own */
+    pass(true)
   }
   replaySnapshot = false
 }
@@ -83,7 +100,8 @@ function loadReplay(): void {
   document.documentElement.appendChild(script)
 }
 
-export function installReplay(): void {
+export function installReplay(passOn: ((command: ReplayCommand) => void) | null = null): void {
+  relay = passOn
   window.addEventListener('message', (ev) => {
     const data = ev.data as Partial<ReplayCommand> | null
     if (ev.source !== parent || !data || data.type !== 'doop:replay') return

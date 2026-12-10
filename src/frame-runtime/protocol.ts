@@ -181,8 +181,9 @@ interface FrameCommands {
 }
 
 interface FrameEvents {
-  /** the runtime runs; the editor answers with the private port */
-  'doop:frame-ready': NoFields
+  /** the runtime runs; the editor answers with the private port. `name` is its iframe's, where the frame is
+   *  mounted in the host document (src/lib/frameHost.ts) */
+  'doop:frame-ready': { name?: string }
   /** the document's look changed outside a render: what was measured is stale */
   'doop:frame-updated': NoFields
   /** the selected run inside an edited element changed */

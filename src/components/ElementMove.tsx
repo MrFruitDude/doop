@@ -165,7 +165,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     /* where the document sits inside the frame, in design px: the frame's
        border. Read off the iframe's centre, which a turned frame's bounds
        still share, rather than its top-left, which a turn moves */
-    const iframe = surface.querySelector('iframe')
+    /* the frame's iframe, or the box that stands for it where frames are hosted */
+    const iframe = surface.querySelector<HTMLElement>(`[${DOOP_ATTR.frame}]`)
     const contentOffset = (() => {
       if (!iframe) return { x: 0, y: 0 }
       const b = iframe.getBoundingClientRect()

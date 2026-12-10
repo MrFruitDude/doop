@@ -10,3 +10,9 @@ import FRAME_RUNTIME from 'virtual:frame-runtime'
 export const FRAME_BOOTSTRAP = `<!doctype html>
 <html><head></head><body><script data-v-boot>
 ${FRAME_RUNTIME}</script></body></html>`
+
+/** The same document for a frame mounted inside the host document (src/lib/frameHost.ts): its runtime
+ *  talks to the host's parent, the editor, not to the host. */
+export const HOSTED_FRAME_BOOTSTRAP = `<!doctype html>
+<html><head></head><body><script data-v-boot data-v-hosted>
+${FRAME_RUNTIME}</script></body></html>`

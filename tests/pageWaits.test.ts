@@ -100,8 +100,15 @@ async function join(frames: Frame[], loaded: string[]) {
   init(wire(frames, loaded), loaded)
 }
 
+/** how much memory the browser says the machine has: 2 keeps no page alive beside the open one (keptPages.ts),
+ *  so the cases about pages shown outside the editor see only those */
+function deviceMemory(gb: number) {
+  Object.defineProperty(navigator, 'deviceMemory', { value: gb, configurable: true })
+}
+
 beforeEach(() => {
   room.sent.length = 0
+  deviceMemory(2)
   useStore.getState().setCanvas(null)
 })
 afterEach(() => {
@@ -183,4 +190,39 @@ it('pins every shown page and never reads back a page dropped while nothing show
   expect(useStore.getState().stalePages.second).toBeTruthy()
   expect(sent('page:load')).toHaveLength(loads)
   expect(sent('pages:shown')).toHaveLength(announcements + 1)
+})
+
+it('holds the pages kept alive beside the open one, and reads them once the open page has settled', async () => {
+  vi.useFakeTimers()
+  deviceMemory(8)
+  await join([home, card], ['first'])
+  /* the neighbour with frames is held in the room from the start (the third page is empty: nothing to keep) */
+  expect(sent('pages:shown').at(-1)?.pageIds).toEqual(['first', 'second'])
+  /* but not read yet: opening the page on screen comes first */
+  expect(sent('page:load')).toHaveLength(0)
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(sent('page:load').map((m) => m.pageId)).toEqual(['second'])
+  deliver({ type: 'page:frames', pageId: 'second', frames: [card] })
+  expect(useStore.getState().stalePages.second).toBeUndefined()
+
+  /* opening it asks for nothing: it is here. The page left is kept in its place. */
+  const loads = sent('page:load').length
+  useStore.getState().setActivePage('second')
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(sent('page:load')).toHaveLength(loads)
+  expect(useStore.getState().pageVisits).toEqual(['first'])
+  expect(sent('pages:shown').at(-1)?.pageIds).toEqual(['first', 'second'])
+})
+
+it('does not read a kept page while the open page is still on its way', async () => {
+  vi.useFakeTimers()
+  deviceMemory(8)
+  await join([home, card], ['first'])
+  useStore.getState().setPageStale('first')
+  await vi.advanceTimersByTimeAsync(1_500)
+  expect(sent('page:load').map((m) => m.pageId)).toEqual(['first'])
+  /* the open page arrives: the kept one follows a moment later */
+  deliver({ type: 'page:frames', pageId: 'first', frames: [home] })
+  await vi.advanceTimersByTimeAsync(1_000)
+  expect(sent('page:load').map((m) => m.pageId)).toEqual(['first', 'second'])
 })

@@ -7,8 +7,9 @@
 import { useStore } from './store'
 
 /** The box of the document a frame's iframe shows, on screen: the iframe
+ *  (or the box that stands for it where frames are hosted, frameHost.ts)
  *  less the margin a standalone shape's stroke bleeds into. */
-export function documentRect(iframe: HTMLIFrameElement | null): DOMRect | null {
+export function documentRect(iframe: HTMLElement | null): DOMRect | null {
   if (!iframe) return null
   const rect = iframe.getBoundingClientRect()
   const margin = iframeBleed(iframe) * useStore.getState().viewport.zoom
@@ -16,6 +17,6 @@ export function documentRect(iframe: HTMLIFrameElement | null): DOMRect | null {
 }
 
 /** The margin, in design px, an iframe reaches past its frame's box. */
-export function iframeBleed(iframe: HTMLIFrameElement): number {
+export function iframeBleed(iframe: HTMLElement): number {
   return Number(iframe.dataset.bleed) || 0
 }

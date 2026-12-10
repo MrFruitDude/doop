@@ -56,6 +56,49 @@ export function layoutZoomFor(zoom: number, max: number, density = FRAME_DOCUMEN
   return k
 }
 
+/* Chromium draws an out-of-process frame document at a quarter of its size at the least, however far out
+   the camera is: at a page's fit, often 8 to 15%, every frame is drawn with three to ten times the pixels the
+   screen shows of it, and a page of long frames holds hundreds of MB of tiles. An iframe's own CSS zoom is
+   pixel density to its document (above), so on a screen of two or more device px per px the frames of a page
+   zoomed out that far take half density, undone by a scale on the iframe: the document keeps its design-px
+   viewport, is laid out exactly as an ordinary screen lays it out (one device px per px) and is drawn with a
+   quarter of the pixels. Never below one device px per px, where hairlines thicken and layouts shift. */
+
+/** the camera zoom at and below which a page's frames take half density, and the zoom at which they take
+ *  full density again: between the two a page keeps what it has, so a zoom that hovers there relayouts nothing */
+export const HALF_DENSITY_AT = 0.2
+export const FULL_DENSITY_AT = 0.25
+
+/** The density a page's frame documents take for a settled camera zoom: 0.5 or 1. `previous` is the one the
+ *  page has now. */
+export function frameDensityFor(
+  zoom: number,
+  devicePixelRatio: number,
+  previous = 1,
+  density = FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY,
+): number {
+  if (!density || !(devicePixelRatio >= 2)) return 1
+  if (zoom <= HALF_DENSITY_AT) return 0.5
+  if (zoom >= FULL_DENSITY_AT) return 1
+  return previous === 0.5 ? 0.5 : 1
+}
+
+function isWhole(value: number): boolean {
+  return Math.abs(value - Math.round(value)) < 1e-6
+}
+
+/** The density one frame takes of its page's: the iframe's box is snapped to whole device px, so a frame
+ *  whose box is on whole px at full density and would not be at `density` stays at 1, and its document's
+ *  viewport stays the frame's size exactly. */
+export function exactFrameDensity(density: number, width: number, height: number, devicePixelRatio: number): number {
+  if (density === 1) return 1
+  for (const side of [width, height]) {
+    const px = side * devicePixelRatio
+    if (isWhole(px) && !isWhole(px * density)) return 1
+  }
+  return density
+}
+
 /** The iframe's zoom that undoes a layout zoom from layoutZoomFor exactly. */
 export function counterZoom(k: number): number {
   return exactInverse(Math.fround(k)) ?? 1 / k

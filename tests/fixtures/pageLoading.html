@@ -48,6 +48,7 @@
       window.openPage = (pageId) => useStore.getState().setActivePage(pageId)
       window.flyTo = (frameId) => useStore.getState().requestFlyTo(frameId)
       window.camera = () => useStore.getState().viewport
+      window.setCamera = (viewport) => useStore.getState().setViewport(viewport)
       window.loadingState = () => {
         const s = useStore.getState()
         return {

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { canvasPages, framePageId } from '../../shared/pages'
 import { withDividerSlots, withPageIcon } from '../../shared/pageLook'
 import { openingPageId } from './pageLink'
+import { visitsAfter } from './keptPages'
 import { sortByStack } from '../../shared/frameStack'
 import { sourceOf, type SharedComponent } from '../../shared/frameCompose'
 import type { DesignToken } from '../../shared/designTokens'
@@ -206,6 +207,13 @@ export interface State {
    *  `page:frames` brings the page (pageReady, src/lib/pages.ts). Every other
    *  page, one made after the join included, the room keeps current here */
   stalePages: Record<string, true>
+  /** the pages of this canvas left by a page switch, the latest first: they
+   *  stay alive in the background (keptPages.ts) */
+  pageVisits: string[]
+  /** pages are being switched, so the ones left stay alive; false once that has stopped for a while
+   *  (livePages.ts), when only the open page is held */
+  keepingPages: boolean
+  setKeepingPages(keeping: boolean): void
   setActivePage(id: string, opts?: { keepFollow?: boolean }): void
   setPages(pages: import('../../shared/types').CanvasPageInfo[], canvasId?: string): void
   /** paint one page locally (this client's own edit, before or after its save) */
@@ -415,6 +423,9 @@ export const useStore = create<State>((set, get) => ({
   canvas: null,
   activePageId: null,
   stalePages: {},
+  pageVisits: [],
+  keepingPages: true,
+  setKeepingPages: (keeping) => set((s) => (s.keepingPages === keeping ? {} : { keepingPages: keeping })),
   pageBackgroundPreview: null,
   presences: {},
   cursors: {},
@@ -491,6 +502,7 @@ export const useStore = create<State>((set, get) => ({
             : canvas.id === s.canvas?.id
               ? s.stalePages
               : {},
+        pageVisits: canvas && canvas.id === s.canvas?.id ? s.pageVisits : [],
         /* leaving a canvas (CanvasPage unmounts or its id changes) ends ⌘.
          hide-UI, so the next canvas never opens with its chrome gone; a
          re-join of the same canvas keeps it */
@@ -530,6 +542,8 @@ export const useStore = create<State>((set, get) => ({
       if (!s.canvas || !canvasPages(s.canvas).some((p) => p.id === id) || s.activePageId === id) return {}
       return {
         activePageId: id,
+        pageVisits: visitsAfter(s.pageVisits, s.activePageId),
+        keepingPages: true,
         selectedId: null,
         selectedIds: [],
         selectedElement: null,

@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+  <body>
+    <script type="module">
+      import 'posthog-js/dist/posthog-recorder'
+      import { Replayer } from 'posthog-js/dist/rrweb'
+      import { installFrameReplay } from '/src/lib/frameReplay.ts'
+      import {
+        FRAME_HOST_DOCUMENT,
+        adoptHostedWindow,
+        attachFrameHost,
+        hostCamera,
+        hostFrame,
+        hostPage,
+        hostedWindow,
+        newHostKey,
+      } from '/src/lib/frameHost.ts'
+      installFrameReplay()
+      const rrweb = window.__PosthogExtensions__.rrweb
+      window.renderReplay = (events) => {
+        document.body.innerHTML = ''
+        const player = new Replayer(events, { root: document.body, mouseTail: false })
+        player.pause(events[events.length - 1].timestamp - events[0].timestamp + 1)
+      }
+      window.events = []
+      window.messages = []
+      window.ready = []
+      const keys = []
+      window.addEventListener('message', (ev) => {
+        window.messages.push(ev.data)
+        if (ev.data?.type !== 'doop:frame-ready') return
+        adoptHostedWindow(ev.data.name, ev.source)
+        const channel = new MessageChannel()
+        ev.source.postMessage({ type: 'doop:runtime-port' }, '*', [channel.port2])
+        window.ready.push(ev.data.name)
+      })
+      /* the frames' host, as the Stage mounts it */
+      const host = document.createElement('iframe')
+      host.setAttribute('data-frame-host', '')
+      host.sandbox = 'allow-scripts'
+      host.srcdoc = FRAME_HOST_DOCUMENT
+      host.style.cssText = 'width:900px;height:400px;border:0'
+      document.body.appendChild(host)
+      attachFrameHost(host)
+      hostPage('page', 'open')
+      hostCamera('page', { x: 0, y: 0, zoom: 1 })
+      window.addFrame = () => {
+        const key = newHostKey()
+        keys.push(key)
+        hostFrame({
+          key,
+          id: `frame-${keys.length}`,
+          page: 'page',
+          x: (keys.length - 1) * 320,
+          y: 0,
+          width: 300,
+          height: 200,
+          rotation: 0,
+          z: 0,
+          bleed: 0,
+          framed: true,
+          clipped: true,
+          unseen: false,
+          title: `Frame ${keys.length}`,
+        })
+      }
+      window.render = (index, html) => hostedWindow(keys[index]).postMessage({ type: 'doop:html', html }, '*')
+      window.startReplay = (privacy = {}) => {
+        window.stopReplay = rrweb.record({
+          emit: (event) => window.events.push(event),
+          recordCrossOriginIframes: true,
+          maskAllInputs: false,
+          blockClass: 'ph-no-capture',
+          maskTextClass: 'ph-mask',
+          ...privacy,
+        })
+      }
+      window.snapshot = () => rrweb.record.takeFullSnapshot()
+      window.addFrame()
+      window.testReady = true
+    </script>
+  </body>
+</html>

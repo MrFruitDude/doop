@@ -27,6 +27,7 @@ import {
   askFrameWindow,
   finishFrameSettle,
   noteFrameDocument,
+  onFrameChange,
   onFrameMessage,
   postToFrame,
   registerFrameWindow,
@@ -40,6 +41,23 @@ import { sendWs } from '../lib/ws'
 import { throttle } from '../lib/throttle'
 import { getIdentity } from '../lib/identity'
 import { FRAME_BOOTSTRAP } from '../lib/frameRuntime'
+import {
+  FRAMES_HOSTED,
+  blurHosted,
+  dropHostedFrame,
+  focusHosted,
+  POINTER_FLOOR_REACH,
+  coveredAt,
+  hostFrame,
+  hostPointer,
+  hostedFocused,
+  hostedWindow,
+  newHostKey,
+  onCoversChanged,
+  pointerClip,
+  releaseHostPointer,
+} from '../lib/frameHost'
+import { pageLayer } from '../lib/pageLayers'
 import { MOD_KEY, replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom } from '../lib/layoutZoom'
 import { recordCreates, recordUpdate, recordUpdates, trackSave } from '../lib/history'
@@ -243,6 +261,8 @@ function badgeBottom(frame: Frame): number {
    the page (whose z-indexes are their ranks in the paint order), so a layer
    in front never covers the selection being worked on */
 const SELECTION_CHROME_Z = 1_000_000
+/* how long a hover probe may go unanswered before the pointer's new spot is asked regardless */
+const HOVER_PATIENCE_MS = 120
 const EDITOR_CHIP =
   'inline-flex items-center gap-1 rounded-full px-[7px] py-0.5 text-micro font-semibold text-white animate-[chip-in_0.25s_ease] @max-[180px]/title:px-[4px] @max-[180px]/title:py-[3px]'
 /* a frame narrower on screen than a chip's words keeps only its icon, so
@@ -359,12 +379,7 @@ type ProbeIntent = 'pick' | 'comment' | 'toggle'
 
 /** Ask the frame's runtime where the element behind `selector` is now:
  *  comment pins, outlines of a pick. `then` hears only an answer. */
-function locate(
-  iframe: HTMLIFrameElement | null,
-  selector: string,
-  then: (found: FrameRequests['doop:locate']['reply']) => void,
-) {
-  const win = iframe?.contentWindow
+function locate(win: Window | null, selector: string, then: (found: FrameRequests['doop:locate']['reply']) => void) {
   if (!win) return
   void askFrameWindow(win, 'doop:locate', { selector }).then((reply) => {
     if (reply) then(reply)
@@ -403,14 +418,25 @@ const ephemeralFrames = new Set<string>()
 
 export const FrameView = memo(function FrameView({
   frame,
+  pageId,
   stack,
+  parked = false,
   layoutZoom,
+  density = 1,
   onFollowLink,
 }: {
   frame: Frame
+  /** the page whose layer it is mounted in */
+  pageId: string
   /** its place in the page's paint order (the Stage's z-index), front highest */
   stack?: number
+  /** its page is kept alive in the background, out of display (keptPages.ts):
+   *  the document stays as it is, and nothing is left open over it */
+  parked?: boolean
   layoutZoom: number
+  /** the pixel density its document takes beside the world's zoom: 0.5 on a page zoomed far out
+   *  (frameDensityFor), else 1 */
+  density?: number
   onFollowLink?: (source: Frame, href: string) => void
 }) {
   const t = useT()
@@ -435,7 +461,7 @@ export const FrameView = memo(function FrameView({
   // oxlint-disable-next-line react/refs -- the latest sync, for listeners and observers attached once
   syncCursorRef.current = () => {
     const surface = surfaceRef.current
-    const win = iframeRef.current?.contentWindow
+    const win = frameWin()
     if (!surface || !win) return
     const cursor = getComputedStyle(surface).cursor || 'default'
     if (cursor === sentCursor.current) return
@@ -1198,7 +1224,20 @@ export const FrameView = memo(function FrameView({
 
   /* The iframe loads a bootstrap once; HTML is posted in and DOM-morphed in
      place, so updates never white-flash the frame with a full reload. */
-  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  /* where frames are mounted in the host document (frameHost.ts) the iframe is there, and a box of the
+     same size stands here in its place: what measures the document's box on screen, or replays a key or a
+     wheel where it sits, reads either the same way */
+  const iframeRef = useRef<HTMLIFrameElement | HTMLDivElement | null>(null)
+  const bindDocumentBox = useCallback((el: HTMLIFrameElement | HTMLDivElement | null) => {
+    iframeRef.current = el
+  }, [])
+  const [hostKey] = useState(() => (FRAMES_HOSTED ? newHostKey() : ''))
+  /** the document's window: null until the iframe is there (hosted: until its runtime has said it runs) */
+  const frameWin = useCallback((): Window | null => {
+    if (FRAMES_HOSTED) return hostedWindow(hostKey)
+    const iframe = iframeRef.current
+    return iframe instanceof HTMLIFrameElement ? iframe.contentWindow : null
+  }, [hostKey])
   const localHtml = useRef<string | null>(null)
   /* what the canvas supplied to the document the runtime shows (`shared` of its last post) */
   const shownShared = useRef<string | null>(null)
@@ -1238,7 +1277,7 @@ export const FrameView = memo(function FrameView({
     rotation: frame.rotation ?? 0,
     /* a document taking the world's zoom k as pixel density measures the
        wheel in its own px, k times smaller than the stage's */
-    density: FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY ? layoutZoom : 1,
+    density: FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY && !FRAMES_HOSTED ? layoutZoom * density : 1,
   }
   const wheelFrameRef = useRef(wheelFrame)
   // oxlint-disable-next-line react/refs -- the latest box, for the wheel listener attached once
@@ -1252,7 +1291,8 @@ export const FrameView = memo(function FrameView({
        the keys that remove things (⌫, Delete) never travel */
     function onRuntimeMessage(ev: MessageEvent) {
       const iframe = iframeRef.current
-      if (!iframe?.contentWindow) return
+      const win = frameWin()
+      if (!iframe || !win) return
       /* only the runtime holds the other end of the port */
       const relay = ev.data as RuntimePortMessage | undefined
       /* Inspector edits arrive while the panel holds focus. Only keys need
@@ -1263,7 +1303,7 @@ export const FrameView = memo(function FrameView({
         return
       }
       if (relay?.event === 'settled') {
-        if (typeof relay.reqId === 'number') finishFrameSettle(iframe.contentWindow, relay.reqId)
+        if (typeof relay.reqId === 'number') finishFrameSettle(win, relay.reqId)
         return
       }
       /* replayed on the iframe, the wheel bubbles to the stage, which zooms or pans
@@ -1292,7 +1332,8 @@ export const FrameView = memo(function FrameView({
         )
         return
       }
-      if (document.activeElement !== iframe || !document.hasFocus()) return
+      const focused = FRAMES_HOSTED ? hostedFocused(hostKey) : document.activeElement === iframe
+      if (!focused || !document.hasFocus()) return
       if (!relay || (relay.event !== 'keydown' && relay.event !== 'keyup')) return
       if (typeof relay.key !== 'string' || typeof relay.code !== 'string') return
       const { event, key, code } = relay
@@ -1311,9 +1352,8 @@ export const FrameView = memo(function FrameView({
         }),
       )
     }
-    const frameWindow = () => iframeRef.current?.contentWindow
-    const unsubscribe = onFrameMessage(frameWindow, (message) => {
-      const win = frameWindow()
+    const unsubscribe = onFrameMessage(frameWin, (message) => {
+      const win = frameWin()
       if (message.type === 'doop:frame-ready' && win) {
         /* a fresh document wears no canvas cursor yet: forget what the last
            one was sent, and send it once the first render has settled (the
@@ -1344,18 +1384,18 @@ export const FrameView = memo(function FrameView({
       runtimePort.current?.close()
       runtimePort.current = null
     }
-  }, [])
+  }, [frameWin, hostKey])
   /* the runtime insets its body by the margin once the iframe has grown by it */
   useLayoutEffect(() => {
-    if (runtimeReady) postToFrame(iframeRef.current?.contentWindow, { type: 'doop:bleed', px: bleed })
-  }, [runtimeReady, bleed])
+    if (runtimeReady) postToFrame(frameWin(), { type: 'doop:bleed', px: bleed })
+  }, [runtimeReady, bleed, frameWin])
   /* once the runtime answers, the element panel may talk to this document */
   useEffect(() => {
-    const win = iframeRef.current?.contentWindow
+    const win = frameWin()
     if (!runtimeReady || !win) return
     registerFrameWindow(frame.id, win)
     return () => unregisterFrameWindow(frame.id, win)
-  }, [runtimeReady, frame.id])
+  }, [runtimeReady, frame.id, frameWin])
   useEffect(() => {
     if (!runtimeReady || editing || suspendPost || html !== frame.html) return
     /* This render is behind the frame: effects run in a later task than their render, and
@@ -1491,8 +1531,85 @@ export const FrameView = memo(function FrameView({
       : openThread !== null || cropEdit !== null
         ? SELECTION_CHROME_Z
         : stack
-  const [linkedThread, setLinkedThread] = useState<string | null>(deepLinkedThread)
+  /* the document's own place in the stack, for the host that draws it (frameHost.ts): the surface's */
+  const hostedZ = wrapperZ ?? stack ?? 0
+  /* Where frames are hosted, the host document draws this one: it is told the box this component lays out
+     for it, in the same commit, and mounts the document the first time. What sits under the document here
+     (the white a design stands on, the clip to the frame's box) is the host's to draw too. */
+  const framed = !isCanvasElement(frame.html)
+  useLayoutEffect(() => {
+    if (!FRAMES_HOSTED) return
+    hostFrame({
+      key: hostKey,
+      id: frame.id,
+      page: pageId,
+      x: frame.x,
+      y: frame.y,
+      width: frame.width,
+      height: frame.height,
+      rotation: frame.rotation ?? 0,
+      z: hostedZ,
+      bleed,
+      framed,
+      clipped: framed || !!imageShown,
+      unseen: !!imageShown,
+      title: frame.name,
+    })
+  })
+  useLayoutEffect(() => {
+    if (!FRAMES_HOSTED) return
+    return () => dropHostedFrame(hostKey)
+  }, [hostKey])
+  /* While its text is edited the document takes the pointer: the shield is off (below). Hosted, the document
+     lies under the whole stage, so this frame opens its own box, lays a floor around itself that is still
+     the canvas, and the frames stacked under it open where it covers them (frameHost.ts). */
+  const documentTakesPointer = FRAMES_HOSTED && editing && !panMode && !fileDragging && tool === 'select'
+  const frameRotation = frame.rotation ?? 0
+  useLayoutEffect(() => {
+    if (!documentTakesPointer) return
+    hostPointer(hostKey)
+    return () => releaseHostPointer(hostKey)
+  }, [documentTakesPointer, hostKey])
+  /* hosted, the documents lie under everything this frame draws: it is cut open where the document holding the
+     pointer covers it, and a pin on a point a frame in front covers is left out, as that frame would hide it
+     here (frameHost.ts) */
+  const stacked = {
+    key: hostKey,
+    page: pageId,
+    z: hostedZ,
+    x: frame.x,
+    y: frame.y,
+    width: frame.width,
+    height: frame.height,
+    rotation: frameRotation,
+  }
+  const openedUnder = useSyncExternalStore(onCoversChanged, () => (FRAMES_HOSTED ? pointerClip(stacked) : undefined))
   const [pinPos, setPinPos] = useState<Record<string, { x: number; y: number } | null>>({})
+  const coveredPins = useSyncExternalStore(onCoversChanged, () => {
+    if (!FRAMES_HOSTED || !comments.length) return ''
+    return comments
+      .filter((c) => {
+        const pos = isFrameComment(c) ? { x: c.x, y: c.y } : elementCommentPosition(c, pinPos[c.id])
+        return !!pos && coveredAt(stacked, pos)
+      })
+      .map((c) => c.id)
+      .join(' ')
+  })
+  const [linkedThread, setLinkedThread] = useState<string | null>(deepLinkedThread)
+  /* what is placed by an element's box here (comment pins, a pick's outlines) is read again when the document
+     says its look changed outside a render: a font arrived, or it is drawn at another pixel density */
+  const [remeasured, setRemeasured] = useState(0)
+  useEffect(
+    () =>
+      onFrameChange(frame.id, () => {
+        const s = useStore.getState()
+        const placed =
+          s.selectedElement?.frameId === frame.id ||
+          s.comments.some((c) => c.frameId === frame.id && isElementComment(c))
+        if (placed) setRemeasured((n) => n + 1)
+      }),
+    [frame.id],
+  )
   const probeReq = useRef(0)
   const probeTimer = useRef<number | null>(null)
   /* what the pending probe is for: picking the element, (Comment tool) a
@@ -1508,22 +1625,38 @@ export const FrameView = memo(function FrameView({
   const hoverReq = useRef(0)
   const hoverKey = useRef<string | null>(null)
 
-  const hoverLast = useRef(0)
+  /* the probe the frame has not answered yet, when it was sent, and whether the pointer has moved since */
+  const hoverPending = useRef<{ request: number; at: number } | null>(null)
+  const hoverMoved = useRef(false)
   /* where the pointer last was over this frame, in design px, while it is
      still over it: the document under it can change without it moving */
   const hoverAt = useRef<{ x: number; y: number } | null>(null)
   function sendHover(x: number, y: number, force = false) {
     hoverAt.current = { x, y }
-    /* pointermove fires every frame — one probe per ~40ms is plenty */
+    /* pointermove fires every frame, and the frame answers within a few ms: one probe is out at a time, and
+       the spot the pointer has reached by its answer is asked next, so the outline follows the pointer as
+       fast as the frame answers and the spot it comes to rest on is always asked. A frame that is slow to
+       answer is asked again after HOVER_PATIENCE_MS. */
     // oxlint-disable-next-line react/purity -- sendHover runs from pointer handlers and effects, never during render
     const now = Date.now()
-    if (!force && now - hoverLast.current < 40) return
-    hoverLast.current = now
+    const pending = hoverPending.current
+    if (!force && pending && now - pending.at < HOVER_PATIENCE_MS) {
+      hoverMoved.current = true
+      return
+    }
+    hoverMoved.current = false
     const request = ++hoverReq.current
     hoverAsked.current = { x, y }
-    const win = iframeRef.current?.contentWindow
+    const win = frameWin()
     if (!win) return
+    hoverPending.current = { request, at: now }
     void askFrameWindow(win, 'doop:hover', { x, y, selected: pickedHere(), deep: linkChord.held() }).then((reply) => {
+      if (hoverPending.current?.request === request) {
+        hoverPending.current = null
+        /* the pointer moved on while the frame answered: ask about where it is now */
+        const at = hoverAt.current
+        if (hoverMoved.current && at) sendHover(at.x, at.y)
+      }
       /* a newer hover, or a clear, has asked since */
       if (!reply || request !== hoverReq.current) return
       const hit = reply.hit
@@ -1539,6 +1672,8 @@ export const FrameView = memo(function FrameView({
 
   function clearHover() {
     hoverReq.current += 1 // drop any in-flight result
+    hoverPending.current = null
+    hoverMoved.current = false
     hoverKey.current = null
     setHover(null)
   }
@@ -1580,7 +1715,7 @@ export const FrameView = memo(function FrameView({
      its box again so the dashed parent outline stays on it */
   const probeSelector = probe?.selector
   useEffect(() => {
-    const win = iframeRef.current?.contentWindow
+    const win = frameWin()
     if (!win || !probeSelector || resizing) return
     void askFrameWindow(win, 'doop:select', { selector: probeSelector }).then((reply) => {
       const parentRect = reply?.hit?.parentRect ?? null
@@ -1590,7 +1725,7 @@ export const FrameView = memo(function FrameView({
           : p,
       )
     })
-  }, [runtimeDocument, resizing, probeSelector])
+  }, [runtimeDocument, resizing, probeSelector, frameWin])
 
   /* ⌘ pressed or let go over a still pointer: the hover moves to the
      deepest layer there, or back out to the layer a click picks */
@@ -1676,7 +1811,7 @@ export const FrameView = memo(function FrameView({
    *  lands (cancelProbe drops the one in flight). */
   function askProbe(at: FrameRequests['doop:probe']['send']) {
     const request = ++probeReq.current
-    const win = iframeRef.current?.contentWindow
+    const win = frameWin()
     if (!win) return
     void askFrameWindow(win, 'doop:probe', at).then((reply) => {
       if (!reply || request !== probeReq.current) return
@@ -1708,14 +1843,16 @@ export const FrameView = memo(function FrameView({
      html or the comment set changes, or a pin is moved onto another element */
   const commentKey = JSON.stringify(comments.map((c) => [c.id, c.elementId, c.x, c.y, c.elementOrigin]))
   useEffect(() => {
-    if (!runtimeReady) return
+    /* out of display a document has no boxes to locate a pin by: its pins
+       are located when its page comes back on screen */
+    if (!runtimeReady || parked) return
     for (const c of comments) {
       if (!isElementComment(c)) continue
-      locate(iframeRef.current, elementIdSelector(c.elementId), ({ rect }) =>
+      locate(frameWin(), elementIdSelector(c.elementId), ({ rect }) =>
         setPinPos((m) => ({ ...m, [c.id]: rect ? { x: rect.x, y: rect.y } : null })),
       )
     }
-  }, [runtimeReady, runtimeDocument, html, frame.width, frame.height, commentKey]) // oxlint-disable-line react-hooks/exhaustive-deps
+  }, [runtimeReady, runtimeDocument, html, frame.width, frame.height, commentKey, parked, remeasured]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* the selection outline follows its element across html updates (streams,
      agent edits) the same way pins do */
@@ -1723,7 +1860,7 @@ export const FrameView = memo(function FrameView({
   useEffect(() => {
     if (!runtimeReady || !probeSel || probeSel === FRAME_COMMENT_SELECTOR) return
     /* Refresh both the outline and handle eligibility after style edits. */
-    locate(iframeRef.current, probeSel, (found) =>
+    locate(frameWin(), probeSel, (found) =>
       setProbeState((p) => {
         if (!p || p.selector !== found.selector) return p
         if (!found.rect) return null
@@ -1736,10 +1873,10 @@ export const FrameView = memo(function FrameView({
         }
       }),
     )
-  }, [runtimeReady, html, probeSel])
+  }, [runtimeReady, html, probeSel, remeasured, frameWin])
   useEffect(() => {
     if (!runtimeReady || !layerHover) return
-    locate(iframeRef.current, layerHover, ({ rect }) => {
+    locate(frameWin(), layerHover, ({ rect }) => {
       /* the pointer may have left the row while the runtime looked: a late
          reply must not paint an outline nobody is hovering */
       const hovered = useStore.getState().hoveredLayer
@@ -1750,7 +1887,7 @@ export const FrameView = memo(function FrameView({
       hoverKey.current = null
       setHover(rect ? { tag, selector, rect } : null)
     })
-  }, [runtimeReady, html, layerHover, frame.id])
+  }, [runtimeReady, html, layerHover, frame.id, frameWin])
 
   /* Resets of the probe are queued from layout effects, not made during
      render as other derived state is: the runtime's replies refresh the
@@ -1887,9 +2024,9 @@ export const FrameView = memo(function FrameView({
   useEffect(() => {
     if (!runtimeReady) return
     for (const selector of JSON.parse(pickedKey) as string[]) {
-      locate(iframeRef.current, selector, ({ rect }) => setPickRects((m) => ({ ...m, [selector]: rect })))
+      locate(frameWin(), selector, ({ rect }) => setPickRects((m) => ({ ...m, [selector]: rect })))
     }
-  }, [runtimeReady, html, pickedKey])
+  }, [runtimeReady, html, pickedKey, remeasured, frameWin])
   const selectReq = useRef(0)
   const selectSel = useRef<string | null>(null)
   /* a frame that is gone (a page switch) takes no answer still on its way:
@@ -1922,7 +2059,7 @@ export const FrameView = memo(function FrameView({
        than when this select answers */
     cancelProbe()
     selectSel.current = wantedSel
-    const win = iframeRef.current?.contentWindow
+    const win = frameWin()
     if (!win) return
     void askFrameWindow(win, 'doop:select', { selector: wantedSel }).then((reply) => {
       if (!reply || request !== selectReq.current) return
@@ -1947,11 +2084,11 @@ export const FrameView = memo(function FrameView({
         s.pushNotice(translate('stage.elementGone'))
       }
     })
-  }, [runtimeReady, wantedSel, probeSel, frame.id, html, frame.html])
+  }, [runtimeReady, wantedSel, probeSel, frame.id, html, frame.html, frameWin])
 
   useEffect(() => {
     return onFrameMessage(
-      () => iframeRef.current?.contentWindow,
+      () => frameWin(),
       (message) => {
         if (message.type === 'doop:text-state') setTextFormat(message.state ?? {})
         if (message.type !== 'doop:active') return
@@ -1974,7 +2111,7 @@ export const FrameView = memo(function FrameView({
         else if (hit) setProbeState((p) => (p?.selector === hit.selector ? hit : p))
       },
     )
-  }, [])
+  }, [frameWin])
 
   /* Esc dismisses popovers (edit mode has its own Esc path inside the iframe) */
   useEffect(() => {
@@ -2134,19 +2271,21 @@ export const FrameView = memo(function FrameView({
        had no click of its own, and without one the browser does not
        reliably let its own focus() on the text take the page's keyboard.
        The page can hand it over. */
-    iframeRef.current?.focus({ preventScroll: true })
+    if (FRAMES_HOSTED) focusHosted(hostKey)
+    else iframeRef.current?.focus({ preventScroll: true })
     /* the point goes along so the runtime edits the text under it straight
        away, all of it selected, as a double-click does in Figma */
-    postToFrame(iframeRef.current?.contentWindow, { type: 'doop:edit', on: true, x: at?.x, y: at?.y })
+    postToFrame(frameWin(), { type: 'doop:edit', on: true, x: at?.x, y: at?.y })
   }
   /* focus held by the frame's document (a text edit) comes back to the page,
      so the canvas's keyboard shortcuts hear the next key */
-  function reclaimFocus() {
+  const reclaimFocus = useCallback(() => {
+    if (FRAMES_HOSTED) return blurHosted(hostKey)
     const iframe = iframeRef.current
     if (iframe && document.activeElement === iframe) iframe.blur()
-  }
+  }, [hostKey])
   function exitEdit() {
-    postToFrame(iframeRef.current?.contentWindow, { type: 'doop:edit', on: false })
+    postToFrame(frameWin(), { type: 'doop:edit', on: false })
     reclaimFocus()
     setEditing(false)
     setActiveHit(null)
@@ -2163,6 +2302,21 @@ export const FrameView = memo(function FrameView({
   useEffect(() => {
     if (editing && tool !== 'select') exitEdit()
   }, [tool]) // oxlint-disable-line react-hooks/exhaustive-deps
+
+  /* its page went to the background (another page opened): what was open
+     over the frame closes, as it did when a page switch unmounted the frame.
+     The document itself stays, which is the point of keeping the page. */
+  useEffect(() => {
+    if (!parked) return
+    /* oxlint-disable react/set-state-in-effect -- the frame's document is told to leave its edit, and what
+       this component drew over it closes with that */
+    if (editing) exitEdit()
+    closePopovers()
+    leaveHover()
+    closePathEdit()
+    closeCropEdit()
+    /* oxlint-enable react/set-state-in-effect */
+  }, [parked]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* serialized edits stream out of the iframe; save through the human path */
   useEffect(() => {
@@ -2193,7 +2347,7 @@ export const FrameView = memo(function FrameView({
     }
     saveEditedRef.current = saveEdited
     return onFrameMessage(
-      () => iframeRef.current?.contentWindow,
+      () => frameWin(),
       (message) => {
         if (message.type === 'doop:edit-esc') {
           setEditing(false)
@@ -2226,7 +2380,7 @@ export const FrameView = memo(function FrameView({
         }
       },
     )
-  }, [frame.id])
+  }, [frame.id, frameWin, reclaimFocus])
 
   /* deselecting the frame ends the edit session. Selection lives in the
      store and the iframe has to be told, so this is a sync with an external
@@ -2262,7 +2416,7 @@ export const FrameView = memo(function FrameView({
     const canvas = useStore.getState().canvas
     const target = canvas ? resolveFrameLink(canvas, href) : null
     if (target?.kind === 'anchor') {
-      postToFrame(iframeRef.current?.contentWindow, { type: 'doop:anchor', id: target.id })
+      postToFrame(frameWin(), { type: 'doop:anchor', id: target.id })
       return
     }
     onFollowLink?.(frame, href)
@@ -2339,6 +2493,9 @@ export const FrameView = memo(function FrameView({
               /* the whole frame turns about its centre: surface, name, grips */
               transform: frame.rotation ? `rotate(${frame.rotation}deg)` : undefined,
               zIndex: wrapperZ,
+              /* the pointer goes through to the document the host draws under this box */
+              pointerEvents: documentTakesPointer ? 'none' : undefined,
+              clipPath: openedUnder,
               '--editing-color': stream?.color ?? remoteEditor?.color ?? flash?.color,
             } as React.CSSProperties
           }
@@ -2501,6 +2658,42 @@ export const FrameView = memo(function FrameView({
             </div>
           )}
 
+          {documentTakesPointer &&
+            pageLayer(pageId) &&
+            createPortal(
+              /* the canvas around the frame whose document holds the pointer: under every frame of the
+                 page, and to the Stage as good as its own background */
+              <div
+                data-stage-floor=""
+                className="pointer-events-none absolute"
+                style={{
+                  left: frame.x,
+                  top: frame.y,
+                  width: frame.width,
+                  height: frame.height,
+                  transform: frame.rotation ? `rotate(${frame.rotation}deg)` : undefined,
+                  zIndex: -1,
+                }}
+              >
+                <div
+                  className="pointer-events-auto absolute right-full"
+                  style={{ top: -POINTER_FLOOR_REACH, bottom: -POINTER_FLOOR_REACH, width: POINTER_FLOOR_REACH }}
+                />
+                <div
+                  className="pointer-events-auto absolute left-full"
+                  style={{ top: -POINTER_FLOOR_REACH, bottom: -POINTER_FLOOR_REACH, width: POINTER_FLOOR_REACH }}
+                />
+                <div
+                  className="pointer-events-auto absolute inset-x-0 bottom-full"
+                  style={{ height: POINTER_FLOOR_REACH }}
+                />
+                <div
+                  className="pointer-events-auto absolute inset-x-0 top-full"
+                  style={{ height: POINTER_FLOOR_REACH }}
+                />
+              </div>,
+              pageLayer(pageId)!,
+            )}
           {dropTarget &&
             createPortal(
               <div className="pointer-events-none absolute inset-0 z-40">
@@ -2528,6 +2721,8 @@ export const FrameView = memo(function FrameView({
                  pixel in from the edge: painted to the edge, it showed past the
                  scaled iframe's antialiased edge as a light seam */
               !isCanvasElement(frame.html) &&
+                /* where frames are hosted the host paints it, under the document it draws */
+                !FRAMES_HOSTED &&
                 "before:absolute before:inset-[calc(1px/var(--zoom,1))] before:bg-white before:content-['']",
               /* Select keeps the arrow, like Figma: the frame is a thing to
                  point at, not a handle. The Hand tool's grab and the Comment
@@ -2671,40 +2866,58 @@ export const FrameView = memo(function FrameView({
                  belong to the canvas, so neither this box nor the iframe takes them */
               style={{ left: -bleed, top: -bleed, ...(bleed ? { pointerEvents: 'none' } : null) }}
             >
-              <iframe
-                ref={iframeRef}
-                className="relative block border-none bg-transparent"
-                data-bleed={bleed || undefined}
-                title={frame.name}
-                {...{ [DOOP_ATTR.frame]: '' }}
-                sandbox="allow-scripts"
-                srcDoc={FRAME_BOOTSTRAP}
-                /* The world is laid out at CSS zoom k (Stage), which an iframe
-                 passes into its document. Chromium takes it as pixel density:
-                 the document keeps its design-px viewport and rasterizes at
-                 k×, even out of process, where a transform on this element
-                 would only stretch a 1× raster. WebKit instead lays the
-                 document out at the zoomed width, so there the zoom is undone
-                 here (keeping viewport, vh/vw, media queries and runtime rects
-                 in design px) and the scale restores the box. */
-                style={{
-                  width: frame.width + 2 * bleed,
-                  height: frame.height + 2 * bleed,
-                  ...(imageShown ? { opacity: 0 } : null),
-                  /* while editing, the document takes the pointer back */
-                  ...(bleed ? { pointerEvents: editing ? 'auto' : 'none' } : null),
-                  ...(FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY
-                    ? null
-                    : { zoom: counterZoom(layoutZoom), transform: `scale(${layoutZoom})` }),
-                  transformOrigin: '0 0',
-                  /* Chromium paints an opaque backdrop behind an iframe whose
-                   colour scheme differs from its document's; the page's dark
-                   scheme reaches this element by inheritance while a
-                   standalone element's document is light, so a shape on the
-                   dark canvas sat on a white square */
-                  ...(isCanvasElement(frame.html) ? { colorScheme: 'light' } : null),
-                }}
-              />
+              {FRAMES_HOSTED ? (
+                /* the document is drawn by the host, under the stage's layers (the effect above tells it
+                   where): this box stands where it shows, for whatever measures or replays an event there */
+                <div
+                  ref={bindDocumentBox}
+                  className="pointer-events-none relative block"
+                  data-bleed={bleed || undefined}
+                  /* the name the host knows the document's iframe by, and the frame's, as the iframe wears it */
+                  data-hosted={hostKey}
+                  title={frame.name}
+                  {...{ [DOOP_ATTR.frame]: '' }}
+                  style={{ width: frame.width + 2 * bleed, height: frame.height + 2 * bleed }}
+                />
+              ) : (
+                <iframe
+                  ref={bindDocumentBox}
+                  className="relative block border-none bg-transparent"
+                  data-bleed={bleed || undefined}
+                  title={frame.name}
+                  {...{ [DOOP_ATTR.frame]: '' }}
+                  sandbox="allow-scripts"
+                  srcDoc={FRAME_BOOTSTRAP}
+                  /* The world is laid out at CSS zoom k (Stage), which an iframe
+                   passes into its document. Chromium takes it as pixel density:
+                   the document keeps its design-px viewport and rasterizes at
+                   k×, even out of process, where a transform on this element
+                   would only stretch a 1× raster. WebKit instead lays the
+                   document out at the zoomed width, so there the zoom is undone
+                   here (keeping viewport, vh/vw, media queries and runtime rects
+                   in design px) and the scale restores the box. */
+                  style={{
+                    width: frame.width + 2 * bleed,
+                    height: frame.height + 2 * bleed,
+                    ...(imageShown ? { opacity: 0 } : null),
+                    /* while editing, the document takes the pointer back */
+                    ...(bleed ? { pointerEvents: editing ? 'auto' : 'none' } : null),
+                    ...(FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY
+                      ? /* a page zoomed far out draws its frames at half density (frameDensityFor) */
+                        density === 1
+                        ? null
+                        : { zoom: density, transform: `scale(${1 / density})` }
+                      : { zoom: counterZoom(layoutZoom), transform: `scale(${layoutZoom})` }),
+                    transformOrigin: '0 0',
+                    /* Chromium paints an opaque backdrop behind an iframe whose
+                     colour scheme differs from its document's; the page's dark
+                     scheme reaches this element by inheritance while a
+                     standalone element's document is light, so a shape on the
+                     dark canvas sat on a white square */
+                    ...(isCanvasElement(frame.html) ? { colorScheme: 'light' } : null),
+                  }}
+                />
+              )}
             </div>
             {/* a standalone element is see-through: the paper's grid shows */}
             {!isCanvasElement(frame.html) && <PixelGrid layoutZoom={layoutZoom} />}
@@ -2915,7 +3128,8 @@ export const FrameView = memo(function FrameView({
                   {comments.map((c) => {
                     const pos = isFrameComment(c) ? { x: c.x, y: c.y } : elementCommentPosition(c, pinPos[c.id])
                     const open = openThread === c.id
-                    if (!pos || (!pinsShown && !open && draggedPin !== c.id)) return null
+                    const shown = pinsShown && !coveredPins.split(' ').includes(c.id)
+                    if (!pos || (!shown && !open && draggedPin !== c.id)) return null
                     const replies = frameComments.filter((r) => r.parentId === c.id).reverse() // store is newest-first
                     const thread: [ElementComment, ...ElementComment[]] = [c, ...replies.sort((a, b) => a.at - b.at)]
                     return (
@@ -2984,7 +3198,7 @@ export const FrameView = memo(function FrameView({
                               state={textFormat}
                               onFormat={(command) => {
                                 posthog.capture('text_formatted', { command })
-                                postToFrame(iframeRef.current?.contentWindow, { type: 'doop:text-format', command })
+                                postToFrame(frameWin(), { type: 'doop:text-format', command })
                               }}
                             />
                           </div>

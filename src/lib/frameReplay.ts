@@ -2,13 +2,16 @@ import recorderUrl from 'posthog-js/dist/recorder.js?url'
 import type record from 'posthog-js/dist/recorder'
 import type { serializedNodeWithId } from 'posthog-js/dist/rrweb-types'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
+import { FRAME_HOST_ATTR, HOST_READY_MESSAGE } from '../frame-runtime/hostProtocol'
 import { postToFrame } from './frameBridge'
 
 type Recorder = typeof record
 type Options = NonNullable<Parameters<Recorder>[0]>
 
-/** Every sandboxed design document: canvas frames and prototype player screens. */
-const FRAME_ATTRIBUTES = [DOOP_ATTR.frame, DOOP_ATTR.protoFrame] as const
+/** Every sandboxed design document: canvas frames and prototype player screens, and the document canvas
+ *  frames are hosted in (frameHost.ts), which records itself and passes its frames' recordings on. */
+const FRAME_ATTRIBUTES = [DOOP_ATTR.frame, DOOP_ATTR.protoFrame, FRAME_HOST_ATTR] as const
+const READY_MESSAGES: readonly unknown[] = ['doop:frame-ready', HOST_READY_MESSAGE]
 const FRAME_SELECTOR = FRAME_ATTRIBUTES.map((name) => `iframe[${name}]`).join(', ')
 const isFrameElement = (element: unknown): element is HTMLIFrameElement =>
   element instanceof HTMLIFrameElement && element.matches(FRAME_SELECTOR)
@@ -52,7 +55,7 @@ export function installFrameReplay(
   /* every frame's ready signal, canvas and player alike: its own listener,
      where frameBridge's subscriptions each hear one window */
   window.addEventListener('message', (event) => {
-    if (event.data?.type !== 'doop:frame-ready') return
+    if (!READY_MESSAGES.includes(event.data?.type)) return
     const frame = Array.from(frames()).find((frame) => frame.contentWindow === event.source)
     if (frame) send(frame)
   })

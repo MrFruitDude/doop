@@ -59,7 +59,7 @@ try {
   /* opened as the bench opens it: on its first frame */
   const first = canvas.frames.filter((f) => f.pageId === canvas.pages[0]).sort((a, b) => a.y - b.y || a.x - b.x)[0]!
   await page.goto(`${served.base}/c/${canvas.id}?frame=${first.id}`, { waitUntil: 'domcontentloaded' })
-  await page.waitForSelector('.world iframe')
+  await page.waitForSelector('[data-page-stack] [data-doop-frame]')
   await sleep(15_000)
   const center = await page.evaluate(() => {
     const r = document.querySelector('.world')!.parentElement!.getBoundingClientRect()
