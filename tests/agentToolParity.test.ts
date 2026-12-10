@@ -59,6 +59,7 @@ const BY_CONTEXT = [
      agent's work, in their repository; a resident has neither */
   'set_code_baseline',
   'get_code_changes',
+  'connect_live_app',
 ]
 
 /** Real gaps: MCP agents can do these and resident agents cannot yet. */

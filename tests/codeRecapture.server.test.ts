@@ -230,3 +230,111 @@ describe('the commit a baseline matches', () => {
     expect((await setBaseline({ frame_id: designId, dirty: true })).isError).toBe(true)
   })
 })
+
+describe('an MCP agent runs the loop with no CLI and no person', () => {
+  const tool = (name: string, args: Record<string, unknown>) =>
+    agent.callTool({ name, arguments: { agent_name: 'Coder', ...args } })
+  const textOf = (result: ToolResult) => (result.content as { text?: string }[])[0]?.text ?? ''
+  let loopCanvas: string
+
+  it('connects the app itself, with a key it reuses and the person can see', async () => {
+    loopCanvas = (await (await owner.post('/api/canvases', { name: 'Loop' })).json()).id
+    const first = dataOf<{ key: { id: string; name: string; reused: boolean }; env: string; snippet: string }>(
+      await tool('connect_live_app', { canvas_id: loopCanvas }),
+    )
+    expect(first.key).toMatchObject({ name: 'Dev server · Coder', reused: false })
+    const url = first.env.replace(/^DOOP_SYNC_URL=/, '')
+    expect(url).toMatch(/\/doop-sync\.js\?key=dk_/)
+    expect(first.snippet).toBe(`<script async src="${url}"></script>`)
+
+    const again = dataOf<{ key: { id: string; reused: boolean }; env: string }>(
+      await tool('connect_live_app', { canvas_id: loopCanvas }),
+    )
+    expect(again.key).toMatchObject({ id: first.key.id, reused: true })
+    expect(again.env).toBe(first.env)
+    const listed = await (await owner.get(`/api/canvases/${loopCanvas}/sync-keys`)).json()
+    expect(listed.map((k: { id: string; name: string }) => [k.id, k.name])).toEqual([
+      [first.key.id, 'Dev server · Coder'],
+    ])
+
+    /* the key it was given is the one the snippet posts with */
+    const secret = new URL(url).searchParams.get('key')!
+    const landed = await fetch(`${server.base}/ingest/${secret}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: '/home', title: 'Home', html: stampedPage('Hello'), width: 1280, height: 800 }),
+    })
+    expect((await landed.json()).created).toBe(true)
+  })
+
+  it('refuses an editor through a share link, whose key would outlive the link', async () => {
+    expect((await owner.patch(`/api/canvases/${loopCanvas}`, { linkAccess: 'edit' })).status).toBe(200)
+    const visitor = await new Client(server).signUp('code-visitor@test.dev', 'Visitor')
+    const secret = (await (await visitor.post('/api/agent-keys', { name: 'Visiting' })).json()).secret
+    const visiting = new McpClient({ name: 'code-visitor', version: '1.0.0' })
+    await visiting.connect(
+      new StreamableHTTPClientTransport(new URL('/mcp', server.base), {
+        requestInit: { headers: { Authorization: `Bearer ${secret}` } },
+      }),
+    )
+    try {
+      const refused = await visiting.callTool({
+        name: 'connect_live_app',
+        arguments: { canvas_id: loopCanvas, agent_name: 'Visiting' },
+      })
+      expect(refused.isError).toBe(true)
+      expect(textOf(refused)).toMatch(/share link/)
+    } finally {
+      await visiting.close()
+      await owner.patch(`/api/canvases/${loopCanvas}`, { linkAccess: 'none' })
+    }
+    expect(await (await owner.get(`/api/canvases/${loopCanvas}/sync-keys`)).json()).toHaveLength(1)
+  })
+
+  it('tells a built frame from its design and reads the changes as a brief', async () => {
+    const listing = async () =>
+      dataOf<{ frames: { id: string; name: string; builtFor?: string }[] }>(
+        await tool('get_canvas', { canvas_id: loopCanvas }),
+      ).frames
+    const design = (await listing()).find((f) => f.name.startsWith('Home'))!
+    expect(design.builtFor).toBeUndefined()
+    expect((await tool('set_code_baseline', { frame_id: design.id, commit: 'a'.repeat(40) })).isError).toBeFalsy()
+
+    const [key] = await (await owner.get(`/api/canvases/${loopCanvas}/sync-keys`)).json()
+    const recaptured = await fetch(`${server.base}/ingest/${key.secret}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page: '/home', title: 'Home', html: stampedPage('Hello'), width: 1280, height: 800 }),
+    })
+    const builtId: string = (await recaptured.json()).frameId
+    const built = (await listing()).find((f) => f.id === builtId)!
+    expect(built.builtFor).toBe(design.id)
+
+    for (const name of ['set_code_baseline', 'get_code_changes']) {
+      const refused = await tool(name, { frame_id: builtId })
+      expect(refused.isError, name).toBe(true)
+      expect(textOf(refused)).toContain(`pass ${design.id}`)
+    }
+
+    /* someone designs: the heading's words change */
+    const html = (await (await owner.get(`/api/canvases/${loopCanvas}`)).json()).frames.find(
+      (f: Frame) => f.id === design.id,
+    ).html as string
+    expect(
+      (await owner.patch(`/api/frames/${design.id}`, { html: html.replace('>Hello</h1>', '>Welcome back</h1>') }))
+        .status,
+    ).toBe(200)
+
+    const brief = textOf(await tool('get_code_changes', { frame_id: design.id, format: 'brief' }))
+    expect(brief).toContain('1 change since the code baseline')
+    expect(brief).toContain(`baseline: ${'a'.repeat(12)}`)
+    expect(brief).toContain('- changed src/App.tsx:5:7 <h1>')
+    expect(brief).toContain('text "Hello" → "Welcome back"')
+    expect(brief).toContain('When the code matches: set_code_baseline with `commit`')
+    expect(brief).not.toContain('doop apply')
+    /* JSON stays the default */
+    expect(
+      dataOf<{ elements: unknown[] }>(await tool('get_code_changes', { frame_id: design.id })).elements,
+    ).toHaveLength(1)
+  })
+})

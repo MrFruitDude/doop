@@ -61,8 +61,8 @@ describe('get_guide', () => {
   it('the code topic names only tools an agent has', async () => {
     const client = await connect()
     const names = new Set((await client.listTools()).tools.map((tool) => tool.name))
-    const named = [...new Set(guideFor('code').match(/\b(?:get|set)_[a-z_]+\b/g) ?? [])]
-    expect(named).toEqual(expect.arrayContaining(['set_code_baseline', 'get_code_changes']))
+    const named = [...new Set(guideFor('code').match(/\b(?:get|set|connect)_[a-z_]+\b/g) ?? [])]
+    expect(named).toEqual(expect.arrayContaining(['connect_live_app', 'set_code_baseline', 'get_code_changes']))
     for (const tool of named) expect(names, tool).toContain(tool)
     await client.close()
   })

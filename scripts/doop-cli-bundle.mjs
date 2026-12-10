@@ -29,7 +29,7 @@ export async function bundleCli(outfile) {
 }
 
 /** The Vite plugin (`@doop-design/cli/vite`, cli/doop-vite.ts) as one file beside the CLI, its JSX
- *  parser bundled in so the person's project needs nothing more. `vite` is only a type. */
+ *  parser bundled in so the person's project needs nothing more. `vite` is the project's own, imported only inside a dev server (`loadEnv`). */
 export async function bundleVitePlugin(outfile) {
   await build({
     entryPoints: [fileURLToPath(new URL('cli/doop-vite.ts', root))],

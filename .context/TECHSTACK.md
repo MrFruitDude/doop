@@ -115,10 +115,17 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   the frame's meta is its first capture's). `get_code_changes` answers `baseline.code` and `built.code`. The CLI's
   `doop apply <frame>` (`cli/doop/apply.ts`) prints the changes as a brief and `--done` sets the baseline with the
   checkout's commit; guide topic `code` (`CODE_GUIDE`) is the loop for agents. The change types are
-  `shared/codeChanges.ts`, shared with the CLI.
+  `shared/codeChanges.ts` and the brief `shared/codeChangesBrief.ts`, shared with the CLI.
+  An MCP agent runs every step without the CLI or a person: `connect_live_app` (durable access, as the REST sync-key
+  routes; one key per agent name per canvas, reused, named so in Import → Live app) answers the snippet as
+  `DOOP_SYNC_URL`, which the plugin reads from the app's environment (`loadEnv`, `.env.local`) and adds to the dev
+  server's pages only, and as a script tag; `get_code_changes` takes `format: "brief"`; `get_canvas` marks a built
+  frame `builtFor` (its design frame), and both code tools refuse a built frame, naming the design. Forcing a
+  capture stays in the page (`window.doopSync.capture()`): one follows every save, and `built.capturedAt` says when.
   Tests: `sourceStamp.test.ts` (a real git repository, dev server and production build), `codeRef.test.ts`, `codeChanges.test.ts`,
   `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts` (each commit source), `doopCli.server.test.ts`
-  (`apply`), `mcpInstructions.test.ts` (the topic names real tools), `codeRecapture.browser.test.ts` (fixture
+  (`apply`), `mcpInstructions.test.ts` (the topic names real tools), the MCP-only loop in
+  `codeRecapture.server.test.ts` (the key, the share-link refusal, the built frame, the brief), `codeRecapture.browser.test.ts` (fixture
   `tests/fixtures/syncStamped.html`: the real snippet against a real server, its commit meta carried into the built
   frame and moved by the next capture).
 - Icons and stock photos from Doop's origin (`server/hostedCopies.ts`, `server/iconProxy.ts`,

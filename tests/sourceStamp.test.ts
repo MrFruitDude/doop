@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { build, createServer, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import doopSource from '../cli/doop-vite.ts'
+import doopSource, { syncSnippetUrl } from '../cli/doop-vite.ts'
 import { repositoryRoot, stampablePath, stampSource } from '../cli/sourceStamp.ts'
 
 const root = '/repo'
@@ -170,6 +170,52 @@ describe('the Vite plugin', () => {
   it('stays out of production builds unless asked', () => {
     expect(doopSource().apply).toBe('serve')
     expect(doopSource({ build: true }).apply).toBeUndefined()
+  })
+
+  it('adds the sync snippet from DOOP_SYNC_URL on the dev server, and never to a build', async () => {
+    const snippet = 'https://doop.example/doop-sync.js?key=dk_test'
+    const app = join(dir, 'app')
+    await writeFile(join(app, '.env.local'), `DOOP_SYNC_URL=${snippet}\n`)
+    await writeFile(join(app, 'index.html'), '<html><head></head><body></body></html>\n')
+    const out = await mkdtemp(join(tmpdir(), 'doop-sync-build-'))
+    const synced = await createServer({
+      root: app,
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false, ws: false },
+      plugins: [doopSource()],
+    })
+    try {
+      expect(await synced.transformIndexHtml('/', '<html><head></head><body></body></html>')).toContain(
+        `<script async src="${snippet}"></script>`,
+      )
+      await build({
+        root: app,
+        configFile: false,
+        logLevel: 'silent',
+        build: { outDir: out, emptyOutDir: true },
+        plugins: [doopSource({ build: true })],
+      })
+      expect(await readFile(join(out, 'index.html'), 'utf8')).not.toContain('doop-sync')
+    } finally {
+      await synced.close()
+      await rm(out, { recursive: true, force: true })
+      await rm(join(app, '.env.local'))
+      await rm(join(app, 'index.html'))
+    }
+  })
+
+  it('takes only a doop-sync.js address as the snippet', () => {
+    expect(syncSnippetUrl(' https://doop.example/doop-sync.js?key=dk_1 ')).toBe(
+      'https://doop.example/doop-sync.js?key=dk_1',
+    )
+    expect(syncSnippetUrl('http://localhost:4400/doop-sync.js?key=dk_1')).toBe(
+      'http://localhost:4400/doop-sync.js?key=dk_1',
+    )
+    expect(syncSnippetUrl('javascript:alert(1)//doop-sync.js')).toBeUndefined()
+    expect(syncSnippetUrl('https://evil.example/other.js')).toBeUndefined()
+    expect(syncSnippetUrl('dk_1')).toBeUndefined()
+    expect(syncSnippetUrl(undefined)).toBeUndefined()
   })
 })
 

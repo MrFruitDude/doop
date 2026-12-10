@@ -1,8 +1,8 @@
 # Code round trip
 
 Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and items 1 to 3 of the build list below
-(recapture into a built frame, the commit on the baseline, `doop apply` and the `code` guide topic); the rest
-proposed. Context: Tempo (Tempo
+(recapture into a built frame, the commit on the baseline, `doop apply` and the `code` guide topic), each drivable
+over MCP alone ("Over MCP alone" below); the rest proposed. Context: Tempo (Tempo
 Labs) launched "the only canvas that works directly with production code": React, Vue, Svelte and Astro apps on a
 canvas, PRs opened from it, and a visual check on every PR ([docs.tempo.new](https://docs.tempo.new), the launch
 video). This spec is how Doop gets the same loop out of what it already has, the way [tango.md](tango.md) gets
@@ -67,6 +67,26 @@ agent writes the change back.
    lacks today: regions to ignore (dynamic content; a new attribute, not `data-doop-mask`, which is the snippet's
    privacy redaction), a threshold per frame, and several renders compared before a difference counts, so a font
    loading late does not fail a PR. The result goes back as a PR comment and on the frame.
+
+## Over MCP alone
+
+Every built step runs from an MCP client with no doop CLI and no person at the canvas, since the coding agent may have
+only Doop's MCP server:
+
+- **Connect the app.** `connect_live_app(canvas_id)` answers a sync key for the canvas as `env`
+  (`DOOP_SYNC_URL=<origin>/doop-sync.js?key=…`) and as `snippet` (the script tag). The Vite plugin reads
+  `DOOP_SYNC_URL` from the app's environment (`.env.local`, which git ignores) and adds the snippet to the dev
+  server's pages only, so the key never lands in a committed file or a production build. It needs durable access to
+  the canvas, as the REST sync-key routes do: a key keeps writing after a share link changes. One key per agent name
+  per canvas, reused on the next call and named "Dev server · <agent>" in Import → Live app, where a person revokes it.
+- **Find the frames.** `get_canvas` lists the captured screens; a built frame carries `builtFor`, its design frame.
+  `set_code_baseline` and `get_code_changes` refuse a built frame and name the design frame instead.
+- **Baseline.** `set_code_baseline` with `commit` and `dirty`, from git where the code is (what `doop apply --done`
+  does from a shell).
+- **Changes.** `get_code_changes`, JSON by default or `format: "brief"`, the same text `doop apply` prints
+  (`shared/codeChangesBrief.ts`), whose last line names `set_code_baseline` rather than the CLI.
+- **Check.** A capture follows every save, so no tool forces one (`window.doopSync.capture()` stays in the page);
+  `built.capturedAt` and `built.code` say when the built frame caught up, and `get_frame_screenshot` shows both.
 
 ## End to end: two ways in, one loop
 

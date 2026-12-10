@@ -16,6 +16,9 @@
  * The page carries the code state it was served from, `<meta name="doop-code-commit" content="<sha>[+dirty]">`
  * (shared/codeRef.ts), so a capture names the commit it shows. A hot update does not serve the page again, so the
  * capture module asks the dev server (`<base>@doop/commit`) for the state before each capture.
+ *
+ * With `DOOP_SYNC_URL` in the app's environment (`.env.local`; MCP `connect_live_app` answers it), the dev server's
+ * page also carries the design-sync snippet, so the key stays out of committed files and out of production builds.
  */
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
@@ -36,6 +39,17 @@ const CAPTURE_MODULE = 'virtual:doop-capture'
 const RESOLVED_CAPTURE = `\0${CAPTURE_MODULE}`
 /** where the dev server answers the working tree's code state, under Vite's `base` */
 const COMMIT_PATH = '@doop/commit'
+
+/** The design-sync snippet's address from the app's environment, when it is one: http(s), ending in doop-sync.js. */
+export function syncSnippetUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  try {
+    const url = new URL(value.trim())
+    return /^https?:$/.test(url.protocol) && url.pathname.endsWith('/doop-sync.js') ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** Settles after a burst of saves, brings the page's commit meta up to date, then asks the snippet
  *  (public/doop-sync.js) for a capture; nothing when the page has no snippet. */
@@ -73,6 +87,7 @@ export default function doopSource(options: DoopSourceOptions = {}): Plugin {
   let root = ''
   let base = '/'
   let capturing = false
+  let syncUrl: string | undefined
   let warned = false
   let codeCommit = cachedCodeCommit(process.cwd())
   const under = (path: string) => `${base.endsWith('/') ? base : `${base}/`}${path}`
@@ -80,11 +95,20 @@ export default function doopSource(options: DoopSourceOptions = {}): Plugin {
     name: 'doop-source',
     enforce: 'pre',
     ...(options.build ? {} : { apply: 'serve' as const }),
-    configResolved(config) {
+    async configResolved(config) {
       root = options.root ? resolve(config.root, options.root) : repositoryRoot(config.root, config.root)
       base = config.base
       capturing = config.command === 'serve' && options.capture !== false
       codeCommit = cachedCodeCommit(root)
+      if (config.command === 'serve') {
+        /* imported here, not at the top: the plugin must load where vite cannot be resolved from it, and a dev
+           server always has its own */
+        const { loadEnv } = await import('vite')
+        const given = loadEnv(config.mode, config.envDir, 'DOOP_').DOOP_SYNC_URL
+        syncUrl = syncSnippetUrl(given)
+        if (given && !syncUrl)
+          config.logger.warn('doop-source: DOOP_SYNC_URL is not a doop-sync.js address, so the snippet is left out')
+      }
     },
     configureServer(server) {
       server.middlewares.use(under(COMMIT_PATH), (_request, response) => {
@@ -113,6 +137,7 @@ export default function doopSource(options: DoopSourceOptions = {}): Plugin {
               },
             ]
           : []),
+        ...(syncUrl ? [{ tag: 'script', attrs: { async: true, src: syncUrl }, injectTo: 'head' as const }] : []),
         /* Vite serves a \0 module id under /@id/__x00__ */
         ...(capturing
           ? [

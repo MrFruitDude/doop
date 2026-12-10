@@ -823,27 +823,33 @@ renders.
 - The app: the doop CLI's Vite plugin, \`import doopSource from '@doop-design/cli/vite'\`, first in \`plugins\`. On the
   dev server it stamps every element of the app's own markup with \`${DOOP_ATTR.source}="file:line:col"\` and puts the
   commit in the page (\`<meta name="${CODE_COMMIT_META}">\`). Nothing reaches a production build unless \`build: true\`.
-- The screen on the canvas: the design-sync snippet in the app (the canvas's Import → Live app), the app open on
-  its dev server. Each screen visited lands as a frame. \`window.doopSync.capture()\` captures the page at once.
+- The screen on the canvas: connect_live_app answers the design-sync snippet for the canvas. With the plugin, put
+  its \`DOOP_SYNC_URL\` line in the app's \`.env.local\` (never a committed file: the URL is a key to the canvas)
+  and restart the dev server, which then adds the snippet to its pages; any other app takes its \`snippet\` tag in
+  its dev build. The person can make one too (the canvas's Import → Live app). With the app open in a browser, each
+  screen visited lands as a frame (get_canvas lists it). \`window.doopSync.capture()\` in the page captures it at
+  once; you cannot run that from MCP, and do not need to: a capture follows every save.
 
 ## The loop
 
 1. **Baseline.** When a frame matches the code (a fresh capture, or right after you wrote its design in), call
-   set_code_baseline with \`commit\` (git rev-parse HEAD) and \`dirty\` (git status shows changes), or run
-   \`doop apply <frame> --done\`, which reads git for you. Commit first when you can: a dirty baseline names code
-   nobody else can check out.
+   set_code_baseline with \`commit\` (git rev-parse HEAD) and \`dirty\` (git status shows changes); from a shell,
+   \`doop apply <frame> --done\` reads git for you. Commit first when you can: a dirty baseline names code nobody
+   else can check out. The design frame, never its built frame (get_canvas marks that one \`builtFor\`).
 2. **Design.** People and agents design on the frame as on any other.
-3. **Changes.** get_code_changes (or \`doop apply <frame>\`) lists what was designed since the baseline: each changed
-   element with its \`source\` (\`occurrence\` picks one of the elements a list renders from that line, \`within\` the
-   stamped element around markup a library rendered), the inline styles, classes, attributes and text that changed,
-   elements added and removed, the app's stylesheet rules and the canvas's design tokens. Read only.
+3. **Changes.** get_code_changes lists what was designed since the baseline (\`format: "brief"\` as one line per
+   change, which \`doop apply <frame>\` prints from a shell): each changed element with its \`source\`
+   (\`occurrence\` picks one of the elements a list renders from that line, \`within\` the stamped element around
+   markup a library rendered), the inline styles, classes, attributes and text that changed, elements added and
+   removed, the app's stylesheet rules and the canvas's design tokens. Read only.
 4. **Write it in.** Each change where \`source\` points, as the codebase writes it: Tailwind classes where it uses
    Tailwind, its CSS modules or styled components elsewhere, its own token names where a value is a var(--token). A
    change list is a design's intent, not a patch: a padding written inline on the frame may be a class in the code.
    Leave logic alone; only the design changed.
 5. **Check.** Once the frame has a baseline, every capture of its screen from the dev server (one after each hot
    update) lands in a frame below it named "… · built", never in the design frame. get_code_changes answers it as
-   \`built\`, with the commit it shows (\`built.code\`). Screenshot both and fix what differs.
+   \`built\`, with when it was captured (\`built.capturedAt\`) and the commit it shows (\`built.code\`): once that is
+   after your edit, get_frame_screenshot both and fix what differs.
 6. **Move the baseline.** When the built frame matches the design, set the baseline again (step 1), so the next
    round starts from there.
 

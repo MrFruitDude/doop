@@ -120,7 +120,12 @@ function syncFrameMarker(html: string): string | undefined {
  *  `landBuiltCapture`). Only frames whose HTML is in memory are read: it is made on the design's page, which a
  *  frame tool has loaded. */
 export function builtFrameFor(frames: readonly Frame[], designFrameId: string): Frame | undefined {
-  return frames.find((f) => htmlLoaded(f) && syncMeta(f.html, SYNC_BUILT_META) === designFrameId)
+  return frames.find((f) => htmlLoaded(f) && builtFrameDesign(f.html) === designFrameId)
+}
+
+/** The design frame a built frame renders the code of, or undefined for any other frame. */
+export function builtFrameDesign(html: string): string | undefined {
+  return syncMeta(html, SYNC_BUILT_META)
 }
 
 const STAMPED = new RegExp(`\\s${DOOP_ATTR.source}=`)
