@@ -30,6 +30,8 @@ interface Host {
   drawnKey: string
   /** the shader last drawn: a new one starts from its own frame */
   drawnId: string
+  /** the `frame` parameter last drawn, so a change to it reaches a mount that is kept */
+  drawnFrame: number
   /** its speed is not 0: it moves while it has room to (MAX_MOVING) */
   wantsMotion: boolean
   /** where an animation was when its context was released, so it resumes there */
@@ -125,6 +127,8 @@ function install(): void {
   const base = new URL('.', own?.src || location.href).href
   const hosts = new Map<HTMLElement, Host>()
   const byLayer = new WeakMap<Element, Host>()
+  /** shadow roots this loader attached, which it may fill again once their shader comes back */
+  const ownRoots = new WeakSet<ShadowRoot>()
   const modules = new Map<string, Promise<Wrapper>>()
   const moving = new Set<Host>()
   const drawQueue: Array<() => void> = []
@@ -156,8 +160,9 @@ function install(): void {
       }
       document.documentElement.appendChild(script)
     })
+    /* a failed one stays failed until the page loads again, rather than being asked for again on every change */
     modules.set(id, loading)
-    loading.catch(() => modules.delete(id))
+    loading.catch(() => {})
     return loading
   }
 
@@ -185,7 +190,7 @@ function install(): void {
 
   /** Any CSS colour as `rgba()`, which Paper reads; `var(--token)` and `currentColor` as the element has them. */
   function resolveColor(value: string, host: Host): string {
-    if (/^\s*(?:#|rgba?\(|hsla?\()/i.test(value) && !/var\(/i.test(value)) return value
+    if (/^\s*#[0-9a-f]{3,8}\s*$/i.test(value)) return value
     let color = value
     if (/var\(|currentcolor/i.test(value)) {
       const probe = document.createElement('span')
@@ -256,8 +261,11 @@ function install(): void {
     if (known) return known
     if (!HOSTS.has(el.tagName)) return warn(el, 'a shader needs a box element (div, section, header, …)')
     let root = el.shadowRoot
-    if (root && !root.querySelector(':scope > .layer')) return warn(el, 'the element already has a shadow root')
-    root ??= el.attachShadow({ mode: 'open' })
+    if (root && !ownRoots.has(root)) return warn(el, 'the element already has a shadow root')
+    if (!root) {
+      root = el.attachShadow({ mode: 'open' })
+      ownRoots.add(root)
+    }
     const style = document.createElement('style')
     style.textContent = SHADOW_STYLE
     const layer = document.createElement('div')
@@ -276,6 +284,7 @@ function install(): void {
       mount: null,
       drawnKey: '',
       drawnId: '',
+      drawnFrame: 0,
       wantsMotion: false,
       resumeFrame: null,
       visible: true,
@@ -320,13 +329,15 @@ function install(): void {
     if (moving.delete(host)) promote()
   }
 
-  /** The next shader waiting to move, while there is room for one. */
+  /** The shaders waiting to move, as many as there is room for. */
   function promote(): void {
-    if (moving.size >= MAX_MOVING || paused || frozen) return
+    if (paused || frozen) return
+    let room = MAX_MOVING - moving.size
     for (const host of hosts.values()) {
+      if (room <= 0) return
       if (host.wantsMotion && !moving.has(host) && host.visible && !host.mount) {
         redraw(host)
-        return
+        room--
       }
     }
   }
@@ -395,16 +406,22 @@ function install(): void {
       const uniforms = await withImages(described.uniforms)
       if (!current()) return
       const speed = described.speed ?? 0
-      const frame = frozen ? (described.frame ?? 0) : (host.resumeFrame ?? described.frame ?? 0)
-      if (host.drawnId !== id) host.resumeFrame = null
+      const authored = described.frame ?? 0
+      /* another shader is another program, which starts from its own frame */
+      const sameShader = host.drawnId === id
+      if (!sameShader) host.resumeFrame = null
+      const frameMoved = sameShader && authored !== host.drawnFrame
+      const frame = frozen ? authored : (host.resumeFrame ?? authored)
       host.wantsMotion = speed !== 0
       host.drawnKey = key
       host.drawnId = id
+      host.drawnFrame = authored
       if (host.wantsMotion && !frozen && !paused && host.visible && (moving.has(host) || moving.size < MAX_MOVING)) {
         moving.add(host)
-        if (host.mount) {
+        if (host.mount && sameShader) {
           host.mount.setUniforms(uniforms)
           host.mount.setSpeed(speed)
+          if (frameMoved) host.mount.setFrame(authored)
         } else mountFor(host, described, uniforms, speed, frame)
         await drawn(host)
         return
@@ -521,9 +538,19 @@ function install(): void {
     }
   }
 
+  /** what the loader and Paper's mount add and take out themselves: a shader's script, Paper's head style */
+  const ownNode = (node: Node) =>
+    node instanceof Element && node.matches('script[data-v-shader-module], style[data-paper-shader]')
+  const ownRecord = (record: MutationRecord) =>
+    record.type === 'childList' &&
+    [...record.addedNodes, ...record.removedNodes].every(ownNode) &&
+    record.addedNodes.length + record.removedNodes.length > 0
+
   let queued = false
   let tokensChanged = false
-  const changes = new MutationObserver((records) => {
+  const changes = new MutationObserver((all) => {
+    const records = all.filter((record) => !ownRecord(record))
+    if (!records.length) return
     for (const record of records) if (document.head.contains(record.target)) tokensChanged = true
     if (queued) return
     queued = true

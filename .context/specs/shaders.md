@@ -152,7 +152,8 @@ The loader (`window.doopShaders`):
   exports too.
 - Every change is one undo step (`setLayerShader` in `src/lib/layerEdits.ts`: `setElementShader` in
   `src/lib/layers.ts`, then `withShaderScript`, through `saveFrameHtml`); the morph of the new
-  version updates the shader in place. A colour being picked is previewed in the frame first
+  version updates the shader in place. The loader's own script tag does not count as a script of the
+  document (`withoutShaderScript`), so a frame with a shader is still edited as text. A colour being picked is previewed in the frame first
   (`doop:shader` sets the attributes on the live element) and put back if the picker closes
   without committing.
 - A frame scrolled or panned off screen needs nothing: the loader's own visibility check (an
@@ -183,6 +184,9 @@ The loader (`window.doopShaders`):
   on one page, the attributes, and the export to code. MCP `create_frame`'s description, the main
   guide's topic list and the images topic point at it. The Doop Agent has no guide, so its two
   tools' descriptions carry the advice.
+- **Not on snapshots.** A frame whose content policy runs no scripts (a website import, a live app's
+  or GitHub screen's snapshot: `scriptsBlocked`, a `Content-Security-Policy` meta) cannot draw a
+  shader: `set_shader` refuses it and the Design panel shows no Shader section there.
 
 ## Renders and exports
 
@@ -196,7 +200,10 @@ The loader (`window.doopShaders`):
   shows the element's own background, which is why every shader keeps one.
 - **Client exports** (PNG, JPG, SVG, Copy as PNG): `exportSnapshot` asks the loader for each
   element's picture and puts it in the copy as an `<img>` placed where the canvas is, so the
-  inlined document carries it.
+  inlined document carries it. A shader with no picture yet (still loading, or a script that did not
+  load) makes the snapshot `null`, and a frame off screen holding a shader is not drawn from its
+  saved HTML: a PNG or JPG export goes to the server, whose render waits for it. An SVG has no server
+  render, so it fails there rather than leaving the shader out.
 
 ## Tests
 
@@ -215,7 +222,10 @@ The loader (`window.doopShaders`):
 - `shaders.browser.test.ts` (fixture `tests/fixtures/shaders.html`): the real loader in Chromium,
   inside the frame runtime: pixels drawn under the content, a still shader released to an image, a
   parameter change redrawn in place, the light DOM untouched, the export snapshot carrying the
-  pictures. `tests/browser.ts` builds the shader scripts into the fixtures it serves.
+  pictures, a moving shader switched to another getting the new program, a shader taken off and put
+  back, a frozen token shader drawn once (Paper's head style is not a token change), a missing shader
+  script asked for once (and its export sent to the server), both moving shaders back after a pause.
+  `tests/browser.ts` builds the shader scripts into the fixtures it serves.
 
 ## Not yet
 
@@ -228,3 +238,9 @@ The loader (`window.doopShaders`):
 - **Scrubbing a parameter live**: number fields save on commit; only a colour being picked is
   previewed before it is saved.
 - **Pointer-reactive shaders** and keyframed parameters in prototypes.
+- **Shaders on snapshots**: allowing the shader scripts under an import's content policy, and its
+  `<base>`.
+- **One context budget across frames' still draws.** The per-frame stills (two at a time) do not
+  count against the cross-frame budget, so a canvas loading many frames of shaders at once can pass
+  Chrome's limit for a moment; a context lost that way is drawn again (`watchLoss`, also during a
+  still's draw).

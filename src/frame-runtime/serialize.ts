@@ -176,7 +176,8 @@ function snapshotNow(): Promise<string | null> {
     adoptedStyle.textContent = adoptedText
     ;(root.querySelector('head') || root).appendChild(adoptedStyle)
   }
-  paintShaders(live, root)
+  /* a shader whose picture is not there yet sends the export to the server, whose render waits for it */
+  if (!paintShaders(live, root)) return Promise.resolve(null)
   /* cleaned now, while live and clone still match (a replay retry could
      add its loader to the live document during the reads); the reads only
      set src on image clones the cleaning leaves alone */
@@ -190,14 +191,17 @@ function snapshotNow(): Promise<string | null> {
 /* A shader fill draws in its element's shadow root, which a copy of the document leaves out: its picture goes into
    the copy as an image where the canvas is, under the element's content and above its background. Last, after the
    passes that pair live and copied elements by their index among images and canvases. */
-function paintShaders(live: HTMLElement, root: HTMLElement): void {
-  const shaders = window.doopShaders
-  if (!shaders) return
+function paintShaders(live: HTMLElement, root: HTMLElement): boolean {
   const hosts = live.querySelectorAll(`[${DOOP_ATTR.shader}]`)
+  if (!hosts.length) return true
+  const shaders = window.doopShaders
+  if (!shaders) return false
   const clones = root.querySelectorAll<HTMLElement>(`[${DOOP_ATTR.shader}]`)
+  let complete = true
   hosts.forEach((host, i) => {
     const clone = clones[i]
     const pixels = shaders.pixels(host)
+    if (!pixels) complete = false
     if (!clone || !pixels) return
     const picture = document.createElement('img')
     picture.src = pixels
@@ -212,6 +216,7 @@ function paintShaders(live: HTMLElement, root: HTMLElement): void {
     clone.style.isolation = 'isolate'
     clone.prepend(picture)
   })
+  return complete
 }
 
 function readBlobUrl(src: string, clone: Element): Promise<void> {

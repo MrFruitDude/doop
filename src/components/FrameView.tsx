@@ -96,7 +96,7 @@ import { frontOf } from '../../shared/frameStack'
 import { sizeLabel, type ResizeHandle } from '../lib/elementResize'
 import { withFontFaces } from '../../shared/fonts'
 import { withWebFontLinks } from '../../shared/webFonts'
-import { withShaderScript } from '../../shared/shaderMarkup'
+import { withShaderScript, withoutShaderScript } from '../../shared/shaderMarkup'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 import { composeFrame, frameSource, useComposedFrame } from '@/lib/frameCompose'
 import { canvasFonts } from '../lib/customFonts'
@@ -1956,8 +1956,10 @@ export const FrameView = memo(function FrameView({
   }, [selected]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* ---- inline text editing ---- */
-  /* a script in the document it shows, a component's framework script included */
-  const canEdit = !!frame.html && !stream && !frame.locked && !readOnly && !/<script/i.test(composed)
+  /* a script in the document it shows, a component's framework script included (not the shader loader, which never
+     touches the light DOM) */
+  const canEdit =
+    !!frame.html && !stream && !frame.locked && !readOnly && !/<script/i.test(withoutShaderScript(composed))
 
   /* `selected`: the picked layers to go in from, the ones picked now unless given */
   async function enterGroup(at: { x: number; y: number }, selected = pickedHere()): Promise<boolean> {

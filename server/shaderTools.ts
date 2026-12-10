@@ -15,6 +15,7 @@ import {
   type ShaderInfo,
   type ShaderParams,
 } from '../shared/shaders.ts'
+import { scriptsBlocked } from '../shared/shaderMarkup.ts'
 import { elementIs } from './parse5Select.ts'
 
 /**
@@ -169,11 +170,26 @@ export function editShader(html: string, target: ShaderTarget, change: ShaderCha
         error: `${shader.name} has no preset "${change.preset}" (it has ${shader.presets.map((p) => p.name).join(', ')})`,
       }
     }
+    if (scriptsBlocked(html)) {
+      return {
+        ok: false,
+        error:
+          'the frame is a snapshot of a website or an app, whose content policy runs no scripts, so a shader cannot draw in it: put the shader on a frame you made',
+      }
+    }
     const checked = checkShaderParams(shader, change.params)
     if (checked.errors.length) return { ok: false, error: checked.errors.join('; ') }
     const current = currentId === shader.id ? parseShaderParams(attrOf(el, DOOP_ATTR.shaderParams)) : null
     params = nextParams(shader, current, change, checked.params)
-    if (shader.image === 'required' && typeof params.image !== 'string') {
+    /* what the element already held is checked too: a value written by hand may not draw */
+    const merged = checkShaderParams(shader, params)
+    if (merged.errors.length) {
+      return {
+        ok: false,
+        error: `the element's shader parameters do not draw: ${merged.errors.join('; ')} (pass replace: true to start from the defaults)`,
+      }
+    }
+    if (shader.image === 'required' && (typeof params.image !== 'string' || !params.image.trim())) {
       return {
         ok: false,
         error: `${shader.name} draws from a picture: pass params.image, a URL from upload_asset or search_images`,
@@ -192,7 +208,9 @@ export function editShader(html: string, target: ShaderTarget, change: ShaderCha
       return { start, end: loc.endOffset }
     })
   let insertAt = startTag.endOffset - 1
-  if (html[insertAt - 1] === '/') insertAt--
+  /* before a self-closing slash, not the last slash of an unquoted value (data-x=/images/) */
+  const lastAttrEnd = Math.max(startTag.startOffset, ...Object.values(locations).map((loc) => loc.endOffset))
+  if (html[insertAt - 1] === '/' && lastAttrEnd < insertAt) insertAt--
   const added = shader
     ? ` ${DOOP_ATTR.shader}="${escapeDouble(shader.id)}"` +
       (Object.keys(params).length ? ` ${DOOP_ATTR.shaderParams}=${singleQuoted(shaderParamsText(shader, params))}` : '')

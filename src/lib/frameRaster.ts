@@ -1,4 +1,5 @@
 import type { Frame } from '../../shared/types'
+import { DOOP_ATTR } from '../../shared/doopAttrs'
 import { snapshotFrame } from './frameBridge'
 import { composeFrame } from './frameCompose'
 import { useStore } from './store'
@@ -49,6 +50,8 @@ export async function rasterizeFrame(frame: Frame, opts: RasterOptions): Promise
      pixels cannot all be read is for the server */
   if (snapshot && snapshot.html === null) throw new Error('the frame cannot be drawn here')
   const html = snapshot?.html ?? (await savedHtml(frame))
+  /* a frame not on screen draws its shaders nowhere here: the server's render waits for them */
+  if (!snapshot && html.includes(DOOP_ATTR.shader)) throw new Error('the frame cannot be drawn here')
   const svg = await inlineDocument(html, { width: frame.width, height: frame.height, signal })
   return drawSvg(svg, { width: frame.width, height: frame.height, ...opts })
 }

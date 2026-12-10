@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHADER_SCRIPT_URL } from '../shared/shaderMarkup.ts'
+import { SHADER_SCRIPT_URL, withoutShaderScript } from '../shared/shaderMarkup.ts'
 import {
   checkShaderParams,
   isShaderColor,
@@ -88,6 +88,18 @@ describe('shaders in markup', () => {
     expect(withShaderScript(shaded)).toBe(shaded)
     const removed = withShaderScript(shaded.replace(' data-doop-shader="dithering"', ''))
     expect(removed).toBe(page('<div></div>'))
+  })
+
+  it("drops only Doop's own loader tag from a script check", () => {
+    const shaded = withShaderScript(page('<div data-doop-shader="dithering"></div>'))
+    expect(withoutShaderScript(shaded)).not.toMatch(/<script/i)
+    /* as the editor's serializer writes it back */
+    const serialized = shaded.replace('data-doop-shaders defer', 'data-doop-shaders="" defer=""')
+    expect(withoutShaderScript(serialized)).not.toMatch(/<script/i)
+    const forged = shaded.replace(SHADER_SCRIPT_URL, 'https://evil.example/x.js')
+    expect(withoutShaderScript(forged)).toBe(forged)
+    const filled = shaded.replace('></script>', '>alert(1)</script>')
+    expect(withoutShaderScript(filled)).toBe(filled)
   })
 
   it('notes what cannot be drawn', () => {

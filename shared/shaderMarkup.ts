@@ -89,6 +89,27 @@ function scriptTag(html: string): { start: number; end: number } | null {
   return null
 }
 
+/** A frame whose own content policy runs no scripts (a snapshot of a website or an app): no shader can draw there. */
+export function scriptsBlocked(html: string): boolean {
+  return /<meta\b[^>]*\bhttp-equiv\s*=\s*["']?content-security-policy/i.test(html)
+}
+
+/**
+ * The HTML without its shader script tag, when that tag is exactly the one withShaderScript writes (the attribute,
+ * Doop's own URL, nothing inside): what a check for the document's own scripts reads, since the loader never
+ * touches the light DOM. Any other script, one dressed as it included, stays.
+ */
+export function withoutShaderScript(html: string): string {
+  const found = scriptTag(html)
+  if (!found) return html
+  const text = html.slice(found.start, found.end)
+  const open = text.indexOf('>') + 1
+  const attrs = tagAttributes(text.slice(0, open))
+  const body = text.slice(open).replace(/<\/script\s*>$/i, '')
+  if (attrs.get('src') !== SHADER_SCRIPT_URL || body.trim() !== '') return html
+  return html.slice(0, found.start) + html.slice(found.end)
+}
+
 /**
  * The HTML with the shader script in its head while it has a shader, and without it once none is
  * left, as withWebFontLinks keeps the hosted fonts' link. Returns the input string itself when
