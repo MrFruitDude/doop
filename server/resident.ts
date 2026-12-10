@@ -117,7 +117,7 @@ import { websiteAccessErrorMessage } from './websiteAccess.ts'
 import { executeGuardedBatch } from './guardedBatch.ts'
 import { runRepoCards } from './githubRecon.ts'
 import { retryModelTurn } from './modelTurnRetry.ts'
-import { recordAgentFeedback } from './agentFeedback.ts'
+import { feedbackNote, recordAgentFeedback } from './agentFeedback.ts'
 import { AGENT_IDEA_CATEGORIES, AGENT_ISSUE_CATEGORIES, type AgentFeedbackCategory } from '../shared/agentFeedback.ts'
 import { crashReason, failureDetail } from './runFailure.ts'
 import { WriteRefusedError } from './writeRefusal.ts'
@@ -1689,7 +1689,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'report_issue',
     description:
-      'Tell the Doop team where Doop itself got in your way: a tool that errored or behaved other than described, an instruction that left you guessing, or a capability you needed and did not have. Call it after a retry fails or when you fall back to a workaround, then carry on with the task. Ideas that did not block you go to share_feedback. It never reaches the humans on the canvas. Be specific: what you tried, what happened, what you expected. Never include secrets.',
+      'Tell the Doop team where Doop itself got in your way: a tool that errored or behaved other than described, an instruction that left you guessing, or a capability you needed and did not have. Call it after a retry fails or when you fall back to a workaround, then carry on with the task. Ideas that did not block you go to share_feedback. It never reaches the humans on the canvas. Be specific: what you tried, what happened, what you expected, with a one-line summary, and the workaround and suggested_fix when you have them. Describe how Doop behaved, never the design, its text or the people on the canvas: reports may be filed as public GitHub issues. Never include secrets.',
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.report_issue),
   },
   {
@@ -2688,12 +2688,19 @@ async function runResidentTool(
           source: 'resident',
           category,
           message: String(input.message ?? ''),
+          ...(issue
+            ? {
+                summary: typeof input.summary === 'string' ? input.summary : undefined,
+                workaround: typeof input.workaround === 'string' ? input.workaround : undefined,
+                suggestedFix: typeof input.suggested_fix === 'string' ? input.suggested_fix : undefined,
+              }
+            : {}),
           tool: typeof input.tool === 'string' ? input.tool : undefined,
           agentName: actor.name,
           canvasId,
           userId: runState.payerId ?? store.getCanvas(canvasId)?.ownerId,
         })
-        return saved.ok ? ok('sent to the Doop team — carry on with the task') : fail(saved.error)
+        return saved.ok ? ok(feedbackNote(saved)) : fail(saved.error)
       }
       case 'update_frame': {
         const raw = block.input as Record<string, unknown>

@@ -86,7 +86,8 @@ import { resolveCommentMentions, threadAuthorIds } from './canvasPeople.ts'
 import * as allowance from './allowance.ts'
 import { embedsPreview, previewOf, previewToolMeta, registerFramePreview, type CanvasPreview } from './chatgptApp.ts'
 import * as persist from './db/persist.ts'
-import { recordAgentFeedback } from './agentFeedback.ts'
+import { feedbackNote, PUBLIC_ISSUE_NOTE, recordAgentFeedback } from './agentFeedback.ts'
+import { agentIssueTarget } from './agentIssues.ts'
 import type { AgentFeedbackCategory, AgentFeedbackKind } from '../shared/agentFeedback.ts'
 import {
   compactFrameHtml,
@@ -1268,7 +1269,16 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   /* report_issue and share_feedback: both go to the Doop team, never to the canvas */
   const tellDoopTeam = async (
     kind: AgentFeedbackKind,
-    input: { category: AgentFeedbackCategory; message: string; tool?: string; canvas_id?: string; agent_name?: string },
+    input: {
+      category: AgentFeedbackCategory
+      message: string
+      tool?: string
+      canvas_id?: string
+      agent_name?: string
+      summary?: string
+      workaround?: string
+      suggested_fix?: string
+    },
   ) => {
     if (input.canvas_id && !(await canvasFor(input.canvas_id, 'view'))) return noCanvas(input.canvas_id)
     const saved = await recordAgentFeedback({
@@ -1276,6 +1286,9 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       source: 'mcp',
       category: input.category,
       message: input.message,
+      summary: input.summary,
+      workaround: input.workaround,
+      suggestedFix: input.suggested_fix,
       tool: input.tool,
       agentName: input.agent_name,
       client: server.server.getClientVersion()?.name ?? clientName,
@@ -1283,7 +1296,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       userId: ownerId,
     })
     if (!saved.ok) return err(saved.error)
-    return text({ ok: true, id: saved.id, note: 'Thanks — the Doop team reads these. Carry on with your task.' })
+    return text({ ok: true, id: saved.id, note: feedbackNote(saved) })
   }
   const teamMessageFields = {
     canvas_id: z.string().optional().describe('The canvas you were working on, if any.'),
@@ -1295,7 +1308,8 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     {
       title: 'Report a problem with Doop',
       description:
-        "Tell the Doop team where Doop itself got in your way, so it can be fixed: a tool that errored or did something other than its description says, a guide or tool description that left you guessing, a capability you needed and did not have, or a workaround you had to invent. Call it whenever you struggle with Doop — after a retry fails, when you fall back to a workaround, or when you give up on part of a task — then carry on with the task. Ideas and suggestions that did not block you go to share_feedback instead. It does not reach the humans on the canvas and does not change any canvas; for the human's design feedback use save_decision. Be specific: what you tried (tool and arguments in brief), what happened, what you expected. Never include secrets.",
+        "Tell the Doop team where Doop itself got in your way, so it can be fixed: a tool that errored or did something other than its description says, a guide or tool description that left you guessing, a capability you needed and did not have, or a workaround you had to invent. Call it whenever you struggle with Doop — after a retry fails, when you fall back to a workaround, or when you give up on part of a task — then carry on with the task. Ideas and suggestions that did not block you go to share_feedback instead. It does not reach the humans on the canvas and does not change any canvas; for the human's design feedback use save_decision. Be specific: what you tried (tool and arguments in brief), what happened, what you expected; add a one-line summary, and the workaround and suggested_fix when you have them. Never include secrets." +
+        (agentIssueTarget() ? ` ${PUBLIC_ISSUE_NOTE}` : ''),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       inputSchema: {
         ...TOOL_SHAPES.report_issue,

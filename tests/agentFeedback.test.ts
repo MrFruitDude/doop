@@ -5,6 +5,7 @@ import type { drizzle as pgliteDrizzle } from 'drizzle-orm/pglite'
 import { db } from '../server/db/index.ts'
 import { buildMcpServer } from '../server/mcp.ts'
 import { listAgentFeedback, recordAgentFeedback } from '../server/agentFeedback.ts'
+import { reloadEnv } from '../server/env.ts'
 
 vi.mock('../server/db/index.ts', async () => {
   const { PGlite } = await import('@electric-sql/pglite')
@@ -130,4 +131,54 @@ it('pages through older reports and searches all of them, not just the first pag
   expect(oldest.reports.map((r) => r.message)).toEqual(['paged report 0'])
   expect((await listAgentFeedback({ q: 'paged report', kind: 'feedback' })).reports).toEqual([])
   expect((await listAgentFeedback({ q: '100%' })).reports).toEqual([])
+})
+
+it('files an MCP report_issue on GitHub when a repository is set, and says so to the agent', async () => {
+  const sent: { method: string; url: string; body?: string }[] = []
+  vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+    sent.push({ method: init?.method ?? 'GET', url: String(input), body: init?.body as string | undefined })
+    const created = { number: 7, html_url: 'https://github.test/acme/doop/issues/7', state: 'open', body: '' }
+    return new Response(JSON.stringify(init?.method === 'POST' ? created : []), { status: 200 })
+  })
+  process.env.AGENT_ISSUES_REPO = 'acme/doop'
+  process.env.AGENT_ISSUES_GITHUB_TOKEN = 'test-token'
+  process.env.GITHUB_API_URL = 'https://api.github.test'
+  reloadEnv()
+  try {
+    const client = await connectAs('user-papercut')
+    const { tools } = await client.listTools()
+    expect(tools.find((t) => t.name === 'report_issue')?.description).toContain('public GitHub issues')
+
+    const result = await client.callTool({
+      name: 'report_issue',
+      arguments: {
+        category: 'bug',
+        summary: 'update_frame ignores rotation 180',
+        message: 'update_frame with rotation 180 left the frame unturned.',
+        workaround: 'used rotation -180',
+        tool: 'update_frame',
+      },
+    })
+    expect(JSON.parse(textOf(result))).toMatchObject({ note: expect.stringContaining('filed on GitHub') })
+    await vi.waitFor(() => expect(sent.some((s) => s.method === 'POST')).toBe(true))
+    const create = sent.find((s) => s.method === 'POST')
+    expect(create?.url).toBe('https://api.github.test/repos/acme/doop/issues')
+    expect(JSON.parse(create?.body ?? '{}')).toMatchObject({ title: 'update_frame: update_frame ignores rotation 180' })
+
+    const stored = (await listAgentFeedback({ q: 'rotation 180' })).reports[0]
+    expect(stored?.message).toContain('Workaround: used rotation -180')
+
+    const secret = await client.callTool({
+      name: 'report_issue',
+      arguments: { category: 'bug', message: 'failed for ana@example.com' },
+    })
+    expect(JSON.parse(textOf(secret))).toMatchObject({ note: expect.stringContaining('not filed on GitHub') })
+    await client.close()
+  } finally {
+    delete process.env.AGENT_ISSUES_REPO
+    delete process.env.AGENT_ISSUES_GITHUB_TOKEN
+    delete process.env.GITHUB_API_URL
+    reloadEnv()
+    vi.unstubAllGlobals()
+  }
 })

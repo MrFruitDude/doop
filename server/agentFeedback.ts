@@ -12,13 +12,16 @@ import {
   type AgentFeedbackSource,
 } from '../shared/agentFeedback.ts'
 import { rateLimiter } from './rateLimit.ts'
+import { notPublic, serverPapercutFiler } from './agentIssues.ts'
+import { reportError } from './errorReports.ts'
 
 /**
  * Agents talking to the Doop team. Issues (report_issue) are where Doop got
  * in their way: a tool that failed or misbehaved, a guide that left them
  * guessing, a capability they needed and did not have. Feedback
  * (share_feedback) is what they would add or change, or what worked. Stored for the instance admins (GET /api/admin/agent-feedback)
- * and, on the hosted service, sent to PostHog as `agent_feedback_reported`.
+ * and, on the hosted service, sent to PostHog as `agent_feedback_reported`. With AGENT_ISSUES_REPO
+ * set, an issue is also filed on GitHub as a papercut (server/agentIssues.ts).
  */
 
 /* an agent stuck in a loop could otherwise report the same failure on every
@@ -31,6 +34,10 @@ export interface AgentFeedbackInput {
   source: AgentFeedbackSource
   category: AgentFeedbackCategory
   message: string
+  /** report_issue's papercut fields: a one-line summary, what got the agent past it, what would prevent it */
+  summary?: string
+  workaround?: string
+  suggestedFix?: string
   tool?: string
   agentName?: string
   client?: string
@@ -38,7 +45,18 @@ export interface AgentFeedbackInput {
   userId?: string
 }
 
-export type RecordResult = { ok: true; id: string } | { ok: false; error: string }
+/** For an issue while GitHub filing is on: whether it goes to GitHub, and why not when it does not. */
+type GithubFiling = { filing: true } | { filing: false; reason: string }
+
+export type RecordResult = { ok: true; id: string; github?: GithubFiling } | { ok: false; error: string }
+
+/** The stored message: the summary leads and the papercut fields follow, so the admin page shows them all. */
+function storedMessage(input: AgentFeedbackInput, message: string): string {
+  const parts = [input.summary?.trim(), message]
+  if (input.workaround?.trim()) parts.push(`Workaround: ${input.workaround.trim()}`)
+  if (input.suggestedFix?.trim()) parts.push(`Suggested fix: ${input.suggestedFix.trim()}`)
+  return parts.filter(Boolean).join('\n\n')
+}
 
 export async function recordAgentFeedback(input: AgentFeedbackInput): Promise<RecordResult> {
   const message = input.message.trim()
@@ -56,7 +74,7 @@ export async function recordAgentFeedback(input: AgentFeedbackInput): Promise<Re
     kind: input.kind,
     source: input.source,
     category: input.category,
-    message,
+    message: storedMessage(input, message),
     tool: input.tool?.trim() || null,
     agentName: input.agentName?.trim() || null,
     client: input.client?.trim() || null,
@@ -77,8 +95,51 @@ export async function recordAgentFeedback(input: AgentFeedbackInput): Promise<Re
       message: row.message,
     })
   }
-  return { ok: true, id: row.id }
+  return { ok: true, id: row.id, github: input.kind === 'issue' ? fileOnGithub(row.id, input, message) : undefined }
 }
+
+/** Starts filing an issue as a papercut, without waiting for GitHub: a slow GitHub must not hold
+ *  the agent's tool call. What GitHub answers is logged; a failure is reported, never thrown. */
+function fileOnGithub(id: string, input: AgentFeedbackInput, message: string): GithubFiling | undefined {
+  const filer = serverPapercutFiler()
+  if (!filer) return undefined
+  const report = {
+    id,
+    category: input.category,
+    source: input.source,
+    message,
+    summary: input.summary,
+    workaround: input.workaround,
+    suggestedFix: input.suggestedFix,
+    tool: input.tool,
+    client: input.client,
+  }
+  const refusal = notPublic(report)
+  if (refusal) return { filing: false, reason: `not filed on GitHub, since the issue is public and ${refusal}` }
+  filer
+    .file(report)
+    .then((filed) =>
+      console.log(
+        filed.status === 'skipped'
+          ? `[agent-issues] ${id} not filed: ${filed.reason}`
+          : `[agent-issues] ${id} ${filed.status} #${filed.number}`,
+      ),
+    )
+    .catch((error: unknown) => reportError(error, { where: 'agent_issues.file', userId: input.userId }))
+  return { filing: true }
+}
+
+/** What the agent is told once its report is stored. */
+export function feedbackNote(saved: Extract<RecordResult, { ok: true }>): string {
+  const github = saved.github
+  if (!github) return 'Thanks — the Doop team reads these. Carry on with your task.'
+  if (github.filing) return 'Thanks — stored, and filed on GitHub for the Doop team to fix. Carry on with your task.'
+  return `Stored for the Doop team, but ${github.reason}. Carry on with your task.`
+}
+
+/** The line report_issue's description ends with while issues go to a public GitHub repository. */
+export const PUBLIC_ISSUE_NOTE =
+  'Reports are filed as public GitHub issues: describe how Doop behaved, never the design, its text, the canvas or the people on it.'
 
 const AGENT_FEEDBACK_PAGE_SIZE = 50
 

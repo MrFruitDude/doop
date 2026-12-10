@@ -186,6 +186,19 @@ export const TOOL_SHAPES = {
       ),
     message: messageToTheTeam('What you tried, what happened, and what you expected or needed instead.'),
     tool: toolInvolved,
+    summary: z
+      .string()
+      .max(140)
+      .optional()
+      .describe(
+        'The problem in one line, as an issue title would put it ("set_frame_html drops the doctype"). Reports with the same summary, tool and category count as one problem.',
+      ),
+    workaround: z.string().max(600).optional().describe('What got you past it, if anything.'),
+    suggested_fix: z
+      .string()
+      .max(600)
+      .optional()
+      .describe('The change to Doop that would have prevented it ("the error should name the frame").'),
   },
   share_feedback: {
     category: z

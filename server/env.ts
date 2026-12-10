@@ -182,6 +182,10 @@ const schema = {
   EMAIL_FROM: str({ default: 'doop <no-reply@localhost>' }),
   /** where the app's Feedback button sends a person's note; unset = no button */
   FEEDBACK_EMAIL: str({ default: undefined }),
+  /** `owner/repo` that agents' report_issue papercuts are filed on as GitHub issues (server/agentIssues.ts); unset = off */
+  AGENT_ISSUES_REPO: str({ default: undefined }),
+  /** a token that may create and comment on issues there (a fine-grained PAT with Issues: read and write) */
+  AGENT_ISSUES_GITHUB_TOKEN: str({ default: undefined }),
 
   /* -------------------------------------------------- team servers */
   /** this instance's team, as the account menu's Teams list names it; unset = its host */
