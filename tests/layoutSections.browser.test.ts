@@ -4,7 +4,7 @@ import { findBrowserPath } from '../server/screenshot'
 import { fixtureUrl, pagePerTest } from './browser'
 import type { Frame } from '../shared/types'
 
-/* The Design panel's layout controls after Paper's (src/components/LayoutSections.tsx,
+/* The Design panel's layout controls (src/components/LayoutSections.tsx,
    src/lib/placement.ts), driven on a real frame: constraints, relative sizes, Resize to
    fit and fill, Absolute position, Distribute and the quarter turn. The harness is the
    element panel's fixture (tests/fixtures/elementPanel.html); its globals are declared
@@ -262,7 +262,7 @@ describe.skipIf(!findBrowserPath())('layout sections', () => {
     await expect.poll(async () => (await box(frame, '#b'))[0]).toBe(150)
     expect((await box(frame, '#a'))[0]).toBe(0)
     expect((await box(frame, '#c'))[0]).toBe(300)
-    /* several picked layers align to each other, as Paper's do */
+    /* several picked layers align to each other */
     await page.click('[aria-label="Align layer right"]')
     await expect.poll(async () => (await box(frame, '#a'))[0]).toBe(300)
     expect((await box(frame, '#b'))[0]).toBe(300)

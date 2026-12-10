@@ -84,7 +84,7 @@ function cutLayers(frame: Frame, selectors: string[]) {
 /** Radix mounts these children only while the menu is open. Closed layer
  *  rows must not parse their frame HTML just to render a dormant menu.
  *
- *  The order follows Paper's layer menu: copy (the link at the top level,
+ *  The order: copy (the link at the top level,
  *  other formats under Copy as…), paste, styles, structure, stacking,
  *  transform, visibility. Commands that act on the
  *  selection are registry rows (`ActionMenuItem`); the right-click picked the

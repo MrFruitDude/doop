@@ -10,7 +10,7 @@ type Fixture = { messages: Message[]; testReady: boolean }
 
 /* A card of rows on a page wrapper:
      body > main (fills the frame) > section.card > div.row > span.label
-   Paper picks outside in: a click lands on the card, a double-click goes
+   Picks go outside in: a click lands on the card, a double-click goes
    one level in, ⌘ reaches the deepest layer. */
 const PAGE =
   '<!doctype html><html><head><style>' +
@@ -32,7 +32,7 @@ const ON_LABEL = { x: 30, y: 30 }
 /* inside the second row */
 const ON_ROW2 = { x: 30, y: 75 }
 
-describe.skipIf(!findBrowserPath())('Paper-style picking', () => {
+describe.skipIf(!findBrowserPath())('outside-in picking', () => {
   const pages = pagePerTest()
   let page: Page
   let seq = 0

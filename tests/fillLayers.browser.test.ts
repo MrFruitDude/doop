@@ -83,7 +83,7 @@ describe.skipIf(!findBrowserPath())('fill layers', () => {
       () => document.querySelector<HTMLInputElement>('[aria-label="Fill color"]')?.value === '#ffffff',
     )
 
-    /* a second fill lands on top, Paper's grey */
+    /* a second fill lands on top, grey */
     await page.click('button[aria-label="Add fill"]')
     await until(frame, 'background-image', (v) => v === 'linear-gradient(rgb(221, 221, 221), rgb(221, 221, 221))')
     expect(await style(frame, 'background-color')).toBe('rgb(255, 255, 255)')

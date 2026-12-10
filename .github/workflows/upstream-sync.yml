@@ -36,6 +36,10 @@ jobs:
       # call would go to doop-design/doop
       GH_REPO: ${{ github.repository }}
       UPSTREAM: doop-design/doop
+      # words the fork keeps out of its files, and the paths where they may stay
+      # (scripts/upstream-sync.ts kept-out); repository variables, so the words are not in the repository
+      SYNC_KEPT_OUT: ${{ vars.SYNC_KEPT_OUT }}
+      SYNC_KEPT_OUT_ALLOW: ${{ vars.SYNC_KEPT_OUT_ALLOW }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,6 +105,7 @@ jobs:
           }
           : > checks.md
           run_check 'migration journal' node scripts/upstream-sync.ts check origin/main
+          run_check 'words kept out' node scripts/upstream-sync.ts kept-out origin/main
           run_check typecheck bun run typecheck
           run_check lint bun run lint
           run_check format bun run format:check

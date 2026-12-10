@@ -101,7 +101,7 @@ export interface FrameRequests {
   }
   'doop:visibility': { send: { selector: string; hidden: boolean }; reply: { ok: boolean } }
   'doop:lock': { send: { selector: string; locked: boolean }; reply: { ok: boolean } }
-  /** what a click at (x, y) picks; `grouped` picks at the picked layers' level (Paper's outside-in), `deep` (⌘) the deepest layer */
+  /** what a click at (x, y) picks; `grouped` picks at the picked layers' level (outside-in), `deep` (⌘) the deepest layer */
   'doop:probe': {
     send: { x: number; y: number; grouped?: boolean; deep?: boolean } & Picked
     reply: { hit: HitInfo | null }

@@ -292,7 +292,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
       const r = el.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })
-    // Frame is at (40, 40). A double-click goes one level in, Paper-style:
+    // Frame is at (40, 40). A double-click goes one level in:
     // from the hero, the layer a click there picks, to the title
     await page.mouse.click(40 + h1Rect.x, 40 + h1Rect.y, { count: 2 })
     await page.waitForFunction(() => (window as unknown as CropWindow).elementPanelHarness.picked().includes('#title'))

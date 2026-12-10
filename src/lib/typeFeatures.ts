@@ -1,7 +1,7 @@
 /**
  * The Design panel's finer type controls, as pure CSS: OpenType features,
- * variable font axes and the underline's shape. After Paper's text panel:
- * features are listed in Paper's groups and named as Paper names them; a
+ * variable font axes and the underline's shape. Features are listed
+ * in groups and named; a
  * feature with a CSS keyword is written through `font-variant-*` (or
  * `font-kerning`), any other through `font-feature-settings`, `"tag"` for on
  * and `"tag" 0` for off. Registered axes go to their own properties (weight
@@ -17,7 +17,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const STYLISTIC_SETS = Array.from({ length: 20 }, (_, i) => `ss${pad(i + 1)}`)
 const CHARACTER_VARIANTS = Array.from({ length: 99 }, (_, i) => `cv${pad(i + 1)}`)
 
-/** Paper's groups, in its order; a tag the font lacks is left out of a list. */
+/** The groups, in order; a tag the font lacks is left out of a list. */
 const FEATURE_GROUPS: readonly { id: string; tags: readonly string[] }[] = [
   { id: 'numbers', tags: ['tnum', 'pnum', 'lnum', 'onum'] },
   { id: 'stylisticSets', tags: ['salt', ...STYLISTIC_SETS] },
@@ -78,7 +78,7 @@ const COMMON_FEATURES: readonly string[] = [
   'swsh',
 ]
 
-/** Features a shaper applies unless told not to (Paper's list). */
+/** Features a shaper applies unless told not to (the usual list). */
 export const DEFAULT_ON_FEATURES: readonly string[] = ['calt', 'clig', 'kern', 'liga', 'valt', 'vert', 'vkrn', 'vrt2']
 
 const FEATURE_NAMES: Record<string, string> = {
@@ -135,7 +135,7 @@ const FEATURE_NAMES: Record<string, string> = {
   zero: 'Slashed zero',
 }
 
-/** A feature's name as Paper shows it; an unknown tag is its own name. */
+/** A feature's name as shown; an unknown tag is its own name. */
 export function featureName(tag: string): string {
   const set = /^ss(\d\d)$/.exec(tag)
   if (set) return `Stylistic set ${Number(set[1])}`
@@ -174,7 +174,7 @@ export function parseFeatureSettings(css: string): Map<string, boolean> {
   return out
 }
 
-/** Tags in name order, `"tag"` on, `"tag" 0` off, as Paper writes them; `normal` when empty. */
+/** Tags in name order, `"tag"` on, `"tag" 0` off; `normal` when empty. */
 export function formatFeatureSettings(features: ReadonlyMap<string, boolean>): string {
   if (!features.size) return 'normal'
   return [...features]
@@ -303,7 +303,7 @@ export interface FontAxis {
   default: number
 }
 
-/** Paper's names for the axes it knows; an unknown tag is its own name. */
+/** Names for the known axes; an unknown tag is its own name. */
 const AXIS_NAMES: Record<string, string> = {
   wght: 'Weight',
   wdth: 'Width',
@@ -336,7 +336,7 @@ export function axisName(tag: string): string {
 
 const AXIS_ORDER = ['wght', 'wdth', 'ital', 'slnt']
 
-/** Axes in Paper's order: the registered ones first, optical size last. */
+/** Axes in order: the registered ones first, optical size last. */
 export function sortAxes(axes: readonly FontAxis[]): FontAxis[] {
   const rank = (tag: string) => (tag === 'opsz' ? 99 : AXIS_ORDER.includes(tag) ? AXIS_ORDER.indexOf(tag) : 10)
   return [...axes].sort((a, b) => rank(a.tag) - rank(b.tag) || a.tag.localeCompare(b.tag))
@@ -461,7 +461,7 @@ export function setAxis(styles: AxisStyles, axis: FontAxis | string, value: numb
   return patch
 }
 
-/** A slider's step for an axis, as Paper steps them. */
+/** A slider's step for an axis. */
 export function axisStep(axis: FontAxis): number {
   const span = axis.max - axis.min
   return axis.tag === 'opsz' ? 1 : span <= 1 ? 0.01 : span <= 10 ? 0.1 : 1

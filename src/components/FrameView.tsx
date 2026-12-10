@@ -177,7 +177,7 @@ function rectContains(
 }
 
 /** ⌘ on a Mac, Ctrl elsewhere, with or without other keys: a click or
- *  hover reaches the deepest layer under the pointer, as in Paper. */
+ *  hover reaches the deepest layer under the pointer. */
 function deepModifier(e: ModifierState): boolean {
   return MOD_KEY === '⌘' ? e.metaKey : e.ctrlKey
 }
@@ -1668,7 +1668,7 @@ export const FrameView = memo(function FrameView({
   const probePoint = useRef({ x: 0, y: 0 })
   const activeSelRef = useRef<string | null>(null)
 
-  /* ---- hover inspection (paper.design-style element outlines) ---- */
+  /* ---- hover inspection (element outlines) ---- */
   const [hover, setHover] = useState<HoverHit | null>(null)
   const hoverReq = useRef(0)
   const hoverKey = useRef<string | null>(null)
@@ -3082,7 +3082,7 @@ export const FrameView = memo(function FrameView({
                 />
               )}
               {/* above the selection outline (z-[3]): a hairline only, no tag
-              name, the way Paper outlines a hover */}
+              name */}
               {/* a followable link under the held chord: the link's own box in
                 brand, in place of the layer hover, so it reads as a link */}
               {linkHovered && hover?.linkRect && (
@@ -3107,11 +3107,11 @@ export const FrameView = memo(function FrameView({
                 !dragging &&
                 !elementMove.moving &&
                 !resizing && (
-                  /* Paper's hover: a 2px line on the layer's edge, no wash, and
+                  /* the hover: a 2px line on the layer's edge, no wash, and
                      the layers inside it dashed, so a double-click's target shows */
                   <HoverHighlight rect={hoverRect} childRects={hover.children ?? []} />
                 )}
-              {/* the box that lays out the pick, dashed as Paper draws a
+              {/* the box that lays out the pick, dashed as a
               selection's parent */}
               {probe?.parentRect &&
                 selected &&
@@ -3135,7 +3135,7 @@ export const FrameView = memo(function FrameView({
                 !elementMove.moving && (
                   <div
                     data-element-outline=""
-                    /* a one-pixel hairline, the way Paper outlines a selection */
+                    /* a one-pixel hairline */
                     className="pointer-events-none absolute z-[3] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_var(--select)]"
                     /* on the element's own box, turned with it */
                     style={selectionBox(probe.rect, probe.rotation, probe.box)}
@@ -3179,7 +3179,7 @@ export const FrameView = memo(function FrameView({
               {/* the grips: only where a drag can change the box, and never on
               a locked layer or frame, or under the Comment tool — nor on a
               multi-element pick, where a drag would size only one */}
-              {/* the picked container's padding and gap pills, Paper's spacing
+              {/* the picked container's padding and gap pills, the spacing
               handles: under the grips, so a corner stays a resize */}
               {furnitureShown && probe && !probe.rotation && !frame.rotation && (
                 <LayoutHandles

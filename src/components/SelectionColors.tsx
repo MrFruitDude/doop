@@ -16,11 +16,11 @@ const NO_TOKENS: DesignToken[] = []
 /* a refresh waits for a burst of frame changes (a stream, a scrub) to settle */
 const REFRESH_DELAY_MS = 120
 
-/** Paper's Selection colors: every colour painted inside the picked layers,
+/** Selection colors: every colour painted inside the picked layers,
  *  most used first, each with how many layers use it. Editing one replaces it
  *  everywhere inside the pick as one undo step; a use declared as a variable
- *  shows the variable, and picking a token rebinds every use to it. Shown, as
- *  in Paper, when the colours come from more than the one picked layer's own
+ *  shows the variable, and picking a token rebinds every use to it. Shown when
+ *  the colours come from more than the one picked layer's own
  *  box: its descendants, several picks, or an SVG. */
 export function SelectionColors({
   frame,

@@ -1,17 +1,17 @@
 import { colorAlpha, colorWithAlpha } from './cssValues'
 
-/** Selection colors lists ten, then offers the rest (Paper's limit). */
+/** Selection colors lists ten, then offers the rest. */
 export const SELECTION_COLORS_SHOWN = 10
 
 /** The colour written in place of `from` when `picked` (a hex) is chosen: a
- *  translucent colour keeps its alpha, as Paper keeps an occurrence's alpha
+ *  translucent colour keeps its alpha
  *  when only its colour is replaced. */
 export function replacementColor(from: string, picked: string): string {
   const alpha = colorAlpha(from)
   return alpha < 1 ? colorWithAlpha(picked, alpha) : picked
 }
 
-/** Paper's stroke position, read from a computed `paint-order`: the stroke is
+/** Stroke position, read from a computed `paint-order`: the stroke is
  *  below the fill when it is painted first. */
 export function strokeBelowFill(paintOrder: string | undefined): boolean {
   const order = (paintOrder ?? '').trim().split(/\s+/)

@@ -731,7 +731,7 @@ describe.skipIf(!findBrowserPath())('element resize handles', () => {
     expect(hover.right).toBeCloseTo(outline.right, 0)
     expect(hover.right).toBeGreaterThan(surface.right + 250)
     expect(await clipper('[data-hover-outline]')).toBeNull()
-    /* and no wash, as in Paper: nothing tints the canvas around the frame */
+    /* and no wash: nothing tints the canvas around the frame */
     expect(await page.$('[data-hover-wash]')).toBeNull()
 
     /* leaving the frame clears the hover */

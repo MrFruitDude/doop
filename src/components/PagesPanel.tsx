@@ -173,8 +173,8 @@ export function PagesPanel({ canvasId }: { canvasId: string }) {
     else renameSettled.current = false
   }
 
-  /** Drag a row (a page or a divider) to another gap in the list, Paper's
-   *  way: dividers are rows of their own, so a page dropped between two of
+  /** Drag a row (a page or a divider) to another gap in the list:
+   *  dividers are rows of their own, so a page dropped between two of
    *  them lands there, and a divider can go anywhere, the top and the end too. */
   function startDrag(e: ReactPointerEvent<HTMLElement>, row: number) {
     if (busy || e.button !== 0 || e.detail > 1) return
@@ -555,7 +555,7 @@ function rowKey(row: PageListRow | undefined): string {
   return row.kind === 'page' ? `page:${row.page.id}` : `divider:${row.slot}:${row.nth}`
 }
 
-/** The Page icon submenu, as Paper lists it: the plain page first, then each
+/** The Page icon submenu: the plain page first, then each
  *  group of icons, every one named, the page's own checked. */
 function PageIconPicker({
   current,

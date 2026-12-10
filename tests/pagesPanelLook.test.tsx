@@ -196,7 +196,7 @@ it('drags a page between two dividers, saving the order and the dividers togethe
   expect(drawn()).toBe('rules - spec readme - old')
 })
 
-it("sets a page icon from Paper's grouped list, Page first and checked when the page has none", async () => {
+it('sets a page icon from the grouped list, Page first and checked when the page has none', async () => {
   openMenu(row('old'))
   await openIconPicker()
   const picker = [...document.querySelectorAll<HTMLElement>('[data-page-icon]')]

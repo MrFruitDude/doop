@@ -30,7 +30,7 @@ import {
 } from './ui/icons'
 import { ColorField, LengthField, NumberField, PropertyRow, PropertySection, SelectField } from './ui/property-field'
 
-/* The Design panel's sections past Fill and Stroke, after Paper's: corner
+/* The Design panel's sections past Fill and Stroke: corner
    radii, blending, border style and sides, outline, drop and inner shadows,
    layer and backdrop filters, and the finer text settings. Each reads the
    element's computed `effects` and writes inline styles through `apply`, a

@@ -95,7 +95,7 @@ describe.skipIf(!findBrowserPath())('spacing handles on a picked container', () 
     await page.screenshot({ path: screenshotPath('doop-gap-hover.png') })
   })
 
-  it("hovers as Paper does: a 2px line, the layer's own layers dashed, no wash", async () => {
+  it("hovers: a 2px line, the layer's own layers dashed, no wash", async () => {
     const frame = await frameDoc()
     const row = await frame.$eval('.row', (el) => el.getBoundingClientRect().toJSON() as DOMRect)
     await page.mouse.move(40 + row.x + 30, 60 + row.y + 10)

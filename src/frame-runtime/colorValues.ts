@@ -34,7 +34,7 @@ interface ColorTally {
   count: number
 }
 
-/** Most-used first, as Paper sorts them; a token before a raw colour used as
+/** Most-used first; a token before a raw colour used as
  *  often, then by name or value so the order is stable. */
 export function compareTallies(a: ColorTally, b: ColorTally): number {
   if (b.count !== a.count) return b.count - a.count

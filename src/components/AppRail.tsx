@@ -41,7 +41,7 @@ import { PERSONAL, TeamSwitcher, type TeamPick } from './TeamSwitcher'
 import { readLastTeam, rememberTeam, setTeams } from '../lib/teams'
 
 /**
- * The signed-in shell's rail, laid out as Paper's sidebar: the account row
+ * The signed-in shell's rail: the account row
  * on top (the way to this server's other accounts and to other servers in
  * the desktop app), a search row, then what is yours across every team
  * (Recents, Community); under a rule, the team in view, its switcher heading
@@ -437,7 +437,7 @@ export function AppRail({
     </div>
   )
 
-  /* the full rail, as Paper's sidebar reads: you and what is yours above the
+  /* the full rail: you and what is yours above the
      line, the team in view below it. In the phone drawer the hide control
      closes the drawer instead of narrowing the rail */
   const wide = (inDrawer: boolean) => (
@@ -609,7 +609,7 @@ function useRailOffers() {
 }
 
 /**
- * The head of a full-width rail, as Paper's sidebar opens: who is signed in,
+ * The head of a full-width rail: who is signed in,
  * whose name is the way into the account menu (settings, help, the theme,
  * sign out; teams on other servers are the team switcher's), and room at the
  * right for the rail's own controls. The app rail opens on it, and so do
@@ -629,7 +629,7 @@ export function RailTop({ children }: { children?: ReactNode }) {
 
 /**
  * The foot of a full-width rail: one card at most. On the Free plan it is the
- * way to Pro, a quiet card as Paper's is; otherwise, in a computer's browser,
+ * way to Pro, a quiet card; otherwise, in a computer's browser,
  * the desktop-app card. The app rail ends on it, and so do Settings and Admin.
  */
 export function RailFooter({ inDrawer = false }: { inDrawer?: boolean }) {

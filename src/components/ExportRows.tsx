@@ -21,7 +21,7 @@ import { MinusIcon, PlusIcon, SlidersIcon } from './ui/icons'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { TextField } from './ui/property-field'
 
-/* Paper's export rows: as many settings as a layer needs (each a density, a
+/* Export rows: as many settings as a layer needs (each a density, a
    format and a file suffix), all exported by one button. The first row is
    the pick the rest of the app shares (the Export dialogs start from it);
    the rows past it are kept beside it, per browser, like that pick. */
@@ -133,7 +133,7 @@ const COPY_FORMATS: {
   { format: 'react', label: 'typeExport.copyReact' },
 ]
 
-/** Paper's Copy as SVG, Copy as Tailwind and Copy as React CSS, for a layer or (without `element`) the frame. */
+/** Copy as SVG, Copy as Tailwind and Copy as React CSS, for a layer or (without `element`) the frame. */
 export function CopyAsButtons({
   frame,
   element,

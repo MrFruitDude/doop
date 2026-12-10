@@ -98,7 +98,7 @@ describe('guideTrackRects', () => {
 })
 
 describe('layoutGuidesSchema', () => {
-  it("takes Paper's defaults and refuses what it cannot draw", () => {
+  it('takes the defaults and refuses what it cannot draw', () => {
     expect(layoutGuidesSchema.safeParse([newLayoutGuide(), newLayoutGuide('row')]).success).toBe(true)
     expect(layoutGuidesSchema.safeParse([{ ...newLayoutGuide(), count: 0 }]).success).toBe(false)
     expect(layoutGuidesSchema.safeParse([{ ...newLayoutGuide(), color: 'red' }]).success).toBe(false)
@@ -108,13 +108,13 @@ describe('layoutGuidesSchema', () => {
     ).toBe(false)
   })
 
-  it('starts a guide as Paper does', () => {
+  it('starts a guide', () => {
     expect(newLayoutGuide()).toMatchObject({ type: 'grid', gridSize: 8, count: 12, gap: 8, align: 'stretch' })
   })
 })
 
 describe('device presets', () => {
-  it("lists Paper's groups and names a frame by its size, either way up", () => {
+  it('lists the groups and names a frame by its size, either way up', () => {
     expect(DEVICE_PRESETS.map((g) => g.presets.length)).toEqual([15, 7, 7, 2, 7, 5, 10])
     expect(presetFor(402, 874)?.label).toBe('iPhone 18 Pro')
     expect(presetFor(874, 402)?.label).toBe('iPhone 18 Pro')

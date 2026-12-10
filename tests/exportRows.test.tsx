@@ -63,7 +63,7 @@ describe('export row names', () => {
     ])
   })
 
-  it('cleans a suffix as Paper does, and of what a file name cannot hold', () => {
+  it('cleans a suffix of extra spaces and of what a file name cannot hold', () => {
     expect(cleanSuffix('  @2x   dark  ')).toBe('@2x dark')
     expect(cleanSuffix('a/b:c*')).toBe('abc')
     expect(cleanSuffix(42)).toBe('')

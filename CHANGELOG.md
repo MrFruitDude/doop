@@ -5,7 +5,7 @@
 
 ### Features
 
-* **home:** lay the dashboard out like Paper's ([#95](https://github.com/MrFruitDude/doop/issues/95)) ([c9fad43](https://github.com/MrFruitDude/doop/commit/c9fad4338ffb1ea5f28c417655e8f131f2cc5341))
+* **home:** lay the dashboard out as one centred column ([#95](https://github.com/MrFruitDude/doop/issues/95)) ([c9fad43](https://github.com/MrFruitDude/doop/commit/c9fad4338ffb1ea5f28c417655e8f131f2cc5341))
 * **mcp:** agents file papercuts as GitHub issues on the fork ([#98](https://github.com/MrFruitDude/doop/issues/98)) ([d33f332](https://github.com/MrFruitDude/doop/commit/d33f332d4e163a430f521bd16b2cb388f6fd1d0a))
 
 
@@ -94,7 +94,7 @@
 
 ### Bug Fixes
 
-* **canvas:** no account column in docked mode; Design panel opens like Paper ([#63](https://github.com/MrFruitDude/doop/issues/63)) ([dfe1ac9](https://github.com/MrFruitDude/doop/commit/dfe1ac94825609aeb88f38f997f25d49e4f56051))
+* **canvas:** no account column in docked mode; Design panel opens with the essentials ([#63](https://github.com/MrFruitDude/doop/issues/63)) ([dfe1ac9](https://github.com/MrFruitDude/doop/commit/dfe1ac94825609aeb88f38f997f25d49e4f56051))
 
 ## [0.32.0](https://github.com/MrFruitDude/doop/compare/v0.31.0...v0.32.0) (2026-12-09)
 
@@ -153,7 +153,7 @@
 
 ### Features
 
-* match Paper canvas tools, typography and image formats ([#55](https://github.com/MrFruitDude/doop/issues/55)) ([a80e885](https://github.com/MrFruitDude/doop/commit/a80e8859e09c6d01931ec3a0e42c8a6471df71a1))
+* canvas tools, typography and image formats ([#55](https://github.com/MrFruitDude/doop/issues/55)) ([a80e885](https://github.com/MrFruitDude/doop/commit/a80e8859e09c6d01931ec3a0e42c8a6471df71a1))
 
 ## [0.28.1](https://github.com/MrFruitDude/doop/compare/v0.28.0...v0.28.1) (2026-12-09)
 
@@ -167,14 +167,14 @@
 
 ### Features
 
-* **stage:** hover and outline layers as Paper does ([#51](https://github.com/MrFruitDude/doop/issues/51)) ([f529de6](https://github.com/MrFruitDude/doop/commit/f529de6a2fea08ab99df82783a91582aa725f420))
+* **stage:** hover and outline layers ([#51](https://github.com/MrFruitDude/doop/issues/51)) ([f529de6](https://github.com/MrFruitDude/doop/commit/f529de6a2fea08ab99df82783a91582aa725f420))
 
 ## [0.27.0](https://github.com/MrFruitDude/doop/compare/v0.26.0...v0.27.0) (2026-12-09)
 
 
 ### Features
 
-* **stage:** pick layers outside in, as Paper does, with spacing handles ([#49](https://github.com/MrFruitDude/doop/issues/49)) ([ea4b677](https://github.com/MrFruitDude/doop/commit/ea4b67750ffbe879941296c36785798560ce12db))
+* **stage:** pick layers outside in, with spacing handles ([#49](https://github.com/MrFruitDude/doop/issues/49)) ([ea4b677](https://github.com/MrFruitDude/doop/commit/ea4b67750ffbe879941296c36785798560ce12db))
 
 ## [0.26.0](https://github.com/MrFruitDude/doop/compare/v0.25.0...v0.26.0) (2026-12-08)
 
@@ -222,7 +222,7 @@
 
 ### Features
 
-* **pages:** page icons and dividers, as Paper groups its pages ([#35](https://github.com/MrFruitDude/doop/issues/35)) ([c83bbab](https://github.com/MrFruitDude/doop/commit/c83bbabaa4e1958b128dc01bde9e17c4813ddfb1))
+* **pages:** page icons and dividers to group pages ([#35](https://github.com/MrFruitDude/doop/issues/35)) ([c83bbab](https://github.com/MrFruitDude/doop/commit/c83bbabaa4e1958b128dc01bde9e17c4813ddfb1))
 * **teams:** a cleaner rail led by the team picture ([#37](https://github.com/MrFruitDude/doop/issues/37)) ([757aa46](https://github.com/MrFruitDude/doop/commit/757aa4672d0c13bcb166fabfa0af1b9608a04fa3))
 * **teams:** rail sections, team settings in the team menu ([#38](https://github.com/MrFruitDude/doop/issues/38)) ([9832567](https://github.com/MrFruitDude/doop/commit/9832567c86bcdc76eb8feaf9563c167ffb0ce92b))
 * **teams:** switch teams from the rail, team pictures, grouped desktop tabs ([#30](https://github.com/MrFruitDude/doop/issues/30)) ([345f9b1](https://github.com/MrFruitDude/doop/commit/345f9b1f2f3a8c4397663d52712eb3aa68263a7e))

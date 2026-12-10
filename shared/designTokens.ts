@@ -3,8 +3,8 @@ import { placeInHead } from './htmlSlots.ts'
 /**
  * Design tokens: a canvas's named design values (colours, spacing, radii,
  * type), each a CSS custom property a frame uses by writing `var(--name)`.
- * The vocabulary is Paper's eleven token types, so an agent that knows
- * Paper's tools can call ours with the same payload, and the names follow
+ * The vocabulary is eleven token types, so an agent that knows another
+ * design tool's token tools can call ours with the same payload, and the names follow
  * Tailwind v4's `@theme` namespaces, so the Tailwind export is a pass-through.
  *
  * A frame stays self-contained: the values of the tokens it names live in its

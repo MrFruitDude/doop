@@ -18,7 +18,7 @@ import { ChevronDownIcon, LandscapeIcon, PortraitIcon, RotateQuarterIcon } from 
 
 type SizePatch = Partial<Pick<Frame, 'width' | 'height' | 'rotation'>>
 
-/** The frame's size presets, as Paper's artboard Layout menu: devices,
+/** The frame's size presets: devices,
  *  slides, print and social formats in groups, each row with its size. The
  *  trigger names the preset the frame already is, in either orientation. */
 export function FramePresetMenu({ frame, onChange }: { frame: Frame; onChange: (patch: SizePatch) => void }) {
@@ -64,8 +64,8 @@ export function FramePresetMenu({ frame, onChange }: { frame: Frame; onChange: (
 
 const quietButton = 'h-[26px] w-full rounded-row bg-sub text-ink-soft hover:bg-paper-deep max-md:min-h-10'
 
-/** Beside the rotation field: a quarter turn (counter-clockwise, as Paper's
- *  Rotate button; ⌥ turns clockwise) and the portrait / landscape swap. */
+/** Beside the rotation field: a quarter turn (counter-clockwise;
+ *  ⌥ turns clockwise) and the portrait / landscape swap. */
 export function FrameTurnButtons({ frame, onChange }: { frame: Frame; onChange: (patch: SizePatch) => void }) {
   const t = useT()
   const landscape = frame.width > frame.height

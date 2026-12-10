@@ -1,4 +1,4 @@
-/* Colour formats for the Design panel's picker, after Paper's: Hex, RGB, HSL
+/* Colour formats for the Design panel's picker: Hex, RGB, HSL
    and OKLCH in sRGB, OKLCH and Display P3 in the wide gamut. A colour is held
    as gamma-encoded sRGB channels that may run past 0..1 (a Display P3 colour
    outside sRGB), so every format converts through one place without a
@@ -16,13 +16,13 @@ export interface Color {
 export type Gamut = 'srgb' | 'display-p3'
 export type ColorFormat = 'hex' | 'rgb' | 'hsl' | 'oklch' | 'p3'
 
-/** The formats each gamut offers, in Paper's order. */
+/** The formats each gamut offers, in order. */
 export const GAMUT_FORMATS: Record<Gamut, readonly ColorFormat[]> = {
   srgb: ['hex', 'rgb', 'hsl', 'oklch'],
   'display-p3': ['oklch', 'p3'],
 }
 
-/** What a hue change does to an OKLCH colour the gamut cannot show, as Paper's "When changing hue…". */
+/** What a hue change does to an OKLCH colour the gamut cannot show ("When changing hue…"). */
 export type HueStrategy = 'find-closest' | 'maintain-chroma' | 'maintain-lightness'
 
 export interface Oklch {

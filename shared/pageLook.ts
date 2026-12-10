@@ -2,14 +2,13 @@ import type { CanvasPageInfo } from './types.ts'
 
 /**
  * How a page list shows in the Pages panel, besides the page names: an icon
- * per page, and dividers between pages, which split the list into groups, as
- * Paper's page list does. Neither changes what is on a page.
+ * per page, and dividers between pages, which split the list into groups.
+ * Neither changes what is on a page.
  *
  * The icons are a fixed set so every client can draw them (the browser maps
  * each name to a glyph in `src/components/pageIcons.tsx`); a page without one
- * shows the plain page glyph. The names are Paper's own (its MCP's
- * `update_pages`), so a page list reads the same in both and an import from
- * Paper can carry them; the glyphs are Lucide's nearest, not Paper's art.
+ * shows the plain page glyph. The names are fixed (an
+ * import can carry them); the glyphs are Lucide's.
  */
 export const PAGE_ICONS = [
   'arrow',

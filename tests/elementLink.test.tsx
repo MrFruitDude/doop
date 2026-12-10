@@ -107,7 +107,7 @@ it('copies the right-clicked layer even when another element is selected', async
   act(() => {
     row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
   })
-  /* the link sits at the top level, as in Paper's layer menu */
+  /* the link sits at the top level */
   const menuItem = (label: string) =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.firstChild?.textContent === label)
   const item = menuItem('Copy link')!

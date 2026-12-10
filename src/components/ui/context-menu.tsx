@@ -15,7 +15,7 @@ import type { VariantProps } from 'class-variance-authority'
    Content is portalled to the body, so it positions in screen coordinates and
    the zoomed `.world` transform underneath never scales it.
 
-   Sized to Paper's menu: 24px rows of 12px text inset 8px in a 4px pad, 6px
+   Sized as 24px rows of 12px text inset 8px in a 4px pad, 6px
    above and below a divider, spaced shortcut glyphs. It opens and highlights
    with no animation or colour transition, so a right-click shows the menu
    in the frame that handled it. */

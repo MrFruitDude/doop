@@ -1,7 +1,7 @@
 /**
  * The playbook agents load via get_guide, kept out of the initialize instructions so the
  * handshake stays small (Claude Code cuts server instructions at 4,096 characters).
- * As Paper and pen.dev do it: one main guide every agent loads first ("doop-instructions"),
+ * As pen.dev does it: one main guide every agent loads first ("doop-instructions"),
  * and topics an agent loads only when its task needs one, so every session does not pay
  * for the whole playbook.
  */

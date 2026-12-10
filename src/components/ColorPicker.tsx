@@ -19,7 +19,7 @@ import { useT, type PlainMessageKey } from '../lib/i18n'
 import { Segmented, SegmentedItem } from './ui/segmented'
 import { NumberField, PropertyScrubContext, SelectField, TextField } from './ui/property-field'
 
-/* Doop's colour picker, after Paper's: an sRGB and a Display P3 tab, a
+/* Doop's colour picker: an sRGB and a Display P3 tab, a
    saturation and brightness square over a hue strip, an opacity strip, and
    the colour written out in the format picked under "Change format". In
    OKLCH the strip turns the OKLCH hue, and a hue the gamut cannot show at

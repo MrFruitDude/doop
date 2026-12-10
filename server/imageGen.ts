@@ -25,8 +25,8 @@ import {
 
 /**
  * AI image generation for design agents (the generate_image tool, MCP and
- * resident). Powers the same "make me a hero illustration" moment Paper's
- * paper-gen:// URLs do, but as a tool call that returns a stored asset.
+ * resident). Powers the same "make me a hero illustration" moment other design
+ * tools offer, as a tool call that returns a stored asset.
  *
  * There is no image model of our own: the user picks one from the shared
  * IMAGE_MODELS registry in Settings (else the server default), and each

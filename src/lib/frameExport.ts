@@ -350,8 +350,8 @@ async function downloadExport(
   report(outcome)
 }
 
-/** Every export row of a frame (or of one element in it) in one action, as
- *  Paper's Export button does: each row a file of its own, at its density,
+/** Every export row of a frame (or of one element in it) in one action:
+ *  each row a file of its own, at its density,
  *  in its format, named with its suffix (else its density), rendered one
  *  after another and saved under names made distinct. A PDF row is the
  *  frame's own print; an element reads it as PNG, as the single export does.

@@ -38,7 +38,7 @@ import {
 import { MoreHorizontalIcon, ResizeToFillIcon, ResizeToFitIcon, RotateQuarterIcon } from './ui/icons'
 import { PropertySection, SelectField } from './ui/property-field'
 
-/* The Design panel's layout controls after Paper's Layout block, for layers
+/* The Design panel's layout controls, for layers
    inside a frame: constraints that pin a placed layer to its parent's
    edges or centre, the Absolute position switch, Resize to fit and fill,
    Distribute, and the quarter turn beside Rotation. The geometry is
@@ -74,7 +74,7 @@ function canPin(selection: ElementInfo[]): boolean {
   return selection.every((el) => isPlaced(el) && !!el.placement?.container && el.geometry.enabled)
 }
 
-/** Paper's constraints: a select per axis and the pin diagram beside them. */
+/** Constraints: a select per axis and the pin diagram beside them. */
 export function ConstraintsSection({ selection, apply }: { selection: ElementInfo[]; apply: LayerApply }) {
   const t = useT()
   if (!selection.length || !canPin(selection)) return null
@@ -125,7 +125,7 @@ function sideOn(side: PinSide, x: Pin | null, y: Pin | null): boolean {
   return atStart ? pin === 'start' || pin === 'both' : pin === 'end' || pin === 'both'
 }
 
-/** Paper's pin diagram: a box with a bar on each side and a cross in the
+/** The pin diagram: a box with a bar on each side and a cross in the
  *  middle; a click pins that edge, Shift-click adds or removes the opposite
  *  one, the middle centres (Shift: stretches). */
 function PinDiagram({ x, y, onPin }: { x: Pin | null; y: Pin | null; onPin: (pins: { x?: Pin; y?: Pin }) => void }) {
@@ -190,7 +190,7 @@ function PinGlyph({ side, on, x, y }: { side: PinSide; on: boolean; x: Pin | nul
   )
 }
 
-/** Paper's "Absolute position": takes a layer out of its parent's flow and
+/** "Absolute position": takes a layer out of its parent's flow and
  *  places it where it is, at the size it has; off, it goes back into the
  *  flow. Each layer is read, restyled and moved to its own spot in one
  *  edit, so the switch is one undo step. */
@@ -242,7 +242,7 @@ export function AbsolutePositionToggle({ frameId, selection }: { frameId: string
   )
 }
 
-/** Paper's Resize to fit and Resize to fill, as the Layout header's icon
+/** Resize to fit and Resize to fill, as the Layout header's icon
  *  buttons for one layer (several get them in the Alignment menu). */
 export function ResizeButtons({
   selection,
@@ -291,7 +291,7 @@ const DISTRIBUTE: { axis: Axis; label: PlainMessageKey }[] = [
   { axis: 'x', label: 'inspector.layoutDistributeHorizontally' },
 ]
 
-/** The Alignment header's "…" for several picked layers, as Paper's:
+/** The Alignment header's "…" for several picked layers:
  *  Distribute vertically and horizontally (the Arrange menu's commands on
  *  the picked layers, which want three), then Resize to fill and to fit. */
 export function ArrangeMenu({
@@ -332,14 +332,14 @@ const ALIGN_EDGES: Record<Axis, Record<'start' | 'center' | 'end', AlignEdge>> =
   y: { start: 'top', center: 'vcenter', end: 'bottom' },
 }
 
-/** Several picked layers line up with each other, as Paper's align buttons
+/** Several picked layers line up with each other, as the align buttons
  *  do for a multi-pick (the Arrange menu's command); one aligns in its
  *  parent, which the panel does itself. */
 export function alignPicked(axis: Axis, edge: 'start' | 'center' | 'end') {
   align(ALIGN_EDGES[axis][edge])
 }
 
-/** Paper's Rotate: a quarter turn counter-clockwise, clockwise with ⌥,
+/** Rotate: a quarter turn counter-clockwise, clockwise with ⌥,
  *  each layer from its own angle. */
 export function RotateQuarterButton({
   disabled,

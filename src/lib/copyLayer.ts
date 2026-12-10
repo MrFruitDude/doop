@@ -6,7 +6,7 @@ import { clipToFrame, frameSvg } from './frameRaster'
 import { t } from './i18n'
 import { useStore } from './store'
 
-/** What Copy as … puts on the clipboard, after Paper's menu. */
+/** What Copy as … puts on the clipboard. */
 export type CopyFormat = 'svg' | 'tailwind' | 'react'
 
 const LABEL: Record<CopyFormat, string> = { svg: 'SVG', tailwind: 'Tailwind', react: 'React CSS' }

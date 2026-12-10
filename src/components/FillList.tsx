@@ -53,7 +53,7 @@ import {
   type ColorPickerSlot,
 } from './ui/property-field'
 
-/* The Fill section's list, after Paper's: every fill of a box, top first,
+/* The Fill section's list: every fill of a box, top first,
    each a solid colour, a gradient (linear, radial, conic) or an image, with
    its own show/hide eye and remove. Edits rewrite the box's background
    longhands from the whole list (src/lib/gradients.ts `writeFills`); the
@@ -280,7 +280,7 @@ export function FillList({
       <BaseType.Provider value={changeBase}>
         <PropertySection
           title={t('inspector.sectionFill')}
-          /* nothing painted, written or pictured: the title and its + alone, as Paper lists an
+          /* nothing painted, written or pictured: the title and its + alone for an
              unfilled layer (a fill turned to 0% is still written, so it stays) */
           empty={
             !alwaysShown &&
@@ -332,7 +332,7 @@ export function FillList({
   )
 }
 
-/** The fill-type switch at the top of a fill's popover: Paper's Solid / Gradient / Image. */
+/** The fill-type switch at the top of a fill's popover: Solid / Gradient / Image. */
 function FillTypeField({ value, onChange }: { value: FillType; onChange: (type: FillType) => void }) {
   const t = useT()
   const options: { value: FillType; label: string }[] = [
@@ -538,7 +538,7 @@ function GradientLayer({
   )
 }
 
-/** Paper's gradient options: the shape, angle and interpolation, a bar of
+/** Gradient options: the shape, angle and interpolation, a bar of
  *  draggable stops (a click on it adds one), each stop's place, colour and
  *  opacity, Distribute colors and Reverse. */
 function GradientEditor({

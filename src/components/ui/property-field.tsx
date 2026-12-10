@@ -73,8 +73,8 @@ export function FieldUnit({ children }: { children: ReactNode }) {
   return <span className={unitCls}>{children}</span>
 }
 
-/** A section's heading: its title folds the section away and back, as Paper's
- *  panel headings do, with a small chevron that turns aside while it is folded.
+/** A section's heading: its title folds the section away and back,
+ *  with a small chevron that turns aside while it is folded.
  *  A section starts open or folded by `defaultFolded` (the essentials open, the
  *  rest folded) until the person folds or unfolds it, which is kept per browser
  *  (`usePropertySections`) by `id` (the title when none is given). The action
@@ -83,7 +83,7 @@ export function FieldUnit({ children }: { children: ReactNode }) {
  *
  *  An `empty` section has nothing to show yet (no fill, no shadow): it is its
  *  title, faint and with no chevron, and its action, the + that adds the first
- *  one, as Paper lists them. */
+ *  one. */
 export function SectionHeading({
   id,
   title,

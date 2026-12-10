@@ -1,4 +1,4 @@
-/* The spacing handles on a picked container, the way Paper draws them: a
+/* The spacing handles on a picked container: a
    small pill in each padding band and in each gap between the container's
    children. Hovering a pill tints the space it sets and shows its value;
    dragging it changes that padding or gap live. Everything here is pure
@@ -32,7 +32,7 @@ export interface LayoutBox {
   crossGap: number
   justifyContent: string
   alignContent: string
-  /** the box hugs its content on that axis (Paper's Fit), so a pull on its
+  /** the box hugs its content on that axis (Fit), so a pull on its
    *  far padding grows it the way the pointer goes */
   widthFit: boolean
   heightFit: boolean
@@ -296,7 +296,7 @@ const OPPOSITE: Record<PaddingArea, PaddingArea> = {
 
 /** The inline styles that set a handle to `value`. ⌥ on a padding sets the
  *  opposite side too. A main gap that now equals the cross gap (or the
- *  reverse) is written as one `gap`, as Paper keeps both axes together. */
+ *  reverse) is written as one `gap`, both axes together. */
 export function spacingPatch(
   box: LayoutBox,
   area: HandleArea,

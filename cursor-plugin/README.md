@@ -57,6 +57,6 @@ A maintainer then submits the public repository URL at [Cursor's publishing page
 
 Use the root marketplace manifest to select **doop** from `cursor-plugin/`. Confirm the plugin name is available, provide any publisher details requested by Cursor, and include a working reviewer sign-in path to a test canvas. Increment the plugin's version when shipping updates.
 
-The marketplace package follows the same repository-manifest pattern used by [Paper's plugin](https://cursor.com/marketplace/paper). Its MCP transport connects directly to the hosted Doop service.
+The marketplace package follows the repository-manifest pattern Cursor's marketplace uses. Its MCP transport connects directly to the hosted Doop service.
 
 References: [Cursor plugin reference](https://cursor.com/docs/reference/plugins), [installation and local testing](https://cursor.com/docs/plugins), and [MCP install links](https://cursor.com/docs/mcp/install-links).

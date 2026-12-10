@@ -1,5 +1,5 @@
 /**
- * Copy as Tailwind and Copy as React CSS, after Paper's: a layer (or a whole
+ * Copy as Tailwind and Copy as React CSS: a layer (or a whole
  * frame) as React JSX, its look written either as Tailwind classes or as
  * `style={{…}}` objects. The frame runtime reads the subtree with each
  * element's computed styles that differ from what it would have anyway (its
@@ -196,7 +196,7 @@ export function reactStyleObject(styles: Readonly<Record<string, string>>): stri
     .join(', ')} }`
 }
 
-/** The subtree as React JSX with inline style objects (Paper's "Copy as React CSS"). */
+/** The subtree as React JSX with inline style objects ("Copy as React CSS"). */
 export function toReactCss(root: StyledNode): string {
   return jsx(
     root,
@@ -519,7 +519,7 @@ export function tailwindClasses(styles: Readonly<Record<string, string>>): strin
   return Object.entries(compactStyles(styles)).flatMap(([property, value]) => tailwindFor(property, value))
 }
 
-/** The subtree as React JSX with Tailwind classes (Paper's "Copy as Tailwind"). */
+/** The subtree as React JSX with Tailwind classes ("Copy as Tailwind"). */
 export function toTailwind(root: StyledNode): string {
   return jsx(
     root,

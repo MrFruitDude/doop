@@ -540,7 +540,7 @@ function fontOptions(
     return true
   })
 }
-/* Paper's order and names (Fixed, Fit, Fill, Relative), then CSS's auto */
+/* Fixed, Fit, Fill, Relative, then CSS's auto */
 const SIZE_MODES: { value: SizeMode; label: PlainMessageKey }[] = [
   { value: 'fixed', label: 'inspector.sizeFixed' },
   { value: 'hug', label: 'inspector.sizeHug' },
@@ -1164,7 +1164,7 @@ export function DesignTab({
   const common = <V,>(read: (el: ElementInfo) => V) => commonValue(selection, read)
   const placeholder = multiple ? t('inspector.mixed') : undefined
   const sizeModes = SIZE_MODES.map(({ value, label }) => ({ value, label: t(label) }))
-  /* Paper's Resize to fit and fill: both axes at once, each layer from its own state */
+  /* Resize to fit and fill: both axes at once, each layer from its own state */
   const resizeToFit = () =>
     apply((el) =>
       canFit(el)

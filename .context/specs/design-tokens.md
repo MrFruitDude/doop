@@ -1,8 +1,8 @@
 # Design tokens and themes
 
 A canvas carries typed design tokens: its named colours, spacing, radii and type, each a CSS
-custom property a frame uses by writing `var(--name)`. Tokens follow Paper's vocabulary (eleven
-types in three groups), so an agent that knows Paper's `create_tokens` / `set_tokens` /
+custom property a frame uses by writing `var(--name)`. Tokens follow a common vocabulary (eleven
+types in three groups), so an agent that knows another tool's `create_tokens` / `set_tokens` /
 `get_tokens` calls ours with the same payload, and names follow Tailwind v4's `@theme`
 namespaces so the Tailwind export is a rename-free pass-through. Themes (light, dark, compact…)
 give a token a second value, as in Pen's themes and Figma's variable themes. GitHub issue #345.
