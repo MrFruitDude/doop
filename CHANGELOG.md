@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.40.0](https://github.com/MrFruitDude/doop/compare/v0.39.0...v0.40.0) (2026-12-10)
+
+
+### Features
+
+* **home:** lay the dashboard out like Paper's ([#95](https://github.com/MrFruitDude/doop/issues/95)) ([c9fad43](https://github.com/MrFruitDude/doop/commit/c9fad4338ffb1ea5f28c417655e8f131f2cc5341))
+* **mcp:** agents file papercuts as GitHub issues on the fork ([#98](https://github.com/MrFruitDude/doop/issues/98)) ([d33f332](https://github.com/MrFruitDude/doop/commit/d33f332d4e163a430f521bd16b2cb388f6fd1d0a))
+
+
+### Bug Fixes
+
+* **home:** the Home button opens on the team picked last ([#97](https://github.com/MrFruitDude/doop/issues/97)) ([f8a3c4f](https://github.com/MrFruitDude/doop/commit/f8a3c4f8476899adb379dadcc10250828e735117))
+
 ## [0.39.0](https://github.com/MrFruitDude/doop/compare/v0.38.0...v0.39.0) (2026-12-10)
 
 
