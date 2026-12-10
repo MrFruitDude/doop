@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/MrFruitDude/doop/compare/v0.36.0...v0.37.0) (2026-12-10)
+
+
+### Features
+
+* **teams:** new team's where question as two tiles, matching the launch flow ([#82](https://github.com/MrFruitDude/doop/issues/82)) ([e8c9ddb](https://github.com/MrFruitDude/doop/commit/e8c9ddb1c54a0ae5b6eacfb7e960bc5d58774979))
+
 ## [0.36.0](https://github.com/MrFruitDude/doop/compare/v0.35.0...v0.36.0) (2026-12-10)
 
 
