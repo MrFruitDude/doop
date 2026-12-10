@@ -64,11 +64,6 @@ const items = (role: string) =>
     checked: row.getAttribute('aria-checked') === 'true',
     row,
   }))
-const serverRows = () => {
-  const caption = [...document.querySelectorAll('[role="menu"] *')].find((el) => el.textContent === 'Other servers')
-  if (!caption) return []
-  return items('menuitem').filter(({ row }) => caption.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)
-}
 const pick = (row: HTMLElement) =>
   act(async () => {
     row.focus()
@@ -132,51 +127,75 @@ it('shows a team’s plan beside its name where the server bills, and a free tea
   expect(container.textContent).not.toContain('Free')
 })
 
-it('keeps teams and other servers out of the account menu', async () => {
+it('keeps servers out of the team switcher: teams only', async () => {
   state.me = { team: lumo }
-  await act(async () => root.render(<AccountMenu />))
+  desktop([{ url: 'https://doop.design', name: null }], () => true)
+  await openSwitcher()
+  expect(document.body.textContent).not.toContain('FrontlineIQ')
+  expect(document.body.textContent).not.toContain('Add account or server')
+})
+
+async function openAccountMenu() {
+  await act(async () => root.render(<AccountMenu named />))
   const trigger = container.querySelector('button')!
   await act(async () => {
     trigger.focus()
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
   })
-  expect(document.body.textContent).not.toContain('FrontlineIQ')
+  await act(async () => {})
+}
+/* the account menu's first group: one line a row, ending where its first separator is */
+const accountRows = () => {
+  const separator = document.querySelector('[role="menu"] [role="separator"]')
+  return items('menuitem').filter(
+    ({ row }) => !separator || row.compareDocumentPosition(separator) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+}
+
+it('keeps teams and upgrades out of the account menu', async () => {
+  state.me = { team: lumo }
+  await openAccountMenu()
+  expect(document.body.textContent).not.toContain('Northwind Studio')
   expect(document.body.textContent).not.toContain('Upgrade to Pro')
 })
 
-it('lists no other servers in a browser on a server that names none', async () => {
-  state.me = { team: { name: null, servers: [] } }
-  await openSwitcher()
-  expect(document.body.textContent).not.toContain('Other servers')
+it('opens on the account alone in a browser on a server that names no others', async () => {
+  state.me = { team: { name: null, servers: [] }, email: 'alice@example.com' }
+  await openAccountMenu()
+  expect(document.body.textContent).toContain('alice@example.com')
+  expect(document.body.textContent).not.toContain('Add account or server')
 })
 
-it('lists the other servers by name in a browser, and goes to the one picked', async () => {
+it('lists this account and the other servers by name in a browser, and goes to the one picked', async () => {
   state.me = { team: lumo }
   const assign = vi.spyOn(location, 'assign').mockImplementation(() => {})
-  await openSwitcher()
-  expect(serverRows().map((r) => r.text)).toEqual(['FrontlineIQ'])
-  expect(document.body.textContent).not.toContain('Connect another server')
-  await pick(serverRows()[0]!.row)
+  await openAccountMenu()
+  expect(accountRows().map((r) => r.text)).toEqual(['ADLumoAlice', 'FrontlineIQ'])
+  expect(document.body.textContent).not.toContain('Add account or server')
+  await pick(accountRows()[1]!.row)
   expect(assign).toHaveBeenCalledWith('https://doop.frontlineiq.com')
 })
 
 it('in the desktop app adds the servers it has used, names this one, and switches through the shell', async () => {
   state.me = { team: lumo }
   const invoke = desktop([{ url: 'https://doop.design', name: null }], () => true)
-  await openSwitcher()
-  await act(async () => {})
-  expect(serverRows().map((r) => r.text)).toEqual(['FrontlineIQ', 'doop.design', 'Connect another server…'])
+  await openAccountMenu()
+  expect(accountRows().map((r) => r.text)).toEqual([
+    'ADLumoAlice',
+    'FrontlineIQ',
+    'doop.design',
+    'Add account or server…',
+  ])
   expect(invoke).toHaveBeenCalledWith('servers_name', { name: 'Lumo' })
-  await pick(serverRows()[0]!.row)
+  await pick(accountRows()[1]!.row)
   expect(invoke).toHaveBeenCalledWith('server_choose', { url: 'https://doop.frontlineiq.com' })
 })
 
 it('opens the server settings with the reason when the shell cannot reach a pick', async () => {
   state.me = { team: lumo }
   desktop([], () => Promise.reject('No Zoop server answered at https://doop.frontlineiq.com.'))
-  await openSwitcher()
-  await act(async () => {})
-  await pick(serverRows()[0]!.row)
+  await openAccountMenu()
+  await pick(accountRows()[1]!.row)
   await act(async () => {})
   const input = document.querySelector<HTMLInputElement>('input[aria-label="Server address"]')
   expect(input?.value).toBe('https://doop.frontlineiq.com')
@@ -187,9 +206,9 @@ it('on an older shell still switches, through the trust prompt it always had', a
   state.me = { team: lumo }
   const invoke = desktop([], () => true)
   delete g.__DOOP_SERVERS__
-  await openSwitcher()
+  await openAccountMenu()
   expect(invoke).not.toHaveBeenCalledWith('servers_list')
-  await pick(serverRows()[0]!.row)
+  await pick(accountRows()[1]!.row)
   expect(invoke).toHaveBeenCalledWith('server_choose', { url: 'https://doop.frontlineiq.com' })
 })
 

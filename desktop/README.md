@@ -43,8 +43,10 @@ name and account (`sessions_report`) and draws every session's tabs, each
 session led by a chip, from the list the shell sends to every loaded page as
 a `doop-sessions` DOM event (`Webview::eval`: a Tauri event reaches every page
 that listens, so it cannot be sent to one page). A tab of another session
-shows it at that canvas (`sessions_activate`). The team switcher lists the
-open sessions, Add another account… and Connect another server…. Window-wide
+shows it at that canvas (`sessions_activate`). The account menu at the foot
+of the rail lists the servers and accounts open in the window, and Add account
+or server… (`src/components/AccountSwitch.tsx`); the team switcher keeps to
+teams. Window-wide
 inputs (Close Tab, the menu bar, the View menu, doop:// links) are taken by
 the page on screen alone (`isActiveSession` in `src/lib/sessionState.ts`). A
 local agent run uses the server of the page that took the job. Shells
