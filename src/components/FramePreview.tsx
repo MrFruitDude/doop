@@ -11,10 +11,14 @@ import { cn } from '@/lib/utils'
  */
 export function FramePreview({
   frameId,
+  origin = '',
   empty = 'empty canvas',
   className,
 }: {
   frameId?: string | null
+  /** the server the frame lives on, for a canvas of another account in the
+   *  desktop window (src/lib/personalEverywhere.ts); this page's own by default */
+  origin?: string
   /** what an empty box says; `null` for a plain blank (a tiny thumb) */
   empty?: ReactNode
   /** the fallback text's size and colour; the image itself always fills the box */
@@ -29,7 +33,7 @@ export function FramePreview({
   if (failedId === frameId) return fallback('preview unavailable')
   return (
     <img
-      src={`/i/${frameId}.jpg?preview`}
+      src={`${origin}/i/${frameId}.jpg?preview`}
       alt=""
       loading="lazy"
       className="h-full w-full object-cover object-top"
@@ -61,11 +65,14 @@ const THUMB_EMPTY: Record<FrameThumbSize, ReactNode> = {
  */
 export function FrameThumb({
   frameId,
+  origin,
   size = 'sm',
   empty = THUMB_EMPTY[size],
   className,
 }: {
   frameId?: string | null
+  /** as FramePreview's */
+  origin?: string
   size?: FrameThumbSize
   /** what an empty well says; defaults per size, `null` for a plain blank */
   empty?: ReactNode
@@ -81,7 +88,7 @@ export function FrameThumb({
       )}
       aria-hidden
     >
-      <FramePreview frameId={frameId} empty={empty} className="text-micro" />
+      <FramePreview frameId={frameId} origin={origin} empty={empty} className="text-micro" />
     </span>
   )
 }

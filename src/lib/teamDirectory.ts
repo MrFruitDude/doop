@@ -10,13 +10,12 @@ import { type DesktopSession, type SessionTab, sessionTitle } from './sessionSta
 import type { TeamServer } from '../../shared/teamServers'
 
 export type TeamRow =
-  /** a team (or, for an account with none, its personal space) in another session */
+  /** a team in another session */
   | {
       kind: 'team'
       key: string
       sessionId: string
-      /** the workspace; null for the account's personal space */
-      teamId: string | null
+      teamId: string
       label: string
       image?: string
       /** whose account it is, when it is not the person's own */
@@ -56,22 +55,19 @@ export function teamPath(teamId: string | null): string {
 
 /**
  * The teams of every session but `own`, in the window's order, then the team
- * servers not open (`closed`). An account with no team shows its personal
- * space, named by its server's team so it can be told from the person's own.
+ * servers not open (`closed`). Personal spaces are not teams: every account's
+ * personal canvases are one Personal (src/lib/personalEverywhere.ts).
  */
 export function otherTeams({
   sessions,
   own,
   viewer,
   closed,
-  personal,
 }: {
   sessions: readonly DesktopSession[]
   own: string | null
   viewer: Viewer
   closed: readonly TeamServer[]
-  /** what the person's own space is called ("Personal") */
-  personal: string
 }): TeamRow[] {
   const rows: TeamRow[] = []
   for (const s of sessions) {
@@ -90,16 +86,6 @@ export function otherTeams({
         label: team.name,
         ...(team.image ? { image: team.image } : {}),
         ...(trail ? { trail } : {}),
-      })
-    }
-    if (s.teams.length === 0) {
-      rows.push({
-        kind: 'team',
-        key: `${s.id}:personal`,
-        sessionId: s.id,
-        teamId: null,
-        label: personal,
-        trail: trail ?? sessionTitle(s),
       })
     }
   }

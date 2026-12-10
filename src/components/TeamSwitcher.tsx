@@ -84,7 +84,6 @@ export function TeamSwitcher({
     own,
     viewer: { email: session?.user.email, name: session?.user.name },
     closed: servers.servers.filter((s) => s.url !== servers.current.url && !open.has(s.url)),
-    personal: t('rail.personal'),
   })
   const canJoin = hasSessions() || canChooseServer()
   const [joining, setJoining] = React.useState<{ address: string; error: string } | 'new' | null>(null)

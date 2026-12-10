@@ -22,6 +22,19 @@ export interface SessionTab {
   team: string | null
 }
 
+/** A canvas in the session account's personal space: every signed-in
+ *  account's personal canvases show together, as one Personal. */
+export interface PersonalCanvas {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+  frameCount: number
+  /** on the list because someone invited the account to it */
+  shared: boolean
+  previewFrameId?: string
+}
+
 /** A team the session's account is in: to the person, one more team. */
 interface SessionTeam {
   id: string
@@ -42,6 +55,7 @@ export interface DesktopSession {
   account?: SessionAccount | null
   tabs: SessionTab[]
   teams: SessionTeam[]
+  personal: PersonalCanvas[]
   /** its page is loaded (hidden or showing) */
   loaded: boolean
 }
@@ -106,6 +120,26 @@ export function sessionTitle(session: Pick<DesktopSession, 'name' | 'server'>): 
   }
 }
 
+function readPersonal(input: unknown): PersonalCanvas[] {
+  if (!Array.isArray(input)) return []
+  return input.flatMap((entry: unknown): PersonalCanvas[] => {
+    const c = entry as Record<string, unknown> | null
+    if (typeof c?.id !== 'string' || typeof c.name !== 'string') return []
+    const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
+    return [
+      {
+        id: c.id,
+        name: c.name,
+        createdAt: num(c.createdAt),
+        updatedAt: num(c.updatedAt),
+        frameCount: num(c.frameCount),
+        shared: c.shared === true,
+        ...(typeof c.previewFrameId === 'string' ? { previewFrameId: c.previewFrameId } : {}),
+      },
+    ]
+  })
+}
+
 /** Reads the shell's list as it arrives, keeping only well-formed entries. */
 export function readSessionsView(input: unknown): SessionsView | null {
   if (!input || typeof input !== 'object') return null
@@ -152,6 +186,7 @@ export function readSessionsView(input: unknown): SessionsView | null {
           : null,
         tabs,
         teams,
+        personal: readPersonal(s.personal),
         loaded: s.loaded === true,
       },
     ]

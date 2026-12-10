@@ -10,7 +10,9 @@
  */
 import { navigate } from '../App'
 import { closeTab, useTabs } from './desktop'
-import { useTeams } from './teams'
+import { isPersonalCanvas, useTeams } from './teams'
+import { api } from './api'
+import type { CanvasMeta } from '../../shared/types'
 import {
   type SessionAccount,
   hasSessions,
@@ -27,6 +29,15 @@ type Report = {
   signedOut?: boolean
   tabs?: { id: string; name: string; team?: string }[]
   teams?: { id: string; name: string; image?: string }[]
+  personal?: {
+    id: string
+    name: string
+    createdAt: number
+    updatedAt: number
+    frameCount: number
+    shared: boolean
+    previewFrameId?: string
+  }[]
   path?: string
 }
 
@@ -46,11 +57,45 @@ function report(part: Report) {
   }, REPORT_DELAY_MS)
 }
 
+/** This account's personal canvases (what is in none of its teams), for every
+ *  other page's Personal: all the window's accounts share one. Home reports
+ *  each list it loads; a page signing in reads one itself. */
+export function reportPersonal(canvases: readonly CanvasMeta[], teamIds: ReadonlySet<string>) {
+  report({
+    personal: canvases
+      .filter((c) => isPersonalCanvas(c, teamIds))
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        frameCount: c.frameCount,
+        shared: !!c.shared,
+        ...(c.previewFrameId ? { previewFrameId: c.previewFrameId } : {}),
+      })),
+  })
+}
+
+async function refreshPersonal() {
+  const [canvases, spaces] = await Promise.all([api.listCanvases(), api.listWorkspaces()])
+  reportPersonal(canvases, new Set(spaces.workspaces.map((w) => w.id)))
+}
+
+let signedInAs: string | null = null
+
 /** Who is signed in on this page, for the other pages' strips and switchers. */
 export function reportSessionAccount(
   user: { name?: string | null; email?: string | null; image?: string | null } | null,
 ) {
-  if (!user) return report({ signedOut: true, account: undefined })
+  if (!user) {
+    signedInAs = null
+    return report({ signedOut: true, account: undefined, personal: [] })
+  }
+  /* a page that signs in says what its personal space holds at once, wherever it is */
+  if (hasSessions() && user.email && user.email !== signedInAs) {
+    signedInAs = user.email
+    refreshPersonal().catch(console.error)
+  }
   const image = user.image ? new URL(user.image, location.origin).href : null
   report({ signedOut: false, account: { name: user.name ?? '', email: user.email ?? '', image } })
 }
