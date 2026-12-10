@@ -193,6 +193,29 @@ export const Tiles: Story = {
   ),
 }
 
+/** The flat file card Home lays out, as Paper's dashboard does: the title over an inset cover, a brand ring on
+ *  hover or focus. */
+export const FlatTiles: Story = {
+  render: () => (
+    <div className="grid max-w-[760px] grid-cols-3 gap-4">
+      {['Pricing page', 'Onboarding flow'].map((name) => (
+        <Tile key={name} tone="flat">
+          <TileBody className="pb-2">
+            <div className="truncate text-body font-medium">{name}</div>
+            <MetaLine className="mt-[3px]">
+              <span>Edited 2h ago</span>
+            </MetaLine>
+          </TileBody>
+          <TileCover aspect="5/3" variant="inset">
+            <FramePreview frameId={undefined} empty={null} />
+          </TileCover>
+        </Tile>
+      ))}
+      <Skeleton shape="flatTile" aspect="5/3" />
+    </div>
+  ),
+}
+
 export const Loading: Story = {
   name: 'Skeleton & toast',
   render: () => (
