@@ -487,8 +487,18 @@ describe('folders and groups', () => {
       keeps_every_canvas: false,
       folder_count: 0,
     })
-    /* a workspace it belongs to as a member is listed with that role */
-    expect(all.find((w) => w.id === workspaceId)).toMatchObject({ name: 'Humane', role: 'member' })
+    /* a workspace it belongs to as a member is listed with that role, counting only the folders it may open */
+    const opens = (
+      JSON.parse((await mcpCall(marketerKey, 'list_folders', { workspace_id: workspaceId })).text) as {
+        id: string
+      }[]
+    ).map((f) => f.id)
+    expect(opens).not.toContain(boardId)
+    expect(all.find((w) => w.id === workspaceId)).toMatchObject({
+      name: 'Humane',
+      role: 'member',
+      folder_count: opens.length,
+    })
 
     const folder = await mcpCall(marketerKey, 'create_folder', { name: 'Brand', workspace_id: studioId })
     expect(folder.isError, folder.text).toBe(false)

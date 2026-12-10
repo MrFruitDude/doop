@@ -77,7 +77,7 @@ export function registerFolderTools(server: McpServer, ctx: FolderToolContext): 
     {
       title: 'List workspaces',
       description:
-        "List the workspaces (teams) the connected user belongs to, empty ones included: id, name, their role, whether canvases can be added now (a workspace without a Team plan takes none), whether it keeps every canvas (no personal canvases) and how many of its folders they may open. Start here for workspace_id: list_canvases and list_folders only name a workspace that already holds something they can see. Any member may add a top-level folder with create_folder, and a canvas with create_canvas's workspace_id.",
+        'List the workspaces (teams) the connected user belongs to, empty ones included: id, name, their role, whether canvases can be added now (can_add_canvases is false on a workspace that needs a plan first), whether it keeps every canvas (no personal canvases) and how many of its folders they may open. Start here for workspace_id: list_canvases and list_folders only name a workspace that already holds something they can see. Any member may add a top-level folder with create_folder; create_canvas with its workspace_id works only where can_add_canvases is true.',
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {},
     },
