@@ -1,8 +1,8 @@
 # Code round trip
 
-Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and items 1 to 4 of the build list below
+Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and items 1 to 5 of the build list below
 (recapture into a built frame, the commit on the baseline, `doop apply` and the `code` guide topic, element to
-source), each drivable over MCP alone ("Over MCP alone" below); the rest proposed. Context: Tempo (Tempo
+source, the PR block), each drivable over MCP alone ("Over MCP alone" below); the rest proposed. Context: Tempo (Tempo
 Labs) launched "the only canvas that works directly with production code": React, Vue, Svelte and Astro apps on a
 canvas, PRs opened from it, and a visual check on every PR ([docs.tempo.new](https://docs.tempo.new), the launch
 video). This spec is how Doop gets the same loop out of what it already has, the way [tango.md](tango.md) gets
@@ -60,8 +60,8 @@ agent writes the change back.
    the code uses Tailwind, its CSS modules or styled components elsewhere, tokens as the codebase names them. From
    the shell, `doop apply <frame>` prints the changes as a brief for the agent beside it, and `doop apply <frame>
 --done` moves the baseline once the agent is done (item 3 below).
-5. **PR.** The agent commits and opens the PR with the tools it already has. Doop adds a link back to the frame and
-   the frame's screenshot to the description.
+5. **PR.** The agent commits and opens the PR with the tools it already has, its description carrying Doop's block:
+   a link back to the frame, the design beside the built frame, and the change list (item 5 below).
 6. **Visual check.** On a PR, the shipped page is captured again (the sync snippet on a preview deploy, or the
    server's renderer on a URL) and compared with the signed-off frame by the fidelity check, with three things it
    lacks today: regions to ignore (dynamic content; a new attribute, not `data-doop-mask`, which is the snippet's
@@ -133,8 +133,8 @@ Built in this order, each step usable alone (sizes S, M, L):
    authority: the built frame can trail a save by a few seconds); the built frame's meta; the frame's own meta, for a
    first baseline only, since once a baseline exists the dev server's captures go to the built frame and the frame's
    meta stays its first capture's. The answer says which, and that a dirty baseline names code nobody else can check
-   out. `get_code_changes` answers `baseline.code` and `built.code`. The PR block and the visual check (items 5 and 7)
-   are to name it too. `code_ref` is a jsonb so item 5 can keep the PR beside the commit without another
+   out. `get_code_changes` answers `baseline.code` and `built.code`. The PR block names it too, and the visual check (item 7) is
+   to. `code_ref` is a jsonb so item 5 can keep the PR beside the commit without another
    migration.
 3. **`doop apply <frame>` and a `code` guide topic (S). Built.** `doop apply <frame>` (`cli/doop/apply.ts`) prints
    `get_code_changes` as a brief: the baseline's and the built frame's commits, then each change by file:line:col
@@ -154,8 +154,20 @@ Built in this order, each step usable alone (sizes S, M, L):
    keeps it per connection and tells nobody else (`server/roomSelections.ts`), and MCP `get_selection` answers the
    frames and elements the agent's own account has picked, each element with its tag, words, `elementId`, source and
    a markup excerpt.
-5. **PR block and frame to PR link (S).** Frame links, before and after renders and the change list for the PR
-   description, posted by the agent; the PR's address kept on the frame.
+5. **PR block and frame to PR link (S). Built.** MCP `get_pr_block` answers the markdown for the PR's description
+   (`shared/prBlock.ts`): a marker naming the frame and canvas (`<!-- doop frame=… canvas=… -->`, for the visual
+   check to find), a link to the frame, the design beside the built frame, the baseline's and the built frame's
+   commits, and the change list folded in a `<details>`. Frame text is anyone's to write, so all of it stays inside a
+   code fence longer than any run of backticks in it: an `@name` would notify someone, HTML would break the layout,
+   an image would load from anywhere. The images are files to attach (`./doop-design-<id>.png`, which
+   `gh pr create --attach` rewrites), with the live `/i/` render URLs beside them for the agent to download: a live
+   URL shows the frame as it is when someone looks, not as reviewed, opens for anyone with the address, and does not
+   load from a server on the person's computer, which the notes say. MCP `set_frame_pull_request` keeps the PR's
+   address on the frame's baseline (`code_ref.pullRequest`, the same jsonb, no migration; on the frame's version
+   queue), only a pull request on the server's GitHub host (`githubWebHost` of `GITHUB_API_URL`, compared exactly)
+   in its plain form; a re-baseline carries it (`saveCodeBaseline` merges it in SQL), and `get_code_changes` and
+   `set_code_baseline` answer it as `pullRequest`. Not yet: the baseline's own render beside the design (the "before"
+   of a review), the PR link shown in the editor, a CLI command.
 6. **Fidelity check v2 (M).** A threshold per frame, regions to ignore (a new attribute), several renders before a
    difference counts, and a diff image, for the agent's self-check and for CI.
 7. **`doop visual-check` and a GitHub Action (M).** Each tracked frame's preview capture against its signed-off frame

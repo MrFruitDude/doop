@@ -60,6 +60,8 @@ const BY_CONTEXT = [
   'set_code_baseline',
   'get_code_changes',
   'connect_live_app',
+  'get_pr_block',
+  'set_frame_pull_request',
   /* what a person selected in their browser, for the agent working beside them; a resident is handed its work */
   'get_selection',
 ]
