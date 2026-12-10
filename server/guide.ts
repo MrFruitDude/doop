@@ -7,6 +7,7 @@
  */
 
 import { AGENT_ROLES } from '../shared/agents.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
 
 export const GUIDE_TOPICS = [
@@ -18,6 +19,7 @@ export const GUIDE_TOPICS = [
   'comments-and-agents',
   'export',
   'imported-frames',
+  'shaders',
 ] as const
 
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
@@ -32,6 +34,7 @@ export const GUIDE_TOPIC_SUMMARIES: Record<GuideTopic, string> = {
   'comments-and-agents': "comment threads, and the built-in Doop Agent's roles",
   export: 'images and PDF of a frame or one element',
   'imported-frames': 'frames imported from a GitHub repo or synced from a live app',
+  shaders: 'moving gradients, grain and halftone fills',
 }
 
 /** The check a frame-writing tool's description asks for, at the moment the HTML is written:
@@ -666,6 +669,9 @@ any public image URL. Source images in this order:
   wants a real scene in the frame's exact palette — a monochrome mountain range behind
   a product window, a desert at dusk in the brand's two colors — the library will not
   have it: generate it (next section, "hero backgrounds").
+- **Shader fills — set_shader.** A live WebGL fill behind an element (a moving mesh
+  gradient, grain, dithering, a halftone or liquid-metal treatment of a photo): when
+  the ground should move or carry a texture CSS cannot draw. get_guide topic "shaders".
 - **UI icons — search_icons.** 200k+ open-source icons (Material, Lucide, Tabler,
   Phosphor, …). Search the concept ("shopping cart"). Hotlink the svg_url; recolor
   monochrome icons with ?color=%23<hex> and size with &height=<px>.
@@ -815,6 +821,43 @@ canvas Memory. Writing is metered only when a reply @mentions a resident role, e
 like a comment left in the browser. To tag a person, write @ and their name as a comment's
 \`from\` spells it ("@Ana Souza"): they are emailed at once. Reading does not claim work or
 resolve it; task feedback is separate (get_feedback).
+`,
+  shaders: `# Shaders — a live fill behind an element
+
+A shader is a small WebGL program drawing an element's ground: Paper's shaders (mesh and grain
+gradients, dithering, halftones, warps, noise, voronoi, god rays, metaballs, liquid metal, and
+filters that treat a photo: fluted glass, water, paper texture, halftone, image dithering). It
+draws behind the element's content, as a background does, and moves unless its speed is 0.
+
+**When one earns its place.** A hero or full-bleed band that wants atmosphere or motion, a card or
+tile that wants a texture, a photo that wants a treatment. One moving shader per screen is plenty:
+a frame draws at most two moving at once and keeps the rest as still pictures. A quiet,
+typographic or product-led design is often better flat. Shaders draw on a box (a div, section,
+header, footer, main, article, aside, nav or the body), never on text or an image itself: to treat
+a photo, use an image filter shader with the photo as its image parameter.
+
+**How.**
+1. list_shaders, then list_shaders with shader for the one you want: its parameters (type,
+   default, limits) and presets.
+2. Give the element its own background first, in the palette the shader will draw (the mean of
+   its colours): it shows before the shader draws, in renders without WebGL, and in exports
+   that cannot run it. Text over it needs the same contrast it would need on that background.
+3. set_shader with element_id (stamped ids survive edits) or a selector, the shader, a preset
+   and the params to change. Colours take hex, CSS colour functions or var(--token): use the
+   canvas's tokens, so the shader follows a theme. Image parameters take a picture Doop hosts
+   (upload_asset, search_images, generate_image).
+4. get_frame_screenshot: the screenshot waits for the shader to draw. Tune the parameters with
+   further set_shader calls (they merge over what the element has; replace starts clean;
+   shader null takes it off).
+
+**In markup.** set_shader writes \`${DOOP_ATTR.shader}="mesh-gradient"\` and
+\`${DOOP_ATTR.shaderParams}='{"colors":["#e0eaff","var(--brand)"],"speed":0.3}'\` on the element (and the
+loader's script tag in the head). Writing the same attributes yourself in create_frame or
+edit_frame_html works too; every write answers SHADERS notes for one that cannot be drawn. Keep both
+attributes when you rewrite the element.
+
+**To code.** set_shader and list_shaders answer \`code\`: the same shader as a React component from
+@paper-design/shaders-react, with the same parameter names, for the person's codebase.
 `,
   export: `# Exporting frames (images, PDF)
 

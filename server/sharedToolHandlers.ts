@@ -2,11 +2,12 @@ import type { z } from 'zod'
 import * as actions from './actions.ts'
 import type { SharedToolName, TOOL_SHAPES } from './agentToolShapes.ts'
 import { canvasOverview } from './canvasOverview.ts'
-import { runCanvasWrite } from './canvasWrites.ts'
+import { FrameVersionConflict, runCanvasWrite } from './canvasWrites.ts'
 import { captureFeature, captureTokenResults } from './featureEvents.ts'
 import type { Surface } from './inlineData.ts'
 import { addPage, pageList, savePages } from './pageTools.ts'
 import { prototypeReport, prototypeUrl, setPrototypeStart } from './prototypeTools.ts'
+import { editShader, listShaders, shaderAnswer } from './shaderTools.ts'
 import { store } from './store.ts'
 import { agentKeyOf } from '../shared/agentIdentity.ts'
 import type { CanvasRole } from '../shared/canvasRole.ts'
@@ -48,6 +49,9 @@ type SharedToolOutcome =
        *  is organised (its name, its pages), or wrote this many tokens. */
       arranged?: boolean
       tokenWrites?: number
+      /** frames whose design the call changed, which a Doop Agent run must look at before it finishes
+       *  (server/changeChecks.ts) */
+      changedFrames?: string[]
     }
   | { ok: false; error: string }
 
@@ -116,6 +120,46 @@ const HANDLERS: { [Name in SharedToolName]?: SharedToolHandler<Name> } = {
       if (!result.ok) return result
       captureFeature(userId, 'prototype_start_set', surface, { canvas_id: canvas.id, cleared: frameId === null })
       return { ok: true, data: { ok: true, pages: result.pages, prototype_url: prototypeUrl(canvas.id) } }
+    },
+  },
+  list_shaders: {
+    access: 'view',
+    run({ shader }) {
+      return listShaders(shader)
+    },
+  },
+  set_shader: {
+    access: 'edit',
+    async run({ frame_id, element_id, selector, shader, preset, params, replace }, { canvas, actor, userId, surface }) {
+      const frame = store.getFrame(frame_id)
+      if (!frame || frame.canvasId !== canvas.id)
+        return { ok: false, error: `no frame ${frame_id} on canvas ${canvas.id}` }
+      if (!element_id === !selector) return { ok: false, error: 'pass exactly one of element_id or selector' }
+      const target = element_id ? { elementId: element_id.trim() } : { selector: selector!.trim() }
+      const edit = editShader(frame.html, target, { shader, preset, params, replace })
+      if (!edit.ok) return edit
+      const answer = { ok: true, frame_id, ...shaderAnswer(edit.shader, edit.params) }
+      if (!edit.changed) return { ok: true, data: { ...answer, unchanged: true } }
+      try {
+        /* written only while the frame is still the one the edit was made against */
+        const written = await runCanvasWrite(canvas.id, {
+          type: 'write-frame',
+          frameId: frame_id,
+          patch: { html: edit.html },
+          actor,
+          ifUpdatedAt: frame.updatedAt,
+          inline: surface,
+        })
+        if (written && 'inline' in written) return { ok: false, error: written.inline }
+        if (!written) return { ok: false, error: `no frame ${frame_id} on canvas ${canvas.id}` }
+      } catch (e) {
+        if (e instanceof FrameVersionConflict) {
+          return { ok: false, error: 'the frame changed while the shader was being set: call set_shader again' }
+        }
+        throw e
+      }
+      captureFeature(userId, 'shader_set', surface, { canvas_id: canvas.id, shader: edit.shader?.id ?? null })
+      return { ok: true, data: answer, changedFrames: [frame_id] }
     },
   },
   set_status: {
