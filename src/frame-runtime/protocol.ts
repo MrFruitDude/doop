@@ -101,6 +101,8 @@ export interface FrameRequests {
   }
   'doop:visibility': { send: { selector: string; hidden: boolean }; reply: { ok: boolean } }
   'doop:lock': { send: { selector: string; locked: boolean }; reply: { ok: boolean } }
+  /** the Design panel's shader fill, shown live before it is saved: null takes the attribute off */
+  'doop:shader': { send: { selector: string; shader: string | null; params: string | null }; reply: { ok: boolean } }
   /** what a click at (x, y) picks; `grouped` picks at the picked layers' level (outside-in), `deep` (⌘) the deepest layer */
   'doop:probe': {
     send: { x: number; y: number; grouped?: boolean; deep?: boolean } & Picked
@@ -166,6 +168,8 @@ interface FrameCommands {
   'doop:runtime-port': NoFields
   /** ⌘Y: draw the document as outlines */
   'doop:outlines': { on: boolean }
+  /** the frame's page went to the background (or came back): its moving shaders stop */
+  'doop:parked': { on: boolean }
   /** the margin the iframe grew by, which the body is inset by */
   'doop:bleed': { px: number }
   /** the canvas tool's cursor, worn over the document */

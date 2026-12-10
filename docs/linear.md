@@ -116,6 +116,13 @@ When `LINEAR_AUTHORIZE_URL` points anywhere but linear.app, Integrations names t
 instead of Linear's settings pages, and links to `LINEAR_KEYS_URL` only when it names the server's
 own page.
 
+One person can also point their own personal API key at a server of their choice, while everyone else
+stays on the server set above: Integrations → Linear → "Use a Linear-compatible server", with that
+server's address and a key from it (on Tangent, `tangent-server api-key`). The read-only tools, the
+automation team list and automation issues then use that server; the agent install does not. The
+address is user input, so it must be public https unless `DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS=true`
+admits private hosts (a Tangent on `127.0.0.1` or a tailnet).
+
 Implementation references: [Linear agents](https://linear.app/developers/agents),
 [agent interaction](https://linear.app/developers/agent-interaction),
 [OAuth](https://linear.app/developers/oauth-2-0-authentication), and

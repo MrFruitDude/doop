@@ -22,6 +22,8 @@ export const GUIDE_TOPICS = [
   'imported-frames',
   'tango',
   'code',
+  'shaders',
+  'accounts',
 ] as const
 
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
@@ -38,6 +40,8 @@ export const GUIDE_TOPIC_SUMMARIES: Record<GuideTopic, string> = {
   'imported-frames': 'frames imported from a GitHub repo or synced from a live app',
   tango: 'tuning motion and interaction in Tango (a Mac prototyping app) and carrying it back to frames',
   code: "writing a frame's design into the person's codebase and checking the result: baselines, changes, built frames",
+  shaders: 'moving gradients, grain and halftone fills',
+  accounts: 'linked accounts, servers',
 }
 
 /** The check a frame-writing tool's description asks for, at the moment the HTML is written:
@@ -803,8 +807,10 @@ ${TANGO_SPRING_CSS}
 
 - A flow's style or response: data-doop-transition and data-doop-duration on its trigger (in the
   instance's overrides for a component, as above), by the table.
-- Logic, gestures past tap / hover / press, shaders, 3D and Morph have no frame equivalent: list
-  them for the person instead of inventing markup.
+- A shader is a frame shader fill (get_guide topic "shaders"): set_shader with the nearest of
+  the library's shaders, or list it for the person when none is near. Logic, gestures past tap /
+  hover / press, 3D and Morph have no frame equivalent: list them for the person instead of
+  inventing markup.
 
 Review each changed frame with get_frame_screenshot, tell the person what changed and what did
 not carry over (an approved frame you edited is back in review; a component change keeps
@@ -873,7 +879,47 @@ renders.
 `
 
 /** The topics past the main guide, each loaded on its own when a task needs it. */
+const ACCOUNTS_GUIDE = `# Accounts, teams and servers — one connection, all of them
+
+## The model
+
+- **A server** is one Doop instance: doop.design, a company's own (doop.lumomeals.com), or a team launched on a
+  server of its own. Each has its own people, sign-in and canvases. To the person it is a detail: they think in teams.
+- **An account** is one person signed in on one server. The same person may have an account on several servers,
+  and sometimes two accounts on one (work and personal).
+- **A team** is a workspace on a server: its canvases, folders, people, fonts, libraries and plan. An account can
+  be in several teams on its server.
+- **Personal** is an account's own canvases, in no team (and those shared with it). In the person's desktop app,
+  Personal is one place across every account they are signed in to, so treat every account's personal canvases
+  as theirs.
+
+## This connection
+
+You are connected to one account on one server: its home. The person can link their other Doop accounts to it
+(Settings → Agent keys → Other Doop accounts, approved once on each account's own server). Then this one
+connection reaches all of them; nothing else needs connecting.
+
+- **list_accounts** says where you are and what else you reach: this account (its server, name and teams) and
+  every linked account (id, server, name, email).
+- **Every tool takes \`account\`**: an id from list_accounts, or that account's email. Leave it out for this
+  connection's own account. The call runs on that account's own server with that account's own permissions, as
+  if you were connected there; its answers, errors and HUMAN FEEDBACK are that server's.
+- **list_canvases covers every account**: each entry from a linked account carries \`account\`,
+  \`account_email\` and \`server\`. A canvas or frame listed on a linked account routes there by itself
+  afterwards, so get_canvas, get_frame, create_frame and the rest need no \`account\` for it. A new canvas
+  (create_canvas) does: pass the account it should belong to.
+- **Teams**: list_workspaces (and list_folders) answer for one account at a time; pass \`account\` to read
+  another's. Put a canvas in a team with create_canvas's workspace_id on that team's account.
+- **Who asked**: the person on the canvas may be signed in as any of their accounts. Work on the canvas they
+  named, on the account it lives on; never copy a canvas between accounts to work on it.
+- **Not linked yet**: if the person mentions a team or canvas you cannot find, list_accounts shows what is
+  linked; ask them to link that account in Settings → Agent keys rather than guessing.
+- **An error naming a link** ("The link to … has ended") means its grant on that server ended (revoked, or the
+  account was disconnected there): the person links it again in Settings.
+`
+
 const TOPIC_TEXT: Record<Exclude<GuideTopic, 'doop-instructions'>, string> = {
+  accounts: ACCOUNTS_GUIDE,
   images: `# Images — search first, then upload
 
 Real imagery is what separates an appealing design from a wireframe. Frames can load
@@ -902,6 +948,9 @@ any public image URL. Source images in this order:
   wants a real scene in the frame's exact palette — a monochrome mountain range behind
   a product window, a desert at dusk in the brand's two colors — the library will not
   have it: generate it (next section, "hero backgrounds").
+- **Shader fills — set_shader.** A live WebGL fill behind an element (a moving mesh
+  gradient, grain, dithering, a halftone or liquid-metal treatment of a photo): when
+  the ground should move or carry a texture CSS cannot draw. get_guide topic "shaders".
 - **UI icons — search_icons.** 200k+ open-source icons (Material, Lucide, Tabler,
   Phosphor, …). Search the concept ("shopping cart"). Hotlink the svg_url; recolor
   monochrome icons with ?color=%23<hex> and size with &height=<px>.
@@ -1070,6 +1119,43 @@ canvas Memory. Writing is metered only when a reply @mentions a resident role, e
 like a comment left in the browser. To tag a person, write @ and their name as a comment's
 \`from\` spells it ("@Ana Souza"): they are emailed at once. Reading does not claim work or
 resolve it; task feedback is separate (get_feedback).
+`,
+  shaders: `# Shaders — a live fill behind an element
+
+A shader is a small WebGL program drawing an element's ground: the open-source shaders of @paper-design/shaders (mesh and grain
+gradients, dithering, halftones, warps, noise, voronoi, god rays, metaballs, liquid metal, and
+filters that treat a photo: fluted glass, water, paper texture, halftone, image dithering). It
+draws behind the element's content, as a background does, and moves unless its speed is 0.
+
+**When one earns its place.** A hero or full-bleed band that wants atmosphere or motion, a card or
+tile that wants a texture, a photo that wants a treatment. One moving shader per screen is plenty:
+a frame draws at most two moving at once and keeps the rest as still pictures. A quiet,
+typographic or product-led design is often better flat. Shaders draw on a box (a div, section,
+header, footer, main, article, aside, nav or the body), never on text or an image itself: to treat
+a photo, use an image filter shader with the photo as its image parameter.
+
+**How.**
+1. list_shaders, then list_shaders with shader for the one you want: its parameters (type,
+   default, limits) and presets.
+2. Give the element its own background first, in the palette the shader will draw (the mean of
+   its colours): it shows before the shader draws, in renders without WebGL, and in exports
+   that cannot run it. Text over it needs the same contrast it would need on that background.
+3. set_shader with element_id (stamped ids survive edits) or a selector, the shader, a preset
+   and the params to change. Colours take hex, CSS colour functions or var(--token): use the
+   canvas's tokens, so the shader follows a theme. Image parameters take a picture Doop hosts
+   (upload_asset, search_images, generate_image).
+4. get_frame_screenshot: the screenshot waits for the shader to draw. Tune the parameters with
+   further set_shader calls (they merge over what the element has; replace starts clean;
+   shader null takes it off).
+
+**In markup.** set_shader writes \`${DOOP_ATTR.shader}="mesh-gradient"\` and
+\`${DOOP_ATTR.shaderParams}='{"colors":["#e0eaff","var(--brand)"],"speed":0.3}'\` on the element (and the
+loader's script tag in the head). Writing the same attributes yourself in create_frame or
+edit_frame_html works too; every write answers SHADERS notes for one that cannot be drawn. Keep both
+attributes when you rewrite the element.
+
+**To code.** set_shader and list_shaders answer \`code\`: the same shader as a React component from
+@paper-design/shaders-react, with the same parameter names, for the person's codebase.
 `,
   export: `# Exporting frames (images, PDF)
 

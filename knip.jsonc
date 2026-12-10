@@ -14,6 +14,7 @@
     // bundled the same way into the document frames are hosted in (src/lib/frameHost.ts)
     "src/frame-runtime/host.ts",
     // bundled by scripts/build-*.mjs
+    "src/frame-shaders/loader.ts",
     "cli/doop.ts",
     "cli/doop-vite.ts",
     "cli/doop-storybook.ts",

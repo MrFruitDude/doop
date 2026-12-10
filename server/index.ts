@@ -149,6 +149,7 @@ import * as agentKeys from './agentKeys.ts'
 import * as mcpConnections from './mcpConnections.ts'
 import { mountEditorPublicRoutes, mountEditorSessionRoutes } from './editorConnect.ts'
 import { mountTouchIdPublicRoutes, mountTouchIdSessionRoutes } from './touchId.ts'
+import { mountLinkedAccountPublicRoutes, mountLinkedAccountSessionRoutes } from './linkedAccountRoutes.ts'
 import { mountCliPublicRoutes, mountCliSessionRoutes } from './cliConnect.ts'
 import { mountDesktopDownloadRoutes } from './desktopDownloads.ts'
 import * as backgrounds from './backgrounds.ts'
@@ -889,6 +890,18 @@ app.use(
     setHeaders: (res) => res.setHeader('Access-Control-Allow-Origin', '*'),
   }),
 )
+/* the scripts that draw frames' shader fills (.context/specs/shaders.md): frames store these URLs, which carry no
+   version, so they are cached for an hour and served stale for a day while the next is fetched */
+app.use(
+  '/shaders',
+  express.static(path.resolve(env.isProduction ? 'dist' : 'public', 'shaders'), {
+    fallthrough: false,
+    setHeaders: (res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*')
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
+    },
+  }),
+)
 
 /* Railway/Fly terminate TLS in front of us; trust the proxy so req.protocol
    and secure cookies see https, and OAuth metadata echoes the right origin */
@@ -1333,6 +1346,7 @@ app.use(emptyBodyByDefault)
 mountEditorPublicRoutes(app)
 mountCliPublicRoutes(app)
 mountTouchIdPublicRoutes(app)
+mountLinkedAccountPublicRoutes(app)
 mountDesktopDownloadRoutes(app)
 /* agent keys, not browser sessions: ahead of the session gate on /api */
 mountAgentApi(app)
@@ -1483,6 +1497,7 @@ app.use('/api', async (req, res, next) => {
 mountEditorSessionRoutes(app)
 mountCliSessionRoutes(app)
 mountTouchIdSessionRoutes(app)
+mountLinkedAccountSessionRoutes(app)
 
 /* Frames in REST answers. A client that composes frames itself says so with a header
    (shared/frameCompose.ts) and is answered with their source. Every other one (the

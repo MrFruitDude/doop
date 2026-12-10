@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Modal, ModalActions, ModalLede, ModalTitle } from '../../components/ui/modal'
 import { Note } from '../../components/ui/note'
+import { Disclosure } from '../../components/ui/collapsible'
 import { DesignsHomeField, DisconnectButton, IntegrationCard } from '../ui'
 import type { DesignsStatus } from '../../../shared/designHome'
 import { BrandMark } from '@/components/ui/brand-mark'
@@ -20,10 +21,21 @@ interface LinearStatus {
   agent?: { connected: boolean; workspaceName?: string; designs?: DesignsStatus }
   /** Linear itself, or a Linear-compatible server such as a self-hosted Tangent */
   server?: { host: string; compatible: boolean; keysUrl?: string }
+  /** the GraphQL address this person's key connection uses instead of the server's; absent for the server's */
+  keyServer?: string
 }
 
 function statusOf(status: IntegrationsStatus): LinearStatus {
   return (status.linear ?? { connected: false }) as LinearStatus
+}
+
+/** A server address's host, for display; the address itself when it does not parse. */
+function hostOf(server: string): string {
+  try {
+    return new URL(server).host
+  } catch {
+    return server
+  }
 }
 
 function LinearTile({ size = 24, className }: { size?: number; className?: string }) {
@@ -35,6 +47,8 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
   const linear = statusOf(status)
   const [open, setOpen] = useState(false)
   const [token, setToken] = useState('')
+  const [keyServer, setKeyServer] = useState(linear.keyServer ?? '')
+  const onOwnServer = keyServer.trim() !== ''
   const [replacing, setReplacing] = useState(false)
   const hasKey = linear.personalConnected ?? (linear.connected && !linear.agent?.connected)
   const [error, setError] = useState<string | null>(null)
@@ -43,6 +57,7 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
     if (busy) return
     setOpen(false)
     setToken('')
+    setKeyServer(linear.keyServer ?? '')
     setError(null)
     setReplacing(false)
   }
@@ -71,7 +86,7 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
       setStatus(
         await req<IntegrationsStatus>('/api/integrations/linear/token', {
           method: 'POST',
-          body: JSON.stringify({ token: token.trim() }),
+          body: JSON.stringify({ token: token.trim(), server: keyServer.trim() || undefined }),
         }),
       )
       setToken('')
@@ -98,7 +113,12 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
           linear.agent?.connected
             ? t('automations.doopAgentIn', { workspace: linear.agent.workspaceName ?? '' })
             : linear.connected
-              ? (linear.accountName ?? t('automations.linearAccount'))
+              ? linear.keyServer
+                ? t('automations.linearOnServer', {
+                    account: linear.accountName ?? t('automations.linearAccount'),
+                    host: hostOf(linear.keyServer),
+                  })
+                : (linear.accountName ?? t('automations.linearAccount'))
               : t('automations.linearPitch')
         }
         connected={linear.connected}
@@ -115,7 +135,11 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
               variant={linear.connected ? 'bare' : 'default'}
               size="sm"
               disabled={busy}
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                /* the address of the connection as it is now, never one left over from an earlier one */
+                setKeyServer(linear.keyServer ?? '')
+                setOpen(true)
+              }}
             >
               {linear.connected ? t('automations.manage') : t('automations.connect')}
             </Button>
@@ -166,44 +190,72 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
               }}
             >
               <h3 className="text-copy font-semibold">{t('automations.readOnlyAccess')}</h3>
-              <p className="text-copy leading-relaxed text-ink-soft">
-                {linear.server?.compatible ? (
-                  <>
-                    {t('automations.linearKeyCompatibleBefore')}{' '}
-                    {linear.server.keysUrl ? (
+              {onOwnServer ? (
+                <p className="text-copy leading-relaxed text-ink-soft">{t('automations.linearServerKey')}</p>
+              ) : (
+                <p className="text-copy leading-relaxed text-ink-soft">
+                  {linear.server?.compatible ? (
+                    <>
+                      {t('automations.linearKeyCompatibleBefore')}{' '}
+                      {linear.server.keysUrl ? (
+                        <a
+                          href={linear.server.keysUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-ink-soft underline underline-offset-2"
+                        >
+                          {linear.server.host}
+                        </a>
+                      ) : (
+                        linear.server.host
+                      )}{' '}
+                    </>
+                  ) : (
+                    <>
+                      {t('automations.linearKeyBefore')}{' '}
                       <a
-                        href={linear.server.keysUrl}
+                        href={linear.server?.keysUrl ?? 'https://linear.app/settings/account/security'}
                         target="_blank"
                         rel="noreferrer"
                         className="text-ink-soft underline underline-offset-2"
                       >
-                        {linear.server.host}
-                      </a>
-                    ) : (
-                      linear.server.host
-                    )}{' '}
-                  </>
-                ) : (
-                  <>
-                    {t('automations.linearKeyBefore')}{' '}
-                    <a
-                      href={linear.server?.keysUrl ?? 'https://linear.app/settings/account/security'}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-ink-soft underline underline-offset-2"
-                    >
-                      {t('automations.linearKeyLink')}
-                    </a>{' '}
-                  </>
-                )}
-                {t('automations.linearKeyAfter')}
-              </p>
+                        {t('automations.linearKeyLink')}
+                      </a>{' '}
+                    </>
+                  )}
+                  {t('automations.linearKeyAfter')}
+                </p>
+              )}
+              <Disclosure
+                label={t('automations.linearServerToggle')}
+                defaultOpen={onOwnServer}
+                triggerClassName="text-label font-medium text-ink-soft"
+              >
+                <div className="flex flex-col gap-2 pt-1">
+                  <Input
+                    type="text"
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label={t('automations.linearServerLabel')}
+                    placeholder="https://tangent.example.com"
+                    value={keyServer}
+                    disabled={busy}
+                    variant="well"
+                    onChange={(event) => {
+                      setKeyServer(event.target.value)
+                      setError(null)
+                    }}
+                  />
+                  <p className="text-caption leading-relaxed text-ink-soft">{t('automations.linearServerHelp')}</p>
+                </div>
+              </Disclosure>
               <div className="flex gap-2">
                 <Input
                   type="password"
                   autoComplete="off"
                   aria-label={t('automations.linearKeyLabel')}
-                  placeholder="lin_api_…"
+                  placeholder={onOwnServer ? 'tangent_api_…' : 'lin_api_…'}
                   value={token}
                   disabled={busy}
                   variant="well"
@@ -227,6 +279,7 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
                     disabled={busy}
                     onClick={() => {
                       setToken('')
+                      setKeyServer(linear.keyServer ?? '')
                       setError(null)
                       setReplacing(false)
                     }}

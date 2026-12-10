@@ -219,6 +219,15 @@ export interface AgentKeyInfo {
 
 /** An MCP client this person authorized over OAuth (Claude Code, Cursor…)
  *  that still holds a live token. */
+/** Another Doop account linked here (server/linkedAccounts.ts): never its token. */
+export interface LinkedAccountInfo {
+  id: string
+  server: string
+  name: string
+  email: string
+  createdAt: number
+}
+
 export interface McpConnectionInfo {
   clientId: string
   name: string
@@ -782,6 +791,11 @@ export const api = {
   createAgentKey: (name: string) =>
     req<AgentKeyInfo & { secret: string }>('/api/agent-keys', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAgentKey: (keyId: string) => req(`/api/agent-keys/${keyId}`, { method: 'DELETE' }),
+  /* other Doop accounts linked here, so one MCP connection reaches them (server/linkedAccounts.ts) */
+  listLinkedAccounts: () => req<{ accounts: LinkedAccountInfo[] }>('/api/linked-accounts'),
+  startLinkedAccount: (server: string) =>
+    req<{ authorizeUrl: string }>('/api/linked-accounts', { method: 'POST', body: JSON.stringify({ server }) }),
+  unlinkAccount: (id: string) => req(`/api/linked-accounts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   listMcpConnections: () => req<McpConnectionInfo[]>('/api/mcp-connections'),
   disconnectMcpClient: (clientId: string) =>
     req(`/api/mcp-connections/${encodeURIComponent(clientId)}`, { method: 'DELETE' }),

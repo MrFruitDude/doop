@@ -378,6 +378,25 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
     `jsxToHtml.test.ts` (markup against React's server renderer), `paperImport.server.test.ts` (a stand-in Paper
     answering in Paper's shapes, `tests/fixtures/paper/fakePaper.mjs`, over stdio and behind a stand-in login
     server; each landed frame compared pixel for pixel with React's render of the same JSX in the same Chromium).
+    From the desktop app (`cli/doop/paperDesktop.ts`, `cli/doop/paperNodes.ts`, each with its rules in its header):
+    with the app running on its DevTools port (`DevToolsActivePort` in its data folder, or `PAPER_DESKTOP_PORT`),
+    `import paper` reads the open file there and calls no MCP tool, so nothing counts against the weekly MCP limit.
+    It is the default (`--from desktop|mcp`, `PAPER_FROM`) unless `PAPER_MCP` names a server or this machine signed
+    in to the remote one, and the limit error names it. One `Runtime.evaluate` per read, a self-contained expression
+    that writes nothing into the page, takes the editor's node records (`treeUtils`, `pageState`, `tokenState`); the
+    editor holds only the page on screen in full, so a read switches to the artboard's page and back. A link to an
+    artboard (`--file …/file/<file>/<page>/<node>`) imports that artboard; `list` names every page's artboards;
+    `--all` is the page the link names or the one on screen; a file not open is opened through its `paper://` link
+    (real file ids only). `paperNodesToHtml` writes the records as `get_jsx` would: frames as a `div` (or a safe
+    `tag`), text as paragraphs with styled runs as spans, SVG with its paint and kept `<defs>` (attribute names given
+    their capitals back, since an SVG read as a file is case-sensitive); fills, fonts, borders and shadows as CSS,
+    OKLCH colours as hex (a token's as `var(--…)`), the root without its place on the source canvas; whatever else
+    it meets is named in a warning. Seen in real records: solid fills, box shadows, borders, fonts and styled runs,
+    SVG paint and `<defs>`; written from the records' shape but not yet met in a file: token colours, inner and drop
+    shadows, stacked fills, rgb colours and frame tags. Read from desktop app 0.5.19 on 2026-12-10 (undocumented
+    records, so a later version may move them); an artboard of 283 layers landed on a canvas with the same line
+    breaks as the source draws it. Not yet: gradient and image fills, component instances. Needs Node 22+
+    (`WebSocket`). Tests: `paperNodes.test.ts` (made-up records in the app's shapes).
   - Ids are nanoid's ten characters, so one in 64 starts with a dash: `parseCommandLine` (`cli/doop/args.ts`)
     reads an id-shaped word that is no option's spelling as an argument, or as the value of the option before it,
     where `parseArgs` alone refused it as an unknown option. Tests: `doopCliArgs.test.ts`.
@@ -876,6 +895,21 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   personal canvas, refused for anyone else) through `addFont`, and the agent names the family.
   A font ticket's URL ends in `/` so curl appends the file name (`PUT /u/:token/:name`, 10 MB cap).
   Tests: `inlineData.test.ts`.
+- Shader fills (`.context/specs/shaders.md`, `@paper-design/shaders` and `@paper-design/shaders-react` 0.0.84,
+  Apache-2.0, pinned exactly): the library's thirty WebGL2 shaders on an element as `data-doop-shader="mesh-gradient"` and
+  `data-doop-shader-params='{…}'` (the library's own parameter names; colours may be `var(--token)`). `bun run
+build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes `public/shaders/`: the loader
+  (`src/frame-shaders/loader.ts`, `window.doopShaders`) and one script per shader, the library's React wrapper run
+  without React (`scripts/paperShaders.mjs`), served at `/shaders/`. The loader draws in each element's shadow root,
+  so nothing reaches the light DOM, keeps at most two shaders of a document moving and the rest as still images,
+  and pauses on kept pages and past six moving frames a canvas (`doop:parked`, `src/lib/shaderMotion.ts`). `withShaderScript` (`shared/shaderMarkup.ts`) keeps the head script on
+  every write; renders wait on `settleShaders` (`server/renderShaders.ts`) and client exports put each shader's
+  picture in the copy (`paintShaders` in the runtime's serializer). The catalog (`shared/shaderCatalog.ts`) is
+  generated from the library's definitions by `scripts/generate-shader-catalog.mjs`. Agents: `list_shaders`, `set_shader`
+  (`server/shaderTools.ts`, shared handlers), guide topic `shaders`, `SHADERS:` write notes. Editor: the Design
+  panel's Shader section (`ShaderSection.tsx`). Tests: `shaders.test.ts`, `shaderCatalog.test.ts`,
+  `shaderTools.test.ts`, `shaderSection.test.tsx`, `shaderMotion.test.ts`, `renderShaders.test.ts`,
+  `shaders.browser.test.ts`, `shaderContexts.browser.test.ts`.
 - Design tokens (`shared/designTokens.ts`, spec `.context/specs/design-tokens.md`): a canvas's
   typed design values (eleven types: colour, opacity, radius, spacing, container,
   breakpoint, font family / weight / size, line height, letter spacing), each a CSS custom
@@ -2449,6 +2483,25 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `mcpOAuthAliases.server.test.ts`, `mcpOAuthPaths.test.ts`, `mcpLoginPage.server.test.ts`,
   `oauthProviderMigration.server.test.ts` (a 1.6 database booted on this version).
 
+- Linked accounts (`server/linkedAccounts.ts`, `server/linkedAccountRoutes.ts`, `server/mcpLinked.ts`,
+  `src/components/LinkedAccounts.tsx`): one MCP connection reaches every Doop account the person has, on any
+  server. In Settings → Agent keys → Other Zoop accounts they link an account on another server: this server
+  registers there as an MCP client (dynamic registration, a public client with PKCE), the person approves it on
+  that server's own consent page (opened in the system browser from the desktop app; the desktop window's other
+  signed-in accounts are offered as one-click links), and the callback (`/api/linked-accounts/callback`, public:
+  the link's state says whose it is) stores the grant in `linked_accounts` (migration 0085, tokens sealed),
+  refreshed one at a time per link (refresh tokens rotate). `routeLinkedAccounts` wraps every MCP tool outside
+  `loadToolTargets`: each takes an optional `account` (a link id or that account's email), and a call naming a
+  linked account, or a canvas or frame a listing showed lives on one (`rememberRoutes`, per person, in memory), is
+  sent to that account's own `/mcp` as a plain `tools/call` with its token, so its permissions and answers are
+  that server's. `list_canvases` covers every linked account (each entry with `account`, `account_email`,
+  `server`), `list_accounts` says where the agent is and what else it reaches, and guide topic `accounts`
+  explains servers, accounts, teams and Personal. Requests to other servers go through `linkedFetch` (https to
+  a public address, pinned, no redirects; private hosts and http outside production or with
+  `DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS`). Unlinking (and account deletion) revokes the grant there, best effort.
+  Tests: `linkedAccounts.server.test.ts` (two real servers: a link through B's consent page, routing, `account`,
+  unlinking).
+
 ## 6. Build and Dependency Management
 
 - Canvas previews (`shared/canvasPreview.ts`, `store.refreshPreview` / `setThumbnail`): the frame dashboards, search
@@ -2780,7 +2833,16 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 
 ## OSS integration scope
 
-The integration registries currently register Linear only. Canvas imports offer websites, live-app
+The integration registries currently register Linear only. The `LINEAR_*` settings point the whole integration at a
+Linear-compatible server (`docs/linear.md`). On top of that, one person's personal-key connection can name a server of
+its own (Tangent, github.com/MrFruitDude/open-source-linear-alternative, which answers Linear's GraphQL at `/graphql`):
+the card's "Use a Linear-compatible server" field, stored as `integrations.api_url` (migration 0084, null for the
+server's `LINEAR_API_URL`; `linearApiUrl` in `server/linear/connection.ts` adds `/graphql` to a bare origin, reported
+as `keyServer` in the status). Its queries go through `customProviderFetch` (public https, pinned DNS, no redirects;
+private hosts only with `DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS`), and `list_linear_issues`, `get_linear_issue`, the
+teams list and automation issues use it; the agent install and delegated sessions stay on the server-wide settings.
+Checked against a running Tangent (viewer, teams, filtered issues, `TNG-1` reads, `issueCreate`, a rejected key).
+Tests: the Linear-compatible cases in `linearMcp.test.ts` and `linearKeyRotation.test.tsx`. Canvas imports offer websites, live-app
 sync and GitHub repositories; frame exports offer PNG/JPG with progress feedback and desktop saving.
 Figma, Canva and PSD are deferred. Migration 0019 is reserved for the deferred Figma integration;
 the OSS journal skips it while retaining the shared migration tags and timestamps for 0020–0022.

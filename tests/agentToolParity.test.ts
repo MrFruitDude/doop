@@ -30,6 +30,7 @@ const BY_CONTEXT = [
   'get_feedback', // feedback, cards and comments arrive in the kickoff
   'get_comments',
   'list_canvases', // a resident run is scoped to its canvas
+  'list_accounts', // a resident runs on its canvas's own server, as the person who asked
   'list_folders',
   'list_workspaces',
   'create_canvas',
@@ -91,8 +92,9 @@ const MISSING = [
    names: the MCP tool's input schema against the resident's input_schema. */
 
 /** What an MCP agent passes on every call and a resident never needs: it names its canvas and
- *  itself (a resident run is scoped to its canvas and named by its role). */
-const MCP_CALL_CONTEXT = ['canvas_id', 'agent_name']
+ *  itself (a resident run is scoped to its canvas and named by its role), and which of its
+ *  person's linked accounts to act as (server/mcpLinked.ts; a resident runs on its canvas's server). */
+const MCP_CALL_CONTEXT = ['canvas_id', 'agent_name', 'account']
 
 /** Parameters of a shared tool that one surface takes on purpose, and why. */
 const PARAM_DIFFERENCES: Record<string, { mcp?: string[]; resident?: string[] }> = {

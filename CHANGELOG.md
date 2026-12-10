@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.41.0](https://github.com/MrFruitDude/doop/compare/v0.40.0...v0.41.0) (2026-12-10)
+
+
+### Features
+
+* **canvas:** a double-click goes in a level as its second press goes down ([#106](https://github.com/MrFruitDude/doop/issues/106)) ([e5e8714](https://github.com/MrFruitDude/doop/commit/e5e8714414c67f402abb2d16cc4c8ee2d42aa78f))
+* **canvas:** shader fills, with MCP list_shaders and set_shader ([#110](https://github.com/MrFruitDude/doop/issues/110)) ([d57c20a](https://github.com/MrFruitDude/doop/commit/d57c20a9db7de149599bbf0201462f37d75e993c))
+* **canvas:** wheel glide, zoom ladder, drag threshold, Escape up a level ([#108](https://github.com/MrFruitDude/doop/issues/108)) ([6a8d7ce](https://github.com/MrFruitDude/doop/commit/6a8d7ce7c5ef39c42ce08ff0237add60b5392ffb))
+* **cli:** import paper reads the open file from the desktop app, with no MCP call ([#113](https://github.com/MrFruitDude/doop/issues/113)) ([b7af99c](https://github.com/MrFruitDude/doop/commit/b7af99ceea84576df3083619b41597fa455ec62a))
+* **linear:** give a personal key connection its own Linear-compatible server ([#111](https://github.com/MrFruitDude/doop/issues/111)) ([abdb407](https://github.com/MrFruitDude/doop/commit/abdb4075cb3f55137f7e5ed8ff41fe22d342109c))
+* **linear:** point the Linear integration at any Linear-compatible server ([#107](https://github.com/MrFruitDude/doop/issues/107)) ([18f365a](https://github.com/MrFruitDude/doop/commit/18f365a2f77cc91a31e636a977f7a5895b9ee9b1))
+* **mcp:** one connection reaches every linked Doop account, on any server ([#112](https://github.com/MrFruitDude/doop/issues/112)) ([620c294](https://github.com/MrFruitDude/doop/commit/620c2943458f8528ae14806f3db125dcc97b0f51))
+* **rail:** a Paper-style rail, with Integrations in Settings and the top two agents ([#99](https://github.com/MrFruitDude/doop/issues/99)) ([7b9ba04](https://github.com/MrFruitDude/doop/commit/7b9ba04f2568cad898c52ac8ea00badcdcf07b69))
+* **teams:** one shared Personal across every account signed in in the window ([#105](https://github.com/MrFruitDude/doop/issues/105)) ([b553db1](https://github.com/MrFruitDude/doop/commit/b553db16381666a89baca6bad3fa30a79d82e569))
+* **teams:** one team list across every server and account, no server picking ([#100](https://github.com/MrFruitDude/doop/issues/100)) ([a22c6e5](https://github.com/MrFruitDude/doop/commit/a22c6e5477e3e0eeef3397495361caa5f88d62b8))
+
+
+### Documentation
+
+* describe Doop in its own terms, and check syncs for words kept out ([#109](https://github.com/MrFruitDude/doop/issues/109)) ([7343fdf](https://github.com/MrFruitDude/doop/commit/7343fdfe6d0b21703312e81839bdab1d60d2fabb))
+
 ## [0.40.0](https://github.com/MrFruitDude/doop/compare/v0.39.0...v0.40.0) (2026-12-10)
 
 

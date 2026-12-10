@@ -44,10 +44,12 @@ vi.mock('../server/workspaces.ts', () => ({
 }))
 vi.mock('../server/slack/jobs.ts', () => ({ disconnectAgent: vi.fn() }))
 vi.mock('../server/linear/jobs.ts', () => ({ disconnectAgent: vi.fn() }))
+vi.mock('../server/linkedAccounts.ts', () => ({ dropLinkedAccounts: vi.fn() }))
 import { store } from '../server/store.ts'
 import { purgeUserData } from '../server/accountDeletion.ts'
 import { disconnectAgent as disconnectSlack } from '../server/slack/jobs.ts'
 import { disconnectAgent as disconnectLinear } from '../server/linear/jobs.ts'
+import { dropLinkedAccounts } from '../server/linkedAccounts.ts'
 
 beforeEach(() => {
   for (const canvas of [...store.canvases.values()]) store.deleteCanvas(canvas.id)
@@ -89,4 +91,9 @@ it('disconnects the Slack and Linear agents, so no installation outlives its ins
   await purgeUserData('alice')
   expect(disconnectSlack).toHaveBeenCalledWith('alice')
   expect(disconnectLinear).toHaveBeenCalledWith('alice')
+})
+
+it('unlinks the accounts they linked on other servers', async () => {
+  await purgeUserData('alice')
+  expect(dropLinkedAccounts).toHaveBeenCalledWith('alice')
 })

@@ -470,6 +470,33 @@ export const touchIdDevices = pgTable(
   (t) => [index('touch_id_devices_user_idx').on(t.userId), uniqueIndex('touch_id_devices_hash_idx').on(t.secretHash)],
 )
 
+/** Another Doop account a person linked here, so one MCP connection reaches
+ *  it (server/linkedAccounts.ts): an OAuth grant on that account's own server,
+ *  this server its client. Tokens are sealed at rest. */
+export const linkedAccounts = pgTable(
+  'linked_accounts',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    /** the other server's origin */
+    origin: text('origin').notNull(),
+    /** this server's client id there */
+    clientId: text('client_id').notNull(),
+    accessToken: sealedText('access_token').notNull(),
+    refreshToken: sealedText('refresh_token'),
+    expiresAt: bigint('expires_at', { mode: 'number' }),
+    /** the account's id on the other server */
+    remoteUserId: text('remote_user_id').notNull(),
+    name: text('name').notNull().default(''),
+    email: text('email').notNull().default(''),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [
+    index('linked_accounts_user_idx').on(t.userId),
+    uniqueIndex('linked_accounts_remote_idx').on(t.userId, t.origin, t.remoteUserId),
+  ],
+)
+
 /** A GitHub repo connected to a canvas as an import source. Two credential
  *  modes: a GitHub App installation (`installationId` set, short-lived
  *  tokens minted per call — the preferred flow) or a fine-grained PAT
@@ -1060,6 +1087,9 @@ export const integrations = pgTable(
     accountName: text('account_name'),
     /** what the connection unlocks: Meta ad accounts the user may pull from */
     accounts: jsonb('accounts').$type<{ id: string; name: string }[]>().notNull(),
+    /** Linear only: the GraphQL address of a Linear-compatible server (Tangent) the key is for;
+     *  null = the server's own LINEAR_API_URL */
+    apiUrl: text('api_url'),
     connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
     updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
   },

@@ -128,3 +128,79 @@ it('keeps setup details inside the modal until Connect is clicked', async () => 
   expect(input()).not.toBeNull()
   expect(mocks.req).not.toHaveBeenCalled()
 })
+
+it('sends the address of a Linear-compatible server with the key, and names its host', async () => {
+  const onTangent = {
+    linear: {
+      connected: true,
+      personalConnected: true,
+      accountName: 'Carol · HQ',
+      keyServer: 'https://t.example/graphql',
+    },
+  } as unknown as IntegrationsStatus
+  mocks.req.mockResolvedValue(onTangent)
+  const Card = linearIntegration.SettingsCard
+  const render = (status: IntegrationsStatus) =>
+    act(async () =>
+      root.render(
+        <Card
+          status={status}
+          busy={false}
+          setBusy={vi.fn()}
+          setStatus={setStatus}
+          requestDisconnect={disconnect}
+          showToast={vi.fn()}
+        />,
+      ),
+    )
+  act(() => root.unmount())
+  root = createRoot(container)
+  await render(onTangent)
+  expect(container.textContent).toContain('Carol · HQ on t.example')
+  await enterKey()
+  const server = document.querySelector<HTMLInputElement>('input[aria-label="Server address"]')!
+  expect(server.value).toBe('https://t.example/graphql')
+  expect(server.placeholder).toContain('tangent')
+  expect(input().placeholder).toBe('tangent_api_…')
+  await act(async () =>
+    document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+  )
+  expect(mocks.req).toHaveBeenCalledExactlyOnceWith('/api/integrations/linear/token', {
+    method: 'POST',
+    body: JSON.stringify({ token: 'lin_api_replacement', server: 'https://t.example/graphql' }),
+  })
+})
+
+it('opens the server field without submitting the key', async () => {
+  await enterKey()
+  await act(async () => button('Use a Linear-compatible server, such as Tangent').click())
+  expect(document.querySelector('input[aria-label="Server address"]')).not.toBeNull()
+  expect(mocks.req).not.toHaveBeenCalled()
+})
+
+it('forgets the server of a connection that is gone', async () => {
+  const Card = linearIntegration.SettingsCard
+  const render = (status: IntegrationsStatus) =>
+    act(async () =>
+      root.render(
+        <Card
+          status={status}
+          busy={false}
+          setBusy={vi.fn()}
+          setStatus={setStatus}
+          requestDisconnect={disconnect}
+          showToast={vi.fn()}
+        />,
+      ),
+    )
+  act(() => root.unmount())
+  root = createRoot(container)
+  await render({
+    linear: { connected: true, personalConnected: true, accountName: 'Carol', keyServer: 'https://t.example/graphql' },
+  } as unknown as IntegrationsStatus)
+  await render({ linear: { connected: false } } as unknown as IntegrationsStatus)
+  await act(async () => button('Connect').click())
+  await act(async () => button('Use a Linear-compatible server, such as Tangent').click())
+  expect(document.querySelector<HTMLInputElement>('input[aria-label="Server address"]')!.value).toBe('')
+  expect(input().placeholder).toBe('lin_api_…')
+})

@@ -40,6 +40,7 @@ export const OPTIONS = {
   refresh: { type: 'boolean' },
   done: { type: 'boolean' },
   id: { type: 'string', multiple: true },
+  from: { type: 'string' },
 } as const
 
 export interface Flags {
@@ -79,6 +80,7 @@ export interface Flags {
   refresh?: boolean
   done?: boolean
   id?: string[]
+  from?: string
 }
 
 /** What a command hands back: `text` for a reader, `data` for `--json`. */
