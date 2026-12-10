@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.1](https://github.com/MrFruitDude/doop/compare/v0.37.0...v0.37.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **launch:** signing up on the launch host comes back to the wizard ([#84](https://github.com/MrFruitDude/doop/issues/84)) ([f6a472e](https://github.com/MrFruitDude/doop/commit/f6a472ed889e3841be68d3b2434086cb3305de60))
+
 ## [0.37.0](https://github.com/MrFruitDude/doop/compare/v0.36.0...v0.37.0) (2026-12-10)
 
 
