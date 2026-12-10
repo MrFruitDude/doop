@@ -461,8 +461,19 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   name. Reports go to PostHog as `agent_feedback_reported` with `kind` and share a cap of 20 an hour
   per account. Instance admins read them at `GET /api/admin/agent-feedback` (Admin → Agent
   feedback), 50 at a time with `kind`, `q` (searched on the server, account email included) and a
-  `before=<at>:<id>` cursor for older pages. They never reach the humans on a canvas. Tests:
-  `agentFeedback.test.ts`, `agentFeedbackHttp.test.ts` (separate HTTP requests).
+  `before=<at>:<id>` cursor for older pages. They never reach the humans on a canvas.
+  Papercuts on GitHub (`server/agentIssues.ts`): with `AGENT_ISSUES_REPO` and `AGENT_ISSUES_GITHUB_TOKEN`, every
+  `report_issue` is also filed as an issue there, labelled `agent-papercut`, after the tool has answered (a slow
+  GitHub never holds the call; a failure goes to `reportError`). `report_issue` takes `summary`, `workaround` and
+  `suggested_fix` beside its message, kept in the stored message too. A report's category, tool and summary, as
+  words, are its fingerprint, carried in the issue body as a hidden marker: a repeat is a comment on that issue
+  (found in memory, else among the label's issues), and reopens it when it was closed as completed, never as not
+  planned. One report per fingerprint is in flight at a time, and the instance files at most 10 new issues and 40
+  sightings a day. The repository may be public, so the issue carries the agent's text about Doop, the client's name
+  and the version, never the account, the name the agent chose, the canvas or its content; text that looks like a key, a token
+  or an email address is not filed (the agent is told), and agent text cannot @mention anyone or forge the marker.
+  `report_issue`'s description says the issue is public while filing is on. Tests: `agentFeedback.test.ts`,
+  `agentFeedback.server.test.ts` (separate HTTP requests), `agentIssues.test.ts` (a fake GitHub).
 - Outbound webhooks (`shared/webhooks.ts`, `server/webhooks.ts`, `server/webhookRoutes.ts`,
   `src/components/Webhooks.tsx`): a person registers URLs in Settings → Webhooks and Doop POSTs
   signed canvas events there, for every canvas they durably reach. Agents make them over MCP too
