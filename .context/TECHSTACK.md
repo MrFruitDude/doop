@@ -877,16 +877,16 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   A font ticket's URL ends in `/` so curl appends the file name (`PUT /u/:token/:name`, 10 MB cap).
   Tests: `inlineData.test.ts`.
 - Shader fills (`.context/specs/shaders.md`, `@paper-design/shaders` and `@paper-design/shaders-react` 0.0.84,
-  Apache-2.0, pinned exactly): Paper's thirty WebGL2 shaders on an element as `data-doop-shader="mesh-gradient"` and
-  `data-doop-shader-params='{…}'` (Paper's own parameter names; colours may be `var(--token)`). `bun run
+  Apache-2.0, pinned exactly): the library's thirty WebGL2 shaders on an element as `data-doop-shader="mesh-gradient"` and
+  `data-doop-shader-params='{…}'` (the library's own parameter names; colours may be `var(--token)`). `bun run
 build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes `public/shaders/`: the loader
-  (`src/frame-shaders/loader.ts`, `window.doopShaders`) and one script per shader, Paper's React wrapper run
+  (`src/frame-shaders/loader.ts`, `window.doopShaders`) and one script per shader, the library's React wrapper run
   without React (`scripts/paperShaders.mjs`), served at `/shaders/`. The loader draws in each element's shadow root,
   so nothing reaches the light DOM, keeps at most two shaders of a document moving and the rest as still images,
   and pauses on kept pages and past six moving frames a canvas (`doop:parked`, `src/lib/shaderMotion.ts`). `withShaderScript` (`shared/shaderMarkup.ts`) keeps the head script on
   every write; renders wait on `settleShaders` (`server/renderShaders.ts`) and client exports put each shader's
   picture in the copy (`paintShaders` in the runtime's serializer). The catalog (`shared/shaderCatalog.ts`) is
-  generated from Paper's definitions by `scripts/generate-shader-catalog.mjs`. Agents: `list_shaders`, `set_shader`
+  generated from the library's definitions by `scripts/generate-shader-catalog.mjs`. Agents: `list_shaders`, `set_shader`
   (`server/shaderTools.ts`, shared handlers), guide topic `shaders`, `SHADERS:` write notes. Editor: the Design
   panel's Shader section (`ShaderSection.tsx`). Tests: `shaders.test.ts`, `shaderCatalog.test.ts`,
   `shaderTools.test.ts`, `shaderSection.test.tsx`, `shaderMotion.test.ts`, `renderShaders.test.ts`,

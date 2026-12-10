@@ -10,7 +10,7 @@ import { SHADER_HOST_TAGS } from '../../shared/shaderHosts'
  * editor saves, lists and hit-tests.
  */
 
-/** What Paper's React wrapper for a shader hands its ShaderMount (scripts/paperShaders.mjs). */
+/** What the library's React wrapper for a shader hands its ShaderMount (scripts/paperShaders.mjs). */
 interface Described {
   fragmentShader: string
   uniforms: Record<string, unknown>
@@ -95,7 +95,7 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()))
 }
 
-/* Paper's React mount gives a small image a larger size before it becomes a texture, for its mipmaps */
+/* the library's React mount gives a small image a larger size before it becomes a texture, for its mipmaps */
 function sized(img: HTMLImageElement): HTMLImageElement {
   const { naturalWidth: w, naturalHeight: h } = img
   if (w >= 1 && h >= 1 && w < 1024 && h < 1024) {
@@ -190,7 +190,7 @@ function install(): void {
   swatch.width = swatch.height = 1
   const paint = swatch.getContext('2d', { willReadFrequently: true })
 
-  /** Any CSS colour as hex or `rgb()` / `rgba()` with commas, which Paper reads; `var(--token)` and `currentColor`
+  /** Any CSS colour as hex or `rgb()` / `rgba()` with commas, which the shaders read; `var(--token)` and `currentColor`
    *  as the element has them. The computed style keeps an sRGB colour exact; only another space goes through a
    *  pixel. */
   function resolveColor(value: string, host: Host): string {
@@ -378,7 +378,7 @@ function install(): void {
     )
     host.mount = mount
     host.mountedId = id
-    /* Paper's mount styles its canvas from the head; ours is styled in the shadow root */
+    /* the library's mount styles its canvas from the head; ours is styled in the shadow root */
     document.head.querySelector(':scope > style[data-paper-shader]')?.remove()
     watchLoss(host, mount.canvasElement)
     return mount
@@ -550,7 +550,7 @@ function install(): void {
     }
   }
 
-  /** what the loader and Paper's mount add and take out themselves: a shader's script, Paper's head style */
+  /** what the loader and the library's mount add and take out themselves: a shader's script, the library's head style */
   const ownNode = (node: Node) =>
     node instanceof Element && node.matches('script[data-v-shader-module], style[data-paper-shader]')
   const ownRecord = (record: MutationRecord) =>

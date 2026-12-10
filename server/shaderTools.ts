@@ -232,6 +232,6 @@ export function shaderAnswer(shader: ShaderInfo | null, params: ShaderParams): R
     params,
     moves: shader.moves && resolvedParams(shader, params).speed !== 0,
     code: shaderCode(shader, params),
-    note: "The element keeps its own background under the shader: it shows before the shader draws and where WebGL is off. Check it with a screenshot. The shader's parameters are Paper's, so code works as it is in a React app with @paper-design/shaders-react.",
+    note: "The element keeps its own background under the shader: it shows before the shader draws and where WebGL is off. Check it with a screenshot. The shader's parameters are the library's own, so code works as it is in a React app with @paper-design/shaders-react.",
   }
 }

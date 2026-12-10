@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url'
 
 /* What the shader build (build-shaders.mjs) and the catalog generator (generate-shader-catalog.mjs) share about
-   Paper Shaders (.context/specs/shaders.md). */
+   @paper-design/shaders (.context/specs/shaders.md). */
 
-/** The thirty shaders, by their React component's name, in the order Paper Desktop's picker lists them. */
+/** The thirty shaders, by their React component's name, in the order the library's own picker lists them. */
 export const PAPER_SHADERS = [
   'PaperTexture',
   'FlutedGlass',
@@ -50,10 +50,10 @@ export function presetsExport(component) {
 /* the package's exports name only its index, so it is found by its place in node_modules */
 const reactPackage = fileURLToPath(new URL('../node_modules/@paper-design/shaders-react/', import.meta.url))
 
-/* Paper's React wrappers turn a shader's parameters into the uniforms its ShaderMount takes. They are run here
+/* the library's React wrappers turn a shader's parameters into the uniforms its ShaderMount takes. They are run here
    without React: `memo` is the function itself, `useState` its first value, effects never run, `useMemo` is the
    call, and `jsx` returns the props, so calling a wrapper returns { fragmentShader, uniforms, speed, frame,
-   mipmaps } exactly as Paper's component would hand them on. The wrappers that prepare an image first
+   mipmaps } exactly as the library's component would hand them on. The wrappers that prepare an image first
    (`suspendWhenProcessingImage`) throw the promise of it, which the loader awaits before calling again. */
 const REACT = `
 const memo = (fn) => fn

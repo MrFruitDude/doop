@@ -15,7 +15,7 @@ import { ColorField, NumberField, PropertyRow, PropertySection, SelectField } fr
 import { Switch } from './ui/switch'
 
 /**
- * The Design panel's Shader section (.context/specs/shaders.md): a shader fill behind a box, as Paper's fill
+ * The Design panel's Shader section (.context/specs/shaders.md): a shader fill behind a box, as the library's fill
  * picker sets one. Its catalog (shared/shaders.ts, about 160 KB) loads when the section first shows, so the
  * editor's bundle does not carry it. Every change is one undo step (setLayerShader); a colour being picked is
  * previewed in the frame (`doop:shader`) and saved when the picker commits.
@@ -39,7 +39,7 @@ function useShaderModule(wanted: boolean): ShaderModule | null {
   return mod
 }
 
-/** `colorBack` → `Color back`: Paper's parameter names, as its panel shows them. */
+/** `colorBack` → `Color back`: the library's parameter names, as its panel shows them. */
 function paramLabel(name: string): string {
   const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)

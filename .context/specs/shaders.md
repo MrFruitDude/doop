@@ -1,20 +1,19 @@
 # Shaders
 
 A shader fill paints a box with a GPU shader: a mesh gradient, grain, god rays, a halftone of a
-picture. Figma (Config 2026) and Paper both have them. Doop's are Paper's: the thirty shaders of
-[Paper Shaders](https://github.com/paper-design/shaders) (`@paper-design/shaders`, Apache-2.0,
-WebGL2), the same set Paper Desktop's picker lists, with the same parameter names and presets, so a
-design moves between Paper, Doop and the person's code without translation.
+picture. Doop's are the thirty shaders of the open-source
+[`@paper-design/shaders`](https://github.com/paper-design/shaders) library (Apache-2.0, WebGL2),
+with the library's own parameter names and presets, so a design written in Doop is the same shader
+the library's React components draw in the person's code.
 
-## Why Paper's and not Figma's
+## Why this library
 
-- **Runs everywhere Doop runs.** WebGL2 works in Chrome, Safari, Firefox and the Linux desktop app.
-  Figma's shaders need WebGPU outside compatibility mode, which Firefox and WebKitGTK do not give.
-- **Open, with exportable source.** Paper Shaders is a published library; a shader in code is
-  `<MeshGradient colors={…} distortion={0.8} />` from `@paper-design/shaders-react`. Figma's runtime
-  is closed and its plugin API reads no source.
+- **Runs everywhere Doop runs.** WebGL2 works in Chrome, Safari, Firefox and the Linux desktop app;
+  WebGPU outside compatibility mode would leave out Firefox and WebKitGTK.
+- **Open, with exportable source.** It is a published library; a shader in code is
+  `<MeshGradient colors={…} distortion={0.8} />` from `@paper-design/shaders-react`.
 - **A fixed, named set with typed parameters.** Agents set a name and values the catalog checks,
-  not free-form GLSL. Agent-written shaders (Figma's model) are a later step (Not yet, below).
+  not free-form GLSL. Agent-written shaders are a later step (Not yet, below).
 
 ## In a frame
 
@@ -35,8 +34,8 @@ A shader is two attributes on the element it fills and one script tag in the hea
 ```
 
 - `data-doop-shader` is the shader's id (`mesh-gradient`, `grain-gradient`, `god-rays`, … the
-  kebab-case of Paper's name).
-- `data-doop-shader-params` is a JSON object of Paper's own parameter names and values (its React
+  kebab-case of the library's name).
+- `data-doop-shader-params` is a JSON object of the library's own parameter names and values (its React
   props): `colors`, `distortion`, `speed`, `frame`, `fit`, `scale`, `rotation`, `image`, …
   Parameters left out take the shader's default preset. A colour is any CSS colour or
   `var(--token)`, resolved on the element, so a shader follows the canvas's tokens and themes.
@@ -47,7 +46,7 @@ A shader is two attributes on the element it fills and one script tag in the hea
   content, clipped to its border radius, so a `background` on the element is the fallback where
   WebGL is missing.
 - The element becomes a positioning context (`position: relative`, `isolation: isolate`, set in its
-  shadow root's `:host`, which any author rule outranks), as Paper's mount does.
+  shadow root's `:host`, which any author rule outranks), as the library's mount does.
 - Shaders go on boxes that can hold a shadow root: `div`, `section`, `article`, `aside`, `header`,
   `footer`, `main`, `nav` and `body` (`SHADER_HOST_TAGS`, `shared/shaderHosts.ts`). Text elements
   could hold one but a shader behind a line of text is never what was meant; anything else (`img`,
@@ -61,12 +60,12 @@ A shader is two attributes on the element it fills and one script tag in the hea
 
 ## The catalog (`shared/shaderCatalog.ts`, `shared/shaders.ts`)
 
-Generated, then committed: `node scripts/generate-shader-catalog.mjs` reads Paper's parameter
+Generated, then committed: `node scripts/generate-shader-catalog.mjs` reads the library's parameter
 definitions (`docs/src/shader-defs/*-def.ts` in paper-design/shaders at the commit that published
 the pinned version, `COMMIT` in the script) and the presets of the pinned
 `@paper-design/shaders-react`, and writes each shader's id, name, React component name, one-line
 description, whether it animates, whether it takes an image, and its parameters (type, hard
-`min`/`max`, `range` (Paper's recommended one), `step`, enum `options`, colour lists and their
+`min`/`max`, `range` (the library's recommended one), `step`, enum `options`, colour lists and their
 maximum, default) and presets (stored as what each sets apart from the default). Regenerate it after
 bumping the two packages, which are pinned exactly. `shaderCatalog.test.ts` checks the file against
 the installed package (version, components, preset names, defaults), so a bump that forgets to
@@ -86,17 +85,17 @@ when it first shows.
 `bun run build:shaders` (part of `dev`, `build` and `bun run local up`) bundles, with esbuild, into `public/shaders/`
 (ignored by git, copied into `dist/` by Vite):
 
-- `doop-shaders.js`, the loader: Paper's `ShaderMount` and Doop's lifecycle, about 26 KB.
-- `<id>.js`, one per shader: Paper's React wrapper for it, run without React. The build stands in
+- `doop-shaders.js`, the loader: the library's `ShaderMount` and Doop's lifecycle, about 26 KB.
+- `<id>.js`, one per shader: the library's React wrapper for it, run without React. The build stands in
   for `react` (`memo` is the function, `useState` its initial value, effects nothing,
   `useMemo` the call) and `react/jsx-runtime` (`jsx` returns the props), so calling the wrapper
-  returns the `fragmentShader`, `uniforms`, `speed`, `frame` and `mipmaps` Paper's own component
-  would hand `ShaderMount`: Doop maps parameters to uniforms exactly as Paper does, for every
+  returns the `fragmentShader`, `uniforms`, `speed`, `frame` and `mipmaps` the library's own component
+  would hand `ShaderMount`: Doop maps parameters to uniforms exactly as the library does, for every
   shader, with no copy of the mapping to drift. The three wrappers that prepare their image
   first (Liquid Metal, Gem Smoke, Heatmap) are called with `suspendWhenProcessingImage`, whose
   thrown promise the loader awaits before calling again. 5 to 45 KB each.
 
-Every file opens with Paper Shaders' Apache-2.0 notice (an esbuild banner).
+Every file opens with the library's Apache-2.0 notice (an esbuild banner).
 
 The server serves `/shaders/` from `public/` (`dist/` in production) with open CORS, an hour's
 cache and a day's stale-while-revalidate; the URLs carry no version, since frames store them.
@@ -144,8 +143,8 @@ The loader (`window.doopShaders`):
   element that can hold one (not a multi-pick or a vector). Empty, it is its title and a +, which
   sets a Mesh Gradient; the − takes the shader off. Set, it shows a shader menu (the thirty, fills
   first, then image filters), a preset menu ("Custom" when the parameters match none) and a control
-  per parameter in Paper's order: colour lists (add and remove up to the shader's maximum), number
-  fields with a slider over Paper's recommended range (a parameter between small bounds, 0-1 or
+  per parameter in the library's order: colour lists (add and remove up to the shader's maximum), number
+  fields with a slider over the library's recommended range (a parameter between small bounds, 0-1 or
   -1-1, is shown in percent, since the panel's fields step by 1), a select for an option, a switch
   for a boolean, an image URL field. "Copy React code" copies `shaderCode`.
 - **A frame's own shader fill**: the frame Inspector shows the same section for the frame's `body`,
@@ -225,18 +224,17 @@ The loader (`window.doopShaders`):
   inside the frame runtime: pixels drawn under the content, a still shader released to an image, a
   parameter change redrawn in place, the light DOM untouched, the export snapshot carrying the
   pictures, a moving shader switched to another getting the new program, a shader taken off and put
-  back, a frozen token shader drawn once (Paper's head style is not a token change), a missing shader
+  back, a frozen token shader drawn once (the library's head style is not a token change), a missing shader
   script asked for once (and its export sent to the server), both moving shaders back after a pause.
   `tests/browser.ts` builds the shader scripts into the fixtures it serves.
 
 ## Not yet
 
-- **Shader effects** that take the layer's own pixels (Figma's effects). Paper's image filters
+- **Shader effects** that take the layer's own pixels. The library's image filters
   take a picture by URL, not what the element draws.
 - **Agent-written shaders**: a `create_shader` taking GLSL for `ShaderMount`, checked by compiling
   it in the server's Chrome.
-- **Paper import and code round trip**: the Paper Desktop importer mapping Paper's shader nodes to
-  the attributes, and `get_code_changes` emitting the React component.
+- **Import and code round trip**: the design importer mapping shader nodes to the attributes, and `get_code_changes` emitting the React component.
 - **Scrubbing a parameter live**: number fields save on commit; only a colour being picked is
   previewed before it is saved.
 - **Pointer-reactive shaders** and keyframed parameters in prototypes.

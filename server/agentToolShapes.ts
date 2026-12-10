@@ -306,7 +306,7 @@ export const TOOL_SHAPES = {
     params: keyed(z.unknown())
       .optional()
       .describe(
-        'Paper\'s parameter names and values, e.g. { colors: ["#e0eaff", "var(--brand)"], distortion: 0.8, speed: 0.3 }; they merge over what the element has. Colours take hex, CSS colour functions or var(--token).',
+        'The library\'s parameter names and values, e.g. { colors: ["#e0eaff", "var(--brand)"], distortion: 0.8, speed: 0.3 }; they merge over what the element has. Colours take hex, CSS colour functions or var(--token).',
       ),
     replace: z.boolean().optional().describe("true = drop the element's current parameters before applying params"),
   },

@@ -4,10 +4,10 @@ import { SHADER_HOST_TAGS } from './shaderHosts.ts'
 import { shaderElements } from './shaderMarkup.ts'
 
 /**
- * Shader fills (.context/specs/shaders.md): Paper's thirty shaders, set on an element as
+ * Shader fills (.context/specs/shaders.md): the library's thirty shaders, set on an element as
  * `data-doop-shader="<id>"` and `data-doop-shader-params='<json>'`, drawn in the frame by
  * src/frame-shaders/loader.ts. This is the one reading of the catalog (shaderCatalog.ts, generated
- * from Paper's own definitions) for the server, the agents' tools and the editor.
+ * from the library's own definitions) for the server, the agents' tools and the editor.
  */
 
 export type ShaderValue = number | string | boolean | string[]
@@ -45,9 +45,9 @@ export interface ShaderPreset {
 }
 
 export interface ShaderInfo {
-  /** the kebab-case of Paper's name: what `data-doop-shader` holds */
+  /** the kebab-case of the library's name: what `data-doop-shader` holds */
   id: string
-  /** as Paper's picker names it */
+  /** as the library's picker names it */
   name: string
   /** its React component in @paper-design/shaders-react */
   component: string
@@ -187,7 +187,7 @@ export function parseShaderParams(text: string | null | undefined): ShaderParams
   }
 }
 
-/** The shader as code in the person's codebase, with Paper's React package. */
+/** The shader as code in the person's codebase, with the library's React package. */
 export function shaderCode(shader: ShaderInfo, params: ShaderParams): string {
   const props = shader.params
     .filter((param) => params[param.name] !== undefined)

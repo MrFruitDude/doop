@@ -7,7 +7,7 @@ import { buildShaders } from '../scripts/build-shaders.mjs'
 import { PAPER_SHADERS, presetsExport } from '../scripts/paperShaders.mjs'
 import { PAPER_SHADERS_VERSION, SHADER_CATALOG } from '../shared/shaders.ts'
 
-/* the catalog is generated from Paper's definitions at a commit (scripts/generate-shader-catalog.mjs): it must
+/* the catalog is generated from the library's definitions at a commit (scripts/generate-shader-catalog.mjs): it must
    still describe the package that is installed, or the editor offers what the loader cannot draw */
 
 const exports = react as unknown as Record<string, unknown>

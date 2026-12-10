@@ -1803,13 +1803,13 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'list_shaders',
     description:
-      "List the shader fills a frame element can carry: Paper's shaders (mesh and grain gradients, dithering, halftones, liquid metal, warps, noise, god rays, image filters…), each with its id, what it draws, whether it moves, whether it takes a picture, and its parameter and preset names. Pass shader for one in full: every parameter with type, default and limits, its presets, and the React code it exports to. A shader suits a hero or band that wants motion or atmosphere, a tile that wants a texture, or a photo that wants a treatment; one moving shader per screen is plenty (a frame animates at most two and keeps the rest as stills), and a quiet design is often better flat.",
+      'List the shader fills a frame element can carry: the open-source shaders of @paper-design/shaders (mesh and grain gradients, dithering, halftones, liquid metal, warps, noise, god rays, image filters…), each with its id, what it draws, whether it moves, whether it takes a picture, and its parameter and preset names. Pass shader for one in full: every parameter with type, default and limits, its presets, and the React code it exports to. A shader suits a hero or band that wants motion or atmosphere, a tile that wants a texture, or a photo that wants a treatment; one moving shader per screen is plenty (a frame animates at most two and keeps the rest as stills), and a quiet design is often better flat.',
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.list_shaders),
   },
   {
     name: 'set_shader',
     description:
-      "Put a shader fill behind one element of a frame (a hero, a card's ground, a texture over a photo), change its parameters, or take it off (shader null). Name the element by element_id (its data-doop-id) or, when it has none, by selector. The shader draws behind the element's content, as a background does; the element keeps its own background as the fallback. preset starts from one of the shader's presets; params (Paper's names, from list_shaders) merge over what the element has unless replace. Checked against the catalog before anything is written. Answers the shader as stored and code for a React app (@paper-design/shaders-react). Check it with a screenshot afterwards.",
+      "Put a shader fill behind one element of a frame (a hero, a card's ground, a texture over a photo), change its parameters, or take it off (shader null). Name the element by element_id (its data-doop-id) or, when it has none, by selector. The shader draws behind the element's content, as a background does; the element keeps its own background as the fallback. preset starts from one of the shader's presets; params (the library's names, from list_shaders) merge over what the element has unless replace. Checked against the catalog before anything is written. Answers the shader as stored and code for a React app (@paper-design/shaders-react). Check it with a screenshot afterwards.",
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.set_shader),
   },
 ]

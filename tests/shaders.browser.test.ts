@@ -190,7 +190,7 @@ describe.skipIf(!findBrowserPath())('shader fills in a frame', () => {
         freeze: true,
       }),
     )
-    /* no mount after that: Paper's own head style coming and going is not a token change */
+    /* no mount after that: the library's own head style coming and going is not a token change */
     const mounts = await own.evaluate(async () => {
       let count = 0
       const getContext = HTMLCanvasElement.prototype.getContext

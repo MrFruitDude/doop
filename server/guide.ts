@@ -806,7 +806,7 @@ ${TANGO_SPRING_CSS}
 - A flow's style or response: data-doop-transition and data-doop-duration on its trigger (in the
   instance's overrides for a component, as above), by the table.
 - A shader is a frame shader fill (get_guide topic "shaders"): set_shader with the nearest of
-  Paper's shaders, or list it for the person when none is near. Logic, gestures past tap /
+  the library's shaders, or list it for the person when none is near. Logic, gestures past tap /
   hover / press, 3D and Morph have no frame equivalent: list them for the person instead of
   inventing markup.
 
@@ -1080,7 +1080,7 @@ resolve it; task feedback is separate (get_feedback).
 `,
   shaders: `# Shaders — a live fill behind an element
 
-A shader is a small WebGL program drawing an element's ground: Paper's shaders (mesh and grain
+A shader is a small WebGL program drawing an element's ground: the open-source shaders of @paper-design/shaders (mesh and grain
 gradients, dithering, halftones, warps, noise, voronoi, god rays, metaballs, liquid metal, and
 filters that treat a photo: fluted glass, water, paper texture, halftone, image dithering). It
 draws behind the element's content, as a background does, and moves unless its speed is 0.
