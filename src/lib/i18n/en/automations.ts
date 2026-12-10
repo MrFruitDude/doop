@@ -232,6 +232,13 @@ export const automations = {
   linearKeyLabel: 'Linear personal API key',
   checking: 'Checking…',
   saveKey: 'Save key',
+  linearOnServer: '{account} on {host}',
+  linearServerToggle: 'Use a Linear-compatible server, such as Tangent',
+  linearServerLabel: 'Server address',
+  linearServerHelp:
+    'Tangent and other servers that speak Linear’s API. Leave empty to use this Zoop server’s own Linear setup. Agents read tickets and automations create them on the server you name here; automatic design pickup always uses this Zoop server’s own setup.',
+  linearServerKey:
+    'Paste a personal API key from that server. On Tangent, run tangent-server api-key to mint one. The key is stored on this server.',
   linearKeyStays: 'Your current key stays connected until the replacement is verified.',
   linearDisconnectCopy:
     'Stop automatic pickup and pending Linear design work, and remove ticket access. Existing canvases stay. To remove the Zoop agent from Linear too, uninstall the app in Linear Settings.',

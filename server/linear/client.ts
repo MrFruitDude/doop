@@ -1,5 +1,6 @@
 import { env } from '../env.ts'
 import { z } from 'zod'
+import { CustomProviderUrlError, customProviderFetch } from '../customProviderFetch.ts'
 
 export class LinearError extends Error {
   readonly status: number
@@ -10,22 +11,37 @@ export class LinearError extends Error {
   }
 }
 
+/** Where a query goes: a credential, and the GraphQL address of a Linear-compatible
+ *  server (Tangent) a person connected their key to instead of the server's own. A bare string is a
+ *  credential for the server's own (`LINEAR_API_URL`). */
+export type LinearEndpoint = string | { token: string; apiUrl: string | null }
+
+/** The address is user input, so it goes through the custom-provider guard:
+ *  public https only, pinned DNS, no redirects, a capped body, unless the
+ *  operator admits private hosts (DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS). */
+function post(apiUrl: string | null, init: RequestInit): Promise<Response> {
+  return apiUrl ? customProviderFetch(apiUrl, init) : fetch(env.LINEAR_API_URL, init)
+}
+
 /** Never forward upstream error text: it can contain request or credential details. */
 export async function linearQuery<T>(
-  token: string,
+  endpoint: LinearEndpoint,
   query: string,
   variables: Record<string, unknown>,
   schema: z.ZodType<T>,
 ): Promise<T> {
+  const { token, apiUrl } = typeof endpoint === 'string' ? { token: endpoint, apiUrl: null } : endpoint
   let response: Response
   try {
-    response = await fetch(env.LINEAR_API_URL, {
+    response = await post(apiUrl, {
       method: 'POST',
       headers: { Authorization: token, 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, variables }),
       signal: AbortSignal.timeout(20_000),
     })
-  } catch {
+  } catch (error) {
+    /* the guard's own words say why an address is refused; anything else may carry details */
+    if (error instanceof CustomProviderUrlError) throw new LinearError(error.message, 400)
     throw new LinearError('Could not reach Linear. Try again.')
   }
   const body = await response.json().catch(() => null)
@@ -81,7 +97,7 @@ export const listIssuesInput = z.object({
   after: z.string().min(1).max(1000).optional(),
 })
 
-export function listIssues(token: string, input: z.input<typeof listIssuesInput>) {
+export function listIssues(endpoint: LinearEndpoint, input: z.input<typeof listIssuesInput>) {
   const { team_key, assignee_id, state_type, first, after } = listIssuesInput.parse(input)
   const filter = {
     ...(team_key ? { team: { key: { eq: team_key } } } : {}),
@@ -89,7 +105,7 @@ export function listIssues(token: string, input: z.input<typeof listIssuesInput>
     state: { type: state_type ? { eq: state_type } : { nin: ['completed', 'canceled'] } },
   }
   return linearQuery(
-    token,
+    endpoint,
     `query DoopIssues($filter: IssueFilter, $first: Int!, $after: String) {
       issues(filter: $filter, first: $first, after: $after, orderBy: updatedAt) {
         nodes { ${fields} }
@@ -106,9 +122,9 @@ export function listIssues(token: string, input: z.input<typeof listIssuesInput>
   )
 }
 
-export function getIssue(token: string, id: string) {
+export function getIssue(endpoint: LinearEndpoint, id: string) {
   return linearQuery(
-    token,
+    endpoint,
     `query DoopIssue($id: String!) { issue(id: $id) { ${fields} description } }`,
     { id },
     z.object({ issue: issue.extend({ description: z.string().nullable() }).nullable() }),

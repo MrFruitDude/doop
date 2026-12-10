@@ -2780,7 +2780,16 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 
 ## OSS integration scope
 
-The integration registries currently register Linear only. Canvas imports offer websites, live-app
+The integration registries currently register Linear only. The `LINEAR_*` settings point the whole integration at a
+Linear-compatible server (`docs/linear.md`). On top of that, one person's personal-key connection can name a server of
+its own (Tangent, github.com/MrFruitDude/open-source-linear-alternative, which answers Linear's GraphQL at `/graphql`):
+the card's "Use a Linear-compatible server" field, stored as `integrations.api_url` (migration 0084, null for the
+server's `LINEAR_API_URL`; `linearApiUrl` in `server/linear/connection.ts` adds `/graphql` to a bare origin, reported
+as `keyServer` in the status). Its queries go through `customProviderFetch` (public https, pinned DNS, no redirects;
+private hosts only with `DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS`), and `list_linear_issues`, `get_linear_issue`, the
+teams list and automation issues use it; the agent install and delegated sessions stay on the server-wide settings.
+Checked against a running Tangent (viewer, teams, filtered issues, `TNG-1` reads, `issueCreate`, a rejected key).
+Tests: the Linear-compatible cases in `linearMcp.test.ts` and `linearKeyRotation.test.tsx`. Canvas imports offer websites, live-app
 sync and GitHub repositories; frame exports offer PNG/JPG with progress feedback and desktop saving.
 Figma, Canva and PSD are deferred. Migration 0019 is reserved for the deferred Figma integration;
 the OSS journal skips it while retaining the shared migration tags and timestamps for 0020–0022.
