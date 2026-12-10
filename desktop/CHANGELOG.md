@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.20.0...desktop-v0.21.0) (2026-12-10)
+
+
+### Features
+
+* **teams:** one shared Personal across every account signed in in the window ([#105](https://github.com/MrFruitDude/doop/issues/105)) ([b553db1](https://github.com/MrFruitDude/doop/commit/b553db16381666a89baca6bad3fa30a79d82e569))
+* **teams:** one team list across every server and account, no server picking ([#100](https://github.com/MrFruitDude/doop/issues/100)) ([a22c6e5](https://github.com/MrFruitDude/doop/commit/a22c6e5477e3e0eeef3397495361caa5f88d62b8))
+
 ## [0.20.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.19.0...desktop-v0.20.0) (2026-12-10)
 
 
