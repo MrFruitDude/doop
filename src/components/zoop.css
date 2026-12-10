@@ -229,9 +229,15 @@
   --zp-ink: #14130f;
   --zp-eye: #f2f0ea;
 }
-/* Only working wears lime: whoever the agent is, while it works its Zoop
-   turns lime and squints in ink. */
-.zp[data-state='working'] {
+/* On an agent's tag (a frame it draws into, its Layers row) the Zoop takes
+   the tag's text colour and cuts its eyes from the tag's own colour. */
+[data-agent-tag] .zp {
+  --zp-ink: currentColor;
+  --zp-eye: var(--agent, currentColor);
+}
+/* Under the Zoop scheme only working wears lime: whoever the agent is, while
+   it works its Zoop turns lime and squints in ink. */
+[data-scheme='zoop'] .zp[data-state='working'] {
   --zp-ink: var(--live, #c6e86b);
   --zp-eye: var(--on-live, #14130f);
 }

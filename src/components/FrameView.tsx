@@ -2325,10 +2325,10 @@ export const FrameView = memo(function FrameView({
           data-frame-locked={frame.locked ? '' : undefined}
           className={cn(
             'group absolute data-culled:hidden',
-            /* an agent drawing into the frame right now: an ink box round it, and
-               the lime tag beside its name says who (brand board 9) */
+            /* an agent drawing into the frame right now: a pulsing dashed box in
+               its colour, or under Zoop a still ink box (brand board 9) */
             stream &&
-              "before:pointer-events-none before:absolute before:-inset-[3px] before:border-[length:calc(1.5px/var(--zoom,1))] before:border-solid before:border-select before:rounded-mark before:content-['']",
+              "before:pointer-events-none before:absolute before:-inset-[3px] before:border-2 before:border-dashed before:border-[var(--editing-color,var(--brand))] before:content-[''] before:animate-[stream-pulse_1.1s_ease-in-out_infinite] zoop:before:animate-none zoop:before:border-[length:calc(1.5px/var(--zoom,1))] zoop:before:border-solid zoop:before:border-select zoop:before:rounded-mark",
           )}
           style={
             {
@@ -2470,9 +2470,12 @@ export const FrameView = memo(function FrameView({
               <FrameApprovalBadge frame={frame} />
               <span className="flex shrink-0 gap-1 @max-[180px]/title:order-first">
                 {stream && (
-                  /* only working wears lime: whoever the agent is, its tag is lime with ink on it */
+                  /* the agent's colour with a working Zoop on it; under Zoop only
+                     working wears lime, whoever the agent is */
                   <span
-                    className={cn(EDITOR_CHIP, 'bg-live font-mono text-on-live')}
+                    data-agent-tag=""
+                    className={cn(EDITOR_CHIP, 'bg-[var(--agent)] zoop:bg-live zoop:font-mono zoop:text-on-live')}
+                    style={{ '--agent': stream.color } as React.CSSProperties}
                     title={t('stage.isDesigning', { name: stream.name })}
                   >
                     <DoopMark size={10} state="working" className="block" />

@@ -44,8 +44,9 @@ export const settings = {
   themeDark: 'Dark',
   colorSchemeRow: 'Colour scheme',
   colorSchemeAria: 'Colour scheme',
-  colorSchemeDoop: 'Zoop',
+  colorSchemeDoop: 'Standard',
   colorSchemePapyrus: 'Papyrus',
+  colorSchemeZoop: 'Zoop',
 
   languageRow: 'Language',
   languageAria: 'Language',

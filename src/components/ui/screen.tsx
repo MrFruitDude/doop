@@ -55,7 +55,9 @@ function AuthCard({
       data-slot="auth-card"
       className={cn(
         'flex w-[min(400px,100%)] flex-col gap-3.5',
-        inSheet ? 'mx-auto' : 'rounded-panel bg-surface p-6 pt-[30px] shadow-ring sm:p-9 sm:pb-7',
+        inSheet
+          ? 'mx-auto'
+          : 'rounded-card border border-line bg-surface p-6 pt-[30px] shadow-pop sm:p-9 sm:pb-7 zoop:rounded-panel zoop:border-transparent zoop:shadow-ring',
         align === 'center' && 'text-center',
         className,
       )}

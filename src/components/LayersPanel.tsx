@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type HTMLAttributes,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -1102,7 +1103,11 @@ function FrameRow({
               <>
                 <FrameApprovalBadge frame={frame} compact />
                 {stream && (
-                  <span className={cn(editorChip, 'bg-live text-on-live')}>
+                  <span
+                    data-agent-tag=""
+                    className={cn(editorChip, 'bg-[var(--agent)] zoop:bg-live zoop:text-on-live')}
+                    style={{ '--agent': stream.color } as CSSProperties}
+                  >
                     <DoopMark size={9} state="working" className="block" />
                     {t('panels.layersDesigning')}
                   </span>

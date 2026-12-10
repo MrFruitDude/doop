@@ -102,7 +102,7 @@ const CHIPS: Chip[] = [
   { id: 'templates', label: 'home.chipTemplates', icon: <WebIcon {...chipIcon} />, action: 'onCommunity' },
 ]
 
-/** the lit chip walks the strip while nobody hovers, like a slow carousel */
+/** the beam walks the strip while nobody hovers, like a slow carousel */
 const BEAM_STEP_MS = 4000
 const MAX_COMPOSER_LINES = 6
 
@@ -112,6 +112,11 @@ function autosize(ta: HTMLTextAreaElement) {
   const line = parseFloat(getComputedStyle(ta).lineHeight) || 22
   ta.style.height = `${Math.min(ta.scrollHeight, Math.round(line * MAX_COMPOSER_LINES))}px`
 }
+
+/** the 28 bar heights of one wave copy, laid out twice for the seamless loop */
+const WAVE = [
+  24, 31, 27, 38, 34, 46, 41, 55, 50, 63, 70, 78, 86, 95, 100, 97, 89, 81, 72, 64, 56, 49, 42, 36, 44, 30, 35, 26,
+]
 
 export function HomeHero({
   firstName,
@@ -229,13 +234,25 @@ export function HomeHero({
           </ModalActions>
         </Modal>
       )}
+      {/* the wave: 2 copies of 28 bars, blurred, fading in from the top. It is
+          sized to the section, not to pixels, so it ends faded inside the hero
+          on a phone as it does on desktop instead of being cut at the edge.
+          The Zoop scheme is flat, so it has none */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden dark:opacity-60 zoop:hidden" aria-hidden>
+        <div className="hero-wave absolute left-0 top-[20%] flex h-[56%] w-[200%] md:top-[38%] items-end opacity-90 blur-[22px] saturate-[1.15] [mask-image:linear-gradient(to_bottom,transparent_0%,#000_42%,#000_82%,transparent)]">
+          {[...WAVE, ...WAVE].map((h, i) => (
+            <i key={i} style={{ height: `${h}%` }} />
+          ))}
+        </div>
+      </div>
+
       <div className="relative px-4 pt-10 text-center md:pt-14">
         <span className="relative mx-auto mb-4 block size-[64px] text-ink md:mb-5 md:size-[84px]">
           <DoopMark animated size="fill" className="block" />
-          {/* a margin note, written by hand, pointing at Zoop */}
+          {/* under the Zoop scheme, a margin note written by hand, pointing at Zoop */}
           <span
             aria-hidden
-            className="pointer-events-none absolute top-[-6px] left-full ml-2 hidden w-max rotate-[-4deg] items-start gap-1 text-left md:flex"
+            className="pointer-events-none absolute top-[-6px] left-full ml-2 hidden w-max rotate-[-4deg] items-start gap-1 text-left zoop:md:flex"
           >
             <svg
               width="46"
@@ -253,7 +270,7 @@ export function HomeHero({
             <span className="font-note text-note whitespace-pre-line">{t('home.zoopNote')}</span>
           </span>
         </span>
-        <h1 className="font-hero text-title font-semibold leading-none md:text-display">
+        <h1 className="font-hero text-title font-light leading-none md:text-display zoop:font-semibold">
           {t('home.greeting')}
           {firstName ? ', ' : ''}
           {firstName && <span className="text-ink-faint">{firstName}</span>}
@@ -283,6 +300,11 @@ export function HomeHero({
                   onBlur={() => setHovered(null)}
                   onClick={() => runChip(chip)}
                 >
+                  {on && (
+                    <span className="chip-beam motion-reduce:animate-none zoop:hidden" aria-hidden>
+                      <i />
+                    </span>
+                  )}
                   {t(chip.label)}
                 </Chip>
               )

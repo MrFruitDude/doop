@@ -11,13 +11,13 @@ import { DoopMark, type ZoopState } from '../Logo'
 const VARIANTS = {
   card: {
     card: 'max-w-[560px] px-5 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-[26px]',
-    title: 'font-display text-heading font-semibold tracking-[-0.02em]',
+    title: 'font-display text-heading font-extrabold tracking-[-0.02em] zoop:font-semibold',
     description: 'mb-[18px] mt-2.5 text-sm leading-[1.6] text-ink-soft',
     action: '',
   },
   dashed: {
     card: 'flex flex-col items-center gap-2.5 px-6 py-[34px] text-center',
-    title: 'font-display text-heading font-semibold tracking-[-0.02em]',
+    title: 'text-heading font-semibold tracking-[-0.015em] zoop:font-display zoop:tracking-[-0.02em]',
     description: 'max-w-[420px] text-copy leading-[1.5] text-ink-soft',
     action: 'mt-2.5',
   },

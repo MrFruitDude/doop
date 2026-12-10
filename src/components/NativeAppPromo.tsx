@@ -33,9 +33,10 @@ const AGENTS_LEFT: AppIconBrand[] = ['cursor', 'claude-code']
 const AGENTS_RIGHT: AppIconBrand[] = ['claude', 'codex']
 
 /** The wave's bar heights: the home hero's swell, shortened to fit a card,
- *  its crest under the Doop tile. */
-/** Doop's app tile, drawn so it stays crisp at any size. */
-/** Doop's own app icon: Zoop peeking over its paper tile. */
+ *  its crest under the Zoop tile. */
+const WAVE = [30, 38, 34, 48, 44, 60, 72, 88, 100, 92, 78, 64, 52, 40, 46, 34]
+
+/** Zoop's own app icon: Zoop peeking over its paper tile. */
 function DoopTile({ size }: { size: number }) {
   return (
     <span className="block flex-none" style={{ width: size, height: size }}>
@@ -44,13 +45,24 @@ function DoopTile({ size }: { size: number }) {
   )
 }
 
-/** Doop and the agents that work in it, on a flat ground. The row bleeds
- *  off both sides, faded where it leaves. */
+/** The home hero's gradient wave, held still, behind Zoop and the agents
+ *  that work in it (flat ground under the Zoop scheme). The row bleeds off
+ *  both sides, faded where it leaves. */
 function AppHero({ size }: { size: 'card' | 'sheet' }) {
   const tile = size === 'card' ? 60 : 76
   const agent = size === 'card' ? 38 : 46
   return (
     <div aria-hidden className={cn('relative overflow-hidden bg-surface', size === 'card' ? 'h-[118px]' : 'h-[160px]')}>
+      <div className="absolute inset-0 dark:opacity-60 zoop:hidden">
+        <div
+          className="hero-wave absolute inset-x-0 bottom-0 flex h-[85%] items-end opacity-90 blur-[14px] saturate-[1.15] [mask-image:linear-gradient(to_bottom,transparent,#000_40%,#000_70%,transparent)]"
+          style={{ animation: 'none' }}
+        >
+          {WAVE.map((h, i) => (
+            <i key={i} style={{ height: `${h}%`, animation: 'none' }} />
+          ))}
+        </div>
+      </div>
       <div className="absolute inset-0 flex items-center justify-center gap-3 [mask-image:linear-gradient(90deg,transparent,#000_16%,#000_84%,transparent)]">
         {AGENTS_LEFT.map((brand) => (
           <AppIcon key={brand} brand={brand} size={agent} />
