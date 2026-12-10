@@ -12,6 +12,7 @@ import { withHostedPhotos } from './photoProxy.ts'
 import { designPx, renderedHeight } from './renderLimits.ts'
 import { LayerNotFoundError } from './layerExport.ts'
 import { settleFonts } from './renderFonts.ts'
+import { settleShaders } from './renderShaders.ts'
 import { cachedFetch, renderFetchCacheStatus, type RenderFetchCacheStatus } from './renderFetchCache.ts'
 import {
   connectedWorkers,
@@ -239,7 +240,7 @@ export function frameViewport(width: number, height: number, deviceScaleFactor =
 async function loadFrameInto(page: Page, frame: Frame, fitting = false): Promise<void> {
   const assetOrigin = new URL(env.BETTER_AUTH_URL).origin
   const ownAsset = (url: URL) =>
-    url.origin === assetOrigin && /^\/(?:a|icons|photos|fonts\/paper-mono)\//.test(url.pathname)
+    url.origin === assetOrigin && /^\/(?:a|icons|photos|fonts\/paper-mono|shaders)\//.test(url.pathname)
   const internal = (url: URL) => new URL(url.pathname + url.search, internalOrigin())
   await guardPublicPageRequests(page, {
     /* this server's own Chrome reads our assets where we listen too: BETTER_AUTH_URL is the address people use,
@@ -303,6 +304,8 @@ async function loadFrameInto(page: Page, frame: Frame, fitting = false): Promise
      without this a capture intermittently shows the fallback fonts */
   const fonts = await settleFonts(page.mainFrame())
   if (fitting && fonts !== 'loaded') throw new Error('Fonts did not settle while fitting the frame.')
+  /* the shader fills draw after load, from their own scripts */
+  await settleShaders(page.mainFrame())
   await new Promise((resolve) => setTimeout(resolve, 120))
 }
 
@@ -1116,6 +1119,8 @@ async function screenshotOn(page: Page, frame: Frame, scale: number, opts: Rende
   await page.setViewport(frameViewport(width, fullHeight, scale))
   /* the new viewport can switch media queries onto faces not yet requested */
   await settleFonts(page.mainFrame())
+  /* and resizes the shader fills, which draw again at the new size */
+  await settleShaders(page.mainFrame())
   const type = opts.type ?? 'png'
   const clip = opts.layer
     ? await layerClip(page, opts.layer, frame, scale)

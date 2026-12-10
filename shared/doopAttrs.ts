@@ -84,6 +84,14 @@ export const DOOP_ATTR = {
   /** the `<style>` block of fonts a PDF import embedded */
   pdfFonts: 'data-doop-pdf-fonts',
 
+  /* --- shader fills (shared/shaders.ts, .context/specs/shaders.md) --- */
+  /** the shader that fills an element, by its catalog id: `mesh-gradient` */
+  shader: 'data-doop-shader',
+  /** that shader's parameters as JSON, the library's own names: `{"colors":["#fff","var(--brand)"],"speed":0.4}` */
+  shaderParams: 'data-doop-shader-params',
+  /** the `<script>` in the head that draws a frame's shaders (src/frame-shaders/loader.ts) */
+  shaders: 'data-doop-shaders',
+
   /* --- prototypes (shared/prototype.ts) --- */
   /** an interaction's trigger: `click`, `hover`, `press`, `key:Escape` … */
   on: 'data-doop-on',

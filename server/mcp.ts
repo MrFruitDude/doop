@@ -1428,6 +1428,38 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   )
 
   server.registerTool(
+    'list_shaders',
+    {
+      title: 'List shader fills',
+      description:
+        'List the shader fills a frame element can carry: the open-source shaders of @paper-design/shaders (mesh and grain gradients, dithering, halftones, liquid metal, warps, noise, god rays, image filters…), each with its id, what it draws, whether it moves, whether it takes a picture, and its parameter and preset names. Pass shader for one in full: every parameter with type, default and limits, its presets, and the React code it exports to. Load get_guide topic "shaders" first for when a shader suits.',
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        ...TOOL_SHAPES.list_shaders,
+        agent_name: agentName,
+      },
+    },
+    sharedHandler('list_shaders'),
+  )
+
+  server.registerTool(
+    'set_shader',
+    {
+      title: 'Set a shader fill on an element',
+      description:
+        "Put a shader fill behind one element of a frame (a hero, a card's ground, a texture over a photo), change its parameters, or take it off (shader null). Name the element by element_id (its data-doop-id) or, when it has none, by selector. The shader draws behind the element's content, as a background does; the element keeps its own background as the fallback. preset starts from one of the shader's presets; params (the library's names, from list_shaders) merge over what the element has unless replace. Checked against the catalog before anything is written. Answers the shader as stored and code for a React app (@paper-design/shaders-react). Check it with a screenshot afterwards.",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {
+        canvas_id: z.string(),
+        ...TOOL_SHAPES.set_shader,
+        agent_name: agentName,
+      },
+    },
+    sharedHandler('set_shader'),
+  )
+
+  server.registerTool(
     'get_prototype',
     {
       title: 'Read a canvas prototype',
@@ -1480,7 +1512,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
          has no card either). The review screenshot after the stream is the
          first card the person sees. */
       description:
-        'Create a new frame on a canvas with an HTML design. A frame is a rectangular artboard that renders a full HTML document (no external network access needed). Put the styles of an element in its style attribute; a <style> block is for what an attribute cannot say (keyframes, states, pseudo-elements, media queries, the reset), and <script> is allowed. If x/y are omitted the frame is auto-placed to the right of existing frames. Everyone viewing the canvas sees it appear live. Use <doop-use> for anything get_canvas lists under components. ' +
+        'Create a new frame on a canvas with an HTML design. A frame is a rectangular artboard that renders a full HTML document (no external network access needed). Put the styles of an element in its style attribute; a <style> block is for what an attribute cannot say (keyframes, states, pseudo-elements, media queries, the reset), and <script> is allowed. If x/y are omitted the frame is auto-placed to the right of existing frames. Everyone viewing the canvas sees it appear live. Use <doop-use> for anything get_canvas lists under components. A moving gradient, grain or halftone ground is a shader fill: set_shader (get_guide topic "shaders"). ' +
         COMPOSE_CHECK,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       inputSchema: {

@@ -72,6 +72,8 @@ import { FillColorPicker, FillList, solidAt } from './FillList'
 import { opaque, parseColor } from '../lib/colorFormats'
 import { InteractionsPanel } from './InteractionsPanel'
 import { ComponentSection } from './ComponentSection'
+import { ShaderSection } from './ShaderSection'
+import { scriptsBlocked } from '../../shared/shaderMarkup'
 import {
   BlendModeField,
   BorderDetails,
@@ -1507,6 +1509,9 @@ export function DesignTab({
       </PropertySection>
       {fill ?? (
         <FillSection frame={frame} selector={selector} info={info} selection={picked} apply={apply} applyEach={apply} />
+      )}
+      {!picked && !info.vector && !scriptsBlocked(frame.html) && (
+        <ShaderSection frame={frame} selector={selector} tag={info.tag} />
       )}
       <PropertySection
         title={t('inspector.sectionStroke')}

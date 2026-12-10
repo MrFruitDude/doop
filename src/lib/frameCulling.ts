@@ -26,6 +26,7 @@
    flush it holds about 320 MB. */
 
 import { cullHosted } from './frameHost'
+import { noteShaderFrameDisplay } from './shaderMotion'
 
 /** a frame's box in world px, as the store holds it */
 export interface CullBox {
@@ -147,6 +148,7 @@ const elements = new Map<string, HTMLElement>()
 function mark(id: string, out: boolean): void {
   elements.get(id)?.toggleAttribute('data-culled', out)
   cullHosted(id, out)
+  noteShaderFrameDisplay(id, !out)
 }
 /* every frame out of display, on the open page and on the pages kept alive in the background (keptPages.ts) */
 const current = new Set<string>()
