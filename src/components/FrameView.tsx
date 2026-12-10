@@ -458,7 +458,9 @@ export const FrameView = memo(function FrameView({
   const [menuElement, setMenuElement] = useState<ProbeHit | null>(null)
   const menuRequest = useRef(0)
   const surfaceRef = useRef<HTMLDivElement>(null)
-  const linkPress = useRef<{ pointerId: number; x: number; y: number } | null>(null)
+  /* a press with the link chord down; `unsure` when it landed before the hover
+     for its spot was answered, so whether a link is there is learnt at release */
+  const linkPress = useRef<{ pointerId: number; x: number; y: number; unsure: boolean } | null>(null)
   /* the design point the latest hover probe was asked at, and the one its
      answer (the `hover` drawn) is for: probes are throttled with no trailing
      one, so the drawn hover can be for a spot the pointer has left */
@@ -2880,6 +2882,12 @@ export const FrameView = memo(function FrameView({
             }}
             onPointerDown={(e) => {
               linkPress.current = null
+              /* the chord follows a link and picks the deepest layer anywhere
+                 else: the hover says which, unless the press beat its answer
+                 here, and then the frame is asked at release */
+              const answered = hoverAnswered.current
+              const pressed = designPoint(e, e.currentTarget, frame.rotation)
+              const unsure = !answered || Math.hypot(pressed.x - answered.x, pressed.y - answered.y) > 2
               if (
                 onFollowLink &&
                 !editing &&
@@ -2890,11 +2898,11 @@ export const FrameView = memo(function FrameView({
                 e.button === 0 &&
                 e.isPrimary &&
                 linkModifier(e) &&
-                !!hover?.href
+                (!!hover?.href || unsure)
               ) {
                 e.preventDefault()
                 e.stopPropagation()
-                linkPress.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
+                linkPress.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, unsure }
                 return
               }
               startDrag(e, 'move', true)
@@ -2929,7 +2937,9 @@ export const FrameView = memo(function FrameView({
               void requestFrame(frame.id, 'doop:link-hit', at).then((reply) => {
                 if (linkPress.current !== press) return
                 linkPress.current = null
+                /* no link there after all: the deep pick the press would have made */
                 if (typeof reply?.href === 'string') followLink(reply.href)
+                else if (press.unsure) probeAt(at.x, at.y, 'pick', true)
               })
             }}
             onDoubleClick={(e) => {
