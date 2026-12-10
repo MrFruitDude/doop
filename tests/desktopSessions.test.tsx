@@ -21,9 +21,10 @@ const shell = globalThis as {
 const { navigate } = await import('../src/App')
 const { DesktopTabs } = await import('../src/components/DesktopTabs')
 const { useTabs } = await import('../src/lib/desktop')
-const { readSessionsView, isActiveSession, sessionLabel, sessionTitle, useSessions, onSessionShown } =
+const { readSessionsView, isActiveSession, sessionTitle, useSessions, onSessionShown } =
   await import('../src/lib/sessionState')
 const { initDesktopSessions, reportSessionAccount } = await import('../src/lib/desktopSessions')
+const { useTeams } = await import('../src/lib/teams')
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const lumo = {
@@ -32,7 +33,8 @@ const lumo = {
   ownStore: false,
   name: 'Lumo',
   account: { name: 'Simon', email: 'simon@lumo.example', image: 'https://doop.lumomeals.com/a/me.png' },
-  tabs: [{ id: 'c1', name: 'Menu board' }],
+  tabs: [{ id: 'c1', name: 'Menu board', team: null }],
+  teams: [],
   loaded: true,
 }
 const fiq = {
@@ -42,9 +44,10 @@ const fiq = {
   name: null,
   account: null,
   tabs: [
-    { id: 'c7', name: 'Scenario map' },
-    { id: 'c8', name: 'Coach view' },
+    { id: 'c7', name: 'Scenario map', team: 'coach' },
+    { id: 'c8', name: 'Coach view', team: 'coach' },
   ],
+  teams: [{ id: 'coach', name: 'Coaching' }],
   loaded: false,
 }
 
@@ -58,7 +61,7 @@ beforeEach(() => {
   shell.__DOOP_SESSION__ = lumo.id
   shell.__TAURI__ = { core: { invoke } }
   useSessions.setState({ active: lumo.id, sessions: [lumo, fiq] })
-  useTabs.setState({ tabs: [{ id: 'c1', name: 'Menu board' }] })
+  useTabs.setState({ tabs: [{ id: 'c1', name: 'Menu board', team: null }] })
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -78,24 +81,22 @@ it('reads the shell’s list, keeping only well-formed sessions', () => {
   expect(readSessionsView({ sessions: 'no' })).toBeNull()
   const view = readSessionsView({
     active: 'bbbb2222',
-    sessions: [lumo, { id: 3 }, { ...fiq, tabs: [{ id: 'c7', name: 'Scenario map' }, { name: 'no id' }] }],
+    sessions: [
+      lumo,
+      { id: 3 },
+      { ...fiq, tabs: [{ id: 'c7', name: 'Scenario map', team: 'coach' }, { name: 'no id' }] },
+    ],
   })
   expect(view?.active).toBe('bbbb2222')
   expect(view?.sessions.map((s) => s.id)).toEqual(['aaaa1111', 'bbbb2222'])
-  expect(view?.sessions[1]?.tabs).toEqual([{ id: 'c7', name: 'Scenario map' }])
+  expect(view?.sessions[1]?.tabs).toEqual([{ id: 'c7', name: 'Scenario map', team: 'coach' }])
+  expect(view?.sessions[1]?.teams).toEqual([{ id: 'coach', name: 'Coaching' }])
   expect(view?.sessions[1]?.account).toBeNull()
 })
 
 it('names a session by its team, else by its host', () => {
   expect(sessionTitle(lumo)).toBe('Lumo')
   expect(sessionTitle(fiq)).toBe('doop.frontlineiq.example')
-})
-
-it('adds the account to a title another session shares', () => {
-  const second = { ...lumo, id: 'cccc3333', ownStore: true, account: { name: 'Ana', email: 'ana@lumo.example' } }
-  expect(sessionLabel(lumo, [lumo, fiq])).toBe('Lumo')
-  expect(sessionLabel(second, [lumo, second])).toBe('Lumo · Ana')
-  expect(sessionLabel(lumo, [lumo, second])).toBe('Lumo · Simon')
 })
 
 it('knows whether this page is the one on screen', () => {
@@ -107,23 +108,22 @@ it('knows whether this page is the one on screen', () => {
   expect(isActiveSession()).toBe(true)
 })
 
-it('draws every session’s tabs, each run led by its chip, and shows another session at its tab', () => {
+it('groups other servers’ tabs by their team, never naming the server, and shows that team’s session at its tab', () => {
   act(() => root.render(<DesktopTabs path="/c/c1" />))
-  const chips = [...container.querySelectorAll<HTMLElement>('[data-session-chip]')]
-  expect(chips.map((c) => c.lastElementChild?.textContent)).toEqual(['Lumo', 'doop.frontlineiq.example'])
-  expect(chips[0]?.getAttribute('aria-current')).toBe('true')
+  /* no chip names a server or a session: only teams */
+  expect(container.querySelector('[data-session-chip]')).toBeNull()
+  expect(container.textContent).not.toContain('frontlineiq')
+  const chips = [...container.querySelectorAll<HTMLElement>('[data-tab-group]')]
+  expect(chips.map((c) => c.lastElementChild?.textContent)).toEqual(['Personal', 'Coaching'])
   const remote = [...container.querySelectorAll<HTMLElement>('[data-session-tab]')]
   expect(remote.map((t) => t.textContent)).toEqual(['Scenario map', 'Coach view'])
 
   act(() => remote[1]?.click())
   expect(invoke).toHaveBeenCalledWith('sessions_activate', { id: fiq.id, path: '/c/c8' })
 
+  /* the team's chip shows that team on its own server */
   act(() => chips[1]?.click())
-  expect(invoke).toHaveBeenCalledWith('sessions_activate', { id: fiq.id, path: undefined })
-
-  // this page's own chip goes home here, without the shell
-  act(() => chips[0]?.click())
-  expect(navigate).toHaveBeenCalledWith('/')
+  expect(invoke).toHaveBeenCalledWith('sessions_activate', { id: fiq.id, path: '/?scope=ws%3Acoach' })
 })
 
 it('closes another session’s tab through the shell', () => {
@@ -136,14 +136,15 @@ it('closes another session’s tab through the shell', () => {
 it('keeps the strip as it was with one session open', () => {
   useSessions.setState({ active: lumo.id, sessions: [lumo] })
   act(() => root.render(<DesktopTabs path="/c/c1" />))
-  expect(container.querySelector('[data-session-chip]')).toBeNull()
+  expect(container.querySelector('[data-tab-group]')).toBeNull()
   expect(container.querySelectorAll('[role="tab"]')).toHaveLength(1)
 })
 
 it('tells the shell who is signed in and its tabs, once things settle', async () => {
+  useTeams.setState({ teams: [{ id: 'kitchen', name: 'Kitchen ops', image: '/a/k.png' } as never] })
   initDesktopSessions()
   reportSessionAccount({ name: 'Simon', email: 'simon@lumo.example', image: '/a/me.png' })
-  act(() => useTabs.setState({ tabs: [{ id: 'c1', name: 'Menu board v2' }] }))
+  act(() => useTabs.setState({ tabs: [{ id: 'c1', name: 'Menu board v2', team: 'kitchen' }] }))
   expect(invoke).not.toHaveBeenCalledWith('sessions_report', expect.anything())
   await vi.advanceTimersByTimeAsync(300)
   const reports = invoke.mock.calls.filter(([command]) => command === 'sessions_report')
@@ -152,7 +153,8 @@ it('tells the shell who is signed in and its tabs, once things settle', async ()
     report: {
       signedOut: false,
       account: { name: 'Simon', email: 'simon@lumo.example', image: `${location.origin}/a/me.png` },
-      tabs: [{ id: 'c1', name: 'Menu board v2' }],
+      tabs: [{ id: 'c1', name: 'Menu board v2', team: 'kitchen' }],
+      teams: [{ id: 'kitchen', name: 'Kitchen ops', image: `${location.origin}/a/k.png` }],
     },
   })
 })

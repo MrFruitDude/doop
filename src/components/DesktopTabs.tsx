@@ -39,8 +39,9 @@ import { avatarUrl } from '../../shared/avatar'
 import { colorFor, type WorkspaceSummary } from '../../shared/types'
 import { Avatar } from './ui/avatar'
 import { TeamAvatar } from './TeamAvatar'
-import { type DesktopSession, ownSessionId, sessionLabel, sessionTitle, useSessions } from '../lib/sessionState'
-import { activateSession, closeSession, closeSessionTab } from '../lib/desktopSessions'
+import { type DesktopSession, ownSessionId, sessionTitle, useSessions } from '../lib/sessionState'
+import { activateSession, closeSessionTab } from '../lib/desktopSessions'
+import { type RemoteTabGroup, remoteTabGroups, teamPath } from '../lib/teamDirectory'
 
 /**
  * Figma-style tab strip, desktop shell only. It sits where the title bar
@@ -52,8 +53,9 @@ import { activateSession, closeSession, closeSessionTab } from '../lib/desktopSe
  * and the strip ends in the caption buttons.
  *
  * With several servers or accounts open in the window (src/lib/desktopSessions.ts)
- * the strip shows every session's tabs, each session's run led by its chip,
- * in the order the shell keeps them; another session's tab shows that session.
+ * the strip shows every session's tabs, grouped by the team they live in like
+ * this page's own: the server is never named, only the team. Another
+ * session's tab shows that session at the canvas.
  */
 export function DesktopTabs({ path }: { path: string }) {
   const t = useT()
@@ -62,11 +64,13 @@ export function DesktopTabs({ path }: { path: string }) {
   const own = ownSessionId()
   /* one session: the strip as it always was */
   const multi = own !== null && sessions.length > 1
+  const signedIn = authClient.useSession().data?.user
+  const viewer = { email: signedIn?.email, name: signedIn?.name }
   const activeId = path.match(/^\/c\/([^/]+)/)?.[1] ?? null
   const listRef = useRef<HTMLDivElement>(null)
   const cancelDrag = useRef<(() => void) | null>(null)
   /* tabs of two teams open: each team's run wears a chip, as Chrome's tab groups do */
-  const grouped = showsTabGroups(tabs)
+  const grouped = multi || showsTabGroups(tabs)
   const teams = useTeamsLoaded([...new Set(tabs.flatMap((tab) => (tab.team ? [tab.team] : [])))], grouped)
   /* groups collapsed to their chip, as Chrome collapses a tab group: kept across restarts */
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => withoutGroupOf(readCollapsed(), activeId))
@@ -359,13 +363,19 @@ export function DesktopTabs({ path }: { path: string }) {
         {multi
           ? sessions.map((session) =>
               session.id === own
-                ? [<SessionChip key={`session:${session.id}`} session={session} own />, localTabs]
-                : [
-                    <SessionChip key={`session:${session.id}`} session={session} own={false} />,
-                    ...session.tabs.map((tab) => (
-                      <SessionTab key={`${session.id}:${tab.id}`} session={session} tab={tab} />
-                    )),
-                  ],
+                ? localTabs
+                : remoteTabGroups(session, viewer, {
+                    personal: t('canvas.tabGroupPersonal'),
+                    otherTeam: t('canvas.tabGroupOtherTeam'),
+                  }).flatMap((group) => {
+                    const color = group.teamId ? colorFor(group.teamId) : 'var(--ink-faint)'
+                    return [
+                      <RemoteGroupChip key={`group:${group.key}`} session={session} group={group} color={color} />,
+                      ...group.tabs.map((tab) => (
+                        <SessionTab key={`${session.id}:${tab.id}`} session={session} tab={tab} color={color} />
+                      )),
+                    ]
+                  }),
             )
           : localTabs}
       </div>
@@ -430,51 +440,50 @@ function TabGroupChip({
   )
 }
 
-/** The chip that leads a session's run in the strip: who is signed in there
- *  and the server's team. A click on another session's chip shows it; on
- *  this page's own, it opens the session's home. */
-function SessionChip({ session, own }: { session: DesktopSession; own: boolean }) {
-  const t = useT()
-  const sessions = useSessions((s) => s.sessions)
-  const name = sessionLabel(session, sessions)
-  const account = session.account
-  const detail = account?.email || t('shell.sessionSignedOut')
+/** The chip that leads a team's tabs from another server or account, as
+ *  TabGroupChip leads this page's: the team's picture and name in its colour,
+ *  and whose account when it is someone else's. A click shows that team. */
+function RemoteGroupChip({ session, group, color }: { session: DesktopSession; group: RemoteTabGroup; color: string }) {
+  const label = group.trail ? `${group.label} · ${group.trail}` : group.label
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <Pressable
-          layout="inline"
-          focus="ring"
-          data-session-chip={session.id}
-          aria-current={own ? 'true' : undefined}
-          title={own ? `${name} · ${detail}` : `${t('shell.sessionShow', { name })} · ${detail}`}
-          className={cn(
-            'mb-[5px] ml-1 flex h-[26px] max-w-[220px] flex-none cursor-default items-center gap-1.5 rounded-control px-1.5 text-label font-medium transition-colors',
-            own ? 'bg-surface text-ink shadow-ring' : 'text-ink-soft hover:bg-ink/[0.06] hover:text-ink',
-          )}
-          onClick={() => (own ? navigate('/') : activateSession(session.id).catch(console.error))}
-        >
-          <Avatar
-            name={account?.name || name}
-            image={account?.image ?? undefined}
-            color={colorFor(session.id)}
-            size={16}
-            className="shadow-none"
-          />
-          <span className="min-w-0 truncate">{name}</span>
-        </Pressable>
-      </ContextMenuTrigger>
-      <ContextMenuContent className="z-[850]">
-        <ContextMenuItem onSelect={() => closeSession(session.id).catch(console.error)}>
-          {t('shell.sessionClose', { name })}
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+    <Pressable
+      layout="inline"
+      focus="ring"
+      data-tab-group={group.key}
+      title={label}
+      className="mb-[5px] ml-1 flex h-[26px] max-w-[180px] flex-none cursor-default items-center gap-1.5 rounded-control px-1.5 text-label font-medium text-ink"
+      style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}
+      onClick={() => void activateSession(session.id, teamPath(group.teamId)).catch(console.error)}
+    >
+      {group.teamId ? (
+        <TeamAvatar
+          team={{ id: group.teamId, name: group.label, ...(group.image ? { image: group.image } : {}) }}
+          size={16}
+        />
+      ) : (
+        <Avatar
+          name={session.account?.name || group.label}
+          image={session.account?.image ?? undefined}
+          color={colorFor(session.id)}
+          size={16}
+          className="shadow-none"
+        />
+      )}
+      <span className="min-w-0 truncate">{label}</span>
+    </Pressable>
   )
 }
 
 /** A tab of another session: a click shows that session at the canvas. */
-function SessionTab({ session, tab }: { session: DesktopSession; tab: { id: string; name: string } }) {
+function SessionTab({
+  session,
+  tab,
+  color,
+}: {
+  session: DesktopSession
+  tab: { id: string; name: string }
+  color: string
+}) {
   const t = useT()
   const open = () => void activateSession(session.id, `/c/${tab.id}`).catch(console.error)
   const close = () => void closeSessionTab(session.id, tab.id).catch(console.error)
@@ -484,6 +493,7 @@ function SessionTab({ session, tab }: { session: DesktopSession; tab: { id: stri
       aria-selected={false}
       tabIndex={0}
       data-session-tab={session.id}
+      style={{ boxShadow: `inset 0 -2px 0 ${color}` }}
       title={t('shell.sessionTab', { tab: tab.name, name: sessionTitle(session) })}
       className="group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft transition-colors hover:bg-ink/[0.04]"
       onClick={open}

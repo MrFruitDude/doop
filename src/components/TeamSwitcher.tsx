@@ -3,6 +3,12 @@ import { authClient } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { offersUpgrade, useMe } from '../lib/me'
 import { openUpgrade } from '../lib/upgrade'
+import { canChooseServer, serverErrorMessage } from '../lib/desktopServer'
+import { switchTeamServer, useTeamServers } from '../lib/teamServers'
+import { hasSessions, ownSessionId, useSessions } from '../lib/sessionState'
+import { activateSession, openSession } from '../lib/desktopSessions'
+import { type TeamRow, otherTeams, teamPath } from '../lib/teamDirectory'
+import { JoinTeamModal } from './JoinTeam'
 import { avatarUrl } from '../../shared/avatar'
 import { colorFor, type WorkspaceSummary } from '../../shared/types'
 import { TeamAvatar } from './TeamAvatar'
@@ -17,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-import { ChevronDownIcon, CirclePlusIcon, GearIcon, RocketIcon } from './ui/icons'
+import { ChevronDownIcon, CirclePlusIcon, GearIcon, LinkIcon, RocketIcon } from './ui/icons'
 import { IconButton } from './ui/icon-button'
 import { Pressable } from './ui/pressable'
 
@@ -37,9 +43,13 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
  * team: the team in view (its picture, its name on hover and for screen readers, its plan beside it) is the
  * trigger, and its menu upgrades the team, opens its settings, switches to another team or the
  * person's own space and makes a new team; the plan badge beside it opens the
- * upgrade too, and Team settings opens the team's people and settings. Other
- * Doop servers and accounts are the account menu's, at the foot of the rail
- * (AccountSwitch.tsx): this one is teams only.
+ * upgrade too, and Team settings opens the team's people and settings.
+ *
+ * Every team the person can reach is in this one list, whichever server it
+ * lives on: the teams of the other servers and accounts open in the desktop
+ * window (src/lib/teamDirectory.ts) and team servers used before. The server
+ * is the app's business, never the person's: a pick shows that team at once,
+ * and Join a team opens a team from its link.
  */
 export function TeamSwitcher({
   current,
@@ -65,6 +75,19 @@ export function TeamSwitcher({
   const name = team?.name ?? t('rail.personal')
   const plan = team && me?.billing ? teamPlan(team) : null
   const upgrade = team ? plan === 'free' : offersUpgrade(me)
+  const servers = useTeamServers(me)
+  const sessions = useSessions((s) => s.sessions)
+  const own = ownSessionId()
+  const open = new Set(sessions.map((s) => s.server))
+  const elsewhere = otherTeams({
+    sessions,
+    own,
+    viewer: { email: session?.user.email, name: session?.user.name },
+    closed: servers.servers.filter((s) => s.url !== servers.current.url && !open.has(s.url)),
+    personal: t('rail.personal'),
+  })
+  const canJoin = hasSessions() || canChooseServer()
+  const [joining, setJoining] = React.useState<{ address: string; error: string } | 'new' | null>(null)
 
   const you = (size: number) => (
     <Avatar
@@ -79,6 +102,19 @@ export function TeamSwitcher({
 
   function pick(next: string) {
     if (next !== current) onPick(next)
+  }
+
+  /* a team on another server: its session shows it; a server not open opens */
+  function pickElsewhere(row: TeamRow) {
+    if (row.kind === 'server') {
+      const opening = hasSessions() ? openSession(row.url) : switchTeamServer(row.url)
+      opening.catch((error: unknown) =>
+        setJoining({ address: row.url, error: serverErrorMessage(error, t('auth.serverFailed')) }),
+      )
+      return
+    }
+    const path = row.kind === 'team' ? teamPath(row.teamId) : undefined
+    activateSession(row.sessionId, path).catch(console.error)
   }
 
   return (
@@ -146,11 +182,51 @@ export function TeamSwitcher({
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
+          {/* the same list goes on: teams elsewhere read like the ones here */}
+          {elsewhere.map((row) => (
+            <DropdownMenuItem
+              key={row.key}
+              data-team-elsewhere=""
+              onSelect={() => pickElsewhere(row)}
+              className={row.kind === 'signin' ? 'text-ink-faint' : undefined}
+            >
+              <span className={row.kind === 'signin' ? 'opacity-60' : undefined}>
+                <TeamAvatar
+                  team={{
+                    id: row.key,
+                    name: row.label,
+                    ...(row.kind === 'team' && row.image ? { image: row.image } : {}),
+                  }}
+                  size={18}
+                />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{row.label}</span>
+              {row.kind === 'team' && row.trail && (
+                <span className="flex-none text-label text-ink-faint">{row.trail}</span>
+              )}
+              {row.kind === 'signin' && (
+                <span className="flex-none text-label text-ink-faint">{t('shell.sessionSignIn')}</span>
+              )}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={onCreate}>
             <CirclePlusIcon size="rail" /> {t('rail.newTeam')}
           </DropdownMenuItem>
+          {canJoin && (
+            <DropdownMenuItem onSelect={() => setJoining('new')}>
+              <LinkIcon size="rail" /> {t('rail.joinTeam')}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {joining && (
+        <JoinTeamModal
+          onClose={() => setJoining(null)}
+          currentTeam={name}
+          initial={joining === 'new' ? undefined : joining}
+        />
+      )}
     </>
   )
 }

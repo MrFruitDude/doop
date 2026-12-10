@@ -36,13 +36,7 @@ export function ServerSettings() {
 
 /** Also the account menu's "Connect another server…", and where a Teams pick
  *  that failed lands with its address and the shell's reason filled in. */
-export function ServerModal({
-  onClose,
-  initial,
-}: {
-  onClose: () => void
-  initial?: { address: string; error: string }
-}) {
+function ServerModal({ onClose, initial }: { onClose: () => void; initial?: { address: string; error: string } }) {
   const t = useT()
   const [status, setStatus] = useState<ServerStatus | null>(null)
   const [address, setAddress] = useState(initial?.address ?? '')

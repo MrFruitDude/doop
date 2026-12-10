@@ -15,9 +15,19 @@ export interface SessionAccount {
   image?: string | null
 }
 
-interface SessionTab {
+export interface SessionTab {
   id: string
   name: string
+  /** the team its canvas lives in; null for a personal canvas or one not opened yet */
+  team: string | null
+}
+
+/** A team the session's account is in: to the person, one more team. */
+interface SessionTeam {
+  id: string
+  name: string
+  /** an absolute URL on the session's own server */
+  image?: string
 }
 
 export interface DesktopSession {
@@ -31,6 +41,7 @@ export interface DesktopSession {
   /** who is signed in there; null while signed out */
   account?: SessionAccount | null
   tabs: SessionTab[]
+  teams: SessionTeam[]
   /** its page is loaded (hidden or showing) */
   loaded: boolean
 }
@@ -95,18 +106,6 @@ export function sessionTitle(session: Pick<DesktopSession, 'name' | 'server'>): 
   }
 }
 
-/** The title, with the account's name when another session shares it: two
- *  accounts on one server would otherwise read the same. */
-export function sessionLabel(
-  session: Pick<DesktopSession, 'id' | 'name' | 'server' | 'account'>,
-  all: readonly Pick<DesktopSession, 'id' | 'name' | 'server'>[],
-): string {
-  const title = sessionTitle(session)
-  const shared = all.some((other) => other.id !== session.id && sessionTitle(other) === title)
-  const who = session.account?.name || session.account?.email
-  return shared && who ? `${title} · ${who}` : title
-}
-
 /** Reads the shell's list as it arrives, keeping only well-formed entries. */
 export function readSessionsView(input: unknown): SessionsView | null {
   if (!input || typeof input !== 'object') return null
@@ -119,8 +118,23 @@ export function readSessionsView(input: unknown): SessionsView | null {
     const account = s.account && typeof s.account === 'object' ? (s.account as Record<string, unknown>) : null
     const tabs = Array.isArray(s.tabs)
       ? s.tabs.flatMap((t: unknown): SessionTab[] => {
-          const tab = t as { id?: unknown; name?: unknown } | null
-          return typeof tab?.id === 'string' ? [{ id: tab.id, name: typeof tab.name === 'string' ? tab.name : '' }] : []
+          const tab = t as { id?: unknown; name?: unknown; team?: unknown } | null
+          return typeof tab?.id === 'string'
+            ? [
+                {
+                  id: tab.id,
+                  name: typeof tab.name === 'string' ? tab.name : '',
+                  team: typeof tab.team === 'string' ? tab.team : null,
+                },
+              ]
+            : []
+        })
+      : []
+    const teams = Array.isArray(s.teams)
+      ? s.teams.flatMap((t: unknown): SessionTeam[] => {
+          const team = t as { id?: unknown; name?: unknown; image?: unknown } | null
+          if (typeof team?.id !== 'string' || typeof team.name !== 'string') return []
+          return [{ id: team.id, name: team.name, ...(typeof team.image === 'string' ? { image: team.image } : {}) }]
         })
       : []
     return [
@@ -137,6 +151,7 @@ export function readSessionsView(input: unknown): SessionsView | null {
             }
           : null,
         tabs,
+        teams,
         loaded: s.loaded === true,
       },
     ]

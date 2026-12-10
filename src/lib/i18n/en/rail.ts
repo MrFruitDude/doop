@@ -10,6 +10,7 @@ export const rail = {
   personal: 'Personal',
   switchTeam: 'Switch team',
   newTeam: 'New team',
+  joinTeam: 'Join a team…',
   teamMenu: 'Team: {name}',
   planFree: 'Free',
   planPro: 'Pro',
