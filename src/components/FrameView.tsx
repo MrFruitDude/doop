@@ -1459,12 +1459,11 @@ export const FrameView = memo(function FrameView({
     )
       return
     let cancelled = false
-    /* a multi-pick goes along: a right-click inside one of its layers is that
-       layer's, so the pick is kept. A single pick is not: the menu targets the
-       layer under the pointer, a cell inside a picked row included */
+    /* the pick goes along: a right-click inside a picked layer is that layer's,
+       so the menu acts on what is selected (a picked container stays picked,
+       not the child under the pointer), as a left click there keeps it too */
     const now = useStore.getState()
-    const picks = now.selectedElement?.frameId === frame.id ? pickedSelectors(now) : []
-    const selected = picks.length > 1 ? picks : []
+    const selected = now.selectedElement?.frameId === frame.id ? pickedSelectors(now) : []
     void requestFrame(frame.id, 'doop:context-hit', { x: menuProbe.x, y: menuProbe.y, selected }).then((reply) => {
       const store = useStore.getState()
       const live = store.canvas?.frames.find((f) => f.id === frame.id)

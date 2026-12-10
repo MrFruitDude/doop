@@ -382,8 +382,8 @@ export function linkHrefAt(x: number, y: number): string | null {
 
 /* Right-click can reach a lock so the menu can unlock it. SVGs are one
    layer in the rail, and their paths share that same context menu. A
-   right-click inside a layer of the multi-pick it is sent is that layer's,
-   so the pick is kept and the menu acts on all of it. */
+   right-click inside a picked layer is that layer's, so the pick is kept
+   and the menu acts on all of it (a picked container, not its child). */
 export function contextHit(x: number, y: number, selected: Selected): HitInfo | null {
   let el = document.elementFromPoint(viewX(x), viewX(y))
   if (!el || el === document.body || el === document.documentElement) return null
