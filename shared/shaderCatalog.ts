@@ -229,7 +229,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -523,7 +523,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'cover',
       },
       {
@@ -721,7 +721,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -890,7 +890,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'cover',
       },
       {
@@ -1083,7 +1083,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'cover',
       },
       {
@@ -1352,7 +1352,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'cover',
       },
       {
@@ -1647,7 +1647,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -1833,7 +1833,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -1999,7 +1999,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -2205,7 +2205,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -2363,7 +2363,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -2536,7 +2536,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -2748,7 +2748,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -2914,7 +2914,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -3105,7 +3105,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -3307,7 +3307,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -3492,7 +3492,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -3684,7 +3684,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -3928,7 +3928,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -4129,7 +4129,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -4310,7 +4310,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -4479,7 +4479,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -4659,7 +4659,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -4817,7 +4817,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -4991,7 +4991,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'none',
       },
       {
@@ -5262,7 +5262,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -5435,7 +5435,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -5642,7 +5642,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -5843,7 +5843,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {
@@ -6041,7 +6041,7 @@ export const SHADER_CATALOG: readonly ShaderInfo[] = [
         name: 'fit',
         description: 'How to fit the rendered shader into the canvas dimensions',
         type: 'enum',
-        options: ['contain', 'cover'],
+        options: ['contain', 'cover', 'none'],
         default: 'contain',
       },
       {

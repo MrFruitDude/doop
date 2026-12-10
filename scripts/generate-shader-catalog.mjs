@@ -80,6 +80,8 @@ function param(def, fallback, maxColors) {
       : fallback
   const base = { name: def.name, description: def.description.trim() }
   const options = Array.isArray(def.options) ? def.options.map((o) => (typeof o === 'string' ? o : o.name)) : null
+  /* Paper's sizing takes `none` too (ShaderFit), which its own presets use though its controls list only two */
+  if (def.name === 'fit' && options && !options.includes('none')) options.push('none')
   if (def.name === 'image') return { ...base, type: 'image' }
   if (def.isColor && def.type.includes('[]')) return { ...base, type: 'colors', max: maxColors, default: value ?? [] }
   if (def.isColor) return { ...base, type: 'color', default: value }

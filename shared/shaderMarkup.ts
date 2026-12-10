@@ -89,9 +89,26 @@ function scriptTag(html: string): { start: number; end: number } | null {
   return null
 }
 
-/** A frame whose own content policy runs no scripts (a snapshot of a website or an app): no shader can draw there. */
+/** A frame whose own content policy runs no scripts (a snapshot of a website or an app): no shader can draw there.
+ *  Read from its meta tags as the tokenizer finds them, so a comment or a policy that leaves scripts alone does not
+ *  count. */
 export function scriptsBlocked(html: string): boolean {
-  return /<meta\b[^>]*\bhttp-equiv\s*=\s*["']?content-security-policy/i.test(html)
+  if (!/content-security-policy/i.test(html)) return false
+  for (const token of htmlTokens(html)) {
+    if (token.kind !== 'tag' || token.closing || token.name !== 'meta') continue
+    const attrs = tagAttributes(html.slice(token.start, token.end))
+    if (attrs.get('http-equiv')?.toLowerCase() !== 'content-security-policy') continue
+    const directives = new Map(
+      (attrs.get('content') ?? '')
+        .split(';')
+        .map((part) => part.trim().split(/\s+/))
+        .filter((words) => words[0])
+        .map((words) => [words[0]!.toLowerCase(), words.slice(1).join(' ')]),
+    )
+    const scripts = directives.get('script-src') ?? directives.get('default-src')
+    if (scripts !== undefined && scripts.trim() === "'none'") return true
+  }
+  return false
 }
 
 /**
@@ -107,6 +124,8 @@ export function withoutShaderScript(html: string): string {
   const attrs = tagAttributes(text.slice(0, open))
   const body = text.slice(open).replace(/<\/script\s*>$/i, '')
   if (attrs.get('src') !== SHADER_SCRIPT_URL || body.trim() !== '') return html
+  /* a <base> could send that path to another origin */
+  for (const token of htmlTokens(html)) if (token.kind === 'tag' && !token.closing && token.name === 'base') return html
   return html.slice(0, found.start) + html.slice(found.end)
 }
 

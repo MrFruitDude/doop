@@ -26,6 +26,8 @@ interface Host {
   layer: HTMLDivElement
   still: HTMLImageElement
   mount: ShaderMount | null
+  /** the shader the mount runs, which a still drawn since may not be */
+  mountedId: string
   /** the attributes last drawn, `id\nparams` */
   drawnKey: string
   /** the shader last drawn: a new one starts from its own frame */
@@ -188,17 +190,17 @@ function install(): void {
   swatch.width = swatch.height = 1
   const paint = swatch.getContext('2d', { willReadFrequently: true })
 
-  /** Any CSS colour as `rgba()`, which Paper reads; `var(--token)` and `currentColor` as the element has them. */
+  /** Any CSS colour as hex or `rgb()` / `rgba()` with commas, which Paper reads; `var(--token)` and `currentColor`
+   *  as the element has them. The computed style keeps an sRGB colour exact; only another space goes through a
+   *  pixel. */
   function resolveColor(value: string, host: Host): string {
     if (/^\s*#[0-9a-f]{3,8}\s*$/i.test(value)) return value
-    let color = value
-    if (/var\(|currentcolor/i.test(value)) {
-      const probe = document.createElement('span')
-      probe.style.color = value
-      host.root.appendChild(probe)
-      color = getComputedStyle(probe).color
-      probe.remove()
-    }
+    const probe = document.createElement('span')
+    probe.style.color = value
+    host.root.appendChild(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    if (/^rgba?\(\s*[\d.]+\s*,/i.test(color)) return color
     if (!paint) return color
     paint.clearRect(0, 0, 1, 1)
     paint.fillStyle = '#000'
@@ -282,6 +284,7 @@ function install(): void {
       layer,
       still,
       mount: null,
+      mountedId: '',
       drawnKey: '',
       drawnId: '',
       drawnFrame: 0,
@@ -353,7 +356,14 @@ function install(): void {
     hosts.delete(host.el)
   }
 
-  function mountFor(host: Host, described: Described, uniforms: ShaderMountUniforms, speed: number, frame: number) {
+  function mountFor(
+    host: Host,
+    id: string,
+    described: Described,
+    uniforms: ShaderMountUniforms,
+    speed: number,
+    frame: number,
+  ) {
     unmount(host)
     const mount = new ShaderMount(
       host.layer,
@@ -367,6 +377,7 @@ function install(): void {
       described.mipmaps,
     )
     host.mount = mount
+    host.mountedId = id
     /* Paper's mount styles its canvas from the head; ours is styled in the shadow root */
     document.head.querySelector(':scope > style[data-paper-shader]')?.remove()
     watchLoss(host, mount.canvasElement)
@@ -409,8 +420,9 @@ function install(): void {
       const authored = described.frame ?? 0
       /* another shader is another program, which starts from its own frame */
       const sameShader = host.drawnId === id
-      if (!sameShader) host.resumeFrame = null
       const frameMoved = sameShader && authored !== host.drawnFrame
+      /* a new frame parameter, like a new shader, starts there rather than where the last one stopped */
+      if (!sameShader || frameMoved) host.resumeFrame = null
       const frame = frozen ? authored : (host.resumeFrame ?? authored)
       host.wantsMotion = speed !== 0
       host.drawnKey = key
@@ -418,11 +430,11 @@ function install(): void {
       host.drawnFrame = authored
       if (host.wantsMotion && !frozen && !paused && host.visible && (moving.has(host) || moving.size < MAX_MOVING)) {
         moving.add(host)
-        if (host.mount && sameShader) {
+        if (host.mount && host.mountedId === id) {
           host.mount.setUniforms(uniforms)
           host.mount.setSpeed(speed)
           if (frameMoved) host.mount.setFrame(authored)
-        } else mountFor(host, described, uniforms, speed, frame)
+        } else mountFor(host, id, described, uniforms, speed, frame)
         await drawn(host)
         return
       }
@@ -431,7 +443,7 @@ function install(): void {
       const done = await drawTurn()
       try {
         if (!current()) return
-        mountFor(host, described, uniforms, 0, frame)
+        mountFor(host, id, described, uniforms, 0, frame)
         await drawn(host)
         if (!current()) return
         keepStill(host)

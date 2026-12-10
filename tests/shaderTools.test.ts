@@ -5,7 +5,7 @@ import { buildMcpServer } from '../server/mcp.ts'
 import { editShader, listShaders } from '../server/shaderTools.ts'
 import { store } from '../server/store.ts'
 import { SHADER_SCRIPT_URL } from '../shared/shaderMarkup.ts'
-import { parseShaderParams } from '../shared/shaders.ts'
+import { SHADER_CATALOG, parseShaderParams } from '../shared/shaders.ts'
 import type { Canvas, Frame } from '../shared/types.ts'
 
 /* persistence is mocked: the tool's effect on the in-memory canvas is the contract */
@@ -119,6 +119,18 @@ describe('editShader', () => {
     expect(closed.html).toBe(`<div data-doop-id="d1" class="a" data-doop-shader="dithering"/>x</div>`)
   })
 
+  it('sets every preset of every shader', () => {
+    const refused: string[] = []
+    for (const shader of SHADER_CATALOG) {
+      for (const preset of shader.presets) {
+        const params = shader.image === 'required' ? { image: '/photos/pexels/1.jpeg' } : undefined
+        const edit = editShader(HERO, { elementId: 'hero1' }, { shader: shader.id, preset: preset.name, params })
+        if (!edit.ok) refused.push(`${shader.id} ${preset.name}: ${edit.error}`)
+      }
+    }
+    expect(refused).toEqual([])
+  })
+
   it('refuses a snapshot whose content policy runs no scripts', () => {
     const snapshot = HERO.replace(
       '<title>t</title>',
@@ -126,6 +138,15 @@ describe('editShader', () => {
     )
     const edit = editShader(snapshot, { elementId: 'hero1' }, { shader: 'mesh-gradient' })
     expect(edit.ok ? undefined : edit.error).toMatch(/runs no scripts/)
+    /* a policy that leaves scripts alone, or one in a comment, is no snapshot's */
+    for (const head of [
+      `<meta http-equiv="Content-Security-Policy" content="img-src https:">`,
+      `<!-- <meta http-equiv="Content-Security-Policy" content="script-src 'none'"> -->`,
+    ]) {
+      expect(
+        editShader(HERO.replace('<title>t</title>', head), { elementId: 'hero1' }, { shader: 'mesh-gradient' }).ok,
+      ).toBe(true)
+    }
   })
 
   it('refuses an element inside a component instance, but not inside a main', () => {

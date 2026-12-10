@@ -100,6 +100,9 @@ describe('shaders in markup', () => {
     expect(withoutShaderScript(forged)).toBe(forged)
     const filled = shaded.replace('></script>', '>alert(1)</script>')
     expect(withoutShaderScript(filled)).toBe(filled)
+    /* a <base> could send the path elsewhere */
+    const based = shaded.replace('<title>x</title>', '<title>x</title><base href="https://evil.example/">')
+    expect(withoutShaderScript(based)).toBe(based)
   })
 
   it('notes what cannot be drawn', () => {

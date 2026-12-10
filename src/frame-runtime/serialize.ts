@@ -201,7 +201,8 @@ function paintShaders(live: HTMLElement, root: HTMLElement): boolean {
   hosts.forEach((host, i) => {
     const clone = clones[i]
     const pixels = shaders.pixels(host)
-    if (!pixels) complete = false
+    /* one that is not rendered (display: none) has nothing to show */
+    if (!pixels && host.getClientRects().length > 0) complete = false
     if (!clone || !pixels) return
     const picture = document.createElement('img')
     picture.src = pixels
