@@ -348,6 +348,16 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
     expect(await page.evaluate(() => window.contextMenuHarness.selection())).toEqual({ frameId: 'f', selector: '#box' })
   })
 
+  it('keeps a picked container when the right-click lands on a child inside it', async () => {
+    saved = { ...saved, html: saved.html.replace('>First</div>', '><span id="inner">First</span></div>') }
+    await page.evaluate((frame) => window.contextMenuHarness.seed([frame]), saved)
+    await (await frameDoc())!.waitForSelector('#inner')
+    await page.evaluate(() => window.contextMenuHarness.pick(['#box']))
+    await rightClick('#inner')
+    expect(await page.evaluate(() => window.contextMenuHarness.selection())).toEqual({ frameId: 'f', selector: '#box' })
+    expect(await page.evaluate(() => window.contextMenuHarness.picked())).toEqual(['#box'])
+  })
+
   it('keeps two selected canvas shapes selected when one is right-clicked', async () => {
     const shape =
       '<body data-doop-canvas-element="true"><div data-doop-drawing="rect" style="width:100px;height:100px;background:red"></div></body>'
@@ -576,6 +586,8 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
     await page.click('[data-row-key="f|#row"]', { button: 'right' })
     await choose('Paste')
     await doc.waitForSelector('tbody > tr#row-copy > td#cell-copy')
+    /* the pasted row is picked, and a right-click inside it is the row's: pick the cell first */
+    await page.evaluate(() => window.contextMenuHarness.pick(['#cell-copy']))
     await rightClick('#cell-copy')
     await choose('Copy')
     await page.click('[data-row-key="f|#cell"]', { button: 'right' })
