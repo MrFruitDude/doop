@@ -10,10 +10,13 @@ import { useMe } from '../lib/me'
 import { posthog } from '../lib/posthog'
 import { Button } from './ui/button'
 import { Callout } from './ui/callout'
-import { ChoiceList, ChoiceRow } from './ui/choice-list'
-import { ServerIcon, UsersIcon } from './ui/icons'
+import { DesktopIcon, PlusIcon, ServerIcon } from './ui/icons'
+import { Pressable } from './ui/pressable'
+import { TeamAvatar } from './TeamAvatar'
+import { useTeams } from '../lib/teams'
+import { cn } from '@/lib/utils'
 import { Input } from './ui/input'
-import { Modal, ModalActions, ModalEyebrow, ModalLede, ModalTitle } from './ui/modal'
+import { Modal, ModalActions, ModalLede, ModalTitle } from './ui/modal'
 import { Segmented, SegmentedItem } from './ui/segmented'
 import { Skeleton } from './ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
@@ -65,28 +68,28 @@ export function CreateWorkspaceModal({
 
   if (launchUrl && where === 'ask')
     return (
-      <Modal size="md" onClose={onClose}>
+      <Modal size="lg" onClose={onClose}>
         <>
-          <ModalEyebrow>{t('home.newTeamEyebrow')}</ModalEyebrow>
-          <ModalTitle className="mt-2">{t('home.newTeamWhere')}</ModalTitle>
-          <ModalLede>{t('home.newTeamWhereLede')}</ModalLede>
-          <ChoiceList className="mt-5">
-            <ChoiceRow
-              icon={<ChoiceGlyph icon={<UsersIcon />} />}
+          <ModalTitle>{t('home.newTeamWhere')}</ModalTitle>
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <WhereTile
+              visual={<TeamStack />}
               title={t('home.newTeamHere', { host: serverHost(location.origin) })}
-              description={t('home.newTeamHereLine')}
-              onClick={() => {
+              line={t('home.newTeamHereLine')}
+              facts={[t('home.newTeamHereReady'), t('home.newTeamHereSignIn')]}
+              onPick={() => {
                 posthog.capture('new_team_where', { where: 'here' })
                 setWhere('here')
               }}
             />
-            <ChoiceRow
-              icon={<ChoiceGlyph icon={<ServerIcon />} />}
+            <WhereTile
+              visual={<HostLogos />}
               title={t('home.newTeamOwnServer')}
-              description={t('home.newTeamOwnServerLine')}
-              onClick={launchOwnServer}
+              line={t('home.newTeamOwnServerLine')}
+              facts={[t('home.newTeamOwnServerTime'), t('home.newTeamOwnServerKeys')]}
+              onPick={launchOwnServer}
             />
-          </ChoiceList>
+          </div>
           <ModalActions>
             <Button onClick={onClose}>{t('common.cancel')}</Button>
           </ModalActions>
@@ -112,8 +115,7 @@ export function CreateWorkspaceModal({
   return (
     <Modal size="sm" onClose={onClose}>
       <>
-        <ModalEyebrow>{t('home.workspacesEyebrow')}</ModalEyebrow>
-        <ModalTitle className="mt-2">{t('home.nameWorkspace')}</ModalTitle>
+        <ModalTitle>{t('home.nameWorkspace')}</ModalTitle>
         <ModalLede>{t('home.createWorkspaceLede')}</ModalLede>
         <Input
           variant="well"
@@ -141,9 +143,83 @@ export function CreateWorkspaceModal({
   )
 }
 
-/** A choice row's icon: a glyph on the quiet tile an `AppIcon` would fill. */
-function ChoiceGlyph({ icon }: { icon: React.ReactNode }) {
-  return <span className="flex size-8 items-center justify-center rounded-row bg-sub text-ink shadow-ring">{icon}</span>
+/** One answer to "where should this team live", drawn as the launch wizard draws a host: what the
+ *  choice means as a picture, its name, a line and two facts. The whole tile is the button. */
+function WhereTile({
+  visual,
+  title,
+  line,
+  facts,
+  onPick,
+}: {
+  visual: React.ReactNode
+  title: string
+  line: string
+  facts: [string, string]
+  onPick: () => void
+}) {
+  return (
+    <Pressable
+      focus="none"
+      data-where-tile=""
+      onClick={onPick}
+      className="flex min-h-[196px] flex-col items-start gap-1.5 rounded-card bg-surface p-5 text-left shadow-ring transition-shadow hover:ring-2 hover:ring-brand focus-visible:ring-2 focus-visible:ring-brand"
+    >
+      <span className="mb-3 flex h-9 items-center">{visual}</span>
+      <span className="text-lead font-medium">{title}</span>
+      <span className="flex-1 text-body/5 text-ink-soft">{line}</span>
+      <span className="mt-3 flex gap-1.5">
+        {facts.map((fact) => (
+          <span key={fact} className="whitespace-nowrap rounded-tag bg-sub px-2 py-0.5 text-label text-ink-soft">
+            {fact}
+          </span>
+        ))}
+      </span>
+    </Pressable>
+  )
+}
+
+/** The teams this person already has, and the one this would add beside them. */
+function TeamStack() {
+  const teams = useTeams((s) => s.teams) ?? []
+  return (
+    <span className="flex items-center">
+      {teams.slice(0, 3).map((team, i) => (
+        <TeamAvatar key={team.id} team={team} size={32} className={i > 0 ? '-ml-1.5' : undefined} />
+      ))}
+      <span
+        className={cn(
+          'flex size-8 items-center justify-center rounded-control bg-surface text-brand ring-[1.5px] ring-brand ring-inset',
+          teams.length > 0 && '-ml-1.5',
+        )}
+      >
+        <PlusIcon />
+      </span>
+    </span>
+  )
+}
+
+const HOST_LOGOS = ['google-cloud', 'aws', 'railway'] as const
+
+/** Where a server of its own can run, as the launch wizard's tiles show them. The tiles stay white in
+ *  both themes, as AppIcon's do, since the AWS and Railway marks are drawn for a light ground. */
+function HostLogos() {
+  const tile = 'flex size-8 items-center justify-center rounded-control bg-white text-black shadow-ring'
+  return (
+    <span className="flex gap-1.5">
+      <span className={tile}>
+        <DesktopIcon size={18} />
+      </span>
+      <span className={tile}>
+        <ServerIcon size={18} />
+      </span>
+      {HOST_LOGOS.map((file) => (
+        <span key={file} className={tile}>
+          <img src={`/icons/iconify/logos/${file}.svg`} alt="" className="size-[18px] object-contain" />
+        </span>
+      ))}
+    </span>
+  )
 }
 
 /* ---- name it, once Pro is paid ---- */

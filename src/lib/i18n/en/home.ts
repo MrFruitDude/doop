@@ -142,17 +142,17 @@ export const home = {
   wallMcpLink: 'See how to connect it',
 
   /* a new team: here, or a server of its own (.context/specs/launch.md) */
-  newTeamEyebrow: 'New team',
   newTeamWhere: 'Where should this team live?',
-  newTeamWhereLede:
-    'A team here shares this server with your other teams. A team on its own server has its own address, data and sign-in, and nobody here can see into it.',
   newTeamHere: 'On {host}',
-  newTeamHereLine: 'Beside your other teams, with the same sign-in. Ready at once.',
+  newTeamHereLine: 'Beside your other teams, with the same sign-in.',
+  newTeamHereReady: 'Ready now',
+  newTeamHereSignIn: 'Same sign-in',
   newTeamOwnServer: 'On a server of its own',
-  newTeamOwnServerLine: 'Your computer, a server you have, Google Cloud, AWS or Railway. A few minutes, no keys.',
+  newTeamOwnServerLine: 'Its own address, data and sign-in. Nobody on this server can see into it.',
+  newTeamOwnServerTime: 'A few minutes',
+  newTeamOwnServerKeys: 'No keys',
 
   /* create a workspace */
-  workspacesEyebrow: 'Workspaces',
   nameWorkspace: 'Name your workspace',
   createWorkspaceLede:
     'A workspace is your team’s shared home: everyone in it can open every canvas inside. You can move existing canvases in afterwards.',
