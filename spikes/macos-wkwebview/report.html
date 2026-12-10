@@ -1,0 +1,969 @@
+<title>Zoop on WKWebView</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+/>
+<style>
+  /* Layout: one reading column; a verdict, then small multiples (one panel per measure, three bars each, own scale
+   from zero), a memory breakdown, then what is still open. Zoop's white system: neutral greys, ink, one blue. */
+  :root {
+    --paper: #fdfdfd;
+    --surface: #ffffff;
+    --sub: #f5f5f5;
+    --ink: #111111;
+    --ink-soft: #5f5e5b;
+    --ink-faint: #9c9b99;
+    --line: #e4e4e4;
+    --chrome: #257de0;
+    --webkit: #f47230;
+    --hosted: #00b894;
+    --gpu-hatch: rgba(17, 17, 17, 0.18);
+    --good: #0f7b3a;
+    --bad: #b3261e;
+    --tip: #111111;
+    --tip-ink: #fdfdfd;
+    --font-ui: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --paper: #151515;
+      --surface: #1c1c1c;
+      --sub: #222222;
+      --ink: #efefef;
+      --ink-soft: #b4b3b0;
+      --ink-faint: #85847f;
+      --line: #303030;
+      --chrome: #338ced;
+      --webkit: #e76624;
+      --hosted: #00a888;
+      --gpu-hatch: rgba(239, 239, 239, 0.22);
+      --good: #4cc27a;
+      --bad: #f2786f;
+      --tip: #efefef;
+      --tip-ink: #151515;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --paper: #151515;
+    --surface: #1c1c1c;
+    --sub: #222222;
+    --ink: #efefef;
+    --ink-soft: #b4b3b0;
+    --ink-faint: #85847f;
+    --line: #303030;
+    --chrome: #338ced;
+    --webkit: #e76624;
+    --hosted: #00a888;
+    --gpu-hatch: rgba(239, 239, 239, 0.22);
+    --good: #4cc27a;
+    --bad: #f2786f;
+    --tip: #efefef;
+    --tip-ink: #151515;
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.55;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding-block: 48px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+  }
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    text-wrap: balance;
+    font-weight: 600;
+  }
+  h1 {
+    font-size: clamp(28px, 4.2vw, 40px);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+  p {
+    margin: 0;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+    letter-spacing: 0.04em;
+  }
+
+  header {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 760px;
+  }
+  .lede {
+    font-size: 17px;
+    color: var(--ink-soft);
+    max-width: 66ch;
+  }
+  .lede b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .verdict {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .call {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .call .tag {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .call .tag::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .call.bad .tag {
+    color: var(--bad);
+  }
+  .call.bad .tag::before {
+    background: var(--bad);
+  }
+  .call.good .tag {
+    color: var(--good);
+  }
+  .call.good .tag::before {
+    background: var(--good);
+  }
+  .call.open .tag {
+    color: var(--ink-faint);
+  }
+  .call.open .tag::before {
+    background: var(--ink-faint);
+  }
+  .call h3 {
+    font-size: 16px;
+  }
+  .call p {
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+
+  .bar-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px 24px;
+  }
+  .bar-head > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .bar-head p {
+    color: var(--ink-soft);
+    font-size: 14px;
+    max-width: 62ch;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    align-items: center;
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--sub);
+    border-radius: 10px;
+    padding: 3px;
+  }
+  .seg button {
+    font: 500 13px var(--font-ui);
+    color: var(--ink-soft);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .seg button:focus-visible,
+  .swatch-btn:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--chrome);
+    outline-offset: 2px;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .legend i {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .panel.core {
+    border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+  }
+  .panel-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: baseline;
+  }
+  .panel h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .panel .dir {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    white-space: nowrap;
+  }
+  .panel .note {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+  .row .who {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .track {
+    position: relative;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: default;
+  }
+  .fill {
+    height: 14px;
+    border-radius: 0 4px 4px 0;
+    min-width: 2px;
+    transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .val {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .val.best {
+    font-weight: 500;
+  }
+  .track:hover .fill,
+  .track:focus-visible .fill {
+    filter: brightness(1.08);
+  }
+  .track:focus-visible {
+    outline: 2px solid var(--chrome);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .memory {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .mem-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .mem-row {
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+  .mem-row .who {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  .stack {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .stack .segs {
+    display: flex;
+    gap: 2px;
+    height: 18px;
+  }
+  .stack .seg-part {
+    height: 100%;
+    transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .stack .seg-part:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .stack .seg-part.gpu {
+    background-image: repeating-linear-gradient(135deg, var(--gpu-hatch) 0 2px, transparent 2px 6px);
+  }
+  .mem-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .mem-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .mem-key i {
+    width: 14px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--ink-faint);
+    display: inline-block;
+  }
+  .mem-key i.gpu {
+    background-image: repeating-linear-gradient(135deg, var(--gpu-hatch) 0 2px, transparent 2px 6px);
+    background-color: var(--ink-faint);
+  }
+  .callout {
+    background: var(--sub);
+    border-radius: 12px;
+    padding: 16px 18px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    max-width: 78ch;
+  }
+  .callout b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 32px;
+  }
+  .two section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  ul.plain {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  ul.plain li {
+    font-size: 14px;
+    color: var(--ink-soft);
+    padding-left: 16px;
+    position: relative;
+  }
+  ul.plain li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.62em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink-faint);
+  }
+  ul.plain b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  details {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    margin-top: 14px;
+  }
+  table {
+    border-collapse: collapse;
+    font-size: 13px;
+    width: 100%;
+    min-width: 620px;
+  }
+  th,
+  td {
+    padding: 7px 10px;
+    text-align: right;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+  th {
+    font-weight: 500;
+    color: var(--ink-soft);
+    font-size: 12px;
+  }
+  td {
+    font-family: var(--font-mono);
+  }
+  td:first-child {
+    font-family: var(--font-ui);
+    color: var(--ink-soft);
+  }
+  footer {
+    font-size: 13px;
+    color: var(--ink-faint);
+    max-width: 78ch;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tip {
+    position: fixed;
+    z-index: 20;
+    pointer-events: none;
+    background: var(--tip);
+    color: var(--tip-ink);
+    font-size: 12.5px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    max-width: 260px;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .tip b {
+    font-weight: 600;
+  }
+  @media (max-width: 480px) {
+    .row,
+    .mem-row {
+      grid-template-columns: 70px 1fr;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fill,
+    .stack .seg-part {
+      transition: none;
+    }
+  }
+</style>
+
+<div class="page">
+  <header>
+    <span class="eyebrow">Native macOS spike · M4 Max · 2026-12-10</span>
+    <h1>WebKit makes Zoop lighter on memory and slower where it matters</h1>
+    <p class="lede">
+      We ran the unchanged web editor inside a native AppKit app on <b>WKWebView</b> and benchmarked it against
+      <b>Chromium</b>, the engine the current desktop app ships. Same build, same canvases, real input at 60&nbsp;Hz,
+      three rounds each. WebKit runs every frame on the editor's own thread, so the editor stalls whenever frames are
+      busy.
+    </p>
+  </header>
+
+  <div class="verdict">
+    <div class="call bad">
+      <span class="tag">Worse</span>
+      <h3>Agents editing a big canvas</h3>
+      <p>17 fps and 0.8 s to show an edit on 400 frames, against 60 fps and 44 ms in Chromium.</p>
+    </div>
+    <div class="call bad">
+      <span class="tag">Worse</span>
+      <h3>Drag and zoom to fit</h3>
+      <p>Visible hitches on both canvases. Hosting frames in one document fixes pan and zoom, not these.</p>
+    </div>
+    <div class="call good">
+      <span class="tag">Better</span>
+      <h3>Idle CPU and process count</h3>
+      <p>3% of a core at rest on 400 frames, against 16%, and 4 processes instead of 8.</p>
+    </div>
+    <div class="call open">
+      <span class="tag">Unclear</span>
+      <h3>Memory</h3>
+      <p>Lower total, but the gap is Chromium's fixed GPU budget, measured in Chrome and not yet in the CEF app.</p>
+    </div>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 20px" aria-labelledby="by-measure">
+    <div class="bar-head">
+      <div>
+        <h2 id="by-measure">By measure</h2>
+        <p>Each panel has its own scale, starting at zero. Medians of three runs. Hover a bar for the range.</p>
+      </div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Canvas">
+          <button type="button" id="c400" data-canvas="400" aria-pressed="true">400 frames</button>
+          <button type="button" id="c60" data-canvas="60" aria-pressed="false">60 frames</button>
+        </div>
+      </div>
+    </div>
+    <div class="legend" aria-label="Engines">
+      <span><i style="background: var(--chrome)"></i>Chromium (stands in for the CEF app)</span>
+      <span><i style="background: var(--webkit)"></i>WebKit</span>
+      <span><i style="background: var(--hosted)"></i>WebKit, frames hosted</span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section class="memory" aria-labelledby="mem">
+    <div class="bar-head">
+      <div>
+        <h2 id="mem">Where the memory goes</h2>
+        <p>Physical footprint per process, one run of the <span id="mem-canvas">400</span>-frame canvas.</p>
+      </div>
+    </div>
+    <div class="mem-key">
+      <span><i class="gpu"></i>GPU process</span><span><i></i>Page, frames and app</span>
+    </div>
+    <div class="mem-rows" id="mem-rows"></div>
+    <p class="callout">
+      The canvas content costs about the same in both engines. The difference is a
+      <b>near-constant ~1.9&nbsp;GB in Chromium's GPU process</b>, which barely moves between 60 and 400 frames: a
+      budget, not content. It was measured in Google Chrome. The CEF app's GPU process read 138&nbsp;MB on an unknown
+      canvas, so whether the app holds the same budget is not known yet. If it does, it is probably tunable without a
+      new app.
+    </p>
+  </section>
+
+  <div class="two">
+    <section aria-labelledby="means">
+      <h2 id="means">What this means</h2>
+      <ul class="plain">
+        <li>
+          <b>Not worth a WebKit rewrite.</b> The agent-streaming loop is the product, and it degrades at scale on
+          WebKit.
+        </li>
+        <li><b>Keep the CEF app</b> and continue the canvas-performance work, which already holds 60 fps here.</li>
+        <li><b>Try capping Chromium's GPU memory in CEF.</b> That may take the memory win without changing engines.</li>
+        <li>Text at 300% scored the same in both engines.</li>
+      </ul>
+    </section>
+    <section aria-labelledby="open">
+      <h2 id="open">Still open</h2>
+      <ul class="plain">
+        <li>The CEF app's own GPU memory on these canvases.</li>
+        <li>The 400-frame drag check was unreliable, so that panel may not show a true frame drag.</li>
+        <li>On-screen sharpness while zooming, energy use and GPU time.</li>
+        <li>Trackpad pinch does nothing in a WKWebView app until the editor handles WebKit's gesture events.</li>
+        <li>One WKWebView per frame, if WebKit can still give each its own process.</li>
+      </ul>
+    </section>
+  </div>
+
+  <details>
+    <summary>All numbers</summary>
+    <div class="table-wrap"><table id="table"></table></div>
+  </details>
+
+  <footer>
+    <p>
+      MacBook Pro M4 Max, macOS 27.2.1, built-in display at 2x and 60&nbsp;Hz, HEAD 171eb3d, production build on a local
+      server. Synthetic canvases from the repo's canvas bench. Other dev servers were running, so treat close numbers
+      with care.
+    </p>
+    <p>Source: <span class="mono">spikes/macos-wkwebview/</span> in the Doop repo.</p>
+  </footer>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+  const ENGINES = [
+    { key: 'chrome', name: 'Chromium', color: 'var(--chrome)' },
+    { key: 'webkit', name: 'WebKit', color: 'var(--webkit)' },
+    { key: 'hosted', name: 'WebKit, hosted', color: 'var(--hosted)' },
+  ]
+  /* [median, min, max] per engine; null where unmeasured */
+  const DATA = {
+    400: [
+      {
+        t: 'Agent edits: smoothness',
+        unit: 'fps',
+        hi: true,
+        core: true,
+        v: [
+          [60, 60, 60],
+          [17, 17, 17],
+          [42, 33, 46],
+        ],
+        note: 'An agent rewriting four visible frames five times a second each.',
+      },
+      {
+        t: 'Agent edits: time to show an edit (p95)',
+        unit: 'ms',
+        hi: false,
+        core: true,
+        v: [
+          [44, 43, 46],
+          [797, 564, 872],
+          [803, 781, 924],
+        ],
+      },
+      {
+        t: 'Agent edits: CPU',
+        unit: '% core',
+        hi: false,
+        v: [
+          [80, 80, 83],
+          [158, 151, 178],
+          [127, 127, 158],
+        ],
+      },
+      {
+        t: 'Drag a frame',
+        unit: 'fps',
+        hi: true,
+        v: [
+          [59, 59, 60],
+          [29, 29, 34],
+          [52, 31, 60],
+        ],
+        note: 'May not be a true frame drag on WebKit here.',
+      },
+      {
+        t: 'Zoom to fit: worst frame',
+        unit: 'ms',
+        hi: false,
+        v: [
+          [67, 49, 68],
+          [276, 200, 295],
+          [303, 298, 499],
+        ],
+      },
+      {
+        t: 'Zoom in: camera still moving after',
+        unit: 'ms',
+        hi: false,
+        v: [
+          [71, 67, 73],
+          [300, 296, 308],
+          [0, 0, 0],
+        ],
+      },
+      {
+        t: 'Idle at fit: CPU',
+        unit: '% core',
+        hi: false,
+        v: [
+          [16, 16, 18],
+          [3, 0, 3],
+          [31, 31, 58],
+        ],
+      },
+      {
+        t: 'Open: every frame loaded',
+        unit: 'ms',
+        hi: false,
+        v: [
+          [3059, 2764, 3088],
+          [2819, 2472, 2858],
+          [2249, 2199, 2405],
+        ],
+      },
+      {
+        t: 'Memory footprint',
+        unit: 'MB',
+        hi: false,
+        v: [
+          [3943, 3854, 4006],
+          [2120, 1952, 2479],
+          [2192, 1949, 2801],
+        ],
+        note: 'See the breakdown below.',
+      },
+    ],
+    60: [
+      {
+        t: 'Agent edits: smoothness',
+        unit: 'fps',
+        hi: true,
+        core: true,
+        v: [
+          [60, 60, 60],
+          [60, 59, 60],
+          [53, 51, 57],
+        ],
+        note: 'An agent rewriting four visible frames five times a second each.',
+      },
+      {
+        t: 'Agent edits: time to show an edit (p95)',
+        unit: 'ms',
+        hi: false,
+        core: true,
+        v: [
+          [20, 19, 26],
+          [24, 21, 27],
+          [127, 117, 575],
+        ],
+      },
+      {
+        t: 'Agent edits: CPU',
+        unit: '% core',
+        hi: false,
+        v: [
+          [37, 36, 43],
+          [43, 41, 49],
+          [68, 56, 70],
+        ],
+      },
+      {
+        t: 'Drag a frame',
+        unit: 'fps',
+        hi: true,
+        v: [
+          [60, 60, 60],
+          [51, 45, 60],
+          [60, 60, 60],
+        ],
+      },
+      {
+        t: 'Zoom to fit: worst frame',
+        unit: 'ms',
+        hi: false,
+        v: [
+          [18, 18, 50],
+          [169, 158, 174],
+          [169, 139, 259],
+        ],
+      },
+      {
+        t: 'Zoom in: camera still moving after',
+        unit: 'ms',
+        hi: false,
+        v: [
+          [71, 67, 73],
+          [274, 268, 275],
+          [0, 0, 0],
+        ],
+      },
+      {
+        t: 'Idle at fit: CPU',
+        unit: '% core',
+        hi: false,
+        v: [
+          [11, 10, 11],
+          [8, 0, 10],
+          [3, 1, 15],
+        ],
+      },
+      {
+        t: 'Open: every frame loaded',
+        unit: 'ms',
+        hi: false,
+        v: [
+          [1306, 1010, 1601],
+          [881, 862, 1007],
+          [957, 854, 1152],
+        ],
+      },
+      {
+        t: 'Memory footprint',
+        unit: 'MB',
+        hi: false,
+        v: [
+          [2504, 2498, 2552],
+          [819, 622, 860],
+          [870, 691, 1538],
+        ],
+        note: 'See the breakdown below.',
+      },
+    ],
+  }
+  /* one run (round 2) per process: GPU process and the rest */
+  const MEMORY = {
+    400: [
+      { e: 0, gpu: 2028, rest: 1982 },
+      { e: 1, gpu: 319, rest: 1638 },
+    ],
+    60: [
+      { e: 0, gpu: 1903, rest: 597 },
+      { e: 1, gpu: 68, rest: 555 },
+    ],
+  }
+
+  const fmt = (n) => n.toLocaleString('en-US')
+  const tip = document.getElementById('tip')
+  function showTip(el, html) {
+    tip.innerHTML = html
+    const r = el.getBoundingClientRect()
+    tip.style.opacity = '1'
+    const w = tip.offsetWidth
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'
+    tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + 'px'
+  }
+  const hideTip = () => (tip.style.opacity = '0')
+
+  function render(canvas) {
+    const grid = document.getElementById('grid')
+    grid.innerHTML = ''
+    for (const m of DATA[canvas]) {
+      const max = Math.max(...m.v.map((x) => x[0])) || 1
+      const best = m.hi ? Math.max(...m.v.map((x) => x[0])) : Math.min(...m.v.map((x) => x[0]))
+      const panel = document.createElement('div')
+      panel.className = 'panel' + (m.core ? ' core' : '')
+      panel.innerHTML = `<div class="panel-top"><h3>${m.t}</h3><span class="dir">${m.hi ? 'higher is better' : 'lower is better'}</span></div>`
+      const rows = document.createElement('div')
+      rows.className = 'rows'
+      m.v.forEach(([med, lo, hi], i) => {
+        const e = ENGINES[i]
+        const row = document.createElement('div')
+        row.className = 'row'
+        const pct = (med / max) * 100
+        row.innerHTML = `<span class="who">${e.name}</span>
+        <div class="track" tabindex="0" aria-label="${e.name}: ${fmt(med)} ${m.unit}">
+          <div class="fill" style="width:0;background:${e.color}"></div>
+          <span class="val${med === best ? ' best' : ''}">${fmt(med)} ${m.unit}</span></div>`
+        const track = row.querySelector('.track')
+        const html = `<b>${e.name}</b><br>${fmt(med)} ${m.unit} median<br>range ${fmt(lo)}–${fmt(hi)}`
+        track.addEventListener('mouseenter', () => showTip(track, html))
+        track.addEventListener('focus', () => showTip(track, html))
+        track.addEventListener('mouseleave', hideTip)
+        track.addEventListener('blur', hideTip)
+        rows.appendChild(row)
+        requestAnimationFrame(() => (row.querySelector('.fill').style.width = `calc(${pct}% * 0.72)`))
+      })
+      panel.appendChild(rows)
+      if (m.note) panel.insertAdjacentHTML('beforeend', `<p class="note">${m.note}</p>`)
+      grid.appendChild(panel)
+    }
+
+    document.getElementById('mem-canvas').textContent = canvas
+    const memRows = document.getElementById('mem-rows')
+    memRows.innerHTML = ''
+    const memMax = Math.max(...MEMORY[400].map((r) => r.gpu + r.rest))
+    for (const r of MEMORY[canvas]) {
+      const e = ENGINES[r.e]
+      const row = document.createElement('div')
+      row.className = 'mem-row'
+      const total = r.gpu + r.rest
+      const w = (v) => `${(v / total) * 100}%`
+      row.innerHTML = `<span class="who">${e.name}</span>
+      <div class="stack"><div class="segs" style="width:calc(${(total / memMax) * 100}% * 0.8)">
+        <div class="seg-part gpu" tabindex="0" style="width:${w(r.gpu)};background-color:${e.color}"></div>
+        <div class="seg-part" tabindex="0" style="width:${w(r.rest)};background-color:${e.color};opacity:.55"></div>
+      </div><span class="val">${fmt(r.gpu + r.rest)} MB</span></div>`
+      const [gpu, rest] = row.querySelectorAll('.seg-part')
+      for (const [el, label, v] of [
+        [gpu, 'GPU process', r.gpu],
+        [rest, 'Page, frames and app', r.rest],
+      ]) {
+        const html = `<b>${e.name}</b><br>${label}: ${fmt(v)} MB`
+        el.addEventListener('mouseenter', () => showTip(el, html))
+        el.addEventListener('focus', () => showTip(el, html))
+        el.addEventListener('mouseleave', hideTip)
+        el.addEventListener('blur', hideTip)
+      }
+      memRows.appendChild(row)
+    }
+
+    const table = document.getElementById('table')
+    table.innerHTML = `<thead><tr><th>Measure (${canvas} frames)</th>${ENGINES.map((e) => `<th>${e.name}</th>`).join('')}</tr></thead><tbody>${DATA[
+      canvas
+    ]
+      .map(
+        (m) =>
+          `<tr><td>${m.t} (${m.unit})</td>${m.v.map(([med, lo, hi]) => `<td>${fmt(med)}${lo !== hi ? ` <span style="color:var(--ink-faint)">(${fmt(lo)}–${fmt(hi)})</span>` : ''}</td>`).join('')}</tr>`,
+      )
+      .join('')}</tbody>`
+  }
+
+  for (const btn of document.querySelectorAll('[data-canvas]'))
+    btn.addEventListener('click', () => {
+      for (const b of document.querySelectorAll('[data-canvas]')) b.setAttribute('aria-pressed', String(b === btn))
+      render(btn.dataset.canvas)
+    })
+  render('400')
+</script>
