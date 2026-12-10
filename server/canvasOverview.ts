@@ -8,7 +8,7 @@ import { customAgentsForCanvas } from './customAgents.ts'
 import { env } from './env.ts'
 import { existingStyle, existingStyleBrief } from './existingStyle.ts'
 import { fontsForCanvas } from './fonts.ts'
-import { describeSyncFlow, getSyncFlow } from './ingest.ts'
+import { builtFrameDesign, describeSyncFlow, getSyncFlow } from './ingest.ts'
 import { store } from './store.ts'
 import { activeComponents } from '../shared/components.ts'
 import { describeTokens, NO_TOKENS_BRIEF, tokensBrief } from '../shared/designTokens.ts'
@@ -70,6 +70,7 @@ export function frameSummary(
   },
   images?: FrameImage[],
 ) {
+  const builtFor = builtFrameDesign(f.html)
   return {
     id: f.id,
     pageId: f.pageId,
@@ -84,6 +85,8 @@ export function frameSummary(
     width: f.width,
     height: f.height,
     ...(f.rotation ? { rotation: f.rotation } : {}),
+    /* the app as its code renders now, captured from its dev server beside a design frame: not a design */
+    ...(builtFor ? { builtFor } : {}),
     updatedAt: new Date(f.updatedAt).toISOString(),
     updatedBy: f.updatedBy,
     ...(images?.length ? { images } : {}),

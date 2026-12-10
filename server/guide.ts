@@ -8,6 +8,8 @@
 
 import { AGENT_ROLES } from '../shared/agents.ts'
 import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
+import { CODE_COMMIT_META } from '../shared/codeRef.ts'
+import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 export const GUIDE_TOPICS = [
   'doop-instructions',
@@ -19,6 +21,7 @@ export const GUIDE_TOPICS = [
   'export',
   'imported-frames',
   'tango',
+  'code',
 ] as const
 
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
@@ -34,6 +37,7 @@ export const GUIDE_TOPIC_SUMMARIES: Record<GuideTopic, string> = {
   export: 'images and PDF of a frame or one element',
   'imported-frames': 'frames imported from a GitHub repo or synced from a live app',
   tango: 'tuning motion and interaction in Tango (a Mac prototyping app) and carrying it back to frames',
+  code: "writing a frame's design into the person's codebase and checking the result: baselines, changes, built frames",
 }
 
 /** The check a frame-writing tool's description asks for, at the moment the HTML is written:
@@ -807,6 +811,58 @@ not carry over (an approved frame you edited is back in review; a component chan
 sign-off), then mark_baseline again so the next get_changes starts from here.
 `
 
+/** The code round trip from the person's coding agent's side (.context/specs/code-round-trip.md). */
+const CODE_GUIDE = `# Code — from a frame to the person's codebase and back
+
+You are the person's coding agent, with their repository open and Doop's MCP tools (or the doop CLI). Doop never
+writes their code: you do, in the codebase's own idiom. Doop tells you what was designed and shows you what the code
+renders.
+
+## Set up once
+
+- The app: the doop CLI's Vite plugin, \`import doopSource from '@doop-design/cli/vite'\`, first in \`plugins\`. On the
+  dev server it stamps every element of the app's own markup with \`${DOOP_ATTR.source}="file:line:col"\` and puts the
+  commit in the page (\`<meta name="${CODE_COMMIT_META}">\`). Nothing reaches a production build unless \`build: true\`.
+- The screen on the canvas: connect_live_app answers the design-sync snippet for the canvas. With the plugin, put
+  its \`DOOP_SYNC_URL\` line in the app's \`.env.local\` (never a committed file: the URL is a key to the canvas)
+  and restart the dev server, which then adds the snippet to its pages; any other app takes its \`snippet\` tag in
+  its dev build. The person can make one too (the canvas's Import → Live app). With the app open in a browser, each
+  screen visited lands as a frame (get_canvas lists it). \`window.doopSync.capture()\` in the page captures it at
+  once; you cannot run that from MCP, and do not need to: a capture follows every save.
+
+## The loop
+
+1. **Baseline.** When a frame matches the code (a fresh capture, or right after you wrote its design in), call
+   set_code_baseline with \`commit\` (git rev-parse HEAD) and \`dirty\` (git status shows changes); from a shell,
+   \`doop apply <frame> --done\` reads git for you. Commit first when you can: a dirty baseline names code nobody
+   else can check out. The design frame, never its built frame (get_canvas marks that one \`builtFor\`).
+2. **Design.** People and agents design on the frame as on any other.
+3. **Changes.** get_code_changes lists what was designed since the baseline (\`format: "brief"\` as one line per
+   change, which \`doop apply <frame>\` prints from a shell): each changed element with its \`source\`
+   (\`occurrence\` picks one of the elements a list renders from that line, \`within\` the stamped element around
+   markup a library rendered), the inline styles, classes, attributes and text that changed, elements added and
+   removed, the app's stylesheet rules and the canvas's design tokens. Read only.
+4. **Write it in.** Each change where \`source\` points, as the codebase writes it: Tailwind classes where it uses
+   Tailwind, its CSS modules or styled components elsewhere, its own token names where a value is a var(--token). A
+   change list is a design's intent, not a patch: a padding written inline on the frame may be a class in the code.
+   Leave logic alone; only the design changed.
+5. **Check.** Once the frame has a baseline, every capture of its screen from the dev server (one after each hot
+   update) lands in a frame below it named "… · built", never in the design frame. get_code_changes answers it as
+   \`built\`, with when it was captured (\`built.capturedAt\`) and the commit it shows (\`built.code\`): once that is
+   after your edit, get_frame_screenshot both and fix what differs.
+6. **Move the baseline.** When the built frame matches the design, set the baseline again (step 1), so the next
+   round starts from there.
+
+## Good to know
+
+- Without the plugin the loop still runs: elements are named by their path and first words instead of a file.
+- A capture refused as too soon (a burst of saves) is sent again after its Retry-After; the last save of a burst is
+  always captured.
+- Doop's own markup is never a change: element ids, layer names, locks, hidden layers, component markers and the
+  blocks the canvas supplies.
+- Keep every data-doop-* attribute when you edit a frame: comments, links and stamps hang on them.
+`
+
 /** The topics past the main guide, each loaded on its own when a task needs it. */
 const TOPIC_TEXT: Record<Exclude<GuideTopic, 'doop-instructions'>, string> = {
   images: `# Images — search first, then upload
@@ -1049,8 +1105,11 @@ captured it remembers that and stops sending that screen, reloads included. To c
 again, delete the frame, then on that page in the app run window.doopSync.capture() in the
 browser console (a plain revisit sends nothing). Content marked data-doop-mask arrives
 masked and data-doop-sync-ignore never arrives. Design changes in a separate frame.
+A frame with a code baseline is the exception: captures of its screen from the app's dev server land in a built
+frame beside it and never freeze (get_guide({ topic: "code" })).
 `,
   tango: TANGO,
+  code: CODE_GUIDE,
 }
 
 /** One topic's text; the main guide takes the integrations this server has as a closing section. */

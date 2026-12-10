@@ -1,7 +1,8 @@
 # Code round trip
 
-Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and item 1 of the build list below
-(recapture into a built frame); the rest proposed. Context: Tempo (Tempo
+Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and items 1 to 3 of the build list below
+(recapture into a built frame, the commit on the baseline, `doop apply` and the `code` guide topic), each drivable
+over MCP alone ("Over MCP alone" below); the rest proposed. Context: Tempo (Tempo
 Labs) launched "the only canvas that works directly with production code": React, Vue, Svelte and Astro apps on a
 canvas, PRs opened from it, and a visual check on every PR ([docs.tempo.new](https://docs.tempo.new), the launch
 video). This spec is how Doop gets the same loop out of what it already has, the way [tango.md](tango.md) gets
@@ -37,7 +38,8 @@ agent writes the change back.
    replaced on the next call; migration 0082). Not a frame version: versions are pruned at 50 and kept per burst, not
    per call. The write rides the frame's version queue (`persist.saveCodeBaseline`), so shutdown waits for it, a
    read right after sees it, and deleting the frame or the canvas deletes it after; a canvas copy does not take it.
-   A frame menu action for people is not built yet.
+   It records the code state it matches (`code_ref`, migration 0083; item 2 below). A frame menu action for people is
+   not built yet.
 3. **What changed (built).** MCP `get_code_changes(frame_id)` (view access, read only; `server/mcpCodeChanges.ts`)
    diffs the baseline against the frame now (`server/codeChanges.ts`, pure). Markup, not computed styles: a change
    made through a rule is reported as that rule and through a token as that token, which is how the code is written.
@@ -55,9 +57,9 @@ agent writes the change back.
    transform and the plugin in a Vite dev server), `codeChanges.test.ts`, `codeBaseline.server.test.ts` (a real
    database, a restart, a deleted frame).
 4. **Write back.** The person's coding agent applies the changes in the codebase's own idiom: Tailwind classes where
-   the code uses Tailwind, its CSS modules or styled components elsewhere, tokens as the codebase names them. The
-   CLI gets `doop apply <frame>`: it prints the changes as a brief for the agent beside it (`doop call` already
-   reaches any tool), then moves the baseline once the agent says it is done.
+   the code uses Tailwind, its CSS modules or styled components elsewhere, tokens as the codebase names them. From
+   the shell, `doop apply <frame>` prints the changes as a brief for the agent beside it, and `doop apply <frame>
+--done` moves the baseline once the agent is done (item 3 below).
 5. **PR.** The agent commits and opens the PR with the tools it already has. Doop adds a link back to the frame and
    the frame's screenshot to the description.
 6. **Visual check.** On a PR, the shipped page is captured again (the sync snippet on a preview deploy, or the
@@ -65,6 +67,26 @@ agent writes the change back.
    lacks today: regions to ignore (dynamic content; a new attribute, not `data-doop-mask`, which is the snippet's
    privacy redaction), a threshold per frame, and several renders compared before a difference counts, so a font
    loading late does not fail a PR. The result goes back as a PR comment and on the frame.
+
+## Over MCP alone
+
+Every built step runs from an MCP client with no doop CLI and no person at the canvas, since the coding agent may have
+only Doop's MCP server:
+
+- **Connect the app.** `connect_live_app(canvas_id)` answers a sync key for the canvas as `env`
+  (`DOOP_SYNC_URL=<origin>/doop-sync.js?key=…`) and as `snippet` (the script tag). The Vite plugin reads
+  `DOOP_SYNC_URL` from the app's environment (`.env.local`, which git ignores) and adds the snippet to the dev
+  server's pages only, so the key never lands in a committed file or a production build. It needs durable access to
+  the canvas, as the REST sync-key routes do: a key keeps writing after a share link changes. One key per agent name
+  per canvas, reused on the next call and named "Dev server · <agent>" in Import → Live app, where a person revokes it.
+- **Find the frames.** `get_canvas` lists the captured screens; a built frame carries `builtFor`, its design frame.
+  `set_code_baseline` and `get_code_changes` refuse a built frame and name the design frame instead.
+- **Baseline.** `set_code_baseline` with `commit` and `dirty`, from git where the code is (what `doop apply --done`
+  does from a shell).
+- **Changes.** `get_code_changes`, JSON by default or `format: "brief"`, the same text `doop apply` prints
+  (`shared/codeChangesBrief.ts`), whose last line names `set_code_baseline` rather than the CLI.
+- **Check.** A capture follows every save, so no tool forces one (`window.doopSync.capture()` stays in the page);
+  `built.capturedAt` and `built.code` say when the built frame caught up, and `get_frame_screenshot` shows both.
 
 ## End to end: two ways in, one loop
 
@@ -100,10 +122,25 @@ Built in this order, each step usable alone (sizes S, M, L):
    `get_code_changes` answers `built` (its id and capture time) so the agent can screenshot both. Not compared as
    markup: code that uses classes where the design used inline styles would never match, so "what remains" waits for
    the fidelity check (item 6).
-2. **The commit on the baseline (S).** The plugin puts the commit in the page, the capture keeps it, the baseline
-   stores it, and `get_code_changes`, the PR and the visual check name the code state they compare with.
-3. **`doop apply <frame>` and a `code` guide topic (S).** The change list as a brief for the agent beside it, and the
-   baseline moved when it is done.
+2. **The commit on the baseline (S). Built.** The plugin puts `<meta name="doop-code-commit" content="<sha>[+dirty]">`
+   in the page (untracked files count as dirty: a new component is part of the code) and answers the same at
+   `<base>@doop/commit`, which the capture module reads before each capture, since a hot update does not serve the
+   page again; `build: true` writes it into a production build too. The capture keeps it (a `<meta>` is never a
+   change to `get_code_changes`). `set_code_baseline` stores `code_ref` (`{ commit, dirty, source }`, migration
+   0083), from, in order: the `commit` and `dirty` the agent passes, having run git where the code is (the
+   authority: the built frame can trail a save by a few seconds); the built frame's meta; the frame's own meta, for a
+   first baseline only, since once a baseline exists the dev server's captures go to the built frame and the frame's
+   meta stays its first capture's. The answer says which, and that a dirty baseline names code nobody else can check
+   out. `get_code_changes` answers `baseline.code` and `built.code`. The PR block and the visual check (items 5 and 7)
+   are to name it too. `code_ref` is a jsonb so item 5 can keep the PR beside the commit without another
+   migration.
+3. **`doop apply <frame>` and a `code` guide topic (S). Built.** `doop apply <frame>` (`cli/doop/apply.ts`) prints
+   `get_code_changes` as a brief: the baseline's and the built frame's commits, then each change by file:line:col
+   (or path and words), the rules and the tokens, and what to do next; `--json` is the whole answer. `doop apply
+   <frame> --done` sets the baseline with the commit and dirty flag of the checkout it runs in
+   (`cli/codeCommit.ts`). No baseline yet is an error that says to run `--done` when the frame matches the code. The
+   guide topic `code` (`CODE_GUIDE` in `server/guide.ts`, also `doop guide code`) is the loop from the coding
+   agent's side: setup, baseline, changes, writing in the codebase's idiom, the built frame, moving the baseline.
 4. **Element to source in the editor (S).** "Copy source location" and "Open in editor" on an element, and the
    selection readable by the person's agent.
 5. **PR block and frame to PR link (S).** Frame links, before and after renders and the change list for the PR

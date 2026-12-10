@@ -50,6 +50,15 @@ export default defineConfig({ plugins: [doopSource(), react()] })
 Options: `root` (what paths are relative to; the repository by default) and `build: true` to stamp
 production builds too, for a preview deploy a visual check captures.
 
-With the sync snippet on the page, each hot update also captures the screen again (`capture: false` turns that off).
+With `DOOP_SYNC_URL` in the app's `.env.local` (your agent gets it from MCP `connect_live_app`, or copy the address
+from the canvas's Import → Live app), the dev server's pages carry the sync snippet; production builds never do.
+With the snippet on the page, each hot update also captures the screen again (`capture: false` turns that off).
 Once your agent has marked a frame as matching the code (`set_code_baseline`), those captures land in a built frame
 beside the design, so the two can be compared after every change.
+
+The page also carries the commit it was served from (`<meta name="doop-code-commit">`, `+dirty` when the working tree
+has changes), so a capture and a baseline name the code they show. Over MCP, `get_code_changes` lists what was designed
+since the baseline (`format: "brief"` as text) and `set_code_baseline` with `commit` and `dirty` moves it. From the
+shell, `doop apply <frame>` prints what
+was designed since the baseline as a brief for your coding agent, and `doop apply <frame> --done` moves the baseline to
+the commit of the checkout it runs in.

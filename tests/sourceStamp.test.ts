@@ -1,10 +1,13 @@
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { createServer as createHttpServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createServer, type ViteDevServer } from 'vite'
+import { build, createServer, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import doopSource from '../cli/doop-vite.ts'
+import doopSource, { syncSnippetUrl } from '../cli/doop-vite.ts'
 import { repositoryRoot, stampablePath, stampSource } from '../cli/sourceStamp.ts'
 
 const root = '/repo'
@@ -137,6 +140,14 @@ describe('the Vite plugin', () => {
     const client = await server?.transformRequest('virtual:doop-capture')
     expect(client?.code).toContain("on('vite:afterUpdate'")
     expect(client?.code).toContain('window.doopSync.capture()')
+    /* the page's commit meta is brought up to date first: a hot update does not serve the page again */
+    expect(client?.code).toContain('fetch("/@doop/commit"')
+  })
+
+  it('writes no commit into a page outside a git checkout', async () => {
+    expect(await server?.transformIndexHtml('/', '<html><head></head><body></body></html>')).not.toContain(
+      'doop-code-commit',
+    )
   })
 
   it('adds no capture module when switched off', async () => {
@@ -159,5 +170,125 @@ describe('the Vite plugin', () => {
   it('stays out of production builds unless asked', () => {
     expect(doopSource().apply).toBe('serve')
     expect(doopSource({ build: true }).apply).toBeUndefined()
+  })
+
+  it('adds the sync snippet from DOOP_SYNC_URL on the dev server, and never to a build', async () => {
+    const snippet = 'https://doop.example/doop-sync.js?key=dk_test'
+    const app = join(dir, 'app')
+    await writeFile(join(app, '.env.local'), `DOOP_SYNC_URL=${snippet}\n`)
+    await writeFile(join(app, 'index.html'), '<html><head></head><body></body></html>\n')
+    const out = await mkdtemp(join(tmpdir(), 'doop-sync-build-'))
+    const synced = await createServer({
+      root: app,
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false, ws: false },
+      plugins: [doopSource()],
+    })
+    try {
+      expect(await synced.transformIndexHtml('/', '<html><head></head><body></body></html>')).toContain(
+        `<script async src="${snippet}"></script>`,
+      )
+      await build({
+        root: app,
+        configFile: false,
+        logLevel: 'silent',
+        build: { outDir: out, emptyOutDir: true },
+        plugins: [doopSource({ build: true })],
+      })
+      expect(await readFile(join(out, 'index.html'), 'utf8')).not.toContain('doop-sync')
+    } finally {
+      await synced.close()
+      await rm(out, { recursive: true, force: true })
+      await rm(join(app, '.env.local'))
+      await rm(join(app, 'index.html'))
+    }
+  })
+
+  it('takes only a doop-sync.js address as the snippet', () => {
+    expect(syncSnippetUrl(' https://doop.example/doop-sync.js?key=dk_1 ')).toBe(
+      'https://doop.example/doop-sync.js?key=dk_1',
+    )
+    expect(syncSnippetUrl('http://localhost:4400/doop-sync.js?key=dk_1')).toBe(
+      'http://localhost:4400/doop-sync.js?key=dk_1',
+    )
+    expect(syncSnippetUrl('javascript:alert(1)//doop-sync.js')).toBeUndefined()
+    expect(syncSnippetUrl('https://evil.example/other.js')).toBeUndefined()
+    expect(syncSnippetUrl('dk_1')).toBeUndefined()
+    expect(syncSnippetUrl(undefined)).toBeUndefined()
+  })
+})
+
+describe('the commit in the page', () => {
+  let dir = ''
+  let server: ViteDevServer | undefined
+  let http: Server | undefined
+  let origin = ''
+  const git = (...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim()
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'doop-commit-'))
+    git('init', '-q')
+    git('config', 'user.email', 'test@example.com')
+    git('config', 'user.name', 'Test')
+    await writeFile(join(dir, 'index.html'), '<html><head></head><body></body></html>\n')
+    /* Vite's cache (node_modules/.vite, or .vite with no node_modules), which a real repository ignores */
+    await writeFile(join(dir, '.gitignore'), 'node_modules\n.vite\n')
+    git('add', '.')
+    git('commit', '-qm', 'first')
+    server = await createServer({
+      root: dir,
+      base: '/app/',
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false, ws: false },
+      plugins: [doopSource()],
+    })
+    http = createHttpServer(server.middlewares)
+    await new Promise<void>((resolve) => http?.listen(0, '127.0.0.1', resolve))
+    origin = `http://127.0.0.1:${(http.address() as AddressInfo).port}`
+  })
+
+  afterAll(async () => {
+    http?.close()
+    await server?.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it('names HEAD in the page and from the dev server, and says when the tree has changed since', async () => {
+    const head = git('rev-parse', 'HEAD')
+    const page = await server?.transformIndexHtml('/', '<html><head></head><body></body></html>')
+    expect(page).toContain(`<meta name="doop-code-commit" content="${head}">`)
+    expect(await (await fetch(`${origin}/app/@doop/commit`)).json()).toEqual({ meta: head })
+
+    /* an untracked file is a change too: a new component is part of the code */
+    await writeFile(join(dir, 'Card.tsx'), 'export const Card = () => <div />\n')
+    await new Promise((resolve) => setTimeout(resolve, 1600))
+    expect(await (await fetch(`${origin}/app/@doop/commit`)).json()).toEqual({ meta: `${head}+dirty` })
+
+    git('add', '.')
+    git('commit', '-qm', 'card')
+    await new Promise((resolve) => setTimeout(resolve, 1600))
+    expect(await (await fetch(`${origin}/app/@doop/commit`)).json()).toEqual({ meta: git('rev-parse', 'HEAD') })
+    /* under Vite's base, as the capture module asks */
+    expect((await server?.transformRequest('virtual:doop-capture'))?.code).toContain('fetch("/app/@doop/commit"')
+  })
+
+  it('names the commit in a production build when asked to stamp one, and adds no capture module there', async () => {
+    const out = await mkdtemp(join(tmpdir(), 'doop-commit-build-'))
+    try {
+      await build({
+        root: dir,
+        configFile: false,
+        logLevel: 'silent',
+        build: { outDir: out, emptyOutDir: true },
+        plugins: [doopSource({ build: true })],
+      })
+      const page = await readFile(join(out, 'index.html'), 'utf8')
+      expect(page).toContain(`<meta name="doop-code-commit" content="${git('rev-parse', 'HEAD')}">`)
+      expect(page).not.toContain('doop-capture')
+    } finally {
+      await rm(out, { recursive: true, force: true })
+    }
   })
 })

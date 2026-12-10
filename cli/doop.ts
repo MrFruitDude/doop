@@ -23,6 +23,7 @@ import { createContext, type Context, type Flags, type Outcome } from './doop/co
 import { CliError, EXIT, usage } from './doop/errors.ts'
 import { diff, frames } from './doop/frames.ts'
 import { IMPORT_USAGE, importDesign } from './doop/importDesign.ts'
+import { apply } from './doop/apply.ts'
 import { expand, exportFrames, inspect, screenshot } from './doop/look.ts'
 import { call, guide, init, tools } from './doop/raw.ts'
 import { canvases, link, login, logout, status, whoami } from './doop/session.ts'
@@ -67,7 +68,9 @@ const COMMANDS: Record<string, Command> = {
   guide: {
     run: guide,
     summary: 'how to design in Doop: read this first',
-    usage: ['doop guide [components|images|prototypes|redesigns|comments-and-agents|export|imported-frames|tango]'],
+    usage: [
+      'doop guide [components|images|prototypes|redesigns|comments-and-agents|export|imported-frames|tango|code]',
+    ],
   },
   frames: { run: frames, summary: 'the frames on the canvas', usage: ['doop frames [--ready]'] },
   pull: {
@@ -110,6 +113,14 @@ const COMMANDS: Record<string, Command> = {
     run: exportFrames,
     summary: 'frames as PNG, JPG or one PDF, written to disk',
     usage: ['doop export <frame or file>… | --all  [--format png|jpg|pdf] [--scale 2] [--quality 90] [-o dir or file]'],
+  },
+  apply: {
+    run: apply,
+    summary: 'what was designed since the code baseline, as a brief to write into the code',
+    usage: [
+      'doop apply <frame or file>          the changes since the baseline, element by element (file:line:col when stamped)',
+      "doop apply <frame or file> --done   the code matches now: move the baseline here, with this checkout's commit",
+    ],
   },
   wait: {
     run: wait,

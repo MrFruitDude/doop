@@ -38,6 +38,7 @@ export const OPTIONS = {
   device: { type: 'boolean' },
   file: { type: 'string' },
   refresh: { type: 'boolean' },
+  done: { type: 'boolean' },
   id: { type: 'string', multiple: true },
 } as const
 
@@ -76,6 +77,7 @@ export interface Flags {
   device?: boolean
   file?: string
   refresh?: boolean
+  done?: boolean
   id?: string[]
 }
 

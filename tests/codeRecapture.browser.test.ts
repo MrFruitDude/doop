@@ -37,6 +37,15 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     await server?.stop()
   })
 
+  const C1 = '1111111111111111111111111111111111111111'
+  const C2 = '2222222222222222222222222222222222222222'
+  type ToolResult = Awaited<ReturnType<McpClient['callTool']>>
+  const dataOf = <T>(result: ToolResult): T =>
+    JSON.parse((result.content as { text?: string }[])[0]?.text ?? 'null') as T
+  const builtCode = async (frameId: string) =>
+    dataOf<{ built: { code: unknown } | null }>(
+      await agent.callTool({ name: 'get_code_changes', arguments: { frame_id: frameId } }),
+    )
   const frames = async (): Promise<Frame[]> => (await (await owner.get(`/api/canvases/${canvasId}`)).json()).frames
   const ingested = (page: Page) =>
     page.waitForResponse(
@@ -63,6 +72,8 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     expect(design.created).toBe(true)
     const designFrame = (await frames()).find((f) => f.id === design.frameId)!
     expect(designFrame.html).toContain('data-doop-source="src/App.tsx:5:7"')
+    /* the snippet carries the page's commit meta into the frame */
+    expect(designFrame.html).toContain(`<meta name="doop-code-commit" content="${C1}">`)
 
     /* freeze is 0: the next capture is told the screen is settled, and the snippet remembers it */
     await setHeading(page, 'Still the first visit')
@@ -81,6 +92,11 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
       arguments: { frame_id: design.frameId, agent_name: 'Coder' },
     })
     expect(set.isError).toBeFalsy()
+    expect(dataOf<{ baseline: { code: unknown } }>(set).baseline.code).toEqual({
+      commit: C1,
+      dirty: false,
+      source: 'capture',
+    })
 
     /* the code changed (a hot update, a reload): the settled memo no longer stops a stamped page */
     await resendFloor()
@@ -92,6 +108,19 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     const after = await frames()
     expect(after.find((f) => f.id === landed.frameId)!.html).toContain('Built by the code')
     expect(after.find((f) => f.id === design.frameId)!.html).toBe(designFrame.html)
+    expect((await builtCode(design.frameId)).built?.code).toEqual({ commit: C1, dirty: false })
+
+    /* a commit and unsaved work later, the capture module updates the meta as it does before each capture
+       (cli/doop-vite.ts), and the next capture carries it */
+    await page.evaluate((meta) => {
+      document.head.querySelector<HTMLMetaElement>('meta[name="doop-code-commit"]')!.content = meta
+    }, `${C2}+dirty`)
+    await resendFloor()
+    await setHeading(page, 'Built at the next commit')
+    const recommitted = ingested(page)
+    await page.evaluate(() => (window as unknown as { doopSync: { capture(): void } }).doopSync.capture())
+    expect(await (await recommitted).json()).toMatchObject({ built: true, frameId: landed.frameId })
+    expect((await builtCode(design.frameId)).built?.code).toEqual({ commit: C2, dirty: true })
 
     /* a burst of saves: a capture asked for while the last one is still being prepared is not dropped, so the
        built frame ends on the final state */
