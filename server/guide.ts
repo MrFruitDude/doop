@@ -850,8 +850,13 @@ renders.
    update) lands in a frame below it named "… · built", never in the design frame. get_code_changes answers it as
    \`built\`, with when it was captured (\`built.capturedAt\`) and the commit it shows (\`built.code\`): once that is
    after your edit, get_frame_screenshot both and fix what differs.
-6. **Move the baseline.** When the built frame matches the design, set the baseline again (step 1), so the next
-   round starts from there.
+6. **Pull request.** Before you move the baseline, get_pr_block answers the markdown for the pull request's
+   description: a link to the frame, the design beside the built frame, the commits and the change list. Download
+   its \`images\` to their \`file\` names and attach them (\`gh pr create\` or \`gh pr edit\` with
+   \`--attach ./<file>\`), so the pull request keeps what was reviewed. Once it is open, set_frame_pull_request
+   keeps its address on the frame, where get_code_changes answers it as \`pullRequest\`.
+7. **Move the baseline.** When the built frame matches the design, set the baseline again (step 1), so the next
+   round starts from there. The pull request stays on the frame.
 
 ## Good to know
 

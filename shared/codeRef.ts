@@ -4,6 +4,7 @@
  * `<meta name="doop-code-commit" content="<sha>[+dirty]">`, a capture keeps it, and `set_code_baseline` stores it,
  * so `get_code_changes`, a PR and a visual check name the code they compare with.
  */
+import type { PullRequestRef } from './pullRequest.ts'
 
 /** The meta the Vite plugin writes into the app's page. */
 export const CODE_COMMIT_META = 'doop-code-commit'
@@ -22,6 +23,10 @@ type CodeRefSource = 'agent' | 'built' | 'capture'
 export interface CodeRef extends CodeCommit {
   source: CodeRefSource
 }
+
+/** What the `code_ref` column holds: the code state, when the baseline has one, and the pull request that writes
+ *  the frame's design into the code (shared/pullRequest.ts), which outlives a moved baseline. */
+export type StoredCodeRef = Partial<CodeRef> & { pullRequest?: PullRequestRef }
 
 const COMMIT = /^[0-9a-f]{7,64}$/
 

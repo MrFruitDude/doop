@@ -15,7 +15,7 @@ import { sql } from 'drizzle-orm'
 import { open, seal } from '../secretBox.ts'
 import type { CanvasGuide, CanvasPageInfo, FrameApproval } from '../../shared/types.ts'
 import type { LayoutGuide } from '../../shared/layoutGuides.ts'
-import type { CodeRef } from '../../shared/codeRef.ts'
+import type { StoredCodeRef } from '../../shared/codeRef.ts'
 import type {
   InviteMode,
   LaunchAddress,
@@ -345,8 +345,9 @@ export const codeBaselines = pgTable(
     tokens: jsonb('tokens').$type<{ name: string; value: string; themes?: Record<string, string> }[]>().notNull(),
     setAt: bigint('set_at', { mode: 'number' }).notNull(),
     setBy: text('set_by').notNull(),
-    /** the code state the baseline matches (shared/codeRef.ts): `{ commit, dirty, source }`, null when unknown */
-    codeRef: jsonb('code_ref').$type<CodeRef>(),
+    /** the code state the baseline matches (shared/codeRef.ts): `{ commit, dirty, source }` when known, and the
+     *  frame's pull request (`pullRequest`, shared/pullRequest.ts), which a new baseline carries over */
+    codeRef: jsonb('code_ref').$type<StoredCodeRef>(),
   },
   (t) => [index('code_baselines_canvas_idx').on(t.canvasId)],
 )

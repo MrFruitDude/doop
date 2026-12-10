@@ -134,8 +134,15 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   presence (`server/roomSelections.ts`, a signed-in tab only) and forgets it with the socket; MCP `get_selection`
   (`server/mcpSelection.ts`) resolves it for the agent of the same account, each element with its tag, words,
   `elementId`, source and a markup excerpt, and says when the canvas is not open rather than "nothing selected".
+  The pull request (`shared/prBlock.ts`, `shared/pullRequest.ts`): MCP `get_pr_block` answers the markdown for its
+  description (a `<!-- doop frame=… canvas=… -->` marker, the frame's link, the design and built frame as images to
+  attach, the commits, the change list), every word of frame text inside a code fence longer than any backtick run in
+  it, so a frame cannot notify, inject HTML or load an image; the images are `./doop-<label>-<id>.png` for
+  `gh … --attach`, the `/i/` URLs beside them only for downloading. MCP `set_frame_pull_request` keeps the PR on the
+  baseline (`code_ref.pullRequest`, through the frame's version queue; `saveCodeBaseline` carries it to the next
+  baseline in SQL), a pull request on `githubWebHost(GITHUB_API_URL)` only, matched exactly.
   Tests: `sourceStamp.test.ts` (a real git repository, dev server and production build, and the open route with a
-  stand-in editor), `sourceLocation.test.ts`, `selection.server.test.ts`, `elementSource.browser.test.ts` (the real
+  stand-in editor), `sourceLocation.test.ts`, `selection.server.test.ts`, `prBlock.test.ts`, `prBlock.server.test.ts`, `elementSource.browser.test.ts` (the real
   app against a real Vite dev server), `codeRef.test.ts`, `codeChanges.test.ts`,
   `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts` (each commit source), `doopCli.server.test.ts`
   (`apply`), `mcpInstructions.test.ts` (the topic names real tools), the MCP-only loop in
