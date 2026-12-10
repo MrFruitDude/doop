@@ -243,6 +243,7 @@ const ROUTES = [
   '/i/:id',
   '/a/:id',
   '/fonts/paper-mono',
+  '/shaders',
   '/bg/:id',
   '/c/:id',
   '/c/:id/proto',

@@ -1504,6 +1504,8 @@ const SHARED_PARAMETERS = {
     describe: { pageId: "The page; defaults to the start frame's page (the first page when clearing)" },
   }),
   export_layer: residentParameters(TOOL_SHAPES.export_layer),
+  list_shaders: residentParameters(TOOL_SHAPES.list_shaders),
+  set_shader: residentParameters(TOOL_SHAPES.set_shader),
 } satisfies Record<SharedToolName, z.ZodObject>
 
 /* screenshot_component is the Doop Agent's preview of get_component_preview, which has no shared shape */
@@ -1797,6 +1799,18 @@ const TOOLS: Anthropic.Tool[] = [
     description:
       "Export ONE element (layer) of a frame as a PNG or JPG: the frame rendered whole, cut to that element's box. Returns public URLs that re-render when the frame changes. Name the element by element_id (its data-doop-id) or, when it has none, by selector (any CSS selector; the first match is used).",
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.export_layer),
+  },
+  {
+    name: 'list_shaders',
+    description:
+      "List the shader fills a frame element can carry: Paper's shaders (mesh and grain gradients, dithering, halftones, liquid metal, warps, noise, god rays, image filters…), each with its id, what it draws, whether it moves, whether it takes a picture, and its parameter and preset names. Pass shader for one in full: every parameter with type, default and limits, its presets, and the React code it exports to. A shader suits a hero or band that wants motion or atmosphere, a tile that wants a texture, or a photo that wants a treatment; one moving shader per screen is plenty (a frame animates at most two and keeps the rest as stills), and a quiet design is often better flat.",
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.list_shaders),
+  },
+  {
+    name: 'set_shader',
+    description:
+      "Put a shader fill behind one element of a frame (a hero, a card's ground, a texture over a photo), change its parameters, or take it off (shader null). Name the element by element_id (its data-doop-id) or, when it has none, by selector. The shader draws behind the element's content, as a background does; the element keeps its own background as the fallback. preset starts from one of the shader's presets; params (Paper's names, from list_shaders) merge over what the element has unless replace. Checked against the catalog before anything is written. Answers the shader as stored and code for a React app (@paper-design/shaders-react). Check it with a screenshot afterwards.",
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.set_shader),
   },
 ]
 
@@ -2819,6 +2833,7 @@ async function runResidentTool(
           if (!outcome.ok) return fail(outcome.error)
           if (outcome.arranged) runState.arrangeWrites += 1
           runState.tokenWrites += outcome.tokenWrites ?? 0
+          for (const frameId of outcome.changedFrames ?? []) noteFrameChange(runState, frameId)
           return ok(typeof outcome.data === 'string' ? outcome.data : JSON.stringify(outcome.data))
         }
         if (!COMPONENT_TOOL_NAMES.includes(block.name)) return fail(`unknown tool ${block.name}`)

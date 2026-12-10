@@ -119,10 +119,12 @@ import { frontOf } from '../../shared/frameStack'
 import { sizeLabel, type ResizeHandle } from '../lib/elementResize'
 import { withFontFaces } from '../../shared/fonts'
 import { withWebFontLinks } from '../../shared/webFonts'
+import { withShaderScript } from '../../shared/shaderMarkup'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 import { composeFrame, frameSource, useComposedFrame } from '@/lib/frameCompose'
 import { canvasFonts } from '../lib/customFonts'
-import { registerCullable } from '../lib/frameCulling'
+import { culledFrames, registerCullable } from '../lib/frameCulling'
+import { useShaderMotion, wantShaderMotion } from '../lib/shaderMotion'
 import { t as translate, useT } from '../lib/i18n'
 import { heldKeys } from '../lib/wheelCamera'
 
@@ -1439,6 +1441,20 @@ export const FrameView = memo(function FrameView({
   useLayoutEffect(() => {
     if (runtimeReady) postToFrame(frameWin(), { type: 'doop:bleed', px: bleed })
   }, [runtimeReady, bleed, frameWin])
+  /* a page kept in the background is invisible, which its shaders' own visibility check does not see: their
+     motion stops there, and their WebGL contexts go to the page on screen. Frames in display share Chromium's
+     few contexts too, so only a few of them move their shaders at once (shaderMotion.ts,
+     .context/specs/shaders.md) */
+  const holdsShader = frame.html.includes(DOOP_ATTR.shader)
+  useEffect(() => {
+    wantShaderMotion(frame.id, holdsShader && !parked, !culledFrames().has(frame.id))
+    return () => wantShaderMotion(frame.id, false)
+  }, [frame.id, holdsShader, parked])
+  const shadersMove = useShaderMotion(frame.id)
+  const shadersParked = parked || (holdsShader && !shadersMove)
+  useEffect(() => {
+    if (runtimeReady) postToFrame(frameWin(), { type: 'doop:parked', on: shadersParked })
+  }, [runtimeReady, shadersParked, frameWin])
   /* once the runtime answers, the element panel may talk to this document */
   useEffect(() => {
     const win = frameWin()
@@ -2442,7 +2458,9 @@ export const FrameView = memo(function FrameView({
       const library = canvasFonts()
       /* the font scan reads the composed document, so a family named through a font
          token or a component's rules is seen; only the faces stay in the source */
-      const html = frameSource(withWebFontLinks(withFontFaces(composeFrame(edited), library), library))
+      const html = frameSource(
+        withShaderScript(withWebFontLinks(withFontFaces(composeFrame(edited), library), library)),
+      )
       savedEdit.current = html !== edited && edit !== null ? { html, edit } : null
       const before = useStore.getState().canvas?.frames.find((f) => f.id === frame.id)?.html
       useStore.getState().patchFrameLocal(frame.id, { html })

@@ -276,6 +276,40 @@ export const TOOL_SHAPES = {
     html: z.string(),
     fit_to_content: z.enum(FIT_AXES).optional().describe(FIT_ON.set),
   },
+  list_shaders: {
+    shader: z
+      .string()
+      .max(60)
+      .optional()
+      .describe(
+        'One shader id (e.g. "mesh-gradient") for its parameters in full and its presets; leave out for the list',
+      ),
+  },
+  set_shader: {
+    frame_id: z.string(),
+    element_id: z.string().optional().describe("the element's data-doop-id; preferred, it survives edits"),
+    selector: z
+      .string()
+      .max(MAX_LAYER_SELECTOR_CHARS)
+      .optional()
+      .describe('a CSS selector for an element without a data-doop-id, e.g. "header.hero"; the first match is used'),
+    shader: z
+      .string()
+      .max(60)
+      .nullable()
+      .describe('The shader id from list_shaders (e.g. "mesh-gradient"), or null to take the shader off'),
+    preset: z
+      .string()
+      .max(60)
+      .optional()
+      .describe("One of the shader's presets by name: its parameters replace the element's, then params apply on top"),
+    params: keyed(z.unknown())
+      .optional()
+      .describe(
+        'Paper\'s parameter names and values, e.g. { colors: ["#e0eaff", "var(--brand)"], distortion: 0.8, speed: 0.3 }; they merge over what the element has. Colours take hex, CSS colour functions or var(--token).',
+      ),
+    replace: z.boolean().optional().describe("true = drop the element's current parameters before applying params"),
+  },
   export_layer: {
     frame_id: z.string(),
     element_id: z.string().optional().describe("the element's data-doop-id; preferred, it survives edits"),

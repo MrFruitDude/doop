@@ -6,6 +6,10 @@ lists every file in this folder.
 
 ## Active
 
+- [shaders.md](shaders.md) - Shader fills: Paper's thirty open-source WebGL shaders on a frame element as
+  `data-doop-shader` and `data-doop-shader-params`, drawn by a loader in the frame's shadow DOM; the generated
+  catalog, the WebGL context budget, renders and exports, the Design panel's Shader section, and `list_shaders` /
+  `set_shader` for MCP and the Doop Agent.
 - [launch.md](launch.md) - Launch a team server: a launch host's six-screen wizard starts a team's own Doop server on
   this computer, any Docker machine, Google Cloud, AWS or Railway with one sign-in and no keys; the server makes its
   own secrets and claims its configuration, reaches its address through a Cloudflare Tunnel, and signs people in
