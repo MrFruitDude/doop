@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.38.0](https://github.com/MrFruitDude/doop/compare/v0.37.1...v0.38.0) (2026-12-10)
+
+
+### Features
+
+* **home:** zoop's eyes follow the pointer, and a click tickles it ([#86](https://github.com/MrFruitDude/doop/issues/86)) ([ebae397](https://github.com/MrFruitDude/doop/commit/ebae39780901a41d3af1395471af8447edb27d61))
+
+
+### Performance
+
+* **canvas:** keep pages alive between switches and host frames in one document ([#88](https://github.com/MrFruitDude/doop/issues/88)) ([bbad83b](https://github.com/MrFruitDude/doop/commit/bbad83bc3cd17f694b4cbcc7c8dbf0a95e035fa5))
+
 ## [0.37.1](https://github.com/MrFruitDude/doop/compare/v0.37.0...v0.37.1) (2026-12-10)
 
 
