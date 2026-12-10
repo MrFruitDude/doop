@@ -4,7 +4,8 @@ import { roleAllows } from '../../shared/canvasRole'
 import { canvasPages, framePageId } from '../../shared/pages'
 import { getIdentity } from './identity'
 import { pageReady } from './pages'
-import { useStore } from './store'
+import { pickedSelectors, useStore } from './store'
+import { MAX_SELECTED_ELEMENTS, MAX_SELECTED_FRAMES, type RoomSelection } from '../../shared/selection'
 import { noteTheirSave } from './theirSaves'
 
 let socket: WebSocket | null = null
@@ -25,6 +26,11 @@ const shownFrames = new Map<number, readonly string[]>()
 let showCount = 0
 /* the shown pages last told to the room (`pages:shown`) on this socket */
 let announcedShown: string | null = null
+/* the selection last told to the room (`selection`) on this socket */
+let announcedSelection: string | null = null
+let selectionTimer: ReturnType<typeof setTimeout> | undefined
+/* a marquee changes the selection on every move: the room hears where it settles */
+const SELECTION_SETTLE_MS = 150
 /* how long a page that could not be read waits before it is asked for again */
 const PAGE_RETRY_MS = 2000
 /* how long `loadPages` waits for the room before it gives up */
@@ -62,6 +68,7 @@ function open() {
     const { clientId, name } = getIdentity()
     joined = false
     announcedShown = null
+    announcedSelection = null
     requested.clear()
     /* join first: flipping `connected` makes the Stage announce its camera,
        and the server drops anything sent before the socket has a canvas */
@@ -176,6 +183,34 @@ function requestWantedPages() {
   for (const pageId of shown) requestPage(pageId)
   for (const pageId of awaited.keys()) requestPage(pageId)
 }
+
+/** What this person has selected, for their own coding agent (MCP get_selection): the room keeps it for this
+ *  socket and relays it to nobody. A guest has no agent to read it. */
+function announceSelection() {
+  if (!joined || joinedAsGuest) return
+  const state = useStore.getState()
+  const selectors = pickedSelectors(state).slice(-MAX_SELECTED_ELEMENTS)
+  const selection: RoomSelection = {
+    frameIds: state.selectedIds.slice(0, MAX_SELECTED_FRAMES),
+    element: state.selectedElement && selectors.length ? { frameId: state.selectedElement.frameId, selectors } : null,
+  }
+  const key = JSON.stringify(selection)
+  if (key === announcedSelection) return
+  announcedSelection = key
+  sendWs({ type: 'selection', ...selection })
+}
+
+useStore.subscribe((state, previous) => {
+  if (
+    state.selectedIds === previous.selectedIds &&
+    state.selectedElement === previous.selectedElement &&
+    state.selectedElements === previous.selectedElements
+  )
+    return
+  if (!joined) return
+  clearTimeout(selectionTimer)
+  selectionTimer = setTimeout(announceSelection, SELECTION_SETTLE_MS)
+})
 
 useStore.subscribe((state, previous) => {
   /* a shown frame may move to another page */
@@ -302,6 +337,8 @@ function handle(msg: ServerMessage) {
       s.setProposals(msg.proposals)
       joined = true
       requestWantedPages()
+      /* a new socket: the room has forgotten what is selected */
+      announceSelection()
       break
     case 'page:frames':
       requested.delete(msg.pageId)

@@ -62,7 +62,9 @@ describe('get_guide', () => {
     const client = await connect()
     const names = new Set((await client.listTools()).tools.map((tool) => tool.name))
     const named = [...new Set(guideFor('code').match(/\b(?:get|set|connect)_[a-z_]+\b/g) ?? [])]
-    expect(named).toEqual(expect.arrayContaining(['connect_live_app', 'set_code_baseline', 'get_code_changes']))
+    expect(named).toEqual(
+      expect.arrayContaining(['connect_live_app', 'get_selection', 'set_code_baseline', 'get_code_changes']),
+    )
     for (const tool of named) expect(names, tool).toContain(tool)
     await client.close()
   })

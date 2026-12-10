@@ -1,3 +1,4 @@
+import type { RoomSelection } from './selection.ts'
 import type { AgentBrand } from './agentBrand.ts'
 import type { BillingInterval, WorkspaceStatus } from './billing.ts'
 import type { CanvasRole, LinkAccess } from './canvasRole.ts'
@@ -705,6 +706,9 @@ export type ClientMessage =
     }
   /** the browser opens a page whose frames' HTML it does not hold (or holds stale) */
   | { type: 'page:load'; pageId: string }
+  /** what this person has selected (shared/selection.ts): kept for this connection, relayed to nobody, read by
+   *  their own agent through MCP get_selection */
+  | { type: 'selection'; frameIds: RoomSelection['frameIds']; element: RoomSelection['element'] }
   /** the pages the browser shows (the editor's page, a prototype's screens):
    *  their HTML stays in memory while it does. A page read with `page:load`
    *  and not shown (an export, an undo) is left to go idle */

@@ -71,6 +71,16 @@ export const stage: Catalog['stage'] = {
   unlock: 'Desbloquear',
   copyHtml: 'Copiar HTML',
   copySelector: 'Copiar seletor',
+  openInEditor: 'Abrir no editor',
+  copySourceLocation: 'Copiar local no código',
+  sourceCopied: '{location} copiado',
+  sourceOpened: 'Abrindo {location} no seu editor',
+  sourceNotLocal:
+    'Esta tela não foi capturada de um servidor de desenvolvimento neste computador, então {location} foi copiado',
+  sourceUnreachable: 'Não foi possível acessar o servidor de desenvolvimento em {host}, então {location} foi copiado',
+  sourceNotFound: 'O servidor de desenvolvimento em {host} não tem {file}, então {location} foi copiado',
+  sourceNoRoute:
+    'O servidor de desenvolvimento em {host} ainda não abre arquivos: atualize @doop-design/cli. {location} foi copiado',
   copyLink: 'Copiar link',
   copyLinkToElement: 'Copiar link do elemento',
   linkCopied: 'Link copiado',

@@ -157,6 +157,7 @@ import { registerWebhookTools } from './mcpWebhooks.ts'
 import { rateLimiter } from './rateLimit.ts'
 import { registerFolderTools } from './mcpFolders.ts'
 import { registerCodeChangeTools } from './mcpCodeChanges.ts'
+import { registerSelectionTool } from './mcpSelection.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 
 /** How an agent sends a file to a one-time upload URL. A large upload can drop partway (seen through
@@ -1321,6 +1322,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
 
   registerWebhookTools(server, { ownerId, canvasFor, noCanvas, arrive, text, err })
   registerFolderTools(server, { ownerId, canvasFor, noCanvas, text, err })
+  registerSelectionTool(server, { ownerId, canvasFor, noCanvas, arrive, agentName, text })
   registerCodeChangeTools(server, {
     ownerId,
     canvasFor,

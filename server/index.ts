@@ -110,6 +110,7 @@ import {
 } from './access.ts'
 import { AccessNotSaved, forgetPeopleAccess } from './accessReads.ts'
 import { firstCanvasOf } from './canvasRows.ts'
+import { forgetSelection, NOTHING_SELECTED, noteSelection } from './roomSelections.ts'
 import { isCanvasRole, isLinkAccess, roleAllows, type CanvasRole } from '../shared/canvasRole.ts'
 import { auth, initAuth, syncAdmins, getUserName, loginProvidersConfig } from './auth.ts'
 import { hydrateInstanceSettings, loginPolicy } from './instanceSettings.ts'
@@ -4705,6 +4706,14 @@ wss.on('connection', (ws, upgradeReq) => {
           composes,
           sent,
         })
+        /* an open tab with nothing selected yet, so the person's agent can tell it from a canvas not open */
+        if (silent) forgetSelection(ws)
+        else
+          noteSelection(
+            ws,
+            { canvasId: msg.canvasId, userId: session.user.id, clientId: presence.clientId },
+            NOTHING_SELECTED,
+          )
         const others = room(msg.canvasId)
           .filter((c) => c.ws !== ws && !c.silent)
           .map((c) => c.presence)
@@ -4784,6 +4793,15 @@ wss.on('connection', (ws, upgradeReq) => {
     if (!roleAllows(role, roomMessageNeeds(msg))) return
 
     switch (msg.type) {
+      case 'selection':
+        /* for this person's own agent alone (MCP get_selection), never relayed */
+        if (conn.userId)
+          noteSelection(
+            ws,
+            { canvasId, userId: conn.userId, clientId: presence.clientId },
+            { frameIds: msg.frameIds, element: msg.element },
+          )
+        break
       case 'cursor':
         presence.cursor = { x: msg.x, y: msg.y }
         broadcast(canvasId, { type: 'cursor', clientId: presence.clientId, x: msg.x, y: msg.y }, presence.clientId)
@@ -4822,6 +4840,7 @@ wss.on('connection', (ws, upgradeReq) => {
   ws.on('close', () => {
     held.delete(ws)
     heldChars.delete(ws)
+    forgetSelection(ws)
     const conn = conns.get(ws)
     if (!conn) return
     conns.delete(ws)
