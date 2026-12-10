@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { editingFrame, pagePerTest } from './browser'
+import { TRACKPAD_PAN, wheelZoomFactor } from '../src/lib/wheelCamera'
+import { cameraAtRest, editingFrame, pagePerTest } from './browser'
 import { canvasFrame, openCanvasPage, showCanvasPage } from './canvasPageFixture'
 
 /* While a frame's text is being edited the canvas lifts its shield, so a
@@ -61,8 +62,8 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     await page.keyboard.down(modifier)
     await page.mouse.wheel({ deltaY })
     await page.keyboard.up(modifier)
-    /* the stage flushes wheel deltas once per animation frame */
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    /* the camera glides to where the wheel sends it */
+    await cameraAtRest(page)
   }
 
   it.each(['Control', 'Meta'] as const)('%s+wheel zooms the canvas about the pointer', async (modifier) => {
@@ -81,20 +82,20 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
   })
 
   it('zooms as strongly over the edited frame as over the shield above 100%', async () => {
-    /* two notches over the shield take the camera past 100%, where a frame's
+    /* two turns over the shield take the camera past 100%, where a frame's
        document takes the world's zoom as pixel density */
     const start = (await surface()).width
     /* about the text, so it and the frame's title stay in view */
     const shield = await textPoint()
-    await wheelWith('Control', shield, -40)
-    await wheelWith('Control', shield, -40)
+    await wheelWith('Control', shield, -100)
+    await wheelWith('Control', shield, -100)
     expect((await surface()).width / start).toBeGreaterThan(1.9)
     await new Promise((r) => setTimeout(r, 400))
     const at = await editText()
     const before = (await surface()).width
     await wheelWith('Control', at, -20)
-    /* the stage's own mapping: exp(-deltaY / 100) */
-    expect((await surface()).width / before).toBeCloseTo(Math.exp(0.2), 2)
+    /* the stage's own mapping for a held key and a trackpad turn */
+    expect((await surface()).width / before).toBeCloseTo(wheelZoomFactor(-20, 'scroll'), 2)
   })
 
   it('zooms about the pointer on a rotated frame', async () => {
@@ -118,7 +119,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
   async function plainWheel(at: { x: number; y: number }, deltaY: number) {
     await page.mouse.move(at.x, at.y)
     await page.mouse.wheel({ deltaY })
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await cameraAtRest(page)
   }
 
   it('pans the canvas with a plain wheel, staying in the edit', async () => {
@@ -127,7 +128,8 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     await plainWheel(at, 100)
     const after = await surface()
     expect(after.width).toBe(before.width)
-    expect(before.top - after.top).toBeCloseTo(100, 0)
+    /* a trackpad's turn pans half again as far */
+    expect(Math.abs(before.top - after.top - 100 * TRACKPAD_PAN)).toBeLessThanOrEqual(1)
     const frame = page.frames().find((f) => f !== page.mainFrame())!
     expect(await frame.$('style[data-v-edit]')).not.toBeNull()
   })
@@ -155,7 +157,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     const at = await editDesign('<div style="height:2000px"></div>', 'margin:0;overflow:hidden')
     const before = await surface()
     await plainWheel(at, 100)
-    expect(before.top - (await surface()).top).toBeCloseTo(100, 0)
+    expect(Math.abs(before.top - (await surface()).top - 100 * TRACKPAD_PAN)).toBeLessThanOrEqual(1)
   })
 
   it('reads a right-to-left scroller from its right edge', async () => {
@@ -169,7 +171,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     const wheelX = async (deltaX: number) => {
       await page.mouse.move(at.x, at.y)
       await page.mouse.wheel({ deltaX })
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      await cameraAtRest(page)
     }
     /* at its start, the right edge: a wheel left scrolls the box */
     await wheelX(-100)
@@ -178,7 +180,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     /* back at the right edge, a wheel right has nowhere to go: the canvas pans */
     await frame.evaluate(() => (document.getElementById('box')!.scrollLeft = 0))
     await wheelX(100)
-    expect(before.left - (await surface()).left).toBeCloseTo(100, 0)
+    expect(Math.abs(before.left - (await surface()).left - 100 * TRACKPAD_PAN)).toBeLessThanOrEqual(1)
   })
 
   it('scrolls a reversed box (a chat log) up from its bottom', async () => {
@@ -218,6 +220,6 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     /* scrolled up to its top already, the box has nowhere to go: the canvas pans */
     await frame.evaluate(() => (document.getElementById('box')!.scrollTop = 0))
     await plainWheel(at, -100)
-    expect((await surface()).top - before.top).toBeCloseTo(100, 0)
+    expect(Math.abs((await surface()).top - before.top - 100 * TRACKPAD_PAN)).toBeLessThanOrEqual(1)
   })
 })

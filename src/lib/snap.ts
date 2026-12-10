@@ -11,8 +11,9 @@ import { MIN_FRAME_SIZE, movingEdges } from './frameResize'
  * tolerance.
  */
 
-/* how close (in screen px) an edge must be before it locks on */
-const SNAP_PX = 8
+/* how close (in screen px) an edge must be before it locks on, for moves, resizes and points alike
+   (twice that held a frame dragged over a busy page on every other edge it passed) */
+const SNAP_PX = 4
 
 export interface SnapGuide {
   /** 'v': vertical line at x=`at` spanning `from`..`to` in y; 'h': the converse */

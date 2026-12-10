@@ -464,7 +464,7 @@ export const ACTIONS: readonly CanvasAction[] = [
     label: 'actions.selectNone',
     menu: 'edit',
     section: 5,
-    keys: [{ key: 'Escape', shift: true }, { key: 'Escape' }],
+    keys: [{ key: 'Escape', shift: true }],
     hintOnly: true,
     enabled: hasSelection,
     run: () => {
@@ -488,7 +488,8 @@ export const ACTIONS: readonly CanvasAction[] = [
     label: 'actions.selectParent',
     menu: 'edit',
     section: 5,
-    keys: [{ key: 'Enter', shift: true }],
+    /* Escape too: from a frame it lets go of it */
+    keys: [{ key: 'Escape' }, { key: 'Enter', shift: true }],
     hintOnly: true,
     enabled: () => !!pickedLayers(),
     run: exitSelection,

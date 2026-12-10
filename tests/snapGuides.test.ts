@@ -20,7 +20,7 @@ const frame = (x: number, y: number, width: number, height: number): Frame => ({
 
 describe('snapFrame with ruler guides', () => {
   it('pulls a moving frame edge onto a guide within the screen tolerance', () => {
-    const moved = snapFrame('move', { x: 205, y: 0, width: 100, height: 100 }, [], 1, [guide('v', 200)])
+    const moved = snapFrame('move', { x: 203, y: 0, width: 100, height: 100 }, [], 1, [guide('v', 200)])
     expect(moved.x).toBe(200)
     expect(moved.guides).toEqual([{ axis: 'v', at: 200, from: 0, to: 100 }])
   })
@@ -31,9 +31,9 @@ describe('snapFrame with ruler guides', () => {
   })
 
   it('scales the tolerance with the zoom', () => {
-    /* 8 screen px: 16 world px at 50%, 4 at 200% */
-    expect(snapFrame('move', { x: 212, y: 0, width: 100, height: 100 }, [], 0.5, [guide('v', 200)]).x).toBe(200)
-    expect(snapFrame('move', { x: 206, y: 0, width: 100, height: 100 }, [], 2, [guide('v', 200)]).x).toBe(206)
+    /* 4 screen px: 8 world px at 50%, 2 at 200% */
+    expect(snapFrame('move', { x: 206, y: 0, width: 100, height: 100 }, [], 0.5, [guide('v', 200)]).x).toBe(200)
+    expect(snapFrame('move', { x: 203, y: 0, width: 100, height: 100 }, [], 2, [guide('v', 200)]).x).toBe(203)
   })
 
   it('takes whichever is closer, a guide or another frame', () => {
@@ -65,8 +65,8 @@ describe('guideDelta and snapPointToGuides', () => {
   })
 
   it('snaps both coordinates of a point independently', () => {
-    expect(snapPointToGuides({ x: 97, y: -45 }, guides, 1)).toEqual({ x: 100, y: -40 })
-    expect(snapPointToGuides({ x: 50, y: -45 }, guides, 1)).toEqual({ x: 50, y: -40 })
+    expect(snapPointToGuides({ x: 97, y: -43 }, guides, 1)).toEqual({ x: 100, y: -40 })
+    expect(snapPointToGuides({ x: 50, y: -43 }, guides, 1)).toEqual({ x: 50, y: -40 })
   })
 })
 

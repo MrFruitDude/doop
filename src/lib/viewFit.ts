@@ -31,6 +31,14 @@ function span(size: number, start: number, end: number): { from: number; length:
   return length > FIT_PAD * 2 ? { from: start, length } : { from: 0, length: size }
 }
 
+/** the middle of the stage's uncovered area, in stage px: what a zoom by
+ *  command pivots on */
+export function openCentre(stage: { width: number; height: number }, insets: StageInsets): { x: number; y: number } {
+  const across = span(stage.width, insets.left, insets.right)
+  const down = span(stage.height, insets.top, insets.bottom)
+  return { x: across.from + across.length / 2, y: down.from + down.length / 2 }
+}
+
 /** the camera that fits `box` into the stage's uncovered area, centred there,
  *  with its zoom clamped to `limits` */
 export function fitBox(

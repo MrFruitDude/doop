@@ -26,7 +26,7 @@ import {
   type ElementInfo,
   type LayoutDrop,
 } from '../lib/frameBridge'
-import { gesture } from '../lib/gesture'
+import { dragStarted, gesture } from '../lib/gesture'
 import { iframeBleed } from '../lib/frameBleed'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom } from '../lib/layoutZoom'
 import { visibleGuides } from '../lib/guides'
@@ -195,6 +195,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     const pointerId = e.pointerId
     const startX = e.clientX
     const startY = e.clientY
+    const pressedAt = e.timeStamp
     let closed = false
     let moved = false
     let lastMove: PointerEvent | null = null
@@ -597,7 +598,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       if (released && ev !== released) return
       lastMove = ev
       if (gesture.pinching) return cancel()
-      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return
+      if (!moved && !dragStarted(ev.clientX - startX, ev.clientY - startY, ev.timeStamp - pressedAt)) return
       moved = true
       if (!bounds) return
       pickHit()
@@ -962,7 +963,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
         requestFrame(frame.id, 'doop:move-hit', {
           ...frameDesignPoint(origin, frame),
           selected: pickedHere.length > 1 ? pickedHere : selected,
-          /* ⌘ reaches the deepest layer under the press, as in Paper */
+          /* ⌘ reaches the deepest layer under the press */
           deep: MOD_KEY === '⌘' ? press.metaKey : press.ctrlKey,
         })
       /* a drawn shape the layer move takes as it is moves as a layer while

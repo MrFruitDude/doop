@@ -75,8 +75,9 @@ import {
   type ImageBox,
 } from '../lib/imageCrop'
 import { snapFrame } from '../lib/snap'
+import { boundsOf } from '../lib/rulers'
 import { visibleGuides } from '../lib/guides'
-import { gesture } from '../lib/gesture'
+import { dragStarted, gesture } from '../lib/gesture'
 import { resolvePointerAction } from '../lib/tools'
 import { FrameContextMenu } from './FrameContextMenu'
 import { FrameApprovalBadge } from './FrameApproval'
@@ -123,6 +124,7 @@ import { composeFrame, frameSource, useComposedFrame } from '@/lib/frameCompose'
 import { canvasFonts } from '../lib/customFonts'
 import { registerCullable } from '../lib/frameCulling'
 import { t as translate, useT } from '../lib/i18n'
+import { heldKeys } from '../lib/wheelCamera'
 
 /** ?comment=<rootId> — the link in a comment email. The thread opens once
  *  Stage has selected the linked frame (deselection closes popovers, and on
@@ -652,6 +654,7 @@ export const FrameView = memo(function FrameView({
        land where the drag ended; off: a plain move. Nothing is written or
        broadcast for the copies before the release */
     let altHeld = mode === 'move' && e.altKey
+    let dropOnClick = false
     let altSeen = altHeld
     /* ⇧-click on the surface of the one selected frame adds the element
        under the pointer to the picked set (or drops it) once the press
@@ -668,8 +671,10 @@ export const FrameView = memo(function FrameView({
     if (togglesElement) {
       /* the frame stays selected: a drag moves it, a click picks */
     } else if (mode === 'move' && e.shiftKey && !e.altKey) {
-      useStore.getState().toggleSelect(frame.id)
-      if (!useStore.getState().selectedIds.includes(frame.id)) return
+      /* ⇧ adds a frame as it is pressed and drops one only on a click, so a
+         ⇧-press on a selected frame still drags the selection, held to an axis */
+      if (useStore.getState().selectedIds.includes(frame.id)) dropOnClick = true
+      else useStore.getState().toggleSelect(frame.id)
     } else if (!useStore.getState().selectedIds.includes(frame.id)) {
       /* clicking a frame already in a group keeps the group — the drag
          moves all of them */
@@ -689,6 +694,7 @@ export const FrameView = memo(function FrameView({
     setDragging(true)
     clearHover()
     const start = { x: e.clientX, y: e.clientY }
+    const pressedAt = e.timeStamp
     const off = designOffset(e, frame.rotation)
     const orig = { x: frame.x, y: frame.y, width: frame.width, height: frame.height }
     /* the drag's baseline: finger position and frame rect the deltas are
@@ -720,6 +726,8 @@ export const FrameView = memo(function FrameView({
       .filter((f) => selectedIds.includes(f.id) && !f.locked)
       .map((f) => ({ id: f.id, orig: { x: f.x, y: f.y, width: f.width, height: f.height } }))
     const groupIds = new Set(group.map((g) => g.id))
+    /* the box around everything a move carries */
+    const groupBox = boundsOf(group.map((g) => g.orig)) ?? orig
     const world = stage?.querySelector('.world') ?? null
     /* a standalone element is one thing on the canvas: a drag of it alone
        can land in a frame, and can be called off */
@@ -807,7 +815,7 @@ export const FrameView = memo(function FrameView({
       /* Ctrl pressed or let go mid-drag frees or snaps the frame at once, its
          guide going or coming back with it, as in Figma */
       const replays =
-        ev.key === 'Control' || (mode === 'resize' && (ev.key === 'Meta' || ev.key === 'Alt' || ev.key === 'Shift'))
+        ev.key === 'Control' || ev.key === 'Shift' || (mode === 'resize' && (ev.key === 'Meta' || ev.key === 'Alt'))
       if (replays && !ev.repeat && moved)
         onMove(replayWithKeys({ pointerId: e.pointerId, clientX: last.x, clientY: last.y }, ev))
       /* ⌥ resizes from the centre: its release is heard here, not by the menu bar */
@@ -838,6 +846,11 @@ export const FrameView = memo(function FrameView({
         const cur = useStore.getState().canvas?.frames.find((x) => x.id === frame.id)
         base = { x: ev.clientX, y: ev.clientY, rect: cur ? { ...cur } : base.rect }
         return
+      }
+      if (mode === 'move' && !moved) {
+        /* a press becomes a move past a few px (dragStarted): nothing moves before, then the frame jumps to the pointer */
+        if (!dragStarted(ev.clientX - start.x, ev.clientY - start.y, ev.timeStamp - pressedAt)) return
+        moved = true
       }
       if (Math.abs(ev.clientX - start.x) + Math.abs(ev.clientY - start.y) > 4) moved = true
       if (standaloneMove && moved) setShapeMoving(true)
@@ -877,15 +890,29 @@ export const FrameView = memo(function FrameView({
       const others = currentPageCanvas()?.frames.filter((f) => !f.hidden && !groupIds.has(f.id)) ?? []
       /* a turned frame's edges lie along nothing: no snapping while resizing it */
       const free = (mode === 'move' ? snapBypassHeld(ev) : ev.altKey || (!imageAtPress && snapBypassHeld(ev))) || !!turn
-      let snapped = free ? { ...raw, guides: [] } : snapFrame(mode, raw, others, zoom, visibleGuides(), handle)
+      /* a move snaps the group's box, below */
+      let snapped =
+        free || mode === 'move' ? { ...raw, guides: [] } : snapFrame(mode, raw, others, zoom, visibleGuides(), handle)
       /* with Shift the ratio wins: the snapped axis leads, the other follows */
       if (mode === 'resize' && keepRatio && !free) snapped = keepRatioAfterSnap(handle, from, raw, snapped)
       /* the guides and every frame of the group change in one store update: each one
          has every subscriber on the canvas check again */
       if (mode === 'move') {
-        /* the snapped delta of the dragged frame moves the whole group */
-        const sdx = snapped.x - orig.x
-        const sdy = snapped.y - orig.y
+        /* the group moves as one box: its bounds snap, and ⇧ keeps it on the
+           axis it has moved further along, snapping along that one alone */
+        let tdx = raw.x - orig.x
+        let tdy = raw.y - orig.y
+        const lock = ev.shiftKey ? (Math.abs(tdx) >= Math.abs(tdy) ? 'x' : 'y') : null
+        if (lock === 'x') tdy = 0
+        if (lock === 'y') tdx = 0
+        const box = { ...groupBox, x: groupBox.x + tdx, y: groupBox.y + tdy }
+        const fitted = free ? { ...box, guides: [] } : snapFrame('move', box, others, zoom, visibleGuides())
+        const sdx = lock === 'y' ? 0 : fitted.x - groupBox.x
+        const sdy = lock === 'x' ? 0 : fitted.y - groupBox.y
+        snapped = {
+          ...snapped,
+          guides: fitted.guides.filter((g) => !lock || (lock === 'x' ? g.axis === 'v' : g.axis === 'h')),
+        }
         const patches = Object.fromEntries(group.map((g) => [g.id, { x: g.orig.x + sdx, y: g.orig.y + sdy }]))
         useStore.getState().patchFramesLocal(patches, snapped.guides)
       } else {
@@ -1109,6 +1136,7 @@ export const FrameView = memo(function FrameView({
       const [only, ...more] = updates
       if (only && !more.length) recordUpdate(only.frameId, only.before, only.after)
       else if (more.length) recordUpdates(updates)
+      if (!moved && dropOnClick) return void useStore.getState().toggleSelect(frame.id)
       /* a click (no drag) on the frame surface targets the element under
          the cursor: probe it and pick it */
       const double = doublePress.current?.at === e.timeStamp ? doublePress.current : null
@@ -1334,6 +1362,10 @@ export const FrameView = memo(function FrameView({
         const { width, height, rotation, density } = wheelFrameRef.current
         const zoom = useStore.getState().viewport.zoom
         const offset = rotateVector({ x: (x - width / 2) * zoom, y: (y - height / 2) * zoom }, rotation)
+        /* the keyboard is the frame's while it is edited: whether Ctrl is held
+           down (a pinch or a held key) is the frame's to say, for this event */
+        const ctrlWas = heldKeys.ctrlDown
+        heldKeys.ctrlDown = relay.ctrlDown === true
         iframe.dispatchEvent(
           new WheelEvent('wheel', {
             deltaX: (typeof relay.deltaX === 'number' ? relay.deltaX : 0) * density,
@@ -1347,6 +1379,7 @@ export const FrameView = memo(function FrameView({
             cancelable: true,
           }),
         )
+        heldKeys.ctrlDown = ctrlWas
         return
       }
       const focused = FRAMES_HOSTED ? hostedFocused(hostKey) : document.activeElement === iframe

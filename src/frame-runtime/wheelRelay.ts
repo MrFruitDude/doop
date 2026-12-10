@@ -1,5 +1,15 @@
 import { bleed } from './bleed'
-import { apply, getter, isTrusted, postToEditor, readNodeType, runtimePort, sendToEditor } from './channel'
+import {
+  apply,
+  getter,
+  isTrusted,
+  keyGetters,
+  postToEditor,
+  readNodeType,
+  readType,
+  runtimePort,
+  sendToEditor,
+} from './channel'
 import { editing } from './edit'
 import { protoOn } from './proto'
 
@@ -57,7 +67,18 @@ function sendWheel(ev: WheelEvent, ctrlKey: boolean, metaKey: boolean): void {
     ctrlKey,
     metaKey,
     shiftKey: apply(readShiftKey, ev, []) as boolean,
+    ctrlDown,
   })
+}
+
+/* the Ctrl key held down in this document: the canvas tells a trackpad pinch
+   (a wheel with ctrlKey and no Ctrl down) from Ctrl and a turn of the wheel,
+   and while the frame is edited the keys go to this document, not the editor's */
+let ctrlDown = false
+
+function trackCtrl(ev: KeyboardEvent): void {
+  if (!isTrusted(ev) || apply(keyGetters.key, ev, []) !== 'Control') return
+  ctrlDown = apply(readType, ev, []) === 'keydown'
 }
 
 /* how far a box can still scroll one way, in px. A box whose content
@@ -112,6 +133,11 @@ function playing(ev: WheelEvent): boolean {
 }
 
 export function installWheelRelay(): void {
+  window.addEventListener('keydown', trackCtrl, true)
+  window.addEventListener('keyup', trackCtrl, true)
+  window.addEventListener('blur', () => {
+    ctrlDown = false
+  })
   window.addEventListener(
     'wheel',
     (ev) => {

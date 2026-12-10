@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { fixtureUrl, frameBarrier, pagePerTest } from './browser'
+import { cameraAtRest, fixtureUrl, frameBarrier, pagePerTest } from './browser'
 import { openCanvasPage, showCanvasPage } from './canvasPageFixture'
 import type { Canvas, Frame } from '../shared/types'
 
@@ -114,9 +114,11 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
     await page.mouse.wheel({ deltaY: 30 })
     await page.keyboard.up('Control')
     await page.waitForFunction((zoom) => window.pageState().viewport.zoom !== zoom, {}, initial.zoom)
+    await cameraAtRest(page)
     const zoomed = await page.evaluate(() => window.pageState().viewport)
     await page.mouse.wheel({ deltaY: 200 })
     await page.waitForFunction((y) => window.pageState().viewport.y !== y, {}, zoomed.y)
+    await cameraAtRest(page)
     const before = await page.evaluate(() => window.pageState().viewport)
 
     await page.evaluate(() => window.openPage('second'))
@@ -128,6 +130,7 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
     // A link to the already visited second page must override its saved fit.
     await page.mouse.wheel({ deltaY: -75 })
     await page.waitForFunction((y) => window.pageState().viewport.y !== y, {}, before.y)
+    await cameraAtRest(page)
     const fromLink = await page.evaluate(() => {
       const viewport = window.pageState().viewport
       history.pushState(null, '', '?frame=target')

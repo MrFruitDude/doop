@@ -1438,6 +1438,19 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   fly-tos fit into the stage area the top bar and floating panels leave open: `CanvasPage` passes
   `Stage` the `insets` its chrome covers and `fitBox` (`src/lib/viewFit.ts`) centres there.
   Tests: `viewFit.test.ts`, `fitSelectionBrowser.test.ts`.
+- The wheel and the zoom keys (`src/lib/wheelCamera.ts`): a turn moves a target camera and the
+  camera shown glides to it, 1 − 0.4^(dt / 8.33 ms) of the way per screen frame (84% at 60 Hz), its pan on
+  whole device px, landing once nothing left would move a device px; a turn arriving mid-glide composes on
+  the target. A delta past 100 px is a mouse wheel's notch and lands at once. Pan: a trackpad ×1.5, a notch ×1;
+  ⇧ turns the wheel sideways off the Mac only. Zoom: `1.04^(−deltaY · k / 10)` about the pointer, k 4 for a
+  pinch (ctrlKey with the Ctrl key not down: `heldKeys`, which a frame being edited reports for the wheel it
+  relays, `ctrlDown`), 1.1 for ⌘/Ctrl and a trackpad, 0.5 for ⌘/Ctrl and a notch. Pan or zoom is decided per
+  gesture, not per event (`wheelGestures`: a new one after an 80 ms pause, a turn the other way or a jump),
+  from the modifiers when it starts. ⌘= / ⌘− and the zoom pill's buttons step along a ladder (2%, 3%, 6%,
+  13%, 25%, 50%, 100%, 200% … within Doop's 8%-1600%), at once, about the middle of the stage's open area
+  (`openCentre`), as ⌘0 does. Not done: touch momentum. Tests:
+  `wheelCamera.test.ts`, `canvasFeel.browser.test.ts`, `frameEditZoom.browser.test.ts`; browser tests read the
+  camera after `cameraAtRest` (`tests/browser.ts`).
 - Page switching (`src/lib/keptPages.ts`, `src/lib/livePages.ts`, `src/lib/pageLayers.ts`, `PageStacks` /
   `PageStack` in `Stage.tsx`): a page switch used to unmount every frame of the page left and mount every frame
   of the page opened, and each frame is an iframe document that boots the runtime, takes its HTML, lays it out
@@ -1659,9 +1672,18 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   has changed). Paper was looked at in the running app only; nothing comes from its code. Tests: `pageLook.test.ts`,
   the icon and divider cases in `storePages.test.ts`, `guideEdits.test.ts` and `residentPageTools.test.ts`,
   `pagesPanelLook.test.tsx`, `pageLookHttp.server.test.ts`.
+- Moving frames and the marquee: a press becomes a drag 5 screen px from where it went
+  down, in a straight line, or 1 px once held 500 ms (`dragStarted` in `src/lib/gesture.ts`, for frames and
+  layers alike); nothing moves before, and the frame then jumps to the pointer. A move snaps the box around
+  everything it carries, and ⇧ holds it to the axis it has gone further along, snapping along that one alone.
+  The marquee starts 5 px out too, ⇧ toggles what it covers against what was selected before it (read on
+  every move), and Space carries the whole box along with the pointer. Not yet: the marquee picking the
+  layers inside the frames it crosses, a press on a frame's background starting it, and a picked set spanning
+  several frames (the store picks in one frame). Tests: `dragStart.test.ts`, `canvasFeel.browser.test.ts`.
 - Selection keys (`src/lib/selectionKeys.ts`, chords in `src/lib/keys.ts`), as Figma binds them: ↩
-  goes into the selected frame or element (its first layer), ⇧↩ back out to the parent (a root
-  layer's parent is the frame; a standalone shape has none), Tab / ⇧Tab to the next or previous
+  goes into the selected frame or element (its first layer), ⇧↩ and Escape back out to the parent (a root
+  layer's parent is the frame; a standalone shape has none; Escape on a frame lets go of it, and ⇧Escape or
+  ⌃Escape of everything), Tab / ⇧Tab to the next or previous
   sibling (frames walk the page's stack the way the Layers panel lists it, wrapping), ⌘A takes
   every unlocked frame on the page or every unlocked sibling of the picked element
   (`store.pickElements`), and ⌘] / ⌘[ step the picked elements, together, or the selected frame
@@ -1950,7 +1972,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `MAX_GUIDES`), a deleted page drops its guides and page undo/redo puts them back. Writes to
   one guide run in order, and a failed one rolls back only when no newer edit follows. Visible
   guides join `snapFrame` (frame move/resize, element moves), element resize and drawing points
-  at the same 8-screen-px tolerance; Ctrl (⌃ on a Mac too, as in Figma) bypasses it on a move, and pressed or let go mid-drag drops or restores the snap and its guide at once; Alt bypasses it on a resize or a drawing point (a frame resize takes either). Tests: `rulers.test.ts`, `snapGuides.test.ts`,
+  at the same 4-screen-px tolerance (for moves, resizes and points alike); Ctrl (⌃ on a Mac too, as in Figma) bypasses it on a move, and pressed or let go mid-drag drops or restores the snap and its guide at once; Alt bypasses it on a resize or a drawing point (a frame resize takes either). Tests: `rulers.test.ts`, `snapGuides.test.ts`,
   `guides.test.ts`, `guideEdits.test.ts`, `rulersBrowser.test.ts`.
 - SVG import (`src/lib/svgPath.ts`, `src/lib/svgImport.ts`): an SVG pasted, dropped or pasted as
   markup lands as editable vector layers, not an `<img>`, the way Figma imports one. Every
