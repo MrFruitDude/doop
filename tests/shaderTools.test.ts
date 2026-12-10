@@ -96,6 +96,38 @@ describe('editShader', () => {
     ).toMatch(/image/)
   })
 
+  it('checks what the element already holds, and wants a picture that is there', () => {
+    const stored = `<div data-doop-id="d1" data-doop-shader="mesh-gradient" data-doop-shader-params='{"speed":"fast"}'></div>`
+    const merged = editShader(stored, { elementId: 'd1' }, { shader: 'mesh-gradient', params: { distortion: 0.5 } })
+    expect(merged.ok ? undefined : merged.error).toMatch(/speed.*replace: true/)
+    expect(
+      editShader(stored, { elementId: 'd1' }, { shader: 'mesh-gradient', params: { distortion: 0.5 }, replace: true })
+        .ok,
+    ).toBe(true)
+    const empty = editShader(HERO, { elementId: 'hero1' }, { shader: 'fluted-glass', params: { image: '' } })
+    expect(empty.ok).toBe(false)
+  })
+
+  it("keeps an unquoted value's last slash, and writes before a self-closing one", () => {
+    const unquoted = `<div data-doop-id="d1" data-x=/images/>x</div>`
+    const edit = editShader(unquoted, { elementId: 'd1' }, { shader: 'dithering' })
+    if (!edit.ok) throw new Error(edit.error)
+    expect(edit.html).toBe(`<div data-doop-id="d1" data-x=/images/ data-doop-shader="dithering">x</div>`)
+    const selfClosing = `<div data-doop-id="d1" class="a"/>x</div>`
+    const closed = editShader(selfClosing, { elementId: 'd1' }, { shader: 'dithering' })
+    if (!closed.ok) throw new Error(closed.error)
+    expect(closed.html).toBe(`<div data-doop-id="d1" class="a" data-doop-shader="dithering"/>x</div>`)
+  })
+
+  it('refuses a snapshot whose content policy runs no scripts', () => {
+    const snapshot = HERO.replace(
+      '<title>t</title>',
+      `<title>t</title><meta http-equiv="Content-Security-Policy" content="script-src 'none'">`,
+    )
+    const edit = editShader(snapshot, { elementId: 'hero1' }, { shader: 'mesh-gradient' })
+    expect(edit.ok ? undefined : edit.error).toMatch(/runs no scripts/)
+  })
+
   it('refuses an element inside a component instance, but not inside a main', () => {
     const instance = `<div data-doop-instance="c1"><section data-doop-id="s1">x</section></div>`
     const inInstance = editShader(instance, { elementId: 's1' }, { shader: 'grain-gradient' })

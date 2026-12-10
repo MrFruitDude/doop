@@ -122,6 +122,142 @@ describe.skipIf(!findBrowserPath())('shader fills in a frame', () => {
     expect(html.match(/<img[^>]*src="data:image\/png/g)?.length).toBe(2)
   })
 
+  /** Mounts a frame of its own in the page and answers its window, with the loader ready. */
+  const mountOwn = async (html: string) => {
+    await page.evaluate((h) => (window as unknown as { mount: (h: string) => Promise<void> }).mount(h), html)
+    const own = page
+      .frames()
+      .filter((f) => f !== page.mainFrame())
+      .at(-1)!
+    await own.waitForFunction(() => typeof (window as { doopShaders?: unknown }).doopShaders === 'object')
+    return own
+  }
+  const page2 = (head: string, body: string) =>
+    `<!doctype html><html><head>${head}<script data-doop-shaders defer src="/shaders/doop-shaders.js"></scr` +
+    `ipt></head><body style="margin:0">${body}</body></html>`
+
+  it('mounts the new program when a moving shader becomes another', async () => {
+    await settle()
+    await frame.evaluate(() => {
+      document.querySelector('header')!.shadowRoot!.querySelector('canvas')!.dataset.before = ''
+    })
+    await page.evaluate(() =>
+      (window as unknown as { preview: (s: string, sh: string, p: string) => Promise<unknown> }).preview(
+        '[data-doop-id="moving1"]',
+        'grain-gradient',
+        '{"speed":1}',
+      ),
+    )
+    await settle()
+    const canvas = await frame.evaluate(() => {
+      const found = document.querySelector('header')!.shadowRoot!.querySelectorAll('canvas')
+      return { count: found.length, old: [...found].some((c) => 'before' in c.dataset) }
+    })
+    expect(canvas).toEqual({ count: 1, old: false })
+  })
+
+  it('draws a shader taken off and put back, in the same shadow root', async () => {
+    await settle()
+    const preview = (shader: string | null, params: string | null) =>
+      page.evaluate(
+        (shader, params) =>
+          (
+            window as unknown as { preview: (s: string, sh: string | null, p: string | null) => Promise<unknown> }
+          ).preview('[data-doop-id="still1"]', shader, params),
+        shader,
+        params,
+      )
+    await preview(null, null)
+    await frame.waitForFunction(() => !document.querySelector('section')!.hasAttribute('data-doop-shader'))
+    await settle()
+    await preview('static-radial-gradient', '{"colors":["#ff0000","#0000ff"]}')
+    await settle()
+    expect(await frame.evaluate(() => !!document.querySelector('section')!.shadowRoot!.querySelector('.layer'))).toBe(
+      true,
+    )
+    expect(await drawnAt('section', 100, 100)).not.toBeNull()
+  })
+
+  it('keeps a still of a shader naming a token in a frozen render', async () => {
+    const own = await mountOwn(
+      page2(
+        '<style>:root { --brand: #ff0000 }</style>',
+        `<section data-doop-shader="static-radial-gradient" data-doop-shader-params='{"colors":["var(--brand)","#0000ff"]}' style="width:200px;height:200px"></section>`,
+      ),
+    )
+    await own.evaluate(() =>
+      (window as unknown as { doopShaders: { settle: (o: { freeze: boolean }) => Promise<void> } }).doopShaders.settle({
+        freeze: true,
+      }),
+    )
+    /* no mount after that: Paper's own head style coming and going is not a token change */
+    const mounts = await own.evaluate(async () => {
+      let count = 0
+      const getContext = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: [string]) {
+        count++
+        return getContext.apply(this, args)
+      } as typeof getContext
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      return count
+    })
+    expect(mounts).toBe(0)
+    const still = await own.evaluate(() =>
+      (window as unknown as { doopShaders: { pixels: (el: Element) => string | null } }).doopShaders.pixels(
+        document.querySelector('section')!,
+      ),
+    )
+    expect(still).toMatch(/^data:image\/png/)
+  })
+
+  it('asks once for a shader script that is not there', async () => {
+    const own = await mountOwn(
+      page2('', '<div data-doop-shader="no-such-shader" style="width:50px;height:50px"></div>'),
+    )
+    const asked = await own.evaluate(async () => {
+      let count = 0
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes)
+            if (node instanceof Element && node.matches('script[data-v-shader-module]')) count++
+      }).observe(document.documentElement, { childList: true })
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      return count
+    })
+    expect(asked).toBe(0)
+    /* and an export of it goes to the server, whose render waits for its shaders, rather than leaving it out */
+    expect(
+      await page.evaluate(() => (window as unknown as { snapshot: () => Promise<string | null> }).snapshot()),
+    ).toBe(null)
+  })
+
+  it('moves both shaders again when the frame is let go', async () => {
+    const box = 'style="display:block;width:150px;height:100px"'
+    const own = await mountOwn(
+      page2(
+        '',
+        `<header data-doop-shader="mesh-gradient" data-doop-shader-params='{"speed":1}' ${box}></header>` +
+          `<section data-doop-shader="grain-gradient" data-doop-shader-params='{"speed":1}' ${box}></section>`,
+      ),
+    )
+    const canvases = () =>
+      own.evaluate(async () => {
+        await (window as unknown as { doopShaders: { settle: () => Promise<void> } }).doopShaders.settle()
+        return [...document.querySelectorAll('header, section')].filter((el) => el.shadowRoot?.querySelector('canvas'))
+          .length
+      })
+    expect(await canvases()).toBe(2)
+    const pause = (on: boolean) =>
+      own.evaluate(
+        (on) => (window as unknown as { doopShaders: { pause: (on: boolean) => void } }).doopShaders.pause(on),
+        on,
+      )
+    await pause(true)
+    expect(await canvases()).toBe(0)
+    await pause(false)
+    expect(await canvases()).toBe(2)
+  })
+
   it("fills the whole frame from the body, though the body's content is short", async () => {
     const body =
       '<!doctype html><html><head><script data-doop-shaders defer src="/shaders/doop-shaders.js"></scr' +
