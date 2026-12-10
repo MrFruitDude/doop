@@ -93,6 +93,29 @@ the relevant Linear teams. This provides ticket reading, not automatic pickup:
 These tools use the MCP session owner’s personal connection, or their app
 installation if no personal key is connected. Credentials stay server-side.
 
+## Using a Linear-compatible server such as Tangent
+
+Doop talks to whatever server these settings name, so it works with any server that speaks Linear's
+API, OAuth and agent protocol, such as a self-hosted [Tangent](https://github.com/MrFruitDude/open-source-linear-alternative).
+Nothing else changes: the install, delegation, webhooks and the read-only tools behave as above.
+
+| Setting                | Linear (default)                               | A Linear-compatible server at `https://tracker.example.com` |
+| ---------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| `LINEAR_API_URL`       | `https://api.linear.app/graphql`               | `https://tracker.example.com/graphql`                       |
+| `LINEAR_TOKEN_URL`     | `https://api.linear.app/oauth/token`           | `https://tracker.example.com/oauth/token`                   |
+| `LINEAR_AUTHORIZE_URL` | `https://linear.app/oauth/authorize`           | `https://tracker.example.com/oauth/authorize`               |
+| `LINEAR_KEYS_URL`      | `https://linear.app/settings/account/security` | the server's own API-key page, if it has one                |
+
+On the other server, register an OAuth application named Doop with the callback
+`https://YOUR_DOOP_HOST/api/integrations/linear/callback`, agent session webhooks to
+`https://YOUR_DOOP_HOST/webhooks/linear`, and put its client id, client secret and webhook secret in
+`LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` and `LINEAR_WEBHOOK_SECRET`. Check that server's docs for
+its exact paths; Tangent's are in its `docs/integrations/doop.md`.
+
+When `LINEAR_AUTHORIZE_URL` points anywhere but linear.app, Integrations names that server's host
+instead of Linear's settings pages, and links to `LINEAR_KEYS_URL` only when it names the server's
+own page.
+
 Implementation references: [Linear agents](https://linear.app/developers/agents),
 [agent interaction](https://linear.app/developers/agent-interaction),
 [OAuth](https://linear.app/developers/oauth-2-0-authentication), and

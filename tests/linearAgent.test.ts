@@ -172,6 +172,18 @@ describe('Linear agent installation', () => {
     expect(await agentToken(organizationId)).toBe('Bearer new-oauth-secret')
   })
 
+  it('sends people to the configured authorize URL, so a Linear-compatible server can host the install', async () => {
+    const linear = new URL((await startInstall(userId)).url)
+    expect(`${linear.origin}${linear.pathname}`).toBe('https://linear.app/oauth/authorize')
+    stubEnv('LINEAR_AUTHORIZE_URL', 'https://tangent.example.com/oauth/authorize?tenant=acme')
+    const other = new URL((await startInstall(userId)).url)
+    expect(`${other.origin}${other.pathname}`).toBe('https://tangent.example.com/oauth/authorize')
+    expect(other.searchParams.get('tenant')).toBe('acme')
+    expect(other.searchParams.get('actor')).toBe('app')
+    expect(other.searchParams.get('code_challenge_method')).toBe('S256')
+    stubEnv('LINEAR_AUTHORIZE_URL', 'https://linear.app/oauth/authorize')
+  })
+
   it('rejects expired state', async () => {
     const { url } = await startInstall(userId)
     await db.update(linearOAuthStates).set({ expiresAt: 1 })

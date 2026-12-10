@@ -220,6 +220,7 @@ export const automations: Catalog['automations'] = {
   replaceKey: 'Substituir chave',
   linearKeyBefore: 'Crie uma chave de API pessoal no Linear em',
   linearKeyLink: 'Settings → Security & access',
+  linearKeyCompatibleBefore: 'Crie uma chave de API pessoal em',
   linearKeyAfter:
     'com acesso de leitura aos times que você quer que os agentes vejam. A chave fica guardada no servidor.',
   linearKeyLabel: 'Chave de API pessoal do Linear',

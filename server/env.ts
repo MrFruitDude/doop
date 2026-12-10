@@ -394,6 +394,12 @@ const schema = {
   LINEAR_WEBHOOK_SECRET: str({ default: undefined }),
   LINEAR_API_URL: str({ default: 'https://api.linear.app/graphql' }),
   LINEAR_TOKEN_URL: str({ default: 'https://api.linear.app/oauth/token' }),
+  /* Where people approve the agent install. With LINEAR_API_URL and LINEAR_TOKEN_URL this points
+     Doop at any Linear-compatible server, such as a self-hosted Tangent (docs/linear.md). */
+  LINEAR_AUTHORIZE_URL: str({ default: 'https://linear.app/oauth/authorize' }),
+  /* The page where people create a personal API key. A Linear-compatible server shows no link
+     unless this names its own page. */
+  LINEAR_KEYS_URL: str({ default: 'https://linear.app/settings/account/security' }),
   SLACK_CLIENT_ID: str({ default: undefined }),
   SLACK_CLIENT_SECRET: str({ default: undefined }),
   SLACK_SIGNING_SECRET: str({ default: undefined }),
