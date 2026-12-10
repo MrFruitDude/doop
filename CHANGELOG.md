@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.36.0](https://github.com/MrFruitDude/doop/compare/v0.35.0...v0.36.0) (2026-12-10)
+
+
+### Features
+
+* **code:** element to source in the editor, and the selection for the person's agent ([#80](https://github.com/MrFruitDude/doop/issues/80)) ([341418d](https://github.com/MrFruitDude/doop/commit/341418de1b78cadcecdcca73c5b0d281c1bdc674))
+* **code:** the commit on the code baseline, doop apply, and every step over MCP ([#76](https://github.com/MrFruitDude/doop/issues/76)) ([e53dd53](https://github.com/MrFruitDude/doop/commit/e53dd5388bd3571db9e2c923f8a730c5c0769056))
+* **code:** the design block for a pull request, and the pull request kept on its frame ([#81](https://github.com/MrFruitDude/doop/issues/81)) ([a1a40b5](https://github.com/MrFruitDude/doop/commit/a1a40b5fbbcc7bdbf550231e4b3906b07ca3652d))
+
 ## [0.35.0](https://github.com/MrFruitDude/doop/compare/v0.34.0...v0.35.0) (2026-12-10)
 
 
