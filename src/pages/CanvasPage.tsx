@@ -88,12 +88,10 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../components
 import { AuthCard, AuthCardText, AuthScreen } from '../components/ui/screen'
 import {
   BrainIcon,
-  CopyIcon,
   ExportIcon,
   GearIcon,
   ImportIcon,
   LayersIcon,
-  LinkIcon,
   MoreHorizontalIcon,
   PlayIcon,
   PlusIcon,
@@ -102,14 +100,7 @@ import {
   ShareUpIcon,
   XIcon,
 } from '../components/ui/icons'
-import { Badge, badgeVariants } from '../components/ui/badge'
-import { Pressable } from '../components/ui/pressable'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu'
+import { Badge } from '../components/ui/badge'
 import { Input } from '../components/ui/input'
 import { Field } from '../components/ui/field'
 import { Toast, ToastAction, ToastSpinner } from '../components/ui/toast'
@@ -949,13 +940,7 @@ export function CanvasPage({
                 {role === 'comment' ? t('canvas.canComment') : t('canvas.viewOnly')}
               </Badge>
             )}
-            <CanvasIdMenu canvasId={canvasId} onCopied={showToast} />
-            {connected ? (
-              /* nothing to save for someone who can only look */
-              !readOnly && (
-                <span className="ml-1 whitespace-nowrap text-ink-faint max-lg:hidden">{t('canvas.autoSaved')}</span>
-              )
-            ) : (
+            {!connected && (
               <span className="ml-1 whitespace-nowrap text-accent-ink">{t('canvas.reconnecting')}</span>
             )}
           </BarPill>
@@ -1548,47 +1533,6 @@ function RenameSelfModal({ current, onClose }: { current: string; onClose: () =>
         </ModalActions>
       </>
     </Modal>
-  )
-}
-
-/* The id badge in the bar opens a menu that copies the id (what agents hand
-   the MCP tools) or the canvas link. */
-function CanvasIdMenu({ canvasId, onCopied }: { canvasId: string; onCopied: (msg: string) => void }) {
-  const t = useT()
-  async function copy(text: string, msg: string) {
-    try {
-      await navigator.clipboard.writeText(text)
-      onCopied(msg)
-    } catch {
-      onCopied(t('canvas.copyFailed'))
-    }
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {/* Pressable forwards the trigger's ref (Badge does not), so the menu
-            anchors to the badge and focus returns to it on close */}
-        <Pressable
-          layout="inline"
-          focus="ring"
-          aria-label={t('canvas.canvasIdMenu')}
-          title={t('canvas.canvasIdTitle')}
-          className={cn(badgeVariants({ interactive: true }), 'max-md:hidden data-[state=open]:bg-current/10')}
-        >
-          {canvasId}
-        </Pressable>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="start" width="sm">
-        <DropdownMenuItem onSelect={() => void copy(canvasId, t('canvas.idCopied'))}>
-          <CopyIcon size="rail" />
-          {t('canvas.copyId')}
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void copy(`${location.origin}/c/${canvasId}`, t('canvas.linkCopied'))}>
-          <LinkIcon size="rail" />
-          {t('canvas.copyLink')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 
