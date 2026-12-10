@@ -231,6 +231,22 @@ describe.skipIf(!findBrowserPath())('shader fills in a frame', () => {
     ).toBe(null)
   })
 
+  it('exports a frame whose hidden shader draws nothing, with the visible one', async () => {
+    const own = await mountOwn(
+      page2(
+        '',
+        `<div data-doop-shader="dithering" style="display:none;width:50px;height:50px"></div>` +
+          `<section data-doop-shader="static-radial-gradient" style="display:block;width:120px;height:80px"></section>`,
+      ),
+    )
+    await own.evaluate(() =>
+      (window as unknown as { doopShaders: { settle: () => Promise<void> } }).doopShaders.settle(),
+    )
+    const html = await page.evaluate(() => (window as unknown as { snapshot: () => Promise<string | null> }).snapshot())
+    expect(html).not.toBeNull()
+    expect(html!.match(/<img[^>]*src="data:image\/png/g)?.length).toBe(1)
+  })
+
   it('moves both shaders again when the frame is let go', async () => {
     const box = 'style="display:block;width:150px;height:100px"'
     const own = await mountOwn(

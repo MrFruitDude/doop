@@ -154,7 +154,8 @@ The loader (`window.doopShaders`):
 - Every change is one undo step (`setLayerShader` in `src/lib/layerEdits.ts`: `setElementShader` in
   `src/lib/layers.ts`, then `withShaderScript`, through `saveFrameHtml`); the morph of the new
   version updates the shader in place. The loader's own script tag does not count as a script of the
-  document (`withoutShaderScript`), so a frame with a shader is still edited as text. A colour being picked is previewed in the frame first
+  document (`withoutShaderScript`, unless a `<base>` could send its path elsewhere), so a frame with a shader
+  is still edited as text. A colour being picked is previewed in the frame first
   (`doop:shader` sets the attributes on the live element) and put back if the picker closes
   without committing.
 - Hosted frames and culling need nothing: the loader's own visibility check (an
@@ -186,7 +187,7 @@ The loader (`window.doopShaders`):
   guide's topic list and the images topic point at it. The Doop Agent has no guide, so its two
   tools' descriptions carry the advice. The Tango topic maps a shader to a frame shader fill.
 - **Not on snapshots.** A frame whose content policy runs no scripts (a website import, a live app's
-  or GitHub screen's snapshot: `scriptsBlocked`, a `Content-Security-Policy` meta) cannot draw a
+  or GitHub screen's snapshot: `scriptsBlocked`, a `Content-Security-Policy` meta whose `script-src`, or `default-src`, is `'none'`) cannot draw a
   shader: `set_shader` refuses it and the Design panel shows no Shader section there.
 
 ## Renders and exports
