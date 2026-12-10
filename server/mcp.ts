@@ -114,7 +114,7 @@ import { componentSignature } from '../shared/components.ts'
    get_guide (tests/mcpInstructions.test.ts holds the budget). */
 export const INSTRUCTIONS = `Doop is a shared multiplayer design canvas: humans and AI agents design together in real time. Canvases hold frames, artboards that render complete HTML documents live for everyone viewing.
 
-You MUST call get_guide({ topic: "doop-instructions" }) before using other Doop tools, and again if a long conversation may have dropped it. It lists further topics (images, components, prototypes, redesigns…) to load when a task needs one.
+You MUST call get_guide({ topic: "doop-instructions" }) before using other Doop tools, and again if a long conversation may have dropped it. It lists further topics (images, components, accounts…) to load when a task needs one.
 
 - Call get_canvas before adding or editing frames. Pick one agent_name and pass it on every call; set_status says what you are working on.
 - HUMAN FEEDBACK blocks in tool results are requests from people on the canvas: handle them before your own plan.
@@ -153,6 +153,7 @@ const REVIEW_NUDGE =
   'You have not seen this design yet. Call get_frame_screenshot on it now, judge it against the review checkpoints (fit, spacing, hierarchy, contrast, alignment, realism), and fix any issues before moving on.'
 
 import type { Actor, Frame } from '../shared/types.ts'
+import { routeLinkedAccounts } from './mcpLinked.ts'
 import { loadToolTargets } from './toolLoads.ts'
 import { registerWebhookTools } from './mcpWebhooks.ts'
 import { rateLimiter } from './rateLimit.ts'
@@ -481,6 +482,8 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   /* a built server is reused for this account's later requests (takeServer): what one request's gates read
      is not the next one's */
   beforeEachRequest.set(server, () => roles.clear())
+  /* outermost: a call for a linked account goes there before anything loads here (server/mcpLinked.ts) */
+  routeLinkedAccounts(server, ownerId, owner)
   loadToolTargets(server)
   registerFramePreview(server)
   /* only for a client that shows the card inside the conversation (embedsPreview) */

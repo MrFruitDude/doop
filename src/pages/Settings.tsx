@@ -11,6 +11,7 @@ import { AppearanceSettings } from '../components/AppearanceSettings'
 import { GeneralSettings } from '../components/GeneralSettings'
 import { AgentKeys } from '../components/AgentKeys'
 import { ConnectedAgents } from '../components/ConnectedAgents'
+import { LinkedAccounts } from '../components/LinkedAccounts'
 import { Webhooks } from '../components/Webhooks'
 import { FontLibrary } from '../components/FontLibrary'
 import { CustomAgents } from '../components/CustomAgents'
@@ -272,6 +273,7 @@ export function Settings({ pane: opening = 'agent' }: { pane?: Pane } = {}) {
             <>
               <AgentKeys />
               <ConnectedAgents />
+              <LinkedAccounts />
             </>
           ) : pane === 'webhooks' ? (
             <Webhooks />

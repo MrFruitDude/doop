@@ -2483,6 +2483,25 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `mcpOAuthAliases.server.test.ts`, `mcpOAuthPaths.test.ts`, `mcpLoginPage.server.test.ts`,
   `oauthProviderMigration.server.test.ts` (a 1.6 database booted on this version).
 
+- Linked accounts (`server/linkedAccounts.ts`, `server/linkedAccountRoutes.ts`, `server/mcpLinked.ts`,
+  `src/components/LinkedAccounts.tsx`): one MCP connection reaches every Doop account the person has, on any
+  server. In Settings → Agent keys → Other Zoop accounts they link an account on another server: this server
+  registers there as an MCP client (dynamic registration, a public client with PKCE), the person approves it on
+  that server's own consent page (opened in the system browser from the desktop app; the desktop window's other
+  signed-in accounts are offered as one-click links), and the callback (`/api/linked-accounts/callback`, public:
+  the link's state says whose it is) stores the grant in `linked_accounts` (migration 0085, tokens sealed),
+  refreshed one at a time per link (refresh tokens rotate). `routeLinkedAccounts` wraps every MCP tool outside
+  `loadToolTargets`: each takes an optional `account` (a link id or that account's email), and a call naming a
+  linked account, or a canvas or frame a listing showed lives on one (`rememberRoutes`, per person, in memory), is
+  sent to that account's own `/mcp` as a plain `tools/call` with its token, so its permissions and answers are
+  that server's. `list_canvases` covers every linked account (each entry with `account`, `account_email`,
+  `server`), `list_accounts` says where the agent is and what else it reaches, and guide topic `accounts`
+  explains servers, accounts, teams and Personal. Requests to other servers go through `linkedFetch` (https to
+  a public address, pinned, no redirects; private hosts and http outside production or with
+  `DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS`). Unlinking (and account deletion) revokes the grant there, best effort.
+  Tests: `linkedAccounts.server.test.ts` (two real servers: a link through B's consent page, routing, `account`,
+  unlinking).
+
 ## 6. Build and Dependency Management
 
 - Canvas previews (`shared/canvasPreview.ts`, `store.refreshPreview` / `setThumbnail`): the frame dashboards, search
