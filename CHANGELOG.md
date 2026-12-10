@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.39.0](https://github.com/MrFruitDude/doop/compare/v0.38.0...v0.39.0) (2026-12-10)
+
+
+### Features
+
+* **desktop:** several servers and accounts side by side, no restart to switch ([#91](https://github.com/MrFruitDude/doop/issues/91)) ([27a9194](https://github.com/MrFruitDude/doop/commit/27a9194b4de16f7bcf3ddf09af8b5dec5d129da7))
+* **mcp:** agents can find and fill an empty workspace with list_workspaces ([#89](https://github.com/MrFruitDude/doop/issues/89)) ([dada0c9](https://github.com/MrFruitDude/doop/commit/dada0c9d9c84935c3f4124270dd78b38137d44a8))
+
+
+### Bug Fixes
+
+* **canvas:** a right-click inside a picked layer keeps it picked ([#92](https://github.com/MrFruitDude/doop/issues/92)) ([171eb3d](https://github.com/MrFruitDude/doop/commit/171eb3dba312fd505dc7df8f87f768ebd5ce815a))
+* **canvas:** remove the ID badge and auto-saved label ([#93](https://github.com/MrFruitDude/doop/issues/93)) ([b54bf6b](https://github.com/MrFruitDude/doop/commit/b54bf6b8b0f601a354de6388b0f59c5da6d2bc14))
+
 ## [0.38.0](https://github.com/MrFruitDude/doop/compare/v0.37.1...v0.38.0) (2026-12-10)
 
 

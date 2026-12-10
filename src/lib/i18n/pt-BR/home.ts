@@ -57,7 +57,6 @@ export const home: Catalog['home'] = {
     'Um canvas é um espaço compartilhado de frames HTML ao vivo — você desenha no navegador, seus agentes de IA desenham via MCP e todos acompanham tudo acontecer em tempo real.',
   createCanvas: '+ Criar um canvas',
   nothingHere: 'Nada aqui ainda — tente outro filtro.',
-  createNewCanvasAria: 'Criar um novo canvas',
   frames: { one: '{count} frame', other: '{count} frames' },
 
   /* delete */

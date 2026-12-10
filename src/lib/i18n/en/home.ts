@@ -56,7 +56,6 @@ export const home = {
     'A canvas is a shared space of live HTML frames — you design in the browser, your AI agents design through MCP, and everyone watches everything happen in real time.',
   createCanvas: '+ Create a canvas',
   nothingHere: 'Nothing here yet — try another scope.',
-  createNewCanvasAria: 'Create a new canvas',
   frames: { one: '{count} frame', other: '{count} frames' },
 
   /* delete */

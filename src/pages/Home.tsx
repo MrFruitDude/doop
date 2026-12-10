@@ -6,7 +6,7 @@ import { MAX_CANVAS_NAME } from '../../shared/pages'
 import { api, errorMessage, paywalledWorkspace } from '../lib/api'
 import { authClient } from '../lib/auth'
 import { useUserEvents } from '../hooks/use-user-events'
-import { isPersonalCanvas } from '../lib/teams'
+import { isPersonalCanvas, readLastTeam } from '../lib/teams'
 import { navigate } from '../App'
 import { timeAgo } from '../lib/time'
 import { useStore } from '../lib/store'
@@ -14,7 +14,7 @@ import { isResidentLimit } from '../components/TeamAllowance'
 import { canvasNameFromPrompt, draftsCardTitle, type DraftCount } from '../lib/homePrompt'
 import { currentRunnerPick } from '../lib/runnerPick'
 import { AgentTile } from '../components/AgentIcon'
-import { AppRail, railLayout, scopeParts, type HomeScope } from '../components/AppRail'
+import { AppRail, openingScope, railLayout, scopeParts, type HomeScope } from '../components/AppRail'
 import {
   FolderNameModal,
   FolderShareModal,
@@ -73,8 +73,10 @@ import {
 } from '../components/ui/icons'
 import { ConfirmDialog } from '../components/ui/alert-dialog'
 import { Toast } from '../components/ui/toast'
-import { DashContent, DashHeader, DashLayout, DashMain } from '../components/ui/dash'
+import { DashContent, DashHeader, DashLayout, DashMain, DashTitle } from '../components/ui/dash'
+import { usePromptBoxHidden } from '../lib/homePreferences'
 import { useT, type PlainMessageKey } from '../lib/i18n'
+import { cn } from '../lib/utils'
 import { prefetchWorkspace } from '../lib/workspaceCache'
 import { pressedKey } from '../lib/keys'
 
@@ -99,10 +101,7 @@ export function Home() {
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([])
   /* an empty list is an answer too: someone removed from their last workspace */
   const [workspacesLoaded, setWorkspacesLoaded] = useState(false)
-  const [scope, setScope] = useState<Scope>(() => {
-    const wanted = new URLSearchParams(location.search).get('scope')
-    return wanted === 'mine' || wanted === 'shared' || wanted?.startsWith('ws:') ? (wanted as Scope) : 'all'
-  })
+  const [scope, setScope] = useState<Scope>(() => openingScope(location.search, readLastTeam()))
   const [sort, setSort] = useState<Sort>('updated')
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [shareCanvas, setShareCanvas] = useState<ClientCanvas | null>(null)
@@ -130,6 +129,9 @@ export function Home() {
   /* the rail's "Ask Doop" and ⌘/ hand the keyboard to the composer */
   const [composerFocusAt, setComposerFocusAt] = useState(0)
   const { data: session } = authClient.useSession()
+  /* with the prompt box shown, Import and New canvas stay in the top bar, above the fold; without it they join the
+     list's title row, as Paper's dashboard has them */
+  const promptBoxHidden = usePromptBoxHidden()
   const t = useT()
 
   useEffect(() => {
@@ -441,6 +443,19 @@ export function Home() {
         ? t('home.sharedWithMe')
         : t('home.allCanvases')
 
+  const createActions = (
+    <>
+      <Button variant="default" size="bar" disabled={starting} onClick={() => setImporting(true)}>
+        <UploadIcon width={15} height={15} className="text-ink-soft" /> {t('home.import')}
+      </Button>
+      <Button variant="primary" size="bar" onClick={createCanvas}>
+        <PlusIcon width={15} height={15} strokeWidth={1.75} />
+        <span className="max-md:hidden">{t('home.newCanvas')}</span>
+        <span className="hidden max-md:inline">{t('home.newShort')}</span>
+      </Button>
+    </>
+  )
+
   return (
     <DashLayout className={railLayout}>
       <AppRail
@@ -452,16 +467,11 @@ export function Home() {
         onCreateWorkspace={() => setCreatingWorkspace(true)}
       />
       <DashMain className="[background:var(--paper)]">
-        <DashHeader variant="bare">
+        {/* on a phone the bar carries the rail toggle; on desktop it is there only to hold the actions above the
+            prompt box */}
+        <DashHeader variant="bare" className={promptBoxHidden ? 'md:hidden' : undefined}>
           <span className="flex-1" />
-          <Button variant="default" size="bar" disabled={starting} onClick={() => setImporting(true)}>
-            <UploadIcon width={15} height={15} className="text-ink-soft" /> {t('home.import')}
-          </Button>
-          <Button variant="primary" size="bar" onClick={createCanvas}>
-            <PlusIcon width={15} height={15} strokeWidth={1.75} />
-            <span className="max-md:hidden">{t('home.newCanvas')}</span>
-            <span className="hidden max-md:inline">{t('home.newShort')}</span>
-          </Button>
+          {!promptBoxHidden && createActions}
         </DashHeader>
 
         <DashContent className="px-0 pt-0 md:px-0 md:pt-0">
@@ -480,7 +490,8 @@ export function Home() {
             }}
           />
 
-          <div className="px-4 pt-8 md:px-8 md:pt-10">
+          {/* one centred column, as Paper's dashboard: the title row, then the grid */}
+          <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 md:px-8 md:pt-9">
             {currentWorkspace && !currentWorkspace.active && (
               <Callout className="mb-5 flex max-w-[760px] flex-col gap-2 sm:flex-row sm:items-center">
                 <span className="flex-1">
@@ -498,7 +509,10 @@ export function Home() {
             {/* the list's own header: what is listed, and the controls that narrow it */}
             <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
               {currentWorkspace && currentFolder ? (
-                <nav aria-label={t('folders.pathAria')} className="flex min-w-0 flex-1 items-center gap-1 text-body">
+                <nav
+                  aria-label={t('folders.pathAria')}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-title font-medium"
+                >
                   <Pressable
                     layout="inline"
                     focus="ring"
@@ -509,9 +523,9 @@ export function Home() {
                   </Pressable>
                   {path.map((folder) => (
                     <span key={folder.id} className="flex min-w-0 items-center gap-1">
-                      <ChevronRightIcon width={12} height={12} className="flex-none text-ink-faint" aria-hidden />
+                      <ChevronRightIcon width={16} height={16} className="flex-none text-ink-faint" aria-hidden />
                       {folder.id === currentFolder.id ? (
-                        <h2 className="truncate font-medium text-ink">{folder.name}</h2>
+                        <h1 className="truncate text-ink">{folder.name}</h1>
                       ) : (
                         <Pressable
                           layout="inline"
@@ -524,16 +538,16 @@ export function Home() {
                       )}
                     </span>
                   ))}
-                  <span className="ml-2 hidden flex-none items-center gap-1 text-ink-faint sm:flex">
+                  <span className="ml-2 hidden flex-none items-center gap-1 text-body font-normal text-ink-faint sm:flex">
                     {currentFolder.access === 'none' && <LockIcon width={12} height={12} aria-hidden />}
                     {accessSummary(currentFolder.access, currentWorkspace.name)}
                   </span>
                 </nav>
               ) : (
-                <h2 className="min-w-0 flex-1 truncate text-body font-medium text-ink">
-                  {currentWorkspace && listTitle}
+                <DashTitle className="min-w-0 flex-1 truncate text-ink">
+                  {listTitle}
                   {currentWorkspace && (
-                    <span className="ml-2 font-normal text-ink-faint">
+                    <span className="ml-2.5 text-body font-normal tracking-normal text-ink-faint">
                       {t('home.people', { count: currentWorkspace.memberCount })} ·{' '}
                       {currentWorkspace.plan === 'team' && currentWorkspace.active
                         ? t('home.teamPlan')
@@ -542,7 +556,7 @@ export function Home() {
                           : t('home.noPlanYet')}
                     </span>
                   )}
-                </h2>
+                </DashTitle>
               )}
               {mayAddFolder && (
                 <Button size="sm" onClick={() => setNaming(currentFolder ? { parent: currentFolder } : {})}>
@@ -605,10 +619,11 @@ export function Home() {
                   <ListIcon width={14} height={14} />
                 </SegmentedIconItem>
               </SegmentedIcons>
+              {promptBoxHidden && createActions}
             </div>
 
             {shownFolders.length > 0 && (
-              <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2.5 xs:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+              <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-2.5 xs:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
                 {shownFolders.map((folder) => (
                   <Pressable
                     key={folder.id}
@@ -653,16 +668,19 @@ export function Home() {
                 </p>
               )
             ) : view === 'grid' ? (
-              <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3.5 xs:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] md:gap-[18px]">
-                {canvases === null && [0, 1, 2, 3].map((i) => <Skeleton key={i} index={i} shape="tile" aspect="5/3" />)}
+              <div
+                className={cn(
+                  'grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-[18px] xs:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]',
+                  shownFolders.length ? 'mt-4' : 'mt-6',
+                )}
+              >
+                {canvases === null &&
+                  [0, 1, 2, 3, 4].map((i) => <Skeleton key={i} index={i} shape="flatTile" aspect="5/3" />)}
                 {visible.map((c) => (
-                  <Tile key={c.id}>
-                    <Pressable onClick={() => open(c.id, c.name)}>
-                      <TileCover aspect="5/3">
-                        <FramePreview frameId={c.previewFrameId} />
-                        <AgentStack canvas={c} />
-                      </TileCover>
-                      <TileBody className="flex items-center gap-2.5">
+                  <Tile key={c.id} tone="flat">
+                    <Pressable focus="none" onClick={() => open(c.id, c.name)}>
+                      {/* the right of the title line is kept for the faces and, on hover, the actions */}
+                      <TileBody className="flex items-start gap-2 pb-2">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-body font-medium">{c.name}</div>
                           <Meta
@@ -671,8 +689,13 @@ export function Home() {
                             workspace={scopedWorkspace ? undefined : workspaceName(c.workspaceId)}
                           />
                         </div>
-                        <PeopleStack canvas={c} />
+                        <span className="flex h-[18px] min-w-6 flex-none justify-end transition-opacity md:group-hover:opacity-0 md:group-has-[[data-state=open]]:opacity-0">
+                          <PeopleStack canvas={c} besides={session?.user.id} />
+                        </span>
                       </TileBody>
+                      <TileCover aspect="5/3" variant="inset">
+                        <FramePreview frameId={c.previewFrameId} empty={null} />
+                      </TileCover>
                     </Pressable>
                     <CanvasActions
                       canvas={c}
@@ -686,21 +709,9 @@ export function Home() {
                     />
                   </Tile>
                 ))}
-                {canvases !== null && (
-                  <Pressable
-                    className="grid min-h-[132px] place-items-center content-center gap-2.5 rounded-panel border border-dashed border-line p-6 text-body text-ink-faint transition-colors hover:border-ink-faint hover:text-ink xs:min-h-full"
-                    aria-label={t('home.createNewCanvasAria')}
-                    onClick={createCanvas}
-                  >
-                    <span className="grid size-7 place-items-center rounded-full bg-surface text-ink-soft shadow-ring">
-                      <PlusIcon width={14} height={14} />
-                    </span>
-                    {t('home.newCanvas')}
-                  </Pressable>
-                )}
               </div>
             ) : (
-              <div className="mt-4 overflow-hidden rounded-panel border border-line bg-surface shadow-card">
+              <div className="mt-6 overflow-hidden rounded-panel border border-line bg-surface shadow-card">
                 {visible.map((c) => (
                   <div
                     key={c.id}
@@ -907,24 +918,26 @@ function remove(id: string, done: () => void) {
     .finally(done)
 }
 
-/** who has worked here, over the preview — the canvas's multiplayer at a glance */
+/** who has worked here, at the end of the meta line — the canvas's multiplayer at a glance */
 function AgentStack({ canvas }: { canvas: CanvasMeta }) {
   const agents = (canvas.agents ?? []).slice(0, 3)
   if (!agents.length) return null
   return (
-    <span className="absolute left-2 top-2 flex gap-1">
+    <span className="ml-0.5 flex flex-none gap-[3px]">
       {agents.map((a) => (
         <i key={a.name} className="flex" title={a.name}>
-          <AgentTile name={a.name} size={20} />
+          <AgentTile name={a.name} size={14} />
         </i>
       ))}
     </span>
   )
 }
 
-/** the people on a canvas — owner first — as overlapping initial discs */
-function PeopleStack({ canvas }: { canvas: CanvasMeta }) {
-  const people = canvas.people ?? []
+/** the people on a canvas — owner first — as overlapping initial discs; `besides` leaves one out (the person
+ *  looking, whose own face on every card says nothing) */
+function PeopleStack({ canvas, besides }: { canvas: CanvasMeta; besides?: string }) {
+  const people = (canvas.people ?? []).filter((p) => p.id !== besides)
+  if (!people.length) return null
   return (
     <AvatarStack
       size={18}
@@ -940,20 +953,23 @@ function Meta({ canvas: c, onClaim, workspace }: { canvas: CanvasMeta; onClaim: 
     <MetaLine
       className="mt-[3px]"
       trailing={
-        !c.ownerId && (
-          <Badge
-            tone="accent"
-            interactive
-            title={t('home.claimTitle')}
-            onClick={async (e) => {
-              e.stopPropagation()
-              await api.claimCanvas(c.id).catch(console.error)
-              onClaim()
-            }}
-          >
-            {t('home.claimBadge')}
-          </Badge>
-        )
+        <>
+          <AgentStack canvas={c} />
+          {!c.ownerId && (
+            <Badge
+              tone="accent"
+              interactive
+              title={t('home.claimTitle')}
+              onClick={async (e) => {
+                e.stopPropagation()
+                await api.claimCanvas(c.id).catch(console.error)
+                onClaim()
+              }}
+            >
+              {t('home.claimBadge')}
+            </Badge>
+          )}
+        </>
       }
     >
       {c.shared && !workspace && !c.workspaceId && owner ? (
@@ -998,13 +1014,14 @@ function CanvasActions({
       <DropdownMenuTrigger asChild>
         <IconButton
           aria-label={t('home.actionsFor', { name: canvas.name })}
-          variant={compact ? 'quiet' : 'frosted'}
+          variant="quiet"
+          size={compact ? 'md' : 'sm'}
           shape={compact ? 'round' : 'square'}
           className={
             compact
               ? 'text-ink-faint focus-visible:ring-brand'
-              : /* the frosted chip over the preview, revealed by the tile's hover */
-                'absolute right-2 top-2 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:data-[state=open]:opacity-100'
+              : /* at the right of the title line, in the faces' place, revealed by the tile's hover */
+                'absolute right-2 top-1.5 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:data-[state=open]:opacity-100'
           }
         >
           <MoreHorizontalIcon className="size-4" />
