@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.19.0...desktop-v0.20.0) (2026-12-10)
+
+
+### Features
+
+* **desktop:** several servers and accounts side by side, no restart to switch ([#91](https://github.com/MrFruitDude/doop/issues/91)) ([27a9194](https://github.com/MrFruitDude/doop/commit/27a9194b4de16f7bcf3ddf09af8b5dec5d129da7))
+
 ## [0.19.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.18.0...desktop-v0.19.0) (2026-12-10)
 
 
