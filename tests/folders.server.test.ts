@@ -470,6 +470,62 @@ describe('folders and groups', () => {
     await exec.delete(`/api/canvases/${boardCanvas}/members/${ids.seller}`)
   })
 
+  it('an agent finds an empty workspace and starts filling it: folders and canvases', async () => {
+    const studioId = (await (await marketer.post('/api/workspaces', { name: 'Empty studio' })).json()).id as string
+    /* nothing in it yet, so neither listing names it */
+    expect((await mcpCall(marketerKey, 'list_canvases', {})).text).not.toContain(studioId)
+    expect((await mcpCall(marketerKey, 'list_folders', {})).text).not.toContain(studioId)
+
+    const listedWs = await mcpCall(marketerKey, 'list_workspaces', {})
+    expect(listedWs.isError, listedWs.text).toBe(false)
+    const all = JSON.parse(listedWs.text) as { id: string }[]
+    expect(all.find((w) => w.id === studioId)).toEqual({
+      id: studioId,
+      name: 'Empty studio',
+      role: 'owner',
+      can_add_canvases: true,
+      keeps_every_canvas: false,
+      folder_count: 0,
+    })
+    /* a workspace it belongs to as a member is listed with that role, counting only the folders it may open */
+    const opens = (
+      JSON.parse((await mcpCall(marketerKey, 'list_folders', { workspace_id: workspaceId })).text) as {
+        id: string
+      }[]
+    ).map((f) => f.id)
+    expect(opens).not.toContain(boardId)
+    expect(all.find((w) => w.id === workspaceId)).toMatchObject({
+      name: 'Humane',
+      role: 'member',
+      folder_count: opens.length,
+    })
+
+    const folder = await mcpCall(marketerKey, 'create_folder', { name: 'Brand', workspace_id: studioId })
+    expect(folder.isError, folder.text).toBe(false)
+    const brand = JSON.parse(folder.text) as { id: string }
+    const canvas = await mcpCall(marketerKey, 'create_canvas', {
+      name: 'First board',
+      workspace_id: studioId,
+      agent_name: 'Marketer agent',
+    })
+    expect(canvas.isError, canvas.text).toBe(false)
+    expect(JSON.parse(canvas.text).workspace_id).toBe(studioId)
+    const filed = await mcpCall(marketerKey, 'create_canvas', {
+      name: 'Logo',
+      folder_id: brand.id,
+      agent_name: 'Marketer agent',
+    })
+    expect(filed.isError, filed.text).toBe(false)
+    expect(JSON.parse(filed.text)).toMatchObject({ workspace_id: studioId, folder_id: brand.id })
+    const after = JSON.parse((await mcpCall(marketerKey, 'list_workspaces', {})).text) as { id: string }[]
+    expect(after.find((w) => w.id === studioId)).toMatchObject({ folder_count: 1 })
+
+    /* someone outside it never hears of it */
+    const outsiderKey = (await (await outsider.post('/api/agent-keys', { name: 'outsider-ws' })).json()).secret
+    expect((await mcpCall(outsiderKey, 'list_workspaces', {})).text).not.toContain(studioId)
+    await marketer.delete(`/api/workspaces/${studioId}`)
+  })
+
   it('with personal canvases off, new canvases land in the workspace — REST and MCP', async () => {
     expect((await owner.patch(ws(), { personalCanvases: 'off' })).status).toBe(200)
     const made = await (await marketer.post('/api/canvases', { name: 'Loose idea' })).json()

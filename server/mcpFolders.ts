@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { MAX_FOLDER_DEPTH, MAX_FOLDER_NAME, folderRoleAllows } from '../shared/folders.ts'
-import type { Canvas } from '../shared/types.ts'
+import type { Canvas, WorkspaceRole } from '../shared/types.ts'
 import type { CanvasRole } from '../shared/canvasRole.ts'
 import { canManageCanvas, canManageFolder, folderAccess, folderRoleFor, mayFileIn } from './access.ts'
 import * as actions from './actions.ts'
@@ -34,7 +34,13 @@ const WHO_MANAGES = 'a top-level folder takes a workspace admin, a subfolder som
 
 const NOT_SIGNED_IN = 'this connection is not signed in to a Doop account'
 
-/** MCP `create_folder`, `update_folder`, `delete_folder`, `move_canvas` and
+/** The account's role in a workspace it belongs to. */
+function roleIn(workspaceId: string, userId: string): WorkspaceRole {
+  if (workspaces.hasRole(workspaceId, userId, 'owner')) return 'owner'
+  return workspaces.hasRole(workspaceId, userId, 'admin') ? 'admin' : 'member'
+}
+
+/** MCP `list_workspaces`, `create_folder`, `update_folder`, `delete_folder`, `move_canvas` and
  *  `delete_canvas`: organising a workspace the way its dashboard does, under
  *  the rules of the REST routes (server/folderRoutes.ts, and the canvas folder
  *  and delete routes in server/index.ts). Who a folder is shared with, and the
@@ -67,10 +73,42 @@ export function registerFolderTools(server: McpServer, ctx: FolderToolContext): 
   }
 
   server.registerTool(
+    'list_workspaces',
+    {
+      title: 'List workspaces',
+      description:
+        'List the workspaces (teams) the connected user belongs to, empty ones included: id, name, their role, whether canvases can be added now (can_add_canvases is false on a workspace that needs a plan first), whether it keeps every canvas (no personal canvases) and how many of its folders they may open. Start here for workspace_id: list_canvases and list_folders only name a workspace that already holds something they can see. Any member may add a top-level folder with create_folder; create_canvas with its workspace_id works only where can_add_canvases is true.',
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: {},
+    },
+    async () => {
+      if (!ownerId) return err(NOT_SIGNED_IN)
+      const theirs = await folderAccess(ownerId)
+      return text(
+        workspaces.workspaceIdsFor(ownerId).flatMap((id) => {
+          const ws = workspaces.getWorkspace(id)
+          if (!ws) return []
+          return [
+            {
+              id: ws.id,
+              name: ws.name,
+              role: roleIn(ws.id, ownerId),
+              can_add_canvases: workspaces.isActive(ws),
+              keeps_every_canvas: ws.personalCanvases === 'off',
+              /* only the folders this account may open: a private folder's existence is its people's business */
+              folder_count: folders.foldersIn(ws.id).filter((folder) => theirs.role(folder.id)).length,
+            },
+          ]
+        }),
+      )
+    },
+  )
+
+  server.registerTool(
     'create_folder',
     {
       title: 'Create a workspace folder',
-      description: `Add a folder to a workspace, or a subfolder with parent_id (folders nest ${MAX_FOLDER_DEPTH} levels deep at most). Pass workspace_id (list_canvases and list_folders show them) for a top-level folder; a subfolder is in its parent's workspace. A new top-level folder is open to the whole workspace until an admin shares it with fewer people in the app, and a subfolder is seen by whoever sees the folder above it. File canvases in it with create_canvas's folder_id or move_canvas.`,
+      description: `Add a folder to a workspace, or a subfolder with parent_id (folders nest ${MAX_FOLDER_DEPTH} levels deep at most). Pass workspace_id (list_workspaces lists them, empty ones too) for a top-level folder; a subfolder is in its parent's workspace. A new top-level folder is open to the whole workspace until an admin shares it with fewer people in the app, and a subfolder is seen by whoever sees the folder above it. File canvases in it with create_canvas's folder_id or move_canvas.`,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       inputSchema: {
         name: folderName.describe('Folder name'),

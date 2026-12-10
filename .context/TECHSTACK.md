@@ -2430,7 +2430,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   carries a role (`canvas_members.role`). A workspace can keep frame sign-off to approvers
   (`workspaces.approvals`) and keep its members' new canvases out of personal spaces
   (`workspaces.personal_canvases`). Migration 0071. In memory beside workspace membership, written once the
-  operation commits; a change refreshes the open rooms' roles. Agents: `list_folders`, `create_folder`,
+  operation commits; a change refreshes the open rooms' roles. Agents: `list_workspaces` (empty ones too, since `list_canvases` and `list_folders` name only a workspace holding something), `list_folders`, `create_folder`,
   `update_folder`, `delete_folder` (refused while the folder holds canvases or subfolders), `move_canvas`,
   `delete_canvas` (`server/mcpFolders.ts`); who a folder is shared with and the groups stay in the app. Tests:
   `folders.server.test.ts`, `folderWrites.test.ts`.
