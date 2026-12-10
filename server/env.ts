@@ -347,7 +347,9 @@ const schema = {
      or Anthropic-compatible endpoint a person names. Off switches the feature
      off and takes existing ones out of use. Their URLs are user input, so they
      are reached only over public addresses unless PRIVATE_HOSTS is on, for a
-     self-hosted instance whose models run on its own network */
+     self-hosted instance whose models run on its own network. PRIVATE_HOSTS also
+     admits a Linear-compatible server (Tangent) on that network as a Linear
+     connection's address (server/linear/client.ts) */
   DOOP_CUSTOM_PROVIDERS: bool({ default: true }),
   DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS: bool({ default: false }),
 

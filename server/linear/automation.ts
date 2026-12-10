@@ -1,22 +1,23 @@
 import { z } from 'zod'
 import type { LinearStep } from '../../shared/automations.ts'
 import { AutomationPullError } from '../extensions.ts'
-import { getConnection } from './connection.ts'
+import { connectionEndpoint, getConnection } from './connection.ts'
 import { agentToken, getInstallation } from './oauth.ts'
-import { linearQuery, LinearError } from './client.ts'
+import { linearQuery, LinearError, type LinearEndpoint } from './client.ts'
 
-async function tokenFor(userId: string) {
+/** The personal key (on Linear or a Linear-compatible server) wins over the agent installation. */
+async function endpointFor(userId: string): Promise<LinearEndpoint> {
   const connection = await getConnection(userId)
-  if (connection) return connection.accessToken
+  if (connection) return connectionEndpoint(connection)
   const installation = await getInstallation(userId)
   if (!installation) throw new AutomationPullError('Connect Linear in Integrations first.', 'reconnect')
   return agentToken(installation.organizationId)
 }
 
 export async function automationTeams(userId: string) {
-  const token = await tokenFor(userId)
+  const endpoint = await endpointFor(userId)
   const result = await linearQuery(
-    token,
+    endpoint,
     'query DoopAutomationTeams { teams(first: 250) { nodes { id name key } } }',
     {},
     z.object({ teams: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string(), key: z.string() })) }) }),
@@ -26,9 +27,9 @@ export async function automationTeams(userId: string) {
 
 export async function createAutomationIssue(step: LinearStep, ownerId: string, context: string) {
   try {
-    const token = await tokenFor(ownerId)
+    const endpoint = await endpointFor(ownerId)
     const result = await linearQuery(
-      token,
+      endpoint,
       `mutation DoopAutomationIssue($input: IssueCreateInput!) {
         issueCreate(input: $input) { success issue { identifier url } }
       }`,

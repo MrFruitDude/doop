@@ -1060,6 +1060,9 @@ export const integrations = pgTable(
     accountName: text('account_name'),
     /** what the connection unlocks: Meta ad accounts the user may pull from */
     accounts: jsonb('accounts').$type<{ id: string; name: string }[]>().notNull(),
+    /** Linear only: the GraphQL address of a Linear-compatible server (Tangent) the key is for;
+     *  null = the server's own LINEAR_API_URL */
+    apiUrl: text('api_url'),
     connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
     updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
   },
