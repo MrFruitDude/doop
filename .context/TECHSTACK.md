@@ -2684,7 +2684,9 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   switches to another team or to Personal (the canvases outside their teams, `isPersonalCanvas`: All, Owned by
   me, Shared with me), makes a new team and lists the other Doop servers (`shared/teamServers.ts`, each with its
   own sign-in; the account menu no longer carries them, nor the plan). The team in view is the page's workspace, Personal
-  on the personal scopes, else the last one picked (`readLastTeam`, `doop-team`). A team has a picture
+  on the personal scopes, else the last one picked (`readLastTeam`, `doop-team`). Home at a bare `/` (the tab strip's
+  Home button, Go to files) opens on that last team (`openingScope`; the rail names `?scope=all` for Personal), and
+  falls back to Personal once the list shows the person has left it (`homeOpeningScope.test.ts`). A team has a picture
   (`workspaces.image`, migration `0073_workspace_image`; `POST`/`DELETE /api/workspaces/:id/image`, owners
   and admins, stored like a profile photo through `storeFaceImage` and admitted by `avatarUrl`), shown
   as an app-icon square (`TeamAvatar`, `Avatar shape="square"`), else its initial; the Workspace page's
