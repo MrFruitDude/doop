@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { ServerExtension } from '../extensions.ts'
 import { connect, connectionStatus, disconnect, getConnection } from './connection.ts'
 import { agentEnabled, agentToken, finishInstall, getInstallation, setDesignsWorkspace, startInstall } from './oauth.ts'
+import { linearServer } from './server.ts'
 import { designsStatus, validPick } from '../designHome.ts'
 import { disconnectAgent, startLinearWorker } from './jobs.ts'
 import { linearWebhookRouter } from './webhook.ts'
@@ -25,6 +26,7 @@ export const linearExtension: ServerExtension = {
       personalConnected: personal.connected,
       connected: personal.connected || !!agent,
       agentConfigured: agentEnabled(),
+      server: linearServer(),
       agent: agent
         ? {
             connected: true,

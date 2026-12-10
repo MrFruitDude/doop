@@ -29,7 +29,9 @@ export async function startInstall(userId: string) {
     code_challenge_method: 'S256',
     prompt: 'consent',
   })
-  return { url: `https://linear.app/oauth/authorize?${params}` }
+  const authorize = new URL(env.LINEAR_AUTHORIZE_URL)
+  for (const [key, value] of params) authorize.searchParams.set(key, value)
+  return { url: authorize.toString() }
 }
 
 const tokenSchema = z.object({

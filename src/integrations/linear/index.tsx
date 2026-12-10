@@ -18,6 +18,8 @@ interface LinearStatus {
   connectedAt?: number
   agentConfigured?: boolean
   agent?: { connected: boolean; workspaceName?: string; designs?: DesignsStatus }
+  /** Linear itself, or a Linear-compatible server such as a self-hosted Tangent */
+  server?: { host: string; compatible: boolean; keysUrl?: string }
 }
 
 function statusOf(status: IntegrationsStatus): LinearStatus {
@@ -165,15 +167,35 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
             >
               <h3 className="text-copy font-semibold">{t('automations.readOnlyAccess')}</h3>
               <p className="text-copy leading-relaxed text-ink-soft">
-                {t('automations.linearKeyBefore')}{' '}
-                <a
-                  href="https://linear.app/settings/account/security"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-ink-soft underline underline-offset-2"
-                >
-                  {t('automations.linearKeyLink')}
-                </a>{' '}
+                {linear.server?.compatible ? (
+                  <>
+                    {t('automations.linearKeyCompatibleBefore')}{' '}
+                    {linear.server.keysUrl ? (
+                      <a
+                        href={linear.server.keysUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-ink-soft underline underline-offset-2"
+                      >
+                        {linear.server.host}
+                      </a>
+                    ) : (
+                      linear.server.host
+                    )}{' '}
+                  </>
+                ) : (
+                  <>
+                    {t('automations.linearKeyBefore')}{' '}
+                    <a
+                      href={linear.server?.keysUrl ?? 'https://linear.app/settings/account/security'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-ink-soft underline underline-offset-2"
+                    >
+                      {t('automations.linearKeyLink')}
+                    </a>{' '}
+                  </>
+                )}
                 {t('automations.linearKeyAfter')}
               </p>
               <div className="flex gap-2">

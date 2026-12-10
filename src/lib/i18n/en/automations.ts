@@ -227,6 +227,7 @@ export const automations = {
   replaceKey: 'Replace key',
   linearKeyBefore: 'Create a personal API key in Linear under',
   linearKeyLink: 'Settings → Security & access',
+  linearKeyCompatibleBefore: 'Create a personal API key on',
   linearKeyAfter: 'with read access to the teams you want agents to see. The key is stored on the server.',
   linearKeyLabel: 'Linear personal API key',
   checking: 'Checking…',
