@@ -15,7 +15,8 @@ import {
   setLayerLocked,
   standaloneSelector,
 } from '../lib/layerEdits'
-import { elementExportTarget, elementHtml, isElementHidden, isElementLocked } from '../lib/layers'
+import { elementExportTarget, elementHtml, elementSource, isElementHidden, isElementLocked } from '../lib/layers'
+import { copySourceLocation, openSourceInEditor, readElementSource, shortSourceLabel } from '../lib/sourceLink'
 import { MOD_KEY } from '../lib/keys'
 import { canEditOpenCanvas, pickedSelectors, useStore } from '../lib/store'
 import { useT } from '../lib/i18n'
@@ -119,6 +120,8 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
   const group = state.selectedIds.includes(frame.id) ? state.selectedIds : [frame.id]
   const shapeFrames = standalone ? (state.canvas?.frames.filter((f) => group.includes(f.id)) ?? [frame]) : []
   const asFrames = shapeFrames.length > 1
+  /* where the element lives in the person's code, when the doop Vite plugin stamped the page it was captured from */
+  const source = selector && exists ? readElementSource(elementSource(frame.html, selector)) : null
   return (
     <>
       <ContextMenuItem
@@ -174,6 +177,21 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
               </ContextMenuItem>
             </ContextMenuSubContent>
           </ContextMenuSub>
+        </>
+      )}
+      {source && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => void openSourceInEditor(source)}>
+            {t('stage.openInEditor')}
+            {/* a value, not a chord: the menu's hints are letter-spaced like key caps */}
+            <span className="ml-auto pl-4 font-mono text-caption text-ink-faint">
+              {shortSourceLabel(source.location)}
+            </span>
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => void copySourceLocation(source)}>
+            {t('stage.copySourceLocation')}
+          </ContextMenuItem>
         </>
       )}
       {!readOnly && (

@@ -1,8 +1,8 @@
 # Code round trip
 
-Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and items 1 to 3 of the build list below
-(recapture into a built frame, the commit on the baseline, `doop apply` and the `code` guide topic), each drivable
-over MCP alone ("Over MCP alone" below); the rest proposed. Context: Tempo (Tempo
+Status: steps 1 to 3 built (source stamps, baseline, `get_code_changes`), and items 1 to 4 of the build list below
+(recapture into a built frame, the commit on the baseline, `doop apply` and the `code` guide topic, element to
+source), each drivable over MCP alone ("Over MCP alone" below); the rest proposed. Context: Tempo (Tempo
 Labs) launched "the only canvas that works directly with production code": React, Vue, Svelte and Astro apps on a
 canvas, PRs opened from it, and a visual check on every PR ([docs.tempo.new](https://docs.tempo.new), the launch
 video). This spec is how Doop gets the same loop out of what it already has, the way [tango.md](tango.md) gets
@@ -85,6 +85,8 @@ only Doop's MCP server:
   does from a shell).
 - **Changes.** `get_code_changes`, JSON by default or `format: "brief"`, the same text `doop apply` prints
   (`shared/codeChangesBrief.ts`), whose last line names `set_code_baseline` rather than the CLI.
+- **Point.** `get_selection` reads what the person has selected in their browser, with each element's source, so
+  "this button" needs no description.
 - **Check.** A capture follows every save, so no tool forces one (`window.doopSync.capture()` stays in the page);
   `built.capturedAt` and `built.code` say when the built frame caught up, and `get_frame_screenshot` shows both.
 
@@ -141,8 +143,17 @@ Built in this order, each step usable alone (sizes S, M, L):
    (`cli/codeCommit.ts`). No baseline yet is an error that says to run `--done` when the frame matches the code. The
    guide topic `code` (`CODE_GUIDE` in `server/guide.ts`, also `doop guide code`) is the loop from the coding
    agent's side: setup, baseline, changes, writing in the codebase's idiom, the built frame, moving the baseline.
-4. **Element to source in the editor (S).** "Copy source location" and "Open in editor" on an element, and the
-   selection readable by the person's agent.
+4. **Element to source in the editor (S). Built.** An element's menu has Open in editor and Copy source location
+   when it, or its nearest ancestor, carries a stamp (`src/lib/sourceLink.ts`, `shared/sourceLocation.ts`). Open asks
+   the dev server the frame was captured from (its `<base href>`) at `<origin>/@doop/open?file=<stamp>`, and only on
+   this computer (localhost, 127.0.0.1, ::1): the address and the stamp are frame HTML, which anyone who edits the
+   canvas can write. The plugin (`cli/openSource.ts`) opens only an existing file inside the repository, by its real
+   path, and hands it to Vite's own `/__open-in-editor`, so the editor is the one the person runs (or
+   `LAUNCH_EDITOR`). Anywhere else, or when the dev server cannot, the location is copied and the notice says why. The
+   selection is readable by the person's agent: the browser tells the room what is selected (`selection`), the room
+   keeps it per connection and tells nobody else (`server/roomSelections.ts`), and MCP `get_selection` answers the
+   frames and elements the agent's own account has picked, each element with its tag, words, `elementId`, source and
+   a markup excerpt.
 5. **PR block and frame to PR link (S).** Frame links, before and after renders and the change list for the PR
    description, posted by the agent; the PR's address kept on the frame.
 6. **Fidelity check v2 (M).** A threshold per frame, regions to ignore (a new attribute), several renders before a

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -290,5 +290,106 @@ describe('the commit in the page', () => {
     } finally {
       await rm(out, { recursive: true, force: true })
     }
+  })
+})
+
+describe('opening a stamp in the code editor', () => {
+  let dir = ''
+  let outside = ''
+  let record = ''
+  const servers: { server: ViteDevServer; http: Server; origin: string }[] = []
+  let previousEditor: string | undefined
+
+  async function devServer(base: string) {
+    const server = await createServer({
+      root: dir,
+      base,
+      configFile: false,
+      logLevel: 'silent',
+      server: { middlewareMode: true, hmr: false, ws: false },
+      plugins: [doopSource()],
+    })
+    const http = createHttpServer(server.middlewares)
+    await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve))
+    const entry = { server, http, origin: `http://127.0.0.1:${(http.address() as AddressInfo).port}` }
+    servers.push(entry)
+    return entry
+  }
+
+  /** what the stand-in editor was started with, once it has run */
+  async function launched(): Promise<string> {
+    for (let i = 0; i < 100; i++) {
+      const text = await readFile(record, 'utf8').catch(() => '')
+      if (text) return text.trim()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    return ''
+  }
+
+  beforeAll(async () => {
+    dir = await realpath(await mkdtemp(join(tmpdir(), 'doop-open-')))
+    outside = await realpath(await mkdtemp(join(tmpdir(), 'doop-open-outside-')))
+    execFileSync('git', ['-C', dir, 'init', '-q'])
+    await mkdir(join(dir, 'src'))
+    await writeFile(join(dir, 'index.html'), '<html><head></head><body></body></html>\n')
+    await writeFile(
+      join(dir, 'src', 'App.tsx'),
+      'export const App = () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n)\n',
+    )
+    await writeFile(join(outside, 'secret.txt'), 'not yours\n')
+    await symlink(join(outside, 'secret.txt'), join(dir, 'src', 'link.tsx'))
+    /* Vite's launch-editor runs LAUNCH_EDITOR with the file, line and column */
+    record = join(outside, 'launched.txt')
+    const editor = join(outside, 'editor.mjs')
+    await writeFile(
+      editor,
+      `#!/usr/bin/env node\nimport { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(record)}, process.argv.slice(2).join(' '))\n`,
+    )
+    await chmod(editor, 0o755)
+    previousEditor = process.env.LAUNCH_EDITOR
+    process.env.LAUNCH_EDITOR = editor
+  })
+
+  afterAll(async () => {
+    if (previousEditor === undefined) delete process.env.LAUNCH_EDITOR
+    else process.env.LAUNCH_EDITOR = previousEditor
+    for (const { http, server } of servers) {
+      http.close()
+      await server.close()
+    }
+    await rm(dir, { recursive: true, force: true })
+    await rm(outside, { recursive: true, force: true })
+  })
+
+  it.each(['/', '/app/'])('opens a file of the repository at its line and column (base %s)', async (base) => {
+    await rm(record, { force: true })
+    const { origin } = await devServer(base)
+    /* at the origin's root whatever the base: the editor knows the page's origin, not where its base ends */
+    const answer = await fetch(`${origin}/@doop/open?file=${encodeURIComponent('src/App.tsx:3:5')}`)
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get('access-control-allow-origin')).toBe('*')
+    expect(answer.headers.get('x-doop-open')).toBe('opened')
+    expect(await launched()).toBe(`${join(dir, 'src', 'App.tsx')} 3 5`)
+  })
+
+  it('refuses what is not a file of the repository, before the editor is started', async () => {
+    await rm(record, { force: true })
+    const { origin } = await devServer('/')
+    for (const file of [
+      'src/Missing.tsx:1:1',
+      '../doop-open-outside/secret.txt:1:1',
+      `${join(outside, 'secret.txt')}:1:1`,
+      /* a symlink out of the repository */
+      'src/link.tsx:1:1',
+      /* a folder */
+      'src:1:1',
+      'src/App.tsx',
+      '',
+    ]) {
+      const answer = await fetch(`${origin}/@doop/open?file=${encodeURIComponent(file)}`)
+      expect(answer.status, file).toBe(404)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(await readFile(record, 'utf8').catch(() => '')).toBe('')
   })
 })

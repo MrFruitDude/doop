@@ -3,6 +3,7 @@ import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { HTTPResponse, Page } from 'puppeteer-core'
 import type { Frame } from '../shared/types.ts'
+import { openSourceUrl, parseSourceStamp } from '../shared/sourceLocation.ts'
 import { findBrowserPath } from '../server/screenshot'
 import { fixtureUrl, pagePerTest } from './browser'
 import { Client, startServer, type Server } from './harness'
@@ -61,6 +62,11 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
       document.getElementById('heading')!.textContent = value
     }, text)
 
+  /** Where the editor's Open in editor goes for a frame (src/lib/sourceLink.ts): its `<base href>`, the page it was
+   *  captured from, at the dev server's /@doop/open */
+  const openUrlOf = (html: string, stamp: string) =>
+    openSourceUrl(/<base href="([^"]+)"/.exec(html)?.[1]?.replace(/&amp;/g, '&'), parseSourceStamp(stamp)!)
+
   it('keeps capturing a settled dev screen once it has a baseline, into a built frame', async () => {
     const page = await pages.open()
     const url = `${fixtureUrl('syncStamped.html')}?key=${syncSecret}&host=${encodeURIComponent(server.base)}`
@@ -74,6 +80,9 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     expect(designFrame.html).toContain('data-doop-source="src/App.tsx:5:7"')
     /* the snippet carries the page's commit meta into the frame */
     expect(designFrame.html).toContain(`<meta name="doop-code-commit" content="${C1}">`)
+    /* the capture keeps the page it came from, so Open in editor asks that dev server */
+    const devOrigin = new URL(url).origin
+    expect(openUrlOf(designFrame.html, 'src/App.tsx:5:7')).toBe(`${devOrigin}/@doop/open?file=src%2FApp.tsx%3A5%3A7`)
 
     /* freeze is 0: the next capture is told the screen is settled, and the snippet remembers it */
     await setHeading(page, 'Still the first visit')
@@ -107,6 +116,9 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     expect(landed).toMatchObject({ built: true, created: true, designFrameId: design.frameId })
     const after = await frames()
     expect(after.find((f) => f.id === landed.frameId)!.html).toContain('Built by the code')
+    expect(openUrlOf(after.find((f) => f.id === landed.frameId)!.html, 'src/App.tsx:5:7')).toBe(
+      `${devOrigin}/@doop/open?file=src%2FApp.tsx%3A5%3A7`,
+    )
     expect(after.find((f) => f.id === design.frameId)!.html).toBe(designFrame.html)
     expect((await builtCode(design.frameId)).built?.code).toEqual({ commit: C1, dirty: false })
 

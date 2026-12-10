@@ -122,7 +122,21 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   server's pages only, and as a script tag; `get_code_changes` takes `format: "brief"`; `get_canvas` marks a built
   frame `builtFor` (its design frame), and both code tools refuse a built frame, naming the design. Forcing a
   capture stays in the page (`window.doopSync.capture()`): one follows every save, and `built.capturedAt` says when.
-  Tests: `sourceStamp.test.ts` (a real git repository, dev server and production build), `codeRef.test.ts`, `codeChanges.test.ts`,
+  Element to source (`shared/sourceLocation.ts`): an element's menu (`ElementContextMenu.tsx`, `src/lib/sourceLink.ts`)
+  offers Open in editor and Copy source location when it or its nearest ancestor is stamped (`elementSource` in
+  `src/lib/layers.ts`). Open asks the dev server the frame was captured from (its `<base href>`, loopback addresses
+  only, since frame HTML is anyone's to edit) at `<origin>/@doop/open?file=<stamp>`, a plain GET without credentials;
+  the plugin (`cli/openSource.ts`) takes only an existing file inside the repository (the stamp's shape, then
+  `realpath`, so a symlink cannot lead out), answers with open CORS and `X-Doop-Open: opened`, and hands the absolute
+  path to Vite's own `/__open-in-editor` (the editor the person runs, or `LAUNCH_EDITOR`). Anything else copies the
+  location and says why. A person's selection reaches their own agent: the browser sends `selection` (frames, and the
+  picked elements' positional paths, capped) to the room, which keeps it per connection outside the broadcast
+  presence (`server/roomSelections.ts`, a signed-in tab only) and forgets it with the socket; MCP `get_selection`
+  (`server/mcpSelection.ts`) resolves it for the agent of the same account, each element with its tag, words,
+  `elementId`, source and a markup excerpt, and says when the canvas is not open rather than "nothing selected".
+  Tests: `sourceStamp.test.ts` (a real git repository, dev server and production build, and the open route with a
+  stand-in editor), `sourceLocation.test.ts`, `selection.server.test.ts`, `elementSource.browser.test.ts` (the real
+  app against a real Vite dev server), `codeRef.test.ts`, `codeChanges.test.ts`,
   `codeBaseline.server.test.ts`, `codeRecapture.server.test.ts` (each commit source), `doopCli.server.test.ts`
   (`apply`), `mcpInstructions.test.ts` (the topic names real tools), the MCP-only loop in
   `codeRecapture.server.test.ts` (the key, the share-link refusal, the built frame, the brief), `codeRecapture.browser.test.ts` (fixture

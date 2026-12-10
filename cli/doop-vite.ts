@@ -19,11 +19,16 @@
  *
  * With `DOOP_SYNC_URL` in the app's environment (`.env.local`; MCP `connect_live_app` answers it), the dev server's
  * page also carries the design-sync snippet, so the key stays out of committed files and out of production builds.
+ *
+ * The dev server answers `/@doop/open?file=<stamp>` (cli/openSource.ts): the Doop editor's "Open in editor" on an
+ * element, opened through Vite's own open-in-editor in the code editor the person has running.
  */
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { CODE_COMMIT_META, commitMetaContent } from '../shared/codeRef.ts'
+import { OPEN_SOURCE_HEADER, OPEN_SOURCE_PATH } from '../shared/sourceLocation.ts'
 import { cachedCodeCommit } from './codeCommit.ts'
+import { openTarget } from './openSource.ts'
 import { repositoryRoot, stampablePath, stampSource } from './sourceStamp.ts'
 
 export interface DoopSourceOptions {
@@ -111,6 +116,30 @@ export default function doopSource(options: DoopSourceOptions = {}): Plugin {
       }
     },
     configureServer(server) {
+      /* at the origin's root, ahead of Vite's base handling: the editor knows the page's origin, not where its base
+         ends. Answered for any page (no credentials, nothing read), so the editor can tell an opened file from a
+         refusal; a stamp that is not a file of the repository is refused before Vite sees it. */
+      server.middlewares.use((request, response, next) => {
+        const url = URL.parse(request.url ?? '', 'http://dev-server')
+        if (url?.pathname !== `/${OPEN_SOURCE_PATH}` || request.method !== 'GET') return next()
+        response.setHeader('Access-Control-Allow-Origin', '*')
+        response.setHeader('Cache-Control', 'no-store')
+        openTarget(root, url.searchParams.get('file')).then((target) => {
+          if (!target) {
+            response.statusCode = 404
+            response.setHeader('Content-Type', 'application/json')
+            response.end(JSON.stringify({ error: 'not a file of this repository' }))
+            return
+          }
+          /* Vite's open-in-editor answers an empty 200; the header tells it from a dev server without this route,
+             whose SPA fallback answers this path with the app's page */
+          response.setHeader(OPEN_SOURCE_HEADER, 'opened')
+          response.setHeader('Access-Control-Expose-Headers', OPEN_SOURCE_HEADER)
+          /* Vite's /__open-in-editor sits behind its base middleware, which strips the base */
+          request.url = `${under('__open-in-editor')}?file=${encodeURIComponent(target)}`
+          next()
+        }, next)
+      })
       server.middlewares.use(under(COMMIT_PATH), (_request, response) => {
         void codeCommit().then((state) => {
           response.setHeader('Content-Type', 'application/json')

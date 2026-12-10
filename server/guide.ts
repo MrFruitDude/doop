@@ -855,6 +855,10 @@ renders.
 
 ## Good to know
 
+- "This button": when the person points at something instead of naming it, get_selection reads what they have
+  selected on the canvas in their browser, with each element's \`source\` (file:line:col) and markup. In the editor,
+  an element's menu has Open in editor (the file at that line, through the plugin's dev server) and Copy source
+  location.
 - Without the plugin the loop still runs: elements are named by their path and first words instead of a file.
 - A capture refused as too soon (a burst of saves) is sent again after its Retry-After; the last save of a burst is
   always captured.

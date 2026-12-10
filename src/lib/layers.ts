@@ -266,6 +266,21 @@ export function elementHtml(html: string, selector: string): string | null {
   return find(read(html), selector)?.outerHTML ?? null
 }
 
+/** Where the element at `selector` lives in the person's code: the source stamp the doop Vite plugin wrote
+ *  (`data-doop-source`, shared/sourceLocation.ts) on it or, for markup a library rendered, on its nearest stamped
+ *  ancestor (`own` false), and the page the frame was captured from (its `<base href>`). Null when nothing is stamped. */
+export function elementSource(
+  html: string,
+  selector: string,
+): { stamp: string; own: boolean; page: string | null } | null {
+  const doc = read(html)
+  const el = find(doc, selector)
+  const stamped = el?.closest(`[${DOOP_ATTR.source}]`)
+  const stamp = stamped?.getAttribute(DOOP_ATTR.source)
+  if (!stamped || !stamp) return null
+  return { stamp, own: stamped === el, page: doc.querySelector('base[href]')?.getAttribute('href') ?? null }
+}
+
 export function elementName(html: string, selector: string): string | null {
   return find(read(html), selector)?.getAttribute(DOOP_ATTR.name) ?? null
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { finite } from './schemaFields.ts'
+import { MAX_SELECTED_ELEMENTS, MAX_SELECTED_FRAMES, MAX_SELECTOR_LENGTH } from './selection.ts'
 import type { ClientMessage, PeerViewport } from './types.ts'
 import { isPeerViewport } from './viewport.ts'
 
@@ -40,6 +41,16 @@ const peerViewportSchema = z.custom<PeerViewport>(isPeerViewport, 'not a usable 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   join,
   z.object({ type: z.literal('page:load'), pageId: id }),
+  z.object({
+    type: z.literal('selection'),
+    frameIds: z.array(id).max(MAX_SELECTED_FRAMES),
+    element: z
+      .object({
+        frameId: id,
+        selectors: z.array(z.string().min(1).max(MAX_SELECTOR_LENGTH)).min(1).max(MAX_SELECTED_ELEMENTS),
+      })
+      .nullable(),
+  }),
   /* a list of any length: the server keeps the known pages and caps them (shownPages) */
   z.object({ type: z.literal('pages:shown'), pageIds: z.array(z.string()) }),
   z.object({ type: z.literal('cursor'), x: finite, y: finite }),

@@ -62,3 +62,8 @@ since the baseline (`format: "brief"` as text) and `set_code_baseline` with `com
 shell, `doop apply <frame>` prints what
 was designed since the baseline as a brief for your coding agent, and `doop apply <frame> --done` moves the baseline to
 the commit of the checkout it runs in.
+
+The dev server also opens a stamped element's file in your code editor: an element's menu on the canvas has Open in
+editor (and Copy source location), which asks the dev server the screen was captured from, on this computer, to open
+that file at that line through Vite's own open-in-editor (set `LAUNCH_EDITOR` to choose the editor). Only files inside
+the repository are opened. Your agent reads what you have selected on the canvas with MCP `get_selection`.
