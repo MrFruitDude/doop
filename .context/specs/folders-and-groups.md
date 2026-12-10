@@ -99,7 +99,8 @@ workspace's Libraries pane lists each person the libraries they can open.
 - `PATCH /api/workspaces/:id { approvals, personalCanvases }`.
 - `POST /api/canvases { folderId }`, `PUT /api/canvases/:id/folder { folderId | null }`,
   `POST /api/canvases/:id/members { email, role }`, `PATCH /api/canvases/:id/members/:userId { role }`.
-- MCP: `list_folders`, `create_canvas { folder_id }`, `list_canvases` rows carry `folder_id` / `folder_name`.
+- MCP: `list_workspaces` (every workspace the account is in, empty ones too: the only place an empty workspace's id shows),
+  `list_folders`, `create_canvas { folder_id }`, `list_canvases` rows carry `folder_id` / `folder_name`.
   `create_folder { name, workspace_id | parent_id }`, `update_folder { folder_id, name }` and
   `delete_folder { folder_id }` (empty folders only) follow the folder routes' rules, and
   `move_canvas { canvas_id, folder_id | null }` the canvas folder route's (`server/mcpFolders.ts`).

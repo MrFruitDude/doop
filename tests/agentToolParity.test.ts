@@ -31,6 +31,7 @@ const BY_CONTEXT = [
   'get_comments',
   'list_canvases', // a resident run is scoped to its canvas
   'list_folders',
+  'list_workspaces',
   'create_canvas',
   /* organising a workspace (folders, filing and deleting canvases) is the person's own agent's
      work, asked for in their words; a resident lives on one canvas and is started by comments */

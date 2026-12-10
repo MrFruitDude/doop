@@ -617,7 +617,8 @@ with no per-canvas invites. Create one from the sidebar on the home screen, invi
 email (existing accounts join at once; anyone else joins the moment they sign up with that
 address), file canvases in it from the Share modal or the canvas menu ("Move to workspace…"),
 and manage people, roles (owner / admin / member) and billing at `/w/<id>`. Agents see workspace
-canvases in `list_canvases` and can create into one with `create_canvas`'s `workspace_id`.
+canvases in `list_canvases`, find every workspace they belong to (empty ones too) with `list_workspaces`,
+and can create into one with `create_canvas`'s `workspace_id`.
 
 Workspaces are the paid part of doop on a hosted deployment. Plans (see `shared/billing.ts`):
 
@@ -972,6 +973,7 @@ read-only / destructive / idempotent annotations; the server registers no MCP pr
 | `get_profile`            | The Doop account this connection is signed in as                                                                    |
 | **Canvases**             |                                                                                                                     |
 | `list_canvases`          | List the canvases you can open, including workspace canvases                                                        |
+| `list_workspaces`        | List the workspaces you belong to, empty ones included, with your role and whether canvases can be added            |
 | `create_canvas`          | Create a canvas (optionally in a workspace), returns its shareable id                                               |
 | `get_canvas`             | Canvas layout: every frame's position/size/meta                                                                     |
 | `update_canvas`          | Rename a canvas                                                                                                     |

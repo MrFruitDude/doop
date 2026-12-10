@@ -636,11 +636,11 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     {
       title: 'Create a canvas',
       description:
-        'Create a new design canvas. Returns the canvas id, which is part of the shareable URL (/c/<id>). Pass workspace_id (from list_canvases) to create it inside a shared workspace, and folder_id (from list_folders) to file it in one of its folders, where only the people the folder is shared with see it. A workspace that keeps every canvas (no personal canvases) takes it when you pass neither.',
+        'Create a new design canvas. Returns the canvas id, which is part of the shareable URL (/c/<id>). Pass workspace_id (from list_workspaces, which lists empty workspaces too) to create it inside a shared workspace, and folder_id (from list_folders) to file it in one of its folders, where only the people the folder is shared with see it. A workspace that keeps every canvas (no personal canvases) takes it when you pass neither.',
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
       inputSchema: {
         name: z.string().trim().min(1).max(MAX_CANVAS_NAME).describe('Canvas name'),
-        workspace_id: z.string().optional().describe('Create inside this shared workspace'),
+        workspace_id: z.string().optional().describe('Create inside this shared workspace (list_workspaces)'),
         folder_id: z.string().optional().describe('File it in this folder of the workspace (list_folders)'),
         agent_name: agentName.optional(),
       },
@@ -658,7 +658,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       const home = workspace_id || folder ? null : workspaces.personalCanvasHome(ownerId ?? '')
       if (home === 'ambiguous')
         return err(
-          'your workspaces keep every canvas (no personal canvases): pass workspace_id to say which one this goes in (list_canvases shows them)',
+          'your workspaces keep every canvas (no personal canvases): pass workspace_id to say which one this goes in (list_workspaces lists them)',
         )
       const workspaceId = workspace_id ?? folder?.workspaceId ?? home?.workspaceId
       if (workspaceId) {
