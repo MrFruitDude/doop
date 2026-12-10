@@ -7,9 +7,10 @@ import { Input } from '../../components/ui/input'
 import { Modal, ModalActions, ModalLede, ModalTitle } from '../../components/ui/modal'
 import { Note } from '../../components/ui/note'
 import { Disclosure } from '../../components/ui/collapsible'
-import { DesignsHomeField, DisconnectButton, IntegrationCard } from '../ui'
+import { CardError, CardMenu, DesignsHomeFact, DisconnectItem, Fact, IntegrationCard } from '../ui'
+import { HashIcon, UserIcon } from '../../components/ui/icons'
 import type { DesignsStatus } from '../../../shared/designHome'
-import { BrandMark } from '@/components/ui/brand-mark'
+import { AppIcon, BrandMark } from '@/components/ui/brand-mark'
 import { useT } from '@/lib/i18n'
 
 interface LinearStatus {
@@ -52,6 +53,7 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
   const [replacing, setReplacing] = useState(false)
   const hasKey = linear.personalConnected ?? (linear.connected && !linear.agent?.connected)
   const [error, setError] = useState<string | null>(null)
+  const [designsError, setDesignsError] = useState<string | null>(null)
 
   function closeSetup() {
     if (busy) return
@@ -107,33 +109,38 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
   return (
     <>
       <IntegrationCard
-        tile={<LinearTile size={36} />}
+        tile={<AppIcon brand="linear" size={40} flat />}
         name="Linear"
-        detail={
-          linear.agent?.connected
-            ? t('automations.doopAgentIn', { workspace: linear.agent.workspaceName ?? '' })
-            : linear.connected
-              ? linear.keyServer
+        line={t('automations.linearLine')}
+        facts={
+          linear.agent?.connected ? (
+            <>
+              <Fact icon={<HashIcon size={13} />}>{linear.agent.workspaceName || t('automations.linearAccount')}</Fact>
+              {linear.agent.designs && (
+                <DesignsHomeFact
+                  integration="linear"
+                  designs={linear.agent.designs}
+                  busy={busy}
+                  setBusy={setBusy}
+                  setStatus={setStatus}
+                  onError={setDesignsError}
+                />
+              )}
+            </>
+          ) : linear.connected ? (
+            <Fact icon={<UserIcon size={13} />}>
+              {linear.keyServer
                 ? t('automations.linearOnServer', {
                     account: linear.accountName ?? t('automations.linearAccount'),
                     host: hostOf(linear.keyServer),
                   })
-                : (linear.accountName ?? t('automations.linearAccount'))
-              : t('automations.linearPitch')
-        }
-        connected={linear.connected}
-        footnote={
-          linear.agent?.connected
-            ? t('automations.automaticPickup')
-            : linear.connected
-              ? t('automations.readOnlyAccess')
-              : ''
+                : (linear.accountName ?? t('automations.linearAccount'))}
+            </Fact>
+          ) : null
         }
         actions={
           <>
             <Button
-              variant={linear.connected ? 'bare' : 'default'}
-              size="sm"
               disabled={busy}
               onClick={() => {
                 /* the address of the connection as it is now, never one left over from an earlier one */
@@ -143,24 +150,21 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
             >
               {linear.connected ? t('automations.manage') : t('automations.connect')}
             </Button>
-            {linear.connected && <DisconnectButton disabled={busy} onClick={requestDisconnect} />}
+            {linear.connected && (
+              <CardMenu name="Linear" disabled={busy}>
+                <DisconnectItem onSelect={requestDisconnect} />
+              </CardMenu>
+            )}
           </>
         }
-      />
+      >
+        {designsError && <CardError>{designsError}</CardError>}
+      </IntegrationCard>
       <Modal open={open} onClose={closeSetup} size="md">
         <ModalTitle>{linear.connected ? t('automations.manageLinear') : t('automations.connectLinear')}</ModalTitle>
         <ModalLede>{t('automations.linearLede')}</ModalLede>
         <div className="mt-5 flex flex-col gap-5">
           {linear.agent?.connected && <p className="text-copy text-ink-soft">{t('automations.linearDelegate')}</p>}
-          {linear.agent?.connected && linear.agent.designs && (
-            <DesignsHomeField
-              integration="linear"
-              designs={linear.agent.designs}
-              busy={busy}
-              setBusy={setBusy}
-              setStatus={setStatus}
-            />
-          )}
           {linear.agentConfigured && !linear.agent?.connected && (
             <div className="flex flex-col gap-2">
               <h3 className="text-copy font-semibold">{t('automations.automaticPickup')}</h3>
@@ -304,6 +308,7 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
 export const linearIntegration: ClientIntegration = {
   id: 'linear',
   name: 'Linear',
+  group: 'team',
   Tile: LinearTile,
   SettingsCard: LinearSettingsCard,
   isConnected: (status) => statusOf(status).connected,

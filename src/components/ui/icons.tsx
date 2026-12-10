@@ -137,6 +137,10 @@ import {
   Users,
   UsersRound,
   Bot,
+  CircleSlash,
+  Hash,
+  SquareTerminal,
+  Webhook,
   Workflow,
   Server,
   Flag,
@@ -357,6 +361,14 @@ export const UsersIcon = icon(Users)
 /** a user group: a named set of a workspace's members */
 export const GroupIcon = icon(UsersRound)
 export const BotIcon = icon(Bot)
+/** an integration this server has not been set up for */
+export const NotSetUpIcon = icon(CircleSlash)
+/** a Slack or Linear workspace, named on an integration's card */
+export const HashIcon = icon(Hash)
+/** the doop CLI */
+export const TerminalIcon = icon(SquareTerminal)
+/** outbound webhooks */
+export const WebhookIcon = icon(Webhook)
 export const ClockIcon = icon(Clock)
 /** a prototype interaction's delay */
 export const DelayIcon = icon(Hourglass)

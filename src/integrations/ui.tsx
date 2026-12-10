@@ -1,100 +1,146 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { DesignsStatus } from '../../shared/designHome'
 import { Button } from '../components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu'
+import { FolderIcon, MoreHorizontalIcon, NotSetUpIcon } from '../components/ui/icons'
+import { MenuButton } from '../components/ui/menu-button'
 import { Note } from '../components/ui/note'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select'
-import { StatusLabel } from '../components/ui/status-label'
 import { ApiError, req, type IntegrationsStatus } from '../lib/api'
 import { useT } from '../lib/i18n'
+import { cn } from '../lib/utils'
 
-/** One provider's card: identity row, whatever the provider needs to say or
- *  ask in the middle, and a footer of note + actions. */
+/**
+ * One integration on Settings → Integrations: its icon, its name, one line on
+ * what it does, then a foot of facts (badges) on the left and its action on the
+ * right. Flat on the page: no ring, no shadow, a 24px corner concentric with the
+ * controls 16px in. Whether it is connected shows in the foot itself (an account's
+ * badges and a ⋯ menu, or a Connect button), never as a status mark.
+ */
 export function IntegrationCard({
   tile,
   name,
-  detail,
-  connected,
-  footnote,
+  line,
+  facts,
   actions,
+  unavailable = false,
   children,
 }: {
   tile: ReactNode
   name: string
-  detail: string
-  /** null: nothing to connect, so no status line */
-  connected: boolean | null
-  footnote: string
-  actions: ReactNode
+  line: string
+  facts?: ReactNode
+  actions?: ReactNode
+  /** this server is not set up for it: the icon and name fade */
+  unavailable?: boolean
+  /** what the card has to say under its foot (an error) */
   children?: ReactNode
 }) {
-  const t = useT()
   return (
-    <div className="flex min-h-[150px] flex-col gap-3 rounded-panel border border-line bg-surface px-[18px] pb-4 pt-[18px] shadow-card">
-      <div className="flex items-center gap-[11px]">
-        {tile}
-        <div className="min-w-0">
-          <div className="text-copy font-medium">{name}</div>
-          <div className="mt-0.5 truncate text-label text-ink-soft">{detail}</div>
-        </div>
-        {connected !== null && (
-          <StatusLabel tone={connected ? 'done' : 'muted'} className="ml-auto">
-            {connected ? t('automations.connected') : t('automations.notConnected')}
-          </StatusLabel>
-        )}
+    <div
+      className="flex h-full min-w-0 flex-col rounded-feature bg-paper-deep p-4"
+      data-unavailable={unavailable || undefined}
+    >
+      <div className={cn('flex', unavailable && 'opacity-40')}>{tile}</div>
+      <h3 className={cn('mt-3 text-lead font-medium', unavailable && 'text-ink-soft')}>{name}</h3>
+      <p className="mt-0.5 text-body text-ink-soft">{line}</p>
+      <div className="mt-auto flex min-h-14 items-center gap-2 pt-6">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">{facts}</div>
+        {actions && <div className="flex flex-none items-center gap-1.5">{actions}</div>}
       </div>
       {children}
-      <div className="mt-auto flex items-center gap-2">
-        <span className="flex-1 text-label text-ink-faint">{footnote}</span>
-        {actions}
-      </div>
     </div>
   )
 }
 
-export function DisconnectButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
-  const t = useT()
+/** A fact about a connection (a workspace, an account, a count), as a badge. */
+export function Fact({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <Button variant="bare" size="sm" className="text-ink-soft" disabled={disabled} onClick={onClick}>
-      {t('automations.disconnect')}
-    </Button>
+    <span className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-control bg-surface px-2.5 text-label font-medium text-ink-soft">
+      {icon && <span className="flex flex-none opacity-60">{icon}</span>}
+      <span className="truncate">{children}</span>
+    </span>
   )
 }
 
-/* Select values cannot be empty: the personal space rides as this. */
+/** What a card shows when this server has no app set up for it. */
+export function NotSetUpFact() {
+  const t = useT()
+  return <Fact icon={<NotSetUpIcon size={13} />}>{t('automations.notSetUp')}</Fact>
+}
+
+/** A connected card's quiet actions (Disconnect…) behind ⋯. */
+export function CardMenu({ name, disabled, children }: { name: string; disabled?: boolean; children: ReactNode }) {
+  const t = useT()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" className="size-8.5" disabled={disabled} aria-label={t('automations.moreFor', { name })}>
+          <MoreHorizontalIcon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" width="sm">
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+export function DisconnectItem({ onSelect }: { onSelect(): void }) {
+  const t = useT()
+  return (
+    <DropdownMenuItem tone="danger" onSelect={onSelect}>
+      {t('automations.disconnectItem')}
+    </DropdownMenuItem>
+  )
+}
+
+/* Radio values cannot be empty: the personal space rides as this. */
 const PERSONAL = 'personal'
 
-/** Where an agent integration's designs go (`server/designHome.ts`): a team the
- *  installer may add canvases to, or their personal space when allowed. */
-export function DesignsHomeField({
+/** Where an agent integration's designs go (`server/designHome.ts`), as a fact
+ *  badge that opens the choice: a team the installer may add canvases to, or
+ *  their personal space when allowed. Nothing to choose, nothing shown. */
+export function DesignsHomeFact({
   integration,
   designs,
   busy,
   setBusy,
   setStatus,
+  onError,
 }: {
   integration: 'slack' | 'linear'
   designs: DesignsStatus
   busy: boolean
   setBusy(busy: boolean): void
   setStatus(status: IntegrationsStatus): void
+  onError(message: string | null): void
 }) {
   const t = useT()
-  const [error, setError] = useState<string | null>(null)
   if (!designs.teams.length && designs.personal) return null
+  const value = designs.workspaceId ?? PERSONAL
+  const shown =
+    designs.teams.find((team) => team.id === designs.workspaceId)?.name ?? t('automations.designsPersonalShort')
 
-  async function pick(value: string) {
-    if (busy) return
+  async function pick(next: string) {
+    if (busy || next === value) return
     setBusy(true)
-    setError(null)
+    onError(null)
     try {
       setStatus(
         await req<IntegrationsStatus>(`/api/integrations/${integration}/designs`, {
           method: 'PUT',
-          body: JSON.stringify({ workspaceId: value === PERSONAL ? null : value }),
+          body: JSON.stringify({ workspaceId: next === PERSONAL ? null : next }),
         }),
       )
     } catch (error) {
-      setError(
+      onError(
         error instanceof ApiError
           ? String(error.body.error ?? t('automations.designsSaveFailed'))
           : t('automations.designsSaveFailed'),
@@ -105,27 +151,38 @@ export function DesignsHomeField({
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-label text-ink-soft">{t('automations.designsGoTo')}</span>
-      <Select value={designs.workspaceId ?? PERSONAL} disabled={busy} onValueChange={(value) => void pick(value)}>
-        <SelectTrigger size="sm" aria-label={t('automations.designsGoTo')} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {designs.personal && <SelectItem value={PERSONAL}>{t('automations.designsPersonal')}</SelectItem>}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <MenuButton
+          variant="fact"
+          disabled={busy}
+          icon={<FolderIcon size={13} className="flex-none opacity-60" />}
+          aria-label={`${t('automations.designsGoTo')}: ${shown}`}
+        >
+          <span className="truncate">{shown}</span>
+        </MenuButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" width="md">
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => void pick(next)}>
+          {designs.personal && (
+            <DropdownMenuRadioItem value={PERSONAL}>{t('automations.designsPersonal')}</DropdownMenuRadioItem>
+          )}
           {designs.teams.map((team) => (
-            <SelectItem key={team.id} value={team.id}>
+            <DropdownMenuRadioItem key={team.id} value={team.id}>
               {t('automations.designsTeam', { name: team.name })}
-            </SelectItem>
+            </DropdownMenuRadioItem>
           ))}
-        </SelectContent>
-      </Select>
-      <span className="text-caption text-ink-faint">{t('automations.designsHint')}</span>
-      {error && (
-        <Note role="alert" tone="error">
-          {error}
-        </Note>
-      )}
-    </div>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** A card's error, under its foot. */
+export function CardError({ children }: { children: ReactNode }) {
+  return (
+    <Note role="alert" tone="error" className="mt-3 block">
+      {children}
+    </Note>
   )
 }

@@ -1,6 +1,7 @@
 import type { ClientIntegration, SettingsCardProps } from '../index'
 import { AppIcon } from '@/components/ui/brand-mark'
-import { Note } from '../../components/ui/note'
+import { Button } from '../../components/ui/button'
+import { useT } from '../../lib/i18n'
 import { IntegrationCard } from '../ui'
 import { StorybookImportSection } from './StorybookImport'
 
@@ -9,22 +10,16 @@ function StorybookTile({ size = 36, className }: { size?: number; className?: st
 }
 
 /* Nothing to connect: a published Storybook is read where it is, a private one through the
-   CLI with an agent key. The card says where the import lives. */
-function StorybookSettingsCard(_props: SettingsCardProps) {
+   CLI with an agent key. The card starts an import on a fresh canvas. */
+function StorybookSettingsCard({ startImport }: SettingsCardProps) {
+  const t = useT()
   return (
     <IntegrationCard
-      tile={<StorybookTile />}
+      tile={<AppIcon brand="storybook" size={40} flat />}
       name="Storybook"
-      detail="Your components, with variants, tokens and fonts"
-      connected={null}
-      footnote="On a canvas: Import → Storybook"
-      actions={null}
-    >
-      <Note size="sm" className="block text-ink-soft">
-        Import from any published Storybook, and sync again when it changes. For one on localhost or behind a VPN, the
-        import shows a CLI command that runs where your Storybook does.
-      </Note>
-    </IntegrationCard>
+      line={t('automations.storybookLine')}
+      actions={<Button onClick={() => startImport('storybook')}>{t('automations.import')}</Button>}
+    />
   )
 }
 
@@ -33,6 +28,7 @@ function StorybookSettingsCard(_props: SettingsCardProps) {
 export const storybookIntegration: ClientIntegration = {
   id: 'storybook',
   name: 'Storybook',
+  group: 'import',
   Tile: StorybookTile,
   importSource: {
     title: 'Storybook',

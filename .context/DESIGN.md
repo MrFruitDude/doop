@@ -83,7 +83,8 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   (`calc(var(--radius) * N)`). The shapes the system actually draws have names: `rounded-tag`
   (4px, badges and checkbox squares), `rounded-row` (7px, list and rail rows), `rounded-control`
   (8px, buttons and fields), `rounded-pill` (10px, chips and pills), `rounded-card` (12px, cards
-  and tiles), `rounded-panel` (14px, floating panels and modals). Reach for these before a
+  and tiles), `rounded-panel` (14px, floating panels and modals), `rounded-feature` (24px: a control's
+  corner plus the 16px inset of a roomy card, such as an integration's, so the two stay concentric). Reach for these before a
   `rounded-[Npx]`. Marks on the canvas have their own: `rounded-pin` (a comment pin's teardrop),
   `rounded-flag` (a cursor's name flag), `rounded-mark` (2px at any zoom) and `rounded-inherit`.
 - No borders on controls: `--shadow-ring` (`shadow-ring`, 1px ring + soft drop) for inputs, chips and

@@ -279,7 +279,7 @@ export function Settings({ pane: opening = 'general' }: { pane?: Pane } = {}) {
             <Webhooks />
           ) : pane === 'integrations' ? (
             <div className="mt-5">
-              <IntegrationsPane />
+              <IntegrationsPane openPane={setPane} />
             </div>
           ) : pane === 'account' ? (
             <AccountSettings />
