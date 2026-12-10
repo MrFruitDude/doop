@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /** Which palette the chrome is drawn in. Light and dark (src/lib/theme.ts)
  *  are a separate choice: every scheme has both. */
-export type ColorScheme = 'doop' | 'papyrus'
+export type ColorScheme = 'doop' | 'papyrus' | 'zoop'
 
 /* index.html reads this same key before the bundle loads, so a reload never
    flashes the other scheme: change one and change the other. Per browser,
@@ -10,7 +10,7 @@ export type ColorScheme = 'doop' | 'papyrus'
 export const COLOR_SCHEME_STORAGE_KEY = 'doop-color-scheme'
 
 export function isColorScheme(value: unknown): value is ColorScheme {
-  return value === 'doop' || value === 'papyrus'
+  return value === 'doop' || value === 'papyrus' || value === 'zoop'
 }
 
 /* the choice as set this session, so the switch works where storage is off limits */
@@ -31,8 +31,8 @@ export function getColorScheme(): ColorScheme {
   return active
 }
 
-/* `data-scheme` on <html> swaps the design tokens in src/styles.css; Doop's own
-   palette is the one with no attribute */
+/* `data-scheme` on <html> swaps the design tokens in src/styles.css; the
+   standard palette is the one with no attribute */
 function paint(scheme: ColorScheme): void {
   const root = document.documentElement
   if (scheme === 'doop') root.removeAttribute('data-scheme')

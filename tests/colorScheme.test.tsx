@@ -73,8 +73,19 @@ it('index.html paints the same key the module stores', () => {
   expect(html).toContain("setAttribute('data-scheme'")
 })
 
-it('gives the Papyrus scheme a light and a dark palette that cannot outrank each other', () => {
-  const css = readFileSync(join(process.cwd(), 'src/styles.css'), 'utf8')
-  expect(css).toContain(":root[data-scheme='papyrus']:not(.dark) {")
-  expect(css).toContain(":root[data-scheme='papyrus'].dark {")
+it.each(['papyrus', 'zoop'])(
+  'gives the %s scheme a light and a dark palette that cannot outrank each other',
+  (name) => {
+    const css = readFileSync(join(process.cwd(), 'src/styles.css'), 'utf8')
+    expect(css).toContain(`:root[data-scheme='${name}']:not(.dark) {`)
+    expect(css).toContain(`:root[data-scheme='${name}'].dark {`)
+  },
+)
+
+it('paints and keeps the Zoop scheme like any other', async () => {
+  storage.setItem(scheme.COLOR_SCHEME_STORAGE_KEY, 'zoop')
+  scheme.initColorScheme()
+  expect(root().getAttribute('data-scheme')).toBe('zoop')
+  const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8')
+  expect(html).toContain("scheme === 'zoop'")
 })

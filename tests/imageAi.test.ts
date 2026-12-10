@@ -127,7 +127,7 @@ describe('imageActionState', () => {
     expect(imageActionState('edit').enabled).toBe(true)
     expect(imageActionState('layers')).toEqual({
       enabled: false,
-      reason: 'Split into layers needs Nano Banana 3: pick it in Settings → Doop Agent → Image model',
+      reason: 'Split into layers needs Nano Banana 3: pick it in Settings → Zoop Agent → Image model',
     })
     expect(imageActionState('upscale', '4K').enabled).toBe(false)
   })
@@ -147,7 +147,7 @@ describe('imageActionState', () => {
     const state = imageActionState('edit')
     expect(state.enabled).toBe(false)
     expect(state.reason).toBe(
-      'Edit with AI needs Nano Banana 3 or Nano Banana 2: pick it in Settings → Doop Agent → Image model',
+      'Edit with AI needs Nano Banana 3 or Nano Banana 2: pick it in Settings → Zoop Agent → Image model',
     )
   })
 })

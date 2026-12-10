@@ -138,7 +138,7 @@ it('completes OAuth with Doop and reuses the sign-in after restarting the extens
     expect(approval.pathname).toBe('/oauth/consent')
     const oauthQuery = approval.search.slice(1)
     const named = await owner.get(`/api/mcp-consent?oauth_query=${encodeURIComponent(oauthQuery)}`)
-    expect(await named.json()).toEqual({ name: 'Doop for Claude Desktop' })
+    expect(await named.json()).toEqual({ name: 'Zoop for Claude Desktop' })
     const accepted = await owner.post('/api/mcp-consent', { accept: true, oauth_query: oauthQuery })
     expect(accepted.status).toBe(200)
     const { redirectURI } = (await accepted.json()) as { redirectURI: string }

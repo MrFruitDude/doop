@@ -156,32 +156,32 @@ export const workspace = {
 
   /* Codex */
   codexManual: 'Run this in a terminal with Codex CLI installed:',
-  codexAdding: 'Adding Doop…',
+  codexAdding: 'Adding Zoop…',
   codexAdded: 'Added to Codex',
   codexAdd: 'Add to Codex',
-  codexConfigured: 'Doop is configured. Open a new Codex chat, then sign in to Doop when prompted.',
-  codexUpdateDesktop: 'Update Doop Desktop to add Codex directly, or use the manual setup below.',
-  openDesktop: 'Open Doop Desktop',
+  codexConfigured: 'Zoop is configured. Open a new Codex chat, then sign in to Zoop when prompted.',
+  codexUpdateDesktop: 'Update Zoop Desktop to add Codex directly, or use the manual setup below.',
+  openDesktop: 'Open Zoop Desktop',
   codexNeedsDesktop:
-    'Requires the updated Doop desktop app. Click Add to Codex there to finish setup. If the app doesn’t open, use the manual setup below.',
+    'Requires the updated Zoop desktop app. Click Add to Codex there to finish setup. If the app doesn’t open, use the manual setup below.',
 
   /* Vibe */
   vibeManual: 'Run this in a terminal with the Vibe CLI installed:',
-  vibeAdding: 'Adding Doop…',
+  vibeAdding: 'Adding Zoop…',
   vibeAdded: 'Added to Vibe',
   vibeAdd: 'Add to Vibe',
-  vibeConfigured: 'Doop is configured. Open a new Vibe session, then sign in to Doop when prompted.',
-  vibeUpdateDesktop: 'Update Doop Desktop to add Vibe directly, or use the manual setup below.',
+  vibeConfigured: 'Zoop is configured. Open a new Vibe session, then sign in to Zoop when prompted.',
+  vibeUpdateDesktop: 'Update Zoop Desktop to add Vibe directly, or use the manual setup below.',
   vibeNeedsDesktop:
-    'Requires the updated Doop desktop app. Click Add to Vibe there to finish setup. If the app doesn’t open, use the manual setup below.',
+    'Requires the updated Zoop desktop app. Click Add to Vibe there to finish setup. If the app doesn’t open, use the manual setup below.',
 
   /* Claude Desktop */
   claudeOpening: 'Opening Claude…',
   claudeOpenAgain: 'Open Claude again',
   claudeAdd: 'Add to Claude',
   claudeNeedsDesktop:
-    'Open this server in an updated Doop desktop app to add Claude directly. In a browser, you can use the manual installation below.',
-  claudeConfirm: 'Confirm the installation in Claude, then approve the Doop sign-in.',
+    'Open this server in an updated Zoop desktop app to add Claude directly. In a browser, you can use the manual installation below.',
+  claudeConfirm: 'Confirm the installation in Claude, then approve the Zoop sign-in.',
   installManually: 'Install manually',
   downloadExtension: 'Download extension',
   claudeManualOpen: ', then open it with Claude Desktop. Set',
@@ -201,5 +201,5 @@ export const workspace = {
   cursorHelpBefore: 'If Cursor does not open, open its',
   cursorHelpMiddle: 'panel and add a custom MCP server. Merge this',
   cursorHelpAfter:
-    'entry into your MCP configuration, keeping any existing servers. If Doop is already connected through a plugin, use that connection.',
+    'entry into your MCP configuration, keeping any existing servers. If Zoop is already connected through a plugin, use that connection.',
 } as const

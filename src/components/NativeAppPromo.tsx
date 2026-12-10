@@ -15,7 +15,7 @@ import {
 import { posthog } from '@/lib/posthog'
 import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { DoopMark } from './Logo'
+import { Logo } from './Logo'
 
 /* The suggestion to use a native app instead of the browser: a card at the
    foot of the rail on a computer (the desktop app), and a sheet from the
@@ -33,32 +33,27 @@ const AGENTS_LEFT: AppIconBrand[] = ['cursor', 'claude-code']
 const AGENTS_RIGHT: AppIconBrand[] = ['claude', 'codex']
 
 /** The wave's bar heights: the home hero's swell, shortened to fit a card,
- *  its crest under the Doop tile. */
+ *  its crest under the Zoop tile. */
 const WAVE = [30, 38, 34, 48, 44, 60, 72, 88, 100, 92, 78, 64, 52, 40, 46, 34]
 
-/** Doop's app tile, drawn so it stays crisp at any size. */
+/** Zoop's own app icon: Zoop peeking over its paper tile. */
 function DoopTile({ size }: { size: number }) {
   return (
-    <span
-      className="grid flex-none place-items-center shadow-pop"
-      /* the app icon's own ink, the same in both themes */
-      style={{ width: size, height: size, borderRadius: '23%', background: '#1d1c1a' }}
-    >
-      <span style={{ width: size * 0.46, height: size * 0.6 }}>
-        <DoopMark size="fill" color="#e9e7e2" className="block" />
-      </span>
+    <span className="block flex-none" style={{ width: size, height: size }}>
+      <Logo className="block size-full" />
     </span>
   )
 }
 
-/** The home hero's gradient wave, held still, behind Doop and the agents
- *  that work in it. The row bleeds off both sides, faded where it leaves. */
+/** The home hero's gradient wave, held still, behind Zoop and the agents
+ *  that work in it (flat ground under the Zoop scheme). The row bleeds off
+ *  both sides, faded where it leaves. */
 function AppHero({ size }: { size: 'card' | 'sheet' }) {
   const tile = size === 'card' ? 60 : 76
   const agent = size === 'card' ? 38 : 46
   return (
     <div aria-hidden className={cn('relative overflow-hidden bg-surface', size === 'card' ? 'h-[118px]' : 'h-[160px]')}>
-      <div className="absolute inset-0 dark:opacity-60">
+      <div className="absolute inset-0 dark:opacity-60 zoop:hidden">
         <div
           className="hero-wave absolute inset-x-0 bottom-0 flex h-[85%] items-end opacity-90 blur-[14px] saturate-[1.15] [mask-image:linear-gradient(to_bottom,transparent,#000_40%,#000_70%,transparent)]"
           style={{ animation: 'none' }}

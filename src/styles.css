@@ -3,6 +3,8 @@
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* `zoop:` styles what the Zoop colour scheme draws differently (src/lib/colorScheme.ts) */
+@custom-variant zoop (&:where([data-scheme='zoop'], [data-scheme='zoop'] *));
 
 /* Key symbols (⌘ ⌥ ⇧ ⌃ ⌫ ↩ ⇥ ⎋ and the arrows) cut from the full Inter: the
    Google Fonts builds of Inter and Geist Mono leave them out, so shortcut hints
@@ -45,6 +47,10 @@
   --color-code: var(--code);
   --color-code-ink: var(--code-ink);
   --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-live: var(--live);
+  --color-select: var(--select);
+  --color-on-live: var(--on-live);
   --color-accent-ink: var(--accent-ink);
   --color-dot: var(--dot);
   --color-success: var(--success);
@@ -56,6 +62,7 @@
   --font-display: var(--font-display);
   --font-hero: var(--font-hero);
   --font-mono: var(--font-mono);
+  --font-note: var(--font-note);
   --font-field: var(--font-field);
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
@@ -163,6 +170,9 @@
   --text-title--line-height: 1.15;
   --text-display: 46px;
   --text-display--line-height: 1;
+  /* a handwritten margin note (font-note) */
+  --text-note: 22px;
+  --text-note--line-height: 1.05;
 }
 
 :root {
@@ -210,12 +220,21 @@
   --warning-ink: #a8481a;
   /* the silver hairline an active agent's avatar wears in the presence pill */
   --glaze-ring: #c9c9cd;
+  /* text on a --brand fill */
+  --on-brand: #ffffff;
+  /* an agent working right now (the running dot, a working face): the accent
+     here; the Zoop scheme gives it its own lime */
+  --live: var(--brand);
+  --on-live: #ffffff;
+  /* canvas marks: selection, grips, the size badge */
+  --select: #3c82f6;
   --font-ui: 'Inter', 'Doop Keys', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   /* Display is the SAME sans as the UI — the chrome is quiet by design. The
      home greeting's Hanken Grotesk Light is the one other face (`font-hero`). */
   --font-display: 'Inter', 'Doop Keys', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-hero: 'Hanken Grotesk', 'Inter', 'Doop Keys', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-mono: 'Geist Mono', 'Doop Keys', ui-monospace, monospace;
+  --font-note: 'Caveat', 'Doop Keys', 'Comic Sans MS', cursive;
   /* Ring system: no CSS borders on controls and panels — a 1px shadow ring
      draws the edge, and a soft two-step drop lifts it. --shadow-ring is a
      resting control (inputs, chips, buttons), --shadow-float a panel that
@@ -388,6 +407,27 @@
     animation: glaze 2.6s ease-in-out infinite;
     animation-delay: var(--glaze-delay, 0s);
   }
+}
+
+/* Type in the brand's voice. Under the Zoop scheme --font-display is
+   Fraunces, and these set it at its softest and wonkiest; other faces have no
+   such axes and ignore them. */
+@utility font-display {
+  font-family: var(--font-display);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+}
+@utility font-hero {
+  font-family: var(--font-hero);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 1;
+}
+/* a margin note, written by hand */
+@utility font-note {
+  font-family: var(--font-note);
+  font-weight: 600;
 }
 
 @layer base {
@@ -570,6 +610,124 @@
   --r-pill: 7px;
   --r-card: 10px;
   --r-panel: 12px;
+}
+
+/* The Zoop colour scheme (Settings → Appearance → Colour scheme), from brand
+   board 9 (canvas EUq6e92D4h): flat paper and ink, every layer the same warm
+   paper a step apart, and lime, which only ever means an agent is working
+   right now. No gradients: the home wave and the chip beam are hidden, and a
+   working face's ring breathes instead of sweeping. Components style what the
+   scheme draws differently with the `zoop:` variant. */
+:root[data-scheme='zoop']:not(.dark) {
+  --paper: #f2f0ea;
+  /* the stage behind the frames: a step below paper, so a white frame reads
+     on it without a border */
+  --canvas: #ebe8df;
+  --paper-deep: #e5e1d6;
+  --surface: #fbfaf6;
+  --sub: #f5f3ed;
+  --ink: #14130f;
+  --ink-soft: #5d594f;
+  --ink-faint: #969187;
+  --ink-ghost: #b8b3a8;
+  --line: #d8d4c9;
+  --line-soft: #e6e2d8;
+  --dot: #e0dcd1;
+  /* ink is the accent; text on it is --on-brand, since dark turns it to paper */
+  --brand: #14130f;
+  --on-brand: #f2f0ea;
+  --accent-ink: #c4321c;
+  --success: #3fae6a;
+  --success-ink: #1f6b3d;
+  --success-on-ink: #8fd6a8;
+  --warning: #f0883e;
+  --warning-ink: #9a4614;
+  --sidebar: var(--sub);
+  --chart-1: #d8d4c9;
+  --chart-2: #969187;
+  --chart-3: #6f6a60;
+  --chart-4: #45413a;
+  --chart-5: #14130f;
+  /* flat: a control is edged by a hairline ring and lifts on nothing; only
+     what floats over the canvas casts a soft, short shadow */
+  --shadow-ring: 0 0 0 1px rgba(20, 19, 15, 0.09);
+  --shadow-ring-hover: 0 0 0 1px rgba(20, 19, 15, 0.16);
+  --shadow-float: 0 0 0 1px rgba(20, 19, 15, 0.07), 0 10px 30px -14px rgba(20, 19, 15, 0.18);
+  --shadow-pop: 0 0 0 1px rgba(20, 19, 15, 0.08), 0 16px 40px -16px rgba(20, 19, 15, 0.22);
+  --shadow-modal: 0 0 0 1px rgba(20, 19, 15, 0.07), 0 24px 60px -24px rgba(20, 19, 15, 0.3);
+  --shadow-elevation-1-focus:
+    0 0 0 2px color-mix(in srgb, var(--brand) 22%, transparent), 0 0 0 1px rgba(20, 19, 15, 0.12);
+}
+
+/* ink as the ground and paper as the type */
+:root[data-scheme='zoop'].dark {
+  --paper: #14130f;
+  --canvas: var(--paper);
+  --paper-deep: #2d2b24;
+  --surface: #1d1c17;
+  --sub: #25231e;
+  --ink: #f2f0ea;
+  --ink-soft: #b1ac9f;
+  --ink-faint: #827d71;
+  --ink-ghost: #5e5a50;
+  --line: rgba(242, 240, 234, 0.14);
+  --line-soft: rgba(242, 240, 234, 0.08);
+  --dot: rgba(242, 240, 234, 0.08);
+  --brand: #f2f0ea;
+  --on-brand: #14130f;
+  --accent-ink: #ff7a63;
+  --success: #4cc77d;
+  --success-ink: #8fd6a8;
+  --success-on-ink: #1f6b3d;
+  --warning: #ff9a5c;
+  --warning-ink: #ffb788;
+  --sidebar: #181712;
+  --shadow-ring: 0 0 0 1px rgba(242, 240, 234, 0.1);
+  --shadow-ring-hover: 0 0 0 1px rgba(242, 240, 234, 0.17);
+  --shadow-float: 0 0 0 1px rgba(242, 240, 234, 0.09), 0 12px 36px -12px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 0 0 1px rgba(242, 240, 234, 0.12), 0 20px 48px -16px rgba(0, 0, 0, 0.75);
+  --shadow-modal: 0 0 0 1px rgba(242, 240, 234, 0.13), 0 24px 60px -20px rgba(0, 0, 0, 0.75);
+  --shadow-elevation-1-focus:
+    0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent), 0 0 0 1px rgba(242, 240, 234, 0.14);
+}
+
+:root[data-scheme='zoop'] {
+  /* lime: an agent working right now, and nothing else. A fill only; what
+     sits on it is --on-live */
+  --live: #c6e86b;
+  --on-live: #14130f;
+  --glaze-ring: var(--live);
+  /* canvas marks sit on designs, mostly light ones, so they stay ink in both
+     themes */
+  --select: #14130f;
+  --code: #1b1a15;
+  --code-ink: #ece9e1;
+  --primary-foreground: var(--on-brand);
+  --sidebar-primary-foreground: var(--on-brand);
+  /* Fraunces is the brand's voice (the wordmark, titles, the greeting),
+     Geist Mono the agent talking, Caveat a margin note; the chrome stays Inter */
+  --font-display: 'Fraunces', 'Doop Keys', Georgia, serif;
+  --font-hero: var(--font-display);
+  --r-tag: 5px;
+  --r-row: 9px;
+  --r-control: 10px;
+  --r-pill: 14px;
+  --r-card: 16px;
+  --r-panel: 20px;
+}
+
+/* inside the stage the accent is the mark colour, ink in both themes */
+:root[data-scheme='zoop'] .stage {
+  --brand: var(--select);
+  --on-brand: #f2f0ea;
+}
+
+/* a working face's lime ring breathes out and back, flat, no sheen */
+:root[data-scheme='zoop'] .glaze-sweep::after {
+  inset: 0;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--live);
+  animation-name: glaze-breathe;
 }
 
 /* While a canvas panel's edge is dragged, the chrome positioned off its width
@@ -904,6 +1062,18 @@ body[data-panel-resizing] * {
   50% {
     opacity: 0.35;
     transform: scale(0.7);
+  }
+}
+
+@keyframes glaze-breathe {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

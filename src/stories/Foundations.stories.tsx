@@ -81,9 +81,25 @@ const FACES = [
     role: 'The home greeting, and nothing else (`font-hero`). Loaded in index.html beside the others.',
     sample: 'Ask me what to design',
   },
+  {
+    token: '--font-display (Zoop scheme)',
+    cls: 'font-[Fraunces] font-semibold [font-variation-settings:"SOFT"_100,"WONK"_1]',
+    family: 'Fraunces (Soft 100, Wonk 1)',
+    weights: '400 – 700',
+    role: 'Under the Zoop colour scheme: the wordmark, page and modal titles, the home greeting.',
+    sample: 'Ask me what to design',
+  },
+  {
+    token: '--font-note',
+    cls: 'font-note',
+    family: 'Caveat',
+    weights: '600',
+    role: 'Under the Zoop colour scheme: the one handwritten margin note on Home.',
+    sample: 'this is zoop. it does the work.',
+  },
 ] as const
 
-/** The three faces the product is set in, and what each is allowed to say. Instrument Serif and the mono-uppercase caption voice are retired. */
+/** The faces the product is set in, and what each is allowed to say. Instrument Serif and the mono-uppercase caption voice are retired. */
 export const Typefaces: Story = {
   render: () => (
     <div className="flex max-w-[760px] flex-col gap-5">

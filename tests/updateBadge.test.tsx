@@ -30,7 +30,7 @@ it('shows nothing until the shell offers an update', () => {
   act(() => root.render(<UpdateBadge />))
   expect(badge()).toBeNull()
   act(() => useUpdateOffer.setState({ offer: { version: '0.16.2', current: '0.16.1' } }))
-  expect(badge()?.getAttribute('aria-label')).toBe('Doop 0.16.2 is ready to install')
+  expect(badge()?.getAttribute('aria-label')).toBe('Zoop 0.16.2 is ready to install')
 })
 
 it('opens the offer on a click and never restarts by itself', () => {
@@ -38,7 +38,7 @@ it('opens the offer on a click and never restarts by itself', () => {
   act(() => root.render(<UpdateBadge />))
   act(() => badge()?.click())
   const title = document.getElementById('update-panel-title')
-  expect(title?.textContent).toContain('Doop 0.16.2 is ready')
+  expect(title?.textContent).toContain('Zoop 0.16.2 is ready')
   expect(document.body.textContent).toContain('Restart to update')
 })
 

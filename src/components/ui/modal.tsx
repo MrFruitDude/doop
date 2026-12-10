@@ -173,7 +173,10 @@ function ModalTitle({ className, ...props }: React.ComponentProps<typeof DialogP
   return (
     <DialogPrimitive.Title
       data-slot="modal-title"
-      className={cn('pr-8 text-lead font-medium leading-5 text-ink', className)}
+      className={cn(
+        'pr-8 text-lead font-medium leading-5 text-ink zoop:font-display zoop:text-heading/6 zoop:font-semibold zoop:tracking-[-0.015em]',
+        className,
+      )}
       {...props}
     />
   )

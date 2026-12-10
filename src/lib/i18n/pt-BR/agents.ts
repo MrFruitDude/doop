@@ -6,7 +6,7 @@ export const agents: Catalog['agents'] = {
   off: 'Desligado',
   edited: 'Editado',
   toggle: 'Usar {name}',
-  defaultStaysOn: 'O Doop fica ligado: o trabalho sem destinatário vai para ele.',
+  defaultStaysOn: 'O Zoop fica ligado: o trabalho sem destinatário vai para ele.',
   builtInLede:
     'Mude como este agente padrão trabalha para esta equipe. Suas instruções substituem as originais; Restaurar as traz de volta.',
   reset: 'Restaurar padrão',
@@ -26,11 +26,11 @@ export const agents: Catalog['agents'] = {
   saveFailed: 'Não foi possível salvar o agente. Tente de novo.',
   removeTitle: 'Remover {name}?',
   removeDescription:
-    'Ele deixa de responder a @menções e sai da lista de etapas das automações. O trabalho que ainda esperava por ele vai para o Doop, e o que ele já fez continua.',
+    'Ele deixa de responder a @menções e sai da lista de etapas das automações. O trabalho que ainda esperava por ele vai para o Zoop, e o que ele já fez continua.',
   addTitle: 'Adicionar um agente personalizado',
   editTitle: 'Editar {name}',
   formLede:
-    'Um especialista na equipe do Doop Agent. As instruções dele entram no prompt do agente sempre que ele roda.',
+    'Um especialista na equipe do Zoop Agent. As instruções dele entram no prompt do agente sempre que ele roda.',
   name: 'Nome',
   namePlaceholder: 'Revisor de SEO',
   fixedHint: 'O nome e o identificador não mudam: comentários e cards abertos apontam para eles.',

@@ -234,7 +234,7 @@ export function ImportComponentsModal({
                         checked={on}
                         onChange={() => toggle(entry)}
                         aria-label={entry.name}
-                        boxClassName="text-white peer-checked:border-brand peer-checked:bg-brand"
+                        boxClassName="text-on-brand peer-checked:border-brand peer-checked:bg-brand"
                       />
                     </span>
                   )}

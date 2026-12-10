@@ -38,9 +38,10 @@ export function WorkingNow({ style, className }: { style?: CSSProperties; classN
             <span className="size-2 flex-none rounded-full" style={{ background: p.color }} />
           )}
           <b className="flex-none font-medium text-ink">{p.name}</b>
-          <span className="truncate">{p.status}</span>
+          {/* under Zoop the agent speaks in mono */}
+          <span className="truncate zoop:font-mono zoop:text-caption">{p.status}</span>
           {streaming.has(p.name) && (
-            <span className="size-1.5 flex-none animate-[status-pulse_1.6s_ease-in-out_infinite] rounded-full bg-success" />
+            <span className="size-1.5 flex-none animate-[status-pulse_1.6s_ease-in-out_infinite] rounded-full bg-success zoop:bg-live" />
           )}
         </div>
       ))}

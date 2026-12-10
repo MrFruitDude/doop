@@ -80,6 +80,7 @@ import { EditIcon, EyeClosedIcon, GithubIcon, LockIcon, SyncIcon } from './ui/ic
 import { isSyncedFrame } from '../lib/sync'
 import { isGithubFrame, isGithubPlaceholder } from '../lib/github'
 import { AgentIcon } from './AgentIcon'
+import { DoopMark } from './Logo'
 import { LayoutHandles } from './LayoutHandles'
 import { DashedOutlines, HoverHighlight } from './HoverHighlight'
 import { ElementResizeHandles, type ElementGeometry } from './ElementResizeHandles'
@@ -2324,8 +2325,10 @@ export const FrameView = memo(function FrameView({
           data-frame-locked={frame.locked ? '' : undefined}
           className={cn(
             'group absolute data-culled:hidden',
+            /* an agent drawing into the frame right now: a pulsing dashed box in
+               its colour, or under Zoop a still ink box (brand board 9) */
             stream &&
-              "before:pointer-events-none before:absolute before:-inset-[3px] before:border-2 before:border-dashed before:border-[var(--editing-color,var(--brand))] before:content-[''] before:animate-[stream-pulse_1.1s_ease-in-out_infinite]",
+              "before:pointer-events-none before:absolute before:-inset-[3px] before:border-2 before:border-dashed before:border-[var(--editing-color,var(--brand))] before:content-[''] before:animate-[stream-pulse_1.1s_ease-in-out_infinite] zoop:before:animate-none zoop:before:border-[length:calc(1.5px/var(--zoom,1))] zoop:before:border-solid zoop:before:border-select zoop:before:rounded-mark",
           )}
           style={
             {
@@ -2391,7 +2394,7 @@ export const FrameView = memo(function FrameView({
                 data-frame-size=""
                 /* screen px, under the frame's bottom edge and centred on it,
                    the way an element's size badge sits */
-                className="pointer-events-none absolute whitespace-nowrap rounded-tag bg-[rgb(60,130,246)] px-2 py-1 text-label font-medium text-white tabular-nums"
+                className="pointer-events-none absolute whitespace-nowrap rounded-tag bg-select px-2 py-1 text-label font-medium text-on-brand tabular-nums"
                 style={{
                   left: `calc(var(--vx, 0px) + ${frame.x + frame.width / 2}px * var(--zoom, 1))`,
                   /* under the box the turned frame covers, so a turn never
@@ -2467,12 +2470,15 @@ export const FrameView = memo(function FrameView({
               <FrameApprovalBadge frame={frame} />
               <span className="flex shrink-0 gap-1 @max-[180px]/title:order-first">
                 {stream && (
+                  /* the agent's colour with a working Zoop on it; under Zoop only
+                     working wears lime, whoever the agent is */
                   <span
-                    className={EDITOR_CHIP}
-                    style={{ background: stream.color }}
+                    data-agent-tag=""
+                    className={cn(EDITOR_CHIP, 'bg-[var(--agent)] zoop:bg-live zoop:font-mono zoop:text-on-live')}
+                    style={{ '--agent': stream.color } as React.CSSProperties}
                     title={t('stage.isDesigning', { name: stream.name })}
                   >
-                    <AgentIcon name={stream.name} size={9} color="#fff" />
+                    <DoopMark size={10} state="working" className="block" />
                     <span className={EDITOR_CHIP_TEXT}>
                       {t('stage.isDesigning', { name: stream.name })}
                       <span className="after:content-['…'] after:[animation:ellipsis_1.2s_steps(4)_infinite]" />
@@ -2747,7 +2753,7 @@ export const FrameView = memo(function FrameView({
               {frameCommentHover && (
                 <div
                   data-frame-comment-hover=""
-                  className="pointer-events-none absolute inset-0 z-[4] bg-[rgba(60,130,246,0.06)] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_#3c82f6]"
+                  className="pointer-events-none absolute inset-0 z-[4] bg-[color-mix(in_srgb,var(--select)_6%,transparent)] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_var(--select)]"
                 />
               )}
               {/* above the selection outline (z-[3]): a hairline only, no tag
@@ -2805,7 +2811,7 @@ export const FrameView = memo(function FrameView({
                   <div
                     data-element-outline=""
                     /* a one-pixel hairline, the way Paper outlines a selection */
-                    className="pointer-events-none absolute z-[3] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_#3c82f6]"
+                    className="pointer-events-none absolute z-[3] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_var(--select)]"
                     /* on the element's own box, turned with it */
                     style={selectionBox(probe.rect, probe.rotation, probe.box)}
                   />
@@ -2815,7 +2821,7 @@ export const FrameView = memo(function FrameView({
               {editing && activeHit && (
                 <div
                   data-editing-outline=""
-                  className="pointer-events-none absolute z-[3] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_#3c82f6]"
+                  className="pointer-events-none absolute z-[3] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_var(--select)]"
                   style={{
                     left: activeHit.rect.x,
                     top: activeHit.rect.y,
@@ -2839,7 +2845,7 @@ export const FrameView = memo(function FrameView({
                         <div
                           key={selector}
                           data-picked-element=""
-                          className="pointer-events-none absolute z-[3] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_#3c82f6]"
+                          className="pointer-events-none absolute z-[3] shadow-[inset_0_0_0_calc(1px/var(--zoom,1))_var(--select)]"
                           style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
                         />
                       )

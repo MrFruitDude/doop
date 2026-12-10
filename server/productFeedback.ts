@@ -33,7 +33,7 @@ export function productFeedbackEmail(
   return {
     to,
     replyTo: from.email,
-    subject: `Doop feedback from ${name}`,
+    subject: `Zoop feedback from ${name}`,
     text: [
       feedback.message,
       '',

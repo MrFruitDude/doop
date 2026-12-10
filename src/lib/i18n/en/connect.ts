@@ -1,11 +1,11 @@
 /** Connect AI: the agent picker, each agent's setup steps, and the desktop Codex hand-off. */
 export const connect = {
   blurbClaudeCode: 'Connect from your terminal',
-  blurbClaude: 'Add Doop to Claude',
+  blurbClaude: 'Add Zoop to Claude',
   blurbChatgpt: 'Connect in your browser',
   blurbCodex: 'ChatGPT desktop and Codex CLI',
   blurbVibe: 'Vibe CLI and Vibe Desktop',
-  blurbCursor: 'Add Doop to Cursor',
+  blurbCursor: 'Add Zoop to Cursor',
   blurbT3: 'Every agent on every machine T3 Code runs',
   otherClientName: 'Other MCP client',
   headlessName: 'Headless agent or server',
@@ -22,7 +22,7 @@ export const connect = {
   approveSignInTitle: 'Approve the sign-in',
 
   claudeCodeLede: 'Three steps, about a minute. Claude Code then designs on this canvas as you.',
-  claudeCodeAddTitle: 'Add Doop as an MCP server',
+  claudeCodeAddTitle: 'Add Zoop as an MCP server',
   claudeCodeAddBefore: 'Run this once in any terminal. It registers the ',
   claudeCodeAddAfter: ' server for every project.',
   claudeCodeSignInTitle: 'Sign in from Claude Code',
@@ -31,88 +31,88 @@ export const connect = {
   claudeCodeSignInThen: ', then ',
   claudeCodeSignInAfter: '. A browser tab opens so you can approve the connection.',
 
-  claudeDesktopLede: 'Add Doop from the desktop app, confirm in Claude, and start designing together.',
-  claudeDesktopAddTitle: 'Add Doop to Claude Desktop',
+  claudeDesktopLede: 'Add Zoop from the desktop app, confirm in Claude, and start designing together.',
+  claudeDesktopAddTitle: 'Add Zoop to Claude Desktop',
   claudeDesktopAddBody:
-    'Click Add to Claude in the Doop desktop app, then confirm the installation in Claude. Your Doop server address is filled in for you.',
-  claudeDesktopConnectTitle: 'Connect your Doop account',
+    'Click Add to Claude in the Zoop desktop app, then confirm the installation in Claude. Your Zoop server address is filled in for you.',
+  claudeDesktopConnectTitle: 'Connect your Zoop account',
   claudeDesktopConnectBody:
-    'Enable the extension in Claude. Sign in to Doop in the browser that opens and approve the connection.',
+    'Enable the extension in Claude. Sign in to Zoop in the browser that opens and approve the connection.',
   claudeDesktopPointWithPrompt:
-    'Start a new Claude chat, enable Doop in the tools menu, and send this as your first message.',
+    'Start a new Claude chat, enable Zoop in the tools menu, and send this as your first message.',
   claudeDesktopPointNoPrompt:
-    'Start a new Claude chat, enable Doop in the tools menu, and tell it which canvas to work on.',
+    'Start a new Claude chat, enable Zoop in the tools menu, and tell it which canvas to work on.',
 
   claudePublicLede: 'Claude’s online connector needs a publicly reachable HTTPS server.',
   claudeLocalTitle: 'Use the desktop connection for this server',
   claudeLocalBody:
-    'This Doop address is local or uses HTTP. Choose Desktop app above to connect from your computer, or open Doop at its public HTTPS address.',
+    'This Zoop address is local or uses HTTP. Choose Desktop app above to connect from your computer, or open Zoop at its public HTTPS address.',
 
-  claudeWebLede: 'Add Doop to your Claude account, approve the connection, and start designing. No download needed.',
-  claudeWebAddTitle: 'Add Doop to Claude',
+  claudeWebLede: 'Add Zoop to your Claude account, approve the connection, and start designing. No download needed.',
+  claudeWebAddTitle: 'Add Zoop to Claude',
   claudeWebAddBody:
-    'Open Claude with Doop’s name and server address already filled in. Review the details and add the connector.',
+    'Open Claude with Zoop’s name and server address already filled in. Review the details and add the connector.',
   addToClaude: 'Add to Claude',
   claudeWebApproveBody: 'Click Connect on the new connector. A browser tab opens so you can approve the connection.',
-  claudeWebPointWithPrompt: 'In a new chat enable Doop under the tools menu and send this as your first message.',
-  claudeWebPointNoPrompt: 'In a new chat enable Doop under the tools menu and tell it which canvas to work on.',
+  claudeWebPointWithPrompt: 'In a new chat enable Zoop under the tools menu and send this as your first message.',
+  claudeWebPointNoPrompt: 'In a new chat enable Zoop under the tools menu and tell it which canvas to work on.',
 
-  chatgptPublicLede: 'ChatGPT needs a public HTTPS address or a secure tunnel to reach this Doop server.',
-  chatgptReachTitle: 'Make your Doop server reachable',
+  chatgptPublicLede: 'ChatGPT needs a public HTTPS address or a secure tunnel to reach this Zoop server.',
+  chatgptReachTitle: 'Make your Zoop server reachable',
   chatgptReachBody:
-    'ChatGPT cannot reach this address directly. Open your public HTTPS Doop address and start this connection there, or configure an OpenAI Secure MCP Tunnel for this server.',
+    'ChatGPT cannot reach this address directly. Open your public HTTPS Zoop address and start this connection there, or configure an OpenAI Secure MCP Tunnel for this server.',
   chatgptGuide: 'View ChatGPT setup guide',
 
-  chatgptLede: 'No download. Open ChatGPT, paste the server address below, and approve the Doop connection.',
+  chatgptLede: 'No download. Open ChatGPT, paste the server address below, and approve the Zoop connection.',
   chatgptOpenTitle: 'Open ChatGPT plugins',
   chatgptOpenBefore: 'Click the ',
   chatgptOpenMiddle: ' button on the Plugins page, then ',
   chatgptOpenAfter: '. Your account or workspace must allow custom servers.',
   chatgptOpenButton: 'Open ChatGPT setup',
-  chatgptAddTitle: 'Add Doop and sign in',
+  chatgptAddTitle: 'Add Zoop and sign in',
   chatgptAddBefore: 'Name it ',
   chatgptAddDescribe: ', describe it as a design canvas, and paste this as the MCP server URL. Choose ',
   chatgptAddReview: ', review the permissions, then select ',
-  chatgptAddAfter: '. Sign in to Doop when prompted and install the resulting plugin.',
-  chatgptPointWithPrompt: 'Start a new chat, type @ and select Doop, then send this as your first message.',
-  chatgptPointNoPrompt: 'Start a new chat, type @ and select Doop, then tell it which canvas to work on.',
+  chatgptAddAfter: '. Sign in to Zoop when prompted and install the resulting plugin.',
+  chatgptPointWithPrompt: 'Start a new chat, type @ and select Zoop, then send this as your first message.',
+  chatgptPointNoPrompt: 'Start a new chat, type @ and select Zoop, then tell it which canvas to work on.',
 
-  codexLede: 'Add Doop from the desktop app, sign in, and start designing with Codex.',
-  codexAddTitle: 'Add Doop to Codex',
+  codexLede: 'Add Zoop from the desktop app, sign in, and start designing with Codex.',
+  codexAddTitle: 'Add Zoop to Codex',
   codexAddBody:
-    'Doop Desktop configures Codex for you. This works with Codex CLI and the Codex tab in the ChatGPT desktop app.',
+    'Zoop Desktop configures Codex for you. This works with Codex CLI and the Codex tab in the ChatGPT desktop app.',
   codexSignInTitle: 'Sign in from Codex',
   codexSignInBody:
-    'Open a new Codex chat. If Doop needs authentication, sign in from its MCP settings. For Codex CLI, run the command below and approve the connection in your browser.',
+    'Open a new Codex chat. If Zoop needs authentication, sign in from its MCP settings. For Codex CLI, run the command below and approve the connection in your browser.',
 
-  vibeLede: 'Add Doop from the desktop app, sign in, and start designing with Vibe.',
-  vibeAddTitle: 'Add Doop to Vibe',
+  vibeLede: 'Add Zoop from the desktop app, sign in, and start designing with Vibe.',
+  vibeAddTitle: 'Add Zoop to Vibe',
   vibeAddBody:
-    'Doop Desktop configures Vibe for you. This works with the Vibe CLI and Vibe Desktop, which share one configuration.',
+    'Zoop Desktop configures Vibe for you. This works with the Vibe CLI and Vibe Desktop, which share one configuration.',
   vibeSignInTitle: 'Sign in from Vibe',
   vibeSignInBody:
-    'Adding the server opens your browser to approve the connection. In a Vibe session, run the command below if Doop asks you to sign in again.',
+    'Adding the server opens your browser to approve the connection. In a Vibe session, run the command below if Zoop asks you to sign in again.',
 
   t3Lede:
-    'T3 Code hands Doop to every agent it runs, on this machine and the machines you linked to it. Its MCP gateway signs in for them, so no agent keeps a Doop key.',
-  t3AddTitle: 'Add Doop to T3 Code',
+    'T3 Code hands Zoop to every agent it runs, on this machine and the machines you linked to it. Its MCP gateway signs in for them, so no agent keeps a Zoop key.',
+  t3AddTitle: 'Add Zoop to T3 Code',
   t3AddBody:
-    'This opens a new T3 Code thread with the setup written out. Press Send, and T3’s agent adds Doop here and on each machine linked with full access.',
+    'This opens a new T3 Code thread with the setup written out. Press Send, and T3’s agent adds Zoop here and on each machine linked with full access.',
   t3SignInTitle: 'Sign in through the MCP gateway',
   t3SignInBody:
-    'On each machine, turn on Settings → Labs → MCP gateway, then sign in to Doop under Settings → MCP servers. Approve the connection in your browser and paste the address it ends on back into T3 Code.',
+    'On each machine, turn on Settings → Labs → MCP gateway, then sign in to Zoop under Settings → MCP servers. Approve the connection in your browser and paste the address it ends on back into T3 Code.',
   t3PointWithPrompt: 'Start a new thread with any agent and send this as your first message.',
   t3PointNoPrompt: 'Start a new thread with any agent and tell it which canvas to work on.',
 
-  cursorLede: 'Add Doop to Cursor, sign in, and start designing together.',
-  cursorAddTitle: 'Add Doop to Cursor',
+  cursorLede: 'Add Zoop to Cursor, sign in, and start designing together.',
+  cursorAddTitle: 'Add Zoop to Cursor',
   cursorAddBody: 'Open Cursor and review the server connection. No file download needed.',
   cursorApproveBody:
     'Enable the doop server in Cursor and complete its browser sign-in. Your agent can then work on the canvases you can access.',
   cursorPointWithPrompt: 'Open the Agent chat and send this as your first message.',
   cursorPointNoPrompt: 'Open the Agent chat and tell it which canvas to work on.',
 
-  mcpLede: 'Doop is a streamable-HTTP MCP server with OAuth. Any client that supports that can design here.',
+  mcpLede: 'Zoop is a streamable-HTTP MCP server with OAuth. Any client that supports that can design here.',
   mcpConfigTitle: "Add this server to your client's MCP config",
   mcpConfigBefore: 'Windsurf, Zed, Cline and VS Code all read a JSON file like this. Paste the ',
   mcpConfigAfter: ' entry into it.',
@@ -144,11 +144,11 @@ export const connect = {
   listening: 'listening for {name}…',
   yourAgent: 'your agent',
 
-  codexSetupTitle: 'Open the matching Doop server',
+  codexSetupTitle: 'Open the matching Zoop server',
   codexSetupBody:
-    'This setup link is for a different Doop server or is incomplete. Open Connect AI in the desktop app for that server, or use the manual Codex setup in your browser.',
-  vibeSetupTitle: 'Open the matching Doop server',
+    'This setup link is for a different Zoop server or is incomplete. Open Connect AI in the desktop app for that server, or use the manual Codex setup in your browser.',
+  vibeSetupTitle: 'Open the matching Zoop server',
   vibeSetupBody:
-    'This setup link is for a different Doop server or is incomplete. Open Connect AI in the desktop app for that server, or use the manual Vibe setup in your browser.',
-  backToDoop: 'Back to Doop',
+    'This setup link is for a different Zoop server or is incomplete. Open Connect AI in the desktop app for that server, or use the manual Vibe setup in your browser.',
+  backToDoop: 'Back to Zoop',
 } as const

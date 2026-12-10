@@ -898,7 +898,7 @@ export function CanvasPage({
   if (canvasNotFound) {
     return (
       <AuthScreen>
-        <AuthCard title={t('canvas.notFoundTitle')} align="center">
+        <AuthCard title={t('canvas.notFoundTitle')} align="center" zoop="stuck">
           <AuthCardText>{t('canvas.notFoundBody', { id: canvasId })}</AuthCardText>
           <Button className="self-center" onClick={() => navigate('/')}>
             {t('canvas.backToCanvases')}

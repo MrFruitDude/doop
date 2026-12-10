@@ -54,7 +54,7 @@ describe.skipIf(!findBrowserPath())('the Papyrus colour scheme', () => {
       }
     })
 
-  it("keeps Doop's own look with no scheme", async () => {
+  it('keeps the standard look with no scheme', async () => {
     const doop = await look()
     expect(doop.fieldBackground).toBe('rgb(247, 247, 247)')
     /* the ring is there but transparent, as `shadow-none` drew it */
@@ -83,5 +83,29 @@ describe.skipIf(!findBrowserPath())('the Papyrus colour scheme', () => {
     const dark = await look()
     expect(dark.fieldBackground).toBe('rgb(45, 45, 45)')
     await page.screenshot({ path: screenshotPath('doop-papyrus-scheme-dark.png'), fullPage: true })
+  })
+
+  it('draws the Zoop scheme in paper and ink, with lime only for agents at work', async () => {
+    await page.evaluate(() => document.documentElement.setAttribute('data-scheme', 'zoop'))
+    const token = (name: string) =>
+      page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name)
+    const light = await look()
+    expect(light.fieldBackground).toBe('rgb(245, 243, 237)')
+    expect(light.fieldRadius).toBe('9px')
+    expect(light.font).toMatch(/^Inter/)
+    expect(await token('--paper')).toBe('#f2f0ea')
+    expect(await token('--live')).toBe('#c6e86b')
+    expect(await token('--select')).toBe('#14130f')
+    expect(await token('--font-display')).toMatch(/^'Fraunces'|^"Fraunces"|^Fraunces/)
+    await page.screenshot({ path: screenshotPath('doop-zoop-scheme-light.png'), fullPage: true })
+
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(await token('--paper')).toBe('#14130f')
+    /* lime stays lime, and the marks stay ink, in the dark too */
+    expect(await token('--live')).toBe('#c6e86b')
+    expect(await token('--select')).toBe('#14130f')
+    expect((await look()).fieldBackground).toBe('rgb(37, 35, 30)')
+    await page.screenshot({ path: screenshotPath('doop-zoop-scheme-dark.png'), fullPage: true })
   })
 })

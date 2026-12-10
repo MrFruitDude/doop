@@ -5,6 +5,17 @@ Design tokens live in `src/styles.css` as CSS custom properties, mapped into Tai
 icon library `lucide` (`components.json`). Generate new shadcn components with the shadcn CLI
 rather than hand-rolling primitives; it writes into `src/components/ui` per the aliases below.
 
+## Name and character
+
+The product is **Zoop** in everything a person reads (the wordmark, page titles, UI copy, emails, the
+download page, app icons). Code keeps its `doop` identifiers (`data-doop-*`, `doop://`, package and MCP
+tool names, the desktop bundle id, the resident agent's `doop` role id), since renaming them breaks
+installed apps, connected agents and the upstream sync. Zoop, the character (`Logo.tsx`, `zoop.css`),
+is the same in every colour scheme: ink with eyes cut from the ground, peeking over its paper tile as
+the app icon (every size rendered from one SVG by `scripts/brand-icons.mjs`), asleep in an empty state
+and stuck on a not-found screen, working on an agent's "is designing" tag. The Zoop colour scheme
+(Theme, below) is the brand board's full look.
+
 ## Palette
 
 White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no warm cream.
@@ -97,10 +108,21 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   buttons and select triggers fill with `bg-control`, inspector fields with `bg-field` +
   `shadow-field` and set values in `font-field`, and the named radii read `--r-*` overrides. The
   light block is `:root[data-scheme='papyrus']:not(.dark)` so it never outranks the dark one.
+  `zoop` is brand board 9 (canvas `EUq6e92D4h`, "Paper, ink and Zoop"): flat warm paper (`#f2f0ea`)
+  and ink (`#14130f`), hairline rings instead of drop shadows, rounder corners, Fraunces (Soft, Wonk)
+  as `--font-display` for the wordmark and titles, Geist Mono for an agent's status, Caveat
+  (`font-note`) for the one margin note on Home, no gradients (the home wave and chip beam are
+  hidden). Lime (`--live` `#c6e86b`, `text-on-live` on it) only means an agent is working right now:
+  the working Zoop, a working face's ring, the running dot, the "is designing" tag. Canvas marks
+  (`--select`) are ink in both themes. What the scheme draws beyond tokens (a title's face and weight,
+  the tag's lime, the stream box) uses the `zoop:` variant (`@custom-variant` in `src/styles.css`).
+  Every scheme defines `--on-brand` (text on a brand fill), `--live` / `--on-live` (the standard
+  scheme's is the accent) and `--select` (the standard and Papyrus marks are `#3c82f6`).
   Tests: `colorScheme.test.tsx`, `papyrusScheme.browser.test.ts`.
 - `--success` / `--success-ink` and `--warning` / `--warning-ink` are the status colours; use
   them (`bg-success`, `text-success-ink`) rather than literal greens. Text on an ink fill is
-  `text-paper`, never `text-white`, so it flips with the theme. `text-white` is for brand and
+  `text-paper`, never `text-white`, so it flips with the theme. On a brand fill it is
+  `text-on-brand` (paper on ink under Zoop). `text-white` is for
   accent fills and for dark overlays, which stay dark in both themes.
 
 ## Component catalogue (Storybook)
@@ -209,7 +231,7 @@ Each has a story.
   the brand tile (23% corners, inset edge and soft drop) with its glyph at 56% (`claude`, `claude-code`, `openai`,
   `gemini`, `openrouter`, `deepseek`, `kimi`, `seedream`, `codex`, `cursor`, `mcp`, `headless`, `github`, `figma`, `photoshop`, `canva`, `website`, `live-app`, `pdf`, `png`, `svg`,
   `jpg`), 32px in a list row and 40px beside a modal title,
-  `Wordmark`, `Logo` / `DoopMark` (Zoop, the blob mascot in `Logo.tsx`: `Logo` on its yellow tile,
+  `Wordmark` (Zoop's tile and the word "zoop", its two o's drawn as Zoop's eyes), `Logo` / `DoopMark` (Zoop, the blob mascot in `Logo.tsx`: `Logo` peeking over its paper tile,
   `DoopMark` bare in any colour, with a `state` from `zoop.css`'s nine (still, looking, hello,
   thinking, dash, working, pleased, stuck, asleep; `animated` is looking, as the home greeting wears
   it; reduced motion stops them all)), `LiveAgentFace` (an agent's Zoop moving with what it does in the

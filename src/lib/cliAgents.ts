@@ -33,7 +33,7 @@ const bridge = globalThis as Bridge
 export const shellRunsCliAgent = (agent: CliAgentId) => bridge.__DOOP_CLI_AGENTS__?.includes(agent) === true
 
 function invokeShell<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-  if (!bridge.__TAURI__) return Promise.reject(new Error('Update the Doop desktop app to use this agent.'))
+  if (!bridge.__TAURI__) return Promise.reject(new Error('Update the Zoop desktop app to use this agent.'))
   return bridge.__TAURI__.core.invoke<T>(command, args)
 }
 

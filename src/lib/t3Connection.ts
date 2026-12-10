@@ -40,7 +40,7 @@ export function t3ServerName(mcpUrl: string): string {
 /** What T3's agent is asked to do: add the server, without a key, on every machine it can reach. */
 export function t3SetupPrompt(mcpUrl: string, name = t3ServerName(mcpUrl)): string {
   return [
-    `Add the Doop MCP server to T3 Code on this machine and on every machine I have linked. Doop is at ${mcpUrl}`,
+    `Add the Zoop MCP server to T3 Code on this machine and on every machine I have linked. Zoop is at ${mcpUrl}`,
     '',
     '1. List my linked environments with t3_environment_links. Include this machine.',
     `2. For each one, read its servers with t3_mcp_servers_read. If it already has a server at ${mcpUrl}, leave it. Otherwise call t3_mcp_server_update with that environmentId, name "${name}" and server { "url": "${mcpUrl}" }. Add no headers and no key: Doop signs in through T3's MCP gateway.`,

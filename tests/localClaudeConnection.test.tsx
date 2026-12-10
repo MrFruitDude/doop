@@ -115,7 +115,7 @@ it('points at Choose… before installing when the shell can pick a Claude Code 
   await act(async () => button('Connect')!.click())
   expect(mocks.select).not.toHaveBeenCalled()
   expect(container.textContent).toContain(
-    'Doop did not find Claude Code. If it is installed, point Doop at it with Choose…; if not, install it to connect.',
+    'Zoop did not find Claude Code. If it is installed, point Zoop at it with Choose…; if not, install it to connect.',
   )
 })
 
@@ -150,7 +150,7 @@ describe('a connected Plan', () => {
     expect(container.textContent).toContain('This computer · Pro')
     await pick(openMenu('More for Claude Plan')('Claude Code settings…')!)
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain(
-      'Which Claude Code Doop runs on this computer',
+      'Which Claude Code Zoop runs on this computer',
     )
     expect(document.body.textContent).not.toMatch(/\bMac\b/)
   })

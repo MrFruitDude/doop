@@ -96,7 +96,7 @@ export function Onboarding({ canvasId }: { canvasId: string }) {
   /* the same one-line prompt the Connect AI modal hands out: the MCP server
      ships its own instructions on connect, so the prompt only needs to name
      the canvas */
-  const prompt = `Work on Doop canvas ${canvasId}. Start with get_guide({ topic: "doop-instructions" }) and follow it.`
+  const prompt = `Work on Zoop canvas ${canvasId}. Start with get_guide({ topic: "doop-instructions" }) and follow it.`
 
   const checklist = (
     <>

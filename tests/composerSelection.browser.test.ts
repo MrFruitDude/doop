@@ -62,7 +62,7 @@ describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
     for (const id of selected.slice(1)) await page.click(row(id))
     await page.keyboard.up('Meta')
     await page.keyboard.press('/')
-    const composer = 'textarea[aria-label="Ask the Doop Agent"]'
+    const composer = 'textarea[aria-label="Ask the Zoop Agent"]'
     await page.waitForSelector(composer, { visible: true })
     await page.click(composer)
     await page.type(composer, 'Redesign these screens')

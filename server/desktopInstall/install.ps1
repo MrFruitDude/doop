@@ -9,11 +9,11 @@ $ProgressPreference = 'SilentlyContinue'
 
 $server = '__DOOP_SERVER__'
 
-if (-not [Environment]::Is64BitOperatingSystem) { throw 'Doop for Windows is built for x64 only.' }
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'Zoop for Windows is built for x64 only.' }
 
 $setup = Join-Path ([IO.Path]::GetTempPath()) "doop-setup-$([guid]::NewGuid()).exe"
 try {
-  Write-Host 'Downloading Doop...'
+  Write-Host 'Downloading Zoop...'
   Invoke-WebRequest -UseBasicParsing -Uri "$server/download/windows" -OutFile $setup
 
   # the app, wherever an earlier install put it (its file is doop.exe or doop-desktop.exe)
@@ -21,7 +21,7 @@ try {
   Get-Process -ErrorAction SilentlyContinue | Where-Object {
     $path = $_.Path; $path -and ($dirs | Where-Object { $path.StartsWith("$_\", 'OrdinalIgnoreCase') })
   } | ForEach-Object {
-    Write-Host 'Closing the running Doop app...'
+    Write-Host 'Closing the running Zoop app...'
     $_.CloseMainWindow() | Out-Null
     if (-not $_.WaitForExit(15000)) { $_.Kill() }
   }
@@ -42,4 +42,4 @@ if (-not $exe) { throw 'the installer finished, but the app was not found' }
 
 Write-Host "Installed $exe"
 Start-Process -FilePath $exe
-Write-Host 'Doop updates itself from now on.'
+Write-Host 'Zoop updates itself from now on.'

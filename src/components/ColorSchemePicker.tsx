@@ -5,6 +5,7 @@ import { ToggleChipGroup, ToggleChipItem } from './ui/toggle-chip'
 const SCHEME_LABELS: Record<ColorScheme, PlainMessageKey> = {
   doop: 'settings.colorSchemeDoop',
   papyrus: 'settings.colorSchemePapyrus',
+  zoop: 'settings.colorSchemeZoop',
 }
 
 /** The chip row on the Appearance settings pane: which palette the chrome is drawn in. */

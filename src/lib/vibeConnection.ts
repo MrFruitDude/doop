@@ -11,7 +11,7 @@ const bridge = globalThis as VibeBridge
 export const canAddToVibe = () => bridge.__DOOP_VIBE_SETUP__ === true && !!bridge.__TAURI__?.core
 
 export async function addToVibe(): Promise<void> {
-  if (!canAddToVibe()) throw new Error('Update Doop Desktop to add Vibe directly, or use the manual setup below.')
+  if (!canAddToVibe()) throw new Error('Update Zoop Desktop to add Vibe directly, or use the manual setup below.')
   // The native command derives /mcp from its own webview. Neither a website
   // handoff nor an IPC argument can select another server or a local command.
   await bridge.__TAURI__!.core!.invoke('vibe_add_mcp')
