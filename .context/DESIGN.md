@@ -234,7 +234,9 @@ Each has a story.
   `Wordmark` (Zoop's tile and the word "zoop", its two o's drawn as Zoop's eyes), `Logo` / `DoopMark` (Zoop, the blob mascot in `Logo.tsx`: `Logo` peeking over its paper tile,
   `DoopMark` bare in any colour, with a `state` from `zoop.css`'s nine (still, looking, hello,
   thinking, dash, working, pleased, stuck, asleep; `animated` is looking, as the home greeting wears
-  it; reduced motion stops them all)), `LiveAgentFace` (an agent's Zoop moving with what it does in the
+  it; reduced motion stops them all; `followPointer` points its pupils at the mouse once it moves, and
+  `tickle` makes a click squeeze its eyes shut and giggle, both on the home greeting's Zoop;
+  `tests/zoop.test.tsx`), `LiveAgentFace` (an agent's Zoop moving with what it does in the
   room: hello on a new status, dash to a frame it picks up, working while it streams, pleased when it
   finishes, stuck when its task fails; the presence pill, Working now and agent cursors wear it;
   `tests/liveAgentFace.test.tsx`), `icons.tsx` - identity. Feature tiles (`FigmaTile`, `MetaTile`, the integrations'

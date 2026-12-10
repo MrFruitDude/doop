@@ -248,7 +248,7 @@ export function HomeHero({
 
       <div className="relative px-4 pt-10 text-center md:pt-14">
         <span className="relative mx-auto mb-4 block size-[64px] text-ink md:mb-5 md:size-[84px]">
-          <DoopMark animated size="fill" className="block" />
+          <DoopMark animated followPointer tickle size="fill" className="block" />
           {/* under the Zoop scheme, a margin note written by hand, pointing at Zoop */}
           <span
             aria-hidden

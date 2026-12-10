@@ -191,6 +191,42 @@
     transform: none;
   }
 }
+@keyframes zp-giggle {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translateY(-6px) rotate(-9deg) scale(1.06, 0.94);
+  }
+  22% {
+    transform: translateY(-2px) rotate(8deg) scale(0.95, 1.05);
+  }
+  34% {
+    transform: translateY(-5px) rotate(-7deg) scale(1.05, 0.95);
+  }
+  46% {
+    transform: translateY(-1px) rotate(6deg) scale(0.97, 1.03);
+  }
+  58% {
+    transform: translateY(-3px) rotate(-4deg) scale(1.03, 0.97);
+  }
+  72% {
+    transform: rotate(2deg);
+  }
+  86% {
+    transform: rotate(-1deg);
+  }
+}
+@keyframes zp-squeeze {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
 @keyframes zp-breathe {
   0%,
   100% {
@@ -372,7 +408,29 @@
 .zp[data-state='asleep'] .zp-z2 {
   animation-delay: -1.8s;
 }
+/* Tickled (DoopMark tickle): eyes squeezed into happy arcs, a giggle. */
+.zp[data-tickled] .zp-eye {
+  opacity: 0;
+}
+.zp[data-tickled] .zp-arcs {
+  opacity: 1;
+  animation: zp-squeeze 0.3s ease-in-out 3;
+}
+.zp[data-tickled] .zp-body {
+  animation: zp-giggle 0.9s ease-in-out;
+}
+/* Following the pointer (DoopMark followPointer): once the pointer moves, the
+   pupils look where it is instead of glancing about; Zoop still blinks. Only
+   in the states whose pupils are otherwise free. */
+.zp[data-gaze]:is([data-state='still'], [data-state='looking']) .zp-pup {
+  animation: none;
+  transform: translate(var(--zp-gx, 0px), var(--zp-gy, 0px));
+  transition: transform 140ms ease-out;
+}
 @media (prefers-reduced-motion: reduce) {
+  .zp[data-gaze] .zp-pup {
+    transition: none;
+  }
   .zp[data-state] * {
     animation: none !important;
   }
