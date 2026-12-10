@@ -378,6 +378,25 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
     `jsxToHtml.test.ts` (markup against React's server renderer), `paperImport.server.test.ts` (a stand-in Paper
     answering in Paper's shapes, `tests/fixtures/paper/fakePaper.mjs`, over stdio and behind a stand-in login
     server; each landed frame compared pixel for pixel with React's render of the same JSX in the same Chromium).
+    From the desktop app (`cli/doop/paperDesktop.ts`, `cli/doop/paperNodes.ts`, each with its rules in its header):
+    with the app running on its DevTools port (`DevToolsActivePort` in its data folder, or `PAPER_DESKTOP_PORT`),
+    `import paper` reads the open file there and calls no MCP tool, so nothing counts against the weekly MCP limit.
+    It is the default (`--from desktop|mcp`, `PAPER_FROM`) unless `PAPER_MCP` names a server or this machine signed
+    in to the remote one, and the limit error names it. One `Runtime.evaluate` per read, a self-contained expression
+    that writes nothing into the page, takes the editor's node records (`treeUtils`, `pageState`, `tokenState`); the
+    editor holds only the page on screen in full, so a read switches to the artboard's page and back. A link to an
+    artboard (`--file …/file/<file>/<page>/<node>`) imports that artboard; `list` names every page's artboards;
+    `--all` is the page the link names or the one on screen; a file not open is opened through its `paper://` link
+    (real file ids only). `paperNodesToHtml` writes the records as `get_jsx` would: frames as a `div` (or a safe
+    `tag`), text as paragraphs with styled runs as spans, SVG with its paint and kept `<defs>` (attribute names given
+    their capitals back, since an SVG read as a file is case-sensitive); fills, fonts, borders and shadows as CSS,
+    OKLCH colours as hex (a token's as `var(--…)`), the root without its place on the source canvas; whatever else
+    it meets is named in a warning. Seen in real records: solid fills, box shadows, borders, fonts and styled runs,
+    SVG paint and `<defs>`; written from the records' shape but not yet met in a file: token colours, inner and drop
+    shadows, stacked fills, rgb colours and frame tags. Read from desktop app 0.5.19 on 2026-12-10 (undocumented
+    records, so a later version may move them); an artboard of 283 layers landed on a canvas with the same line
+    breaks as the source draws it. Not yet: gradient and image fills, component instances. Needs Node 22+
+    (`WebSocket`). Tests: `paperNodes.test.ts` (made-up records in the app's shapes).
   - Ids are nanoid's ten characters, so one in 64 starts with a dash: `parseCommandLine` (`cli/doop/args.ts`)
     reads an id-shaped word that is no option's spelling as an argument, or as the value of the option before it,
     where `parseArgs` alone refused it as an unknown option. Tests: `doopCliArgs.test.ts`.
