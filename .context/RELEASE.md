@@ -193,11 +193,11 @@ in `.github/actions/setup-desktop`:
   `src/lib/desktopSessions.ts`, `src/components/ServerSettings.tsx`): one window holds several Doop servers and
   accounts at once, each a session with a child webview of its own, only the active one shown, so switching never
   restarts or signs anyone out. `server_choose` (the sign-in screen's cog, `__DOOP_SERVER_CHOOSE__`) and
-  `sessions_open` (the account menu's Add account or server…, `src/components/AccountSwitch.tsx`) normalize the address to an
+  `sessions_open` (the team switcher's Join a team…, `src/components/JoinTeam.tsx`, which opens an invite link at its page) normalize the address to an
   origin (https, or http on loopback only), check `/api/locale-config` answers, take the origin any redirect lands
   on and confirm natively the first time a server is opened; the session's webview gets the server's navigation
   allowlist and `capabilities/default.json` for its origin as a runtime capability. A second account on a server
-  gets a browser store of its own (`data_directory`). Every page draws every session's tabs (`doop-sessions`).
+  gets a browser store of its own (`data_directory`). Every page draws every session's tabs grouped by team, and the team switcher lists every session's teams as one list (`src/lib/teamDirectory.ts`): the person never picks a server (`doop-sessions`).
   The server on screen at launch that does not answer gets a native Try Again / Use doop.design dialog
   (`check_on_launch`, every platform); macOS also has "Use doop.design…" in the app menu. Official builds keep
   updating from the doop.design feed whatever servers are open. Needs a desktop release; older shells restart

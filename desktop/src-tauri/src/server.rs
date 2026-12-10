@@ -532,7 +532,7 @@ pub async fn server_choose(app: AppHandle, webview: tauri::Webview, url: String)
         return Ok(false);
     }
     remember(&app, &server);
-    crate::sessions::open(&app, Some(webview.label()), &server, false)?;
+    crate::sessions::open(&app, Some(webview.label()), &server, false, None)?;
     Ok(true)
 }
 

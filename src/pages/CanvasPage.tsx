@@ -940,9 +940,7 @@ export function CanvasPage({
                 {role === 'comment' ? t('canvas.canComment') : t('canvas.viewOnly')}
               </Badge>
             )}
-            {!connected && (
-              <span className="ml-1 whitespace-nowrap text-accent-ink">{t('canvas.reconnecting')}</span>
-            )}
+            {!connected && <span className="ml-1 whitespace-nowrap text-accent-ink">{t('canvas.reconnecting')}</span>}
           </BarPill>
         </div>
         {/* the presence pill takes the bar's true centre from 1180px; below

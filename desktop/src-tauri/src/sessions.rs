@@ -62,6 +62,21 @@ pub struct Account {
 pub struct Tab {
     pub id: String,
     pub name: String,
+    /// the team its canvas lives in; none for a personal canvas or one not
+    /// opened yet
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
+}
+
+/// A team the session's account is in, as its page reports it: to the person
+/// every team is one list, whichever server it lives on.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Team {
+    pub id: String,
+    pub name: String,
+    /// an absolute URL on the session's own server
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -81,6 +96,8 @@ pub struct Session {
     pub account: Option<Account>,
     #[serde(default)]
     pub tabs: Vec<Tab>,
+    #[serde(default)]
+    pub teams: Vec<Team>,
     /// where the page was, for the next load
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
@@ -280,6 +297,7 @@ fn view(state: &State) -> Value {
             "name": s.name,
             "account": s.account,
             "tabs": s.tabs,
+            "teams": s.teams,
             "loaded": state.loaded.contains(&s.id),
         })).collect::<Vec<_>>(),
     })
@@ -464,6 +482,7 @@ pub fn start(app: &AppHandle, landing: Option<Url>) -> Result<(), String> {
             name: None,
             account: None,
             tabs: Vec::new(),
+            teams: Vec::new(),
             path: None,
         });
         saved.active = id;
@@ -496,7 +515,7 @@ pub fn start(app: &AppHandle, landing: Option<Url>) -> Result<(), String> {
 /// (or when the server's shared store is already some session's). A signed
 /// out page asking is pointed at the server instead, so a fresh window does
 /// not keep an empty session behind.
-pub fn open(app: &AppHandle, from: Option<&str>, server: &str, new_account: bool) -> Result<String, String> {
+pub fn open(app: &AppHandle, from: Option<&str>, server: &str, new_account: bool, path: Option<&str>) -> Result<String, String> {
     let (existing, shared_taken, retarget) = {
         let sessions = app.state::<Sessions>();
         let state = sessions.inner.lock().map_err(|e| e.to_string())?;
@@ -514,7 +533,7 @@ pub fn open(app: &AppHandle, from: Option<&str>, server: &str, new_account: bool
         (existing, shared_taken, retarget)
     };
     if let Some(id) = existing {
-        activate(app, &id, None)?;
+        activate(app, &id, path)?;
         return Ok(id);
     }
     if let Some(id) = retarget {
@@ -540,13 +559,26 @@ pub fn open(app: &AppHandle, from: Option<&str>, server: &str, new_account: bool
                 name: None,
                 account: None,
                 tabs: Vec::new(),
+                teams: Vec::new(),
                 path: None,
             },
         );
         id
     };
-    activate(app, &id, None)?;
+    activate(app, &id, path)?;
     Ok(id)
+}
+
+/// The page a typed address names on its server (an invite's `/join/<code>`),
+/// or none for the server's front door.
+fn address_path(url: &str) -> Option<String> {
+    let parsed = Url::parse(url.trim()).ok()?;
+    let mut path = parsed.path().to_string();
+    if let Some(query) = parsed.query() {
+        path.push('?');
+        path.push_str(query);
+    }
+    clean_path(&path).filter(|p| p != "/")
 }
 
 /// Points session `id` at another server, in place: its page goes there.
@@ -564,6 +596,7 @@ pub fn retarget_session(app: &AppHandle, id: &str, server: &str) -> Result<(), S
         session.name = None;
         session.account = None;
         session.tabs.clear();
+        session.teams.clear();
         session.path = None;
         let session = session.clone();
         write(app, &state.saved);
@@ -634,8 +667,8 @@ pub fn close(app: &AppHandle, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A report a page makes about its own session: its team, who is signed
-/// in, its tabs and where it is.
+/// A report a page makes about its own session: its server's name, who is
+/// signed in, the teams that account is in, its tabs and where it is.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
@@ -648,7 +681,22 @@ pub struct Report {
     #[serde(default)]
     tabs: Option<Vec<Tab>>,
     #[serde(default)]
+    teams: Option<Vec<Team>>,
+    #[serde(default)]
     path: Option<String>,
+}
+
+/// The most teams a page may report for its account.
+const MAX_TEAMS: usize = 100;
+
+/// An id as the app writes them: a short run of letters, digits, - and _.
+fn plain_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// A picture URL kept only when it is on the session's own server.
+fn own_image(url: Option<String>, server: &str) -> Option<String> {
+    url.filter(|url| Url::parse(url).is_ok_and(|u| server::same_server(&u.origin().ascii_serialization(), server)))
 }
 
 fn clip(text: &str, max: usize) -> String {
@@ -665,9 +713,7 @@ fn apply(session: &mut Session, report: Report) -> bool {
     if report.signed_out {
         session.account = None;
     } else if let Some(account) = report.account {
-        let image = account
-            .image
-            .filter(|url| Url::parse(url).is_ok_and(|u| server::same_server(&u.origin().ascii_serialization(), &session.server)));
+        let image = own_image(account.image, &session.server);
         session.account = Some(Account {
             name: clip(&account.name, 80),
             email: clip(&account.email, 120),
@@ -677,9 +723,25 @@ fn apply(session: &mut Session, report: Report) -> bool {
     if let Some(tabs) = report.tabs {
         session.tabs = tabs
             .into_iter()
-            .filter(|t| !t.id.is_empty() && t.id.len() <= 64 && t.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+            .filter(|t| plain_id(&t.id))
             .take(MAX_TABS)
-            .map(|t| Tab { name: clip(&t.name, 120), id: t.id })
+            .map(|t| Tab {
+                name: clip(&t.name, 120),
+                team: t.team.filter(|team| plain_id(team)),
+                id: t.id,
+            })
+            .collect();
+    }
+    if let Some(teams) = report.teams {
+        session.teams = teams
+            .into_iter()
+            .filter(|t| plain_id(&t.id))
+            .take(MAX_TEAMS)
+            .map(|t| Team {
+                name: clip(&t.name, 80),
+                image: own_image(t.image, &session.server),
+                id: t.id,
+            })
             .collect();
     }
     if let Some(path) = report.path.as_deref().and_then(clean_path) {
@@ -743,6 +805,7 @@ pub fn sessions_close_tab(app: AppHandle, id: String, tab: String) -> Result<(),
 
 /// Opens `url` as a session (see `open`): checks a Doop server answers there
 /// and, for a server this app has never opened, asks the person to trust it.
+/// A link to a page there (a team invite) opens that page.
 /// Resolves to the session's id, or null when the person said no.
 #[tauri::command]
 pub async fn sessions_open(app: AppHandle, webview: tauri::Webview, url: String, new_account: Option<bool>) -> Result<Option<String>, String> {
@@ -750,7 +813,8 @@ pub async fn sessions_open(app: AppHandle, webview: tauri::Webview, url: String,
         return Ok(None);
     };
     server::remember(&app, &server);
-    open(&app, Some(webview.label()), &server, new_account.unwrap_or(false)).map(Some)
+    let path = address_path(&url);
+    open(&app, Some(webview.label()), &server, new_account.unwrap_or(false), path.as_deref()).map(Some)
 }
 
 #[tauri::command]
@@ -770,6 +834,7 @@ mod tests {
             name: None,
             account: None,
             tabs: Vec::new(),
+            teams: Vec::new(),
             path: None,
         }
     }
@@ -826,6 +891,14 @@ mod tests {
     }
 
     #[test]
+    fn an_invite_link_opens_its_page() {
+        assert_eq!(address_path("https://team.example/join/abc123").as_deref(), Some("/join/abc123"));
+        assert_eq!(address_path("https://team.example/c/x?frame=1").as_deref(), Some("/c/x?frame=1"));
+        assert_eq!(address_path("https://team.example/"), None);
+        assert_eq!(address_path("team.example"), None);
+    }
+
+    #[test]
     fn a_fresh_load_opens_where_the_page_was() {
         let mut s = session("a", "https://doop.design");
         assert_eq!(entry_url(&s, None).unwrap().as_str(), "https://doop.design/auth");
@@ -848,9 +921,14 @@ mod tests {
                     image: Some("https://evil.example/a.png".into()),
                 }),
                 signed_out: false,
+                teams: Some(vec![
+                    Team { id: "ws_1".into(), name: "Kitchen ops".into(), image: Some("https://doop.design/a/k.png".into()) },
+                    Team { id: "ws 2".into(), name: "bad id".into(), image: None },
+                    Team { id: "ws_3".into(), name: "Elsewhere".into(), image: Some("https://evil.example/x.png".into()) },
+                ]),
                 tabs: Some(vec![
-                    Tab { id: "abc".into(), name: "Home".into() },
-                    Tab { id: "bad id!".into(), name: "x".into() },
+                    Tab { id: "abc".into(), name: "Home".into(), team: Some("ws_1".into()) },
+                    Tab { id: "bad id!".into(), name: "x".into(), team: None },
                 ]),
                 path: Some("/c/abc".into()),
             },
@@ -859,15 +937,23 @@ mod tests {
         assert_eq!(s.name.as_deref(), Some("Lumo"));
         // a picture from another server is dropped
         assert_eq!(s.account.as_ref().unwrap().image, None);
-        assert_eq!(s.tabs, vec![Tab { id: "abc".into(), name: "Home".into() }]);
+        assert_eq!(s.tabs, vec![Tab { id: "abc".into(), name: "Home".into(), team: Some("ws_1".into()) }]);
         assert_eq!(s.path.as_deref(), Some("/c/abc"));
+        // teams keep to plain ids, and a picture only from the session's server
+        assert_eq!(
+            s.teams,
+            vec![
+                Team { id: "ws_1".into(), name: "Kitchen ops".into(), image: Some("https://doop.design/a/k.png".into()) },
+                Team { id: "ws_3".into(), name: "Elsewhere".into(), image: None },
+            ]
+        );
 
         // moving around alone changes nothing another page draws
-        let moved = apply(&mut s, Report { name: None, account: None, signed_out: false, tabs: None, path: Some("/".into()) });
+        let moved = apply(&mut s, Report { name: None, account: None, signed_out: false, tabs: None, teams: None, path: Some("/".into()) });
         assert!(!moved);
         assert_eq!(s.path.as_deref(), Some("/"));
 
-        let out = apply(&mut s, Report { name: None, account: None, signed_out: true, tabs: None, path: None });
+        let out = apply(&mut s, Report { name: None, account: None, signed_out: true, tabs: None, teams: None, path: None });
         assert!(out);
         assert!(s.account.is_none());
     }

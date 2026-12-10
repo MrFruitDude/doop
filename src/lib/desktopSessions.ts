@@ -10,6 +10,7 @@
  */
 import { navigate } from '../App'
 import { closeTab, useTabs } from './desktop'
+import { useTeams } from './teams'
 import {
   type SessionAccount,
   hasSessions,
@@ -24,7 +25,8 @@ type Report = {
   name?: string
   account?: SessionAccount
   signedOut?: boolean
-  tabs?: { id: string; name: string }[]
+  tabs?: { id: string; name: string; team?: string }[]
+  teams?: { id: string; name: string; image?: string }[]
   path?: string
 }
 
@@ -80,11 +82,6 @@ export function openSession(url: string, newAccount = false): Promise<string | n
   return sessionInvoke<string | null>('sessions_open', { url, newAccount })
 }
 
-/** Closes a session: its page, and for a second account its sign-in. */
-export function closeSession(id: string): Promise<void> {
-  return sessionInvoke<void>('sessions_close', { id })
-}
-
 function apply(input: unknown) {
   const view = readSessionsView(input)
   if (!view) return
@@ -112,11 +109,26 @@ export function initDesktopSessions() {
     if (typeof tab === 'string') closeTab(tab, location.pathname)
   })
   sessionInvoke<unknown>('sessions_list').then(apply).catch(console.error)
-  /* this page's tabs, for every other page's strip */
-  const sendTabs = (tabs: readonly { id: string; name: string }[]) =>
-    report({ tabs: tabs.map((t) => ({ id: t.id, name: t.name })) })
+  /* this page's tabs, with the team each canvas lives in, for every other page's strip */
+  const sendTabs = (tabs: readonly { id: string; name: string; team?: string | null }[]) =>
+    report({ tabs: tabs.map((t) => ({ id: t.id, name: t.name, ...(t.team ? { team: t.team } : {}) })) })
   sendTabs(useTabs.getState().tabs)
   useTabs.subscribe((s, prev) => {
     if (s.tabs !== prev.tabs) sendTabs(s.tabs)
+  })
+  /* this account's teams: to the person every team is one list, whichever server it is on */
+  const sendTeams = (teams: readonly { id: string; name: string; image?: string | null }[] | null) => {
+    if (!teams) return
+    report({
+      teams: teams.map((w) => ({
+        id: w.id,
+        name: w.name,
+        ...(w.image ? { image: new URL(w.image, location.origin).href } : {}),
+      })),
+    })
+  }
+  sendTeams(useTeams.getState().teams)
+  useTeams.subscribe((s, prev) => {
+    if (s.teams !== prev.teams) sendTeams(s.teams)
   })
 }
