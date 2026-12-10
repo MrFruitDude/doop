@@ -462,8 +462,11 @@ export function CanvasPage({
         if (nudgeSelection(nudge[0] * step, nudge[1] * step)) e.preventDefault()
         return
       }
+      /* Escape goes up a level: a picked layer to its parent, a
+         root layer to its frame, a frame to nothing; ⇧ or ⌃ with it lets go of
+         everything at once */
       if (e.key === 'Escape') {
-        select(null)
+        if (e.shiftKey || e.ctrlKey || !exitSelection()) select(null)
         useStore.getState().setFollowing(null)
       }
     }

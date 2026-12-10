@@ -314,6 +314,36 @@ export function nextFrames(page: Page): Promise<void> {
 }
 
 /**
+ * Resolves once the canvas camera has come to rest: a trackpad's wheel glides
+ * the camera to where it is going over a few animation frames
+ * (src/lib/wheelCamera.ts), so a test reads it after the glide, once the
+ * world's transform and zoom have held for three frames.
+ */
+export function cameraAtRest(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const read = () => {
+          const world = document.querySelector<HTMLElement>('.world')
+          const stage = document.querySelector<HTMLElement>('.stage')
+          return `${world?.style.transform}|${stage?.style.getPropertyValue('--zoom')}`
+        }
+        let last = read()
+        let still = 0
+        let frames = 0
+        const tick = () => {
+          const now = read()
+          still = now === last ? still + 1 : 0
+          last = now
+          if (still >= 3 || ++frames > 120) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+}
+
+/**
  * Resolves once the frame document in `iframe` (a CSS selector) has answered a
  * read-only request, with two animation frames on either side: the ones before
  * let the page send what the last change asks of the frame, the ones after let

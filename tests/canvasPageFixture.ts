@@ -22,6 +22,13 @@ declare global {
       frameHtml: (id: string) => string
       /** the canvas tool in use */
       tool: () => string
+      /** what is selected (frames, and the picked layer's selector) and where the camera and frames are */
+      state: () => {
+        selectedIds: string[]
+        picked: string | null
+        viewport: { x: number; y: number; zoom: number }
+        frames: { id: string; x: number; y: number }[]
+      }
     }
   }
 }

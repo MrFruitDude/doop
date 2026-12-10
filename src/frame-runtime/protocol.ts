@@ -252,6 +252,8 @@ interface WheelRelay {
   ctrlKey: boolean
   metaKey: boolean
   shiftKey: boolean
+  /** the Ctrl key is held down: a wheel with ctrlKey and no Ctrl down is a trackpad pinch */
+  ctrlDown: boolean
 }
 
 /** what travels over the private port */

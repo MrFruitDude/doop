@@ -34,6 +34,16 @@
         setComments: (comments) => useStore.getState().setComments(comments),
         frameHtml: (id) => useStore.getState().canvas.frames.find((frame) => frame.id === id).html,
         tool: () => useStore.getState().tool,
+        /* what is selected and where the camera and frames are */
+        state: () => {
+          const s = useStore.getState()
+          return {
+            selectedIds: s.selectedIds,
+            picked: s.selectedElement?.selector ?? null,
+            viewport: s.viewport,
+            frames: s.canvas.frames.map((frame) => ({ id: frame.id, x: frame.x, y: frame.y })),
+          }
+        },
       }
       createRoot(document.getElementById('root')).render(
         React.createElement(
