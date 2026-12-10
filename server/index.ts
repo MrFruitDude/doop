@@ -149,6 +149,7 @@ import * as agentKeys from './agentKeys.ts'
 import * as mcpConnections from './mcpConnections.ts'
 import { mountEditorPublicRoutes, mountEditorSessionRoutes } from './editorConnect.ts'
 import { mountTouchIdPublicRoutes, mountTouchIdSessionRoutes } from './touchId.ts'
+import { mountLinkedAccountPublicRoutes, mountLinkedAccountSessionRoutes } from './linkedAccountRoutes.ts'
 import { mountCliPublicRoutes, mountCliSessionRoutes } from './cliConnect.ts'
 import { mountDesktopDownloadRoutes } from './desktopDownloads.ts'
 import * as backgrounds from './backgrounds.ts'
@@ -1345,6 +1346,7 @@ app.use(emptyBodyByDefault)
 mountEditorPublicRoutes(app)
 mountCliPublicRoutes(app)
 mountTouchIdPublicRoutes(app)
+mountLinkedAccountPublicRoutes(app)
 mountDesktopDownloadRoutes(app)
 /* agent keys, not browser sessions: ahead of the session gate on /api */
 mountAgentApi(app)
@@ -1495,6 +1497,7 @@ app.use('/api', async (req, res, next) => {
 mountEditorSessionRoutes(app)
 mountCliSessionRoutes(app)
 mountTouchIdSessionRoutes(app)
+mountLinkedAccountSessionRoutes(app)
 
 /* Frames in REST answers. A client that composes frames itself says so with a header
    (shared/frameCompose.ts) and is answered with their source. Every other one (the

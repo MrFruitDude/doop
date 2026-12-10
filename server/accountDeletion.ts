@@ -58,5 +58,8 @@ export async function purgeUserData(userId: string): Promise<{ deletedCanvases: 
   /* touchId.ts imports auth.ts, which imports this module */
   const { dropTouchIdDevices } = await import('./touchId.ts')
   await dropTouchIdDevices(userId)
+  /* the accounts they linked on other servers: their grants there are ended too (best effort) */
+  const { dropLinkedAccounts } = await import('./linkedAccounts.ts')
+  await dropLinkedAccounts(userId)
   return { deletedCanvases }
 }

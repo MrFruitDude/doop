@@ -23,6 +23,7 @@ export const GUIDE_TOPICS = [
   'tango',
   'code',
   'shaders',
+  'accounts',
 ] as const
 
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
@@ -40,6 +41,7 @@ export const GUIDE_TOPIC_SUMMARIES: Record<GuideTopic, string> = {
   tango: 'tuning motion and interaction in Tango (a Mac prototyping app) and carrying it back to frames',
   code: "writing a frame's design into the person's codebase and checking the result: baselines, changes, built frames",
   shaders: 'moving gradients, grain and halftone fills',
+  accounts: 'linked accounts, servers',
 }
 
 /** The check a frame-writing tool's description asks for, at the moment the HTML is written:
@@ -877,7 +879,47 @@ renders.
 `
 
 /** The topics past the main guide, each loaded on its own when a task needs it. */
+const ACCOUNTS_GUIDE = `# Accounts, teams and servers — one connection, all of them
+
+## The model
+
+- **A server** is one Doop instance: doop.design, a company's own (doop.lumomeals.com), or a team launched on a
+  server of its own. Each has its own people, sign-in and canvases. To the person it is a detail: they think in teams.
+- **An account** is one person signed in on one server. The same person may have an account on several servers,
+  and sometimes two accounts on one (work and personal).
+- **A team** is a workspace on a server: its canvases, folders, people, fonts, libraries and plan. An account can
+  be in several teams on its server.
+- **Personal** is an account's own canvases, in no team (and those shared with it). In the person's desktop app,
+  Personal is one place across every account they are signed in to, so treat every account's personal canvases
+  as theirs.
+
+## This connection
+
+You are connected to one account on one server: its home. The person can link their other Doop accounts to it
+(Settings → Agent keys → Other Doop accounts, approved once on each account's own server). Then this one
+connection reaches all of them; nothing else needs connecting.
+
+- **list_accounts** says where you are and what else you reach: this account (its server, name and teams) and
+  every linked account (id, server, name, email).
+- **Every tool takes \`account\`**: an id from list_accounts, or that account's email. Leave it out for this
+  connection's own account. The call runs on that account's own server with that account's own permissions, as
+  if you were connected there; its answers, errors and HUMAN FEEDBACK are that server's.
+- **list_canvases covers every account**: each entry from a linked account carries \`account\`,
+  \`account_email\` and \`server\`. A canvas or frame listed on a linked account routes there by itself
+  afterwards, so get_canvas, get_frame, create_frame and the rest need no \`account\` for it. A new canvas
+  (create_canvas) does: pass the account it should belong to.
+- **Teams**: list_workspaces (and list_folders) answer for one account at a time; pass \`account\` to read
+  another's. Put a canvas in a team with create_canvas's workspace_id on that team's account.
+- **Who asked**: the person on the canvas may be signed in as any of their accounts. Work on the canvas they
+  named, on the account it lives on; never copy a canvas between accounts to work on it.
+- **Not linked yet**: if the person mentions a team or canvas you cannot find, list_accounts shows what is
+  linked; ask them to link that account in Settings → Agent keys rather than guessing.
+- **An error naming a link** ("The link to … has ended") means its grant on that server ended (revoked, or the
+  account was disconnected there): the person links it again in Settings.
+`
+
 const TOPIC_TEXT: Record<Exclude<GuideTopic, 'doop-instructions'>, string> = {
+  accounts: ACCOUNTS_GUIDE,
   images: `# Images — search first, then upload
 
 Real imagery is what separates an appealing design from a wireframe. Frames can load
