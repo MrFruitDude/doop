@@ -13,7 +13,7 @@ import { PropertySection } from './ui/property-field'
 const actionClass =
   'h-7 w-full rounded-row bg-sub px-2 text-label font-normal text-ink hover:bg-paper-deep max-md:min-h-10'
 
-/** The bottom of an element's Design tab, as Figma and Paper end a layer's
+/** The bottom of an element's Design tab, as Figma ends a layer's
  *  properties: its export rows (the first is the scale and format the frame
  *  Inspector shares), one button exporting every row, cut from its frame as
  *  the canvas shows it, then the Copy as … actions. */

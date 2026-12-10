@@ -15,7 +15,7 @@ type PanelWindow = { elementPanelHarness: PanelHarness }
 const RADIUS = 'input[aria-label="Corner radius"]'
 const HTML = '<!doctype html><html><head></head><body><p id="content">Hi</p></body></html>'
 
-/** The frame Inspector as Paper's artboard panel: the layer sections on the
+/** The frame Inspector: the layer sections on the
  *  frame's root, size presets, a quarter turn, the orientation swap and
  *  layout guides drawn over the frame. */
 describe.skipIf(!findBrowserPath())('frame panel', () => {

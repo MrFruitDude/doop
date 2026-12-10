@@ -4,6 +4,7 @@
  *   node scripts/upstream-sync.ts resolve        after `git merge upstream/main` stopped or finished
  *   node scripts/upstream-sync.ts check <ref>    the migration journal still holds every entry of <ref>
  *   node scripts/upstream-sync.ts notes [<ref>]  upstream's changes for the sync commit's message
+ *   node scripts/upstream-sync.ts kept-out <ref>  lines since <ref> naming a word the fork keeps out
  *
  * `resolve` settles the parts of a merge that follow a rule, and leaves the rest to a person:
  *
@@ -22,6 +23,11 @@
  * README, "What if my PR contains multiple fixes or features?"). It needs them there: it walks history
  * newest first and stops at the last release, and upstream's commits are usually older than that, so
  * it never reaches them, and a sync with only its own chore commit would never be released.
+ *
+ * `kept-out` reads the words the fork keeps out of its files from the environment, not from this
+ * repository: `SYNC_KEPT_OUT` is a regular expression, `SYNC_KEPT_OUT_ALLOW` a comma-separated list of
+ * path prefixes where a match is allowed. It lists every line the merge adds that matches, outside
+ * those paths, for a person to reword; it changes nothing itself. Unset, it checks nothing.
  *
  * Exit codes: 0 settled, 2 usage, 3 conflicts left for a person, 4 a rule could not be applied.
  */
@@ -231,6 +237,38 @@ export function withVersionOf(text: string, ours: string): string {
     .join('\n')
 }
 
+/** A line a merge adds that names a word the fork keeps out of its files. */
+export interface KeptOutLine {
+  file: string
+  line: number
+  text: string
+}
+
+/** The added lines of a unified diff (`git diff -U0`) that `pattern` matches, outside the `allowed` path prefixes. */
+export function keptOutLines(diff: string, pattern: RegExp, allowed: string[]): KeptOutLine[] {
+  const found: KeptOutLine[] = []
+  let file: string | null = null
+  let line = 0
+  for (const row of diff.split('\n')) {
+    if (row.startsWith('+++ ')) {
+      file = row.startsWith('+++ b/') ? row.slice(6) : null
+      continue
+    }
+    const hunk = /^@@ -\S+ \+(\d+)/.exec(row)
+    if (hunk) {
+      line = Number(hunk[1])
+      continue
+    }
+    if (row.startsWith('+')) {
+      const text = row.slice(1)
+      if (file && !allowed.some((prefix) => file?.startsWith(prefix)) && pattern.test(text))
+        found.push({ file, line, text: text.trim() })
+      line++
+    } else if (row.startsWith(' ')) line++
+  }
+  return found
+}
+
 function git(...args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
 }
@@ -358,6 +396,30 @@ async function resolve(): Promise<number> {
   return 3
 }
 
+function keptOut(ref: string | undefined): number {
+  if (!ref) {
+    console.error('Usage: node scripts/upstream-sync.ts kept-out <base-ref>')
+    return 2
+  }
+  const source = process.env.SYNC_KEPT_OUT?.trim()
+  if (!source) {
+    console.log('No words to keep out: SYNC_KEPT_OUT is unset.')
+    return 0
+  }
+  const allowed = (process.env.SYNC_KEPT_OUT_ALLOW ?? '')
+    .split(',')
+    .map((prefix) => prefix.trim())
+    .filter(Boolean)
+  const found = keptOutLines(git('diff', '-U0', '--no-color', ref, 'HEAD'), new RegExp(source, 'u'), allowed)
+  if (!found.length) {
+    console.log(`Nothing added since ${ref} names a word the fork keeps out.`)
+    return 0
+  }
+  console.error(`Reword these lines, which name a word the fork keeps out:`)
+  for (const { file, line, text } of found) console.error(`  ${file}:${line}: ${text.slice(0, 160)}`)
+  return 1
+}
+
 function check(ref: string | undefined): number {
   if (!ref) {
     console.error('Usage: node scripts/upstream-sync.ts check <base-ref>')
@@ -385,8 +447,11 @@ if (import.meta.main) {
   if (command === 'resolve') process.exitCode = await resolve()
   else if (command === 'check') process.exitCode = check(ref)
   else if (command === 'notes') process.exitCode = notes(ref)
+  else if (command === 'kept-out') process.exitCode = keptOut(ref)
   else {
-    console.error('Usage: node scripts/upstream-sync.ts resolve | check <base-ref> | notes [<ref>]')
+    console.error(
+      'Usage: node scripts/upstream-sync.ts resolve | check <base-ref> | notes [<ref>] | kept-out <base-ref>',
+    )
     process.exitCode = 2
   }
 }

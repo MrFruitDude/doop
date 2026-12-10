@@ -18,7 +18,7 @@ import {
 } from '../lib/layoutHandles'
 import { useStore } from '../lib/store'
 
-/* Paper's spacing colours: padding in blue, gaps in purple, each tinted at
+/* Spacing colours: padding in blue, gaps in purple, each tinted at
    a tenth for the space itself; the pill wears a white hairline */
 const PADDING_COLOR = 'oklch(0.7 0.16 250)'
 const PADDING_TINT = 'oklch(0.7 0.16 250 / 0.1)'
@@ -37,7 +37,7 @@ function boxStyle(b: Bounds): React.CSSProperties {
   return { left: b.minX, top: b.minY, width: b.maxX - b.minX, height: b.maxY - b.minY }
 }
 
-/** The spacing handles of the one picked container, as Paper draws them:
+/** The spacing handles of the one picked container:
  *  a pill in each padding band and each gap between its children, shown
  *  while the pointer is over the container. Hovering a pill tints the space
  *  it sets and shows its value; dragging it changes the padding or gap

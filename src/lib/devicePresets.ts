@@ -1,7 +1,7 @@
 import type { PlainMessageKey } from './i18n'
 
 /**
- * Frame sizes to pick from, as Paper's artboard Layout menu lists them:
+ * Frame sizes to pick from:
  * devices in their portrait size, slides, print and social formats, all in
  * CSS px. The names are product and format names, shown as they are in
  * every language; the group captions are translated.

@@ -45,7 +45,7 @@ it('does not parse frame HTML for closed menus, including after a frame update',
     const items = [...document.querySelectorAll('[role="menuitem"]')]
     expect(items.some((item) => item.textContent?.startsWith('Unlock'))).toBe(true)
     /* an element exports on its own, as a frame does; its link sits at the
-       top level and Copy as PNG in the Copy as… submenu, as in Paper */
+       top level and Copy as PNG in the Copy as… submenu */
     for (const label of ['Export…', 'Copy link', 'Copy as…']) {
       expect(items.some((item) => item.firstChild?.textContent === label)).toBe(true)
     }

@@ -193,7 +193,7 @@ export const Tiles: Story = {
   ),
 }
 
-/** The flat file card Home lays out, as Paper's dashboard does: the title over an inset cover, a brand ring on
+/** The flat file card Home lays out: the title over an inset cover, a brand ring on
  *  hover or focus. */
 export const FlatTiles: Story = {
   render: () => (

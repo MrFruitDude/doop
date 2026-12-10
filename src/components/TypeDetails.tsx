@@ -30,8 +30,8 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
 import { ColorField, NumberField, PropertyRow, SelectField, TextField } from './ui/property-field'
 import { Segmented, SegmentedItem } from './ui/segmented'
 
-/* The text section's last rows, after Paper's text panel: the OpenType
-   features (a popover of on/off switches in Paper's groups), the variable
+/* The text section's last rows: the OpenType
+   features (a popover of on/off switches in groups), the variable
    axes the family has (a slider each), and the underline's shape, thickness,
    offset, ink skipping and colour. Each writes inline CSS through `apply`,
    per picked layer, from typeFeatures.ts. */

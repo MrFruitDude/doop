@@ -877,7 +877,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   A font ticket's URL ends in `/` so curl appends the file name (`PUT /u/:token/:name`, 10 MB cap).
   Tests: `inlineData.test.ts`.
 - Design tokens (`shared/designTokens.ts`, spec `.context/specs/design-tokens.md`): a canvas's
-  typed design values (Paper's eleven types: colour, opacity, radius, spacing, container,
+  typed design values (eleven types: colour, opacity, radius, spacing, container,
   breakpoint, font family / weight / size, line height, letter spacing), each a CSS custom
   property frames use as `var(--name)`, with a value per theme (`canvas.tokenThemes`; a frame
   switches with `data-doop-theme="dark"` on its `<html>`). `withTokenBlock` makes the
@@ -1514,13 +1514,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
     Tests: the `framesOnScreen` and `framesToFlush` cases in `frameCulling.test.ts`, `frameDensity.test.ts`, the
     density and flush cases in `pageLoading.browser.test.ts`.
 - What a camera step costs where frames run out of process (Chrome, Edge, the desktop apps), measured 2026-12-09
-  against Paper on a copy of the same pages: a pan shows every step, a zoom shows 18 to 23 of 30. Each frame is
+  on a copy of the same pages: a pan shows every step, a zoom shows 18 to 23 of 30. Each frame is
   a compositor surface of its own, and Chromium gives it a new surface whenever the scale from the frame to the
   window changes (`RemoteFrameView::UpdateCompositingScaleFactor`, a synchronized visual property): the frames'
   process redraws its tiles at the new scale, and the screen holds the editor's frame until that lands, four
   frames at most. So every zoom step waits about a frame on the frames' process. The scale is clamped to 0.25
   to 5, so only a zoom that stays under a quarter is free. With the frames in the editor's process
-  (`--disable-features=IsolateSandboxedIframes`) 26 to 29 of 30 steps show, as in Paper (30 of 30, one
+  (`--disable-features=IsolateSandboxedIframes`) 26 to 29 of 30 steps show (30 of 30 with one
   document). Hosted frames (next) are what came of it.
 - Hosted frames (`src/lib/frameHost.ts`, `src/frame-runtime/host.ts`, `src/frame-runtime/hostProtocol.ts`): where
   frames run out of the editor's process, they are not mounted in the editor's page. `FRAMES_HOSTED` is decided
@@ -1652,8 +1652,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   Tests: `pageBackground.test.ts`, the background cases in `storePages.test.ts`, `pages.test.ts`
   and `guideEdits.test.ts`.
 - Page icons and dividers (`shared/pageLook.ts`, `src/components/pageIcons.tsx`): the Pages panel reads in
-  groups, as Paper's page list does. A page may carry `icon`, one of Paper's own seventeen names (`PAGE_ICONS`:
-  `arrow`, `padlock`, `check`, … `paper`, which Paper's menu calls Junk; the glyphs are Lucide's nearest, in
+  groups. A page may carry `icon`, one of seventeen names (`PAGE_ICONS`:
+  `arrow`, `padlock`, `check`, … `paper`, shown as Junk; the glyphs are Lucide's nearest, in
   `PAGE_ICON_GLYPHS`), set by `PUT /api/canvases/:id/pages/:pageId/icon` (`{ icon }`, null takes it off) and kept
   across page-list saves the way `background` is. Dividers are rows of their own between pages, at the top or the
   end too, several in a row allowed: the canvas's divider slots, one count per gap (`dividerSlots`, n + 1 for n
@@ -1666,10 +1666,10 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   undo and redo of a page-list step whose list is again the one it left). Agents set both with `set_page_look`, one
   shared tool for MCP and the Doop Agent (`TOOL_SHAPES`, `setPageLook` in `server/pageTools.ts`): a page's `icon`,
   its `dividers_above`, and on the last page `dividers_below`; `get_canvas` reads them back. In the panel, a page's menu has Add divider (right below it) and a Page icon submenu (Page,
-  then the icons in Paper's four groups, each named, the current one checked); a divider's menu has Duplicate
+  then the icons in four groups, each named, the current one checked); a divider's menu has Duplicate
   divider and Delete divider; pages and dividers drag between rows (`pageListRows`, `moveRow`, `listOfRows`). Each
   change is one undo step (`page-icon`, `page-dividers` in `history.ts`; a divider step refuses once the page list
-  has changed). Paper was looked at in the running app only; nothing comes from its code. Tests: `pageLook.test.ts`,
+  has changed). Tests: `pageLook.test.ts`,
   the icon and divider cases in `storePages.test.ts`, `guideEdits.test.ts` and `residentPageTools.test.ts`,
   `pagesPanelLook.test.tsx`, `pageLookHttp.server.test.ts`.
 - Moving frames and the marquee: a press becomes a drag 5 screen px from where it went
@@ -1701,7 +1701,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   the agent's composer as a prompt), the main menu off the bar's Doop mark (`MainMenu.tsx`: Go to files, then File,
   Edit, View, Object, Text, Arrange, Help) and the ⌃⇧? sheet (`ShortcutsSheet.tsx`) all read it.
   The layer right-click menu (`ElementContextMenu.tsx`) is mostly registry rows (`ActionMenuItem.tsx`),
-  ordered as Figma's and Paper's (select, clipboard with a Copy/Paste as submenu, structure, stacking,
+  ordered as Figma's (select, clipboard with a Copy/Paste as submenu, structure, stacking,
   flip, visibility); a right-click inside a multi-pick keeps it. A Layers row opens the same menu the canvas
   does (a shape's row too). No menu renames: a Layers row is renamed by a double-click. With several canvas shapes
   selected, a shape's Copy and Cut take them all, as ⌘C and ⌘X do (`cutFrames`). Frames and standalone shapes get Move to
@@ -1847,7 +1847,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   moving drawings into, between, and out of frames. Transfers save the destination before
   removing the source and use one undo entry; a failed prerequisite leaves the original intact.
   Rollback keeps a detached copy if its content, name, geometry, page, or flags changed after creation.
-- A selected element inside a frame is dressed the way Paper draws a selection: a one-pixel
+- A selected element inside a frame is dressed in a one-pixel
   outline, a square grip in each corner, grabbable unmarked edges, and a `W × H` badge underneath
   (`ElementResizeHandles.tsx`; geometry in `src/lib/elementResize.ts`). A drag opens the runtime's
   style gesture (`styleGesture` begin / commit / cancel in `frameBridge.ts`), previews inline
@@ -2712,7 +2712,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   picker. `GET /api/canvases` adds `people` (owner, then members) for the tiles' avatar stacks.
   The rail is `src/components/AppRail.tsx`, mounted by Home, Automations, Community, Workspace and Admin alike (a
   page's own group, such as the admin indexes, goes in as children; Settings draws its own rail from the same
-  `ui/dash.tsx` parts), laid out as Paper's sidebar is. At the top the account row (`RailTop`: face, name and an
+  `ui/dash.tsx` parts). At the top the account row (`RailTop`: face, name and an
   up/down chevron, all one trigger for `AccountMenu named`, which is the account alone), then the search row
   (`DashSearchRow`, the ⌘K palette, `CanvasSearchModal.tsx`), Recents (Home's default scope: every canvas the
   person reaches on this server, newest first) and Community. Under a rule (`DashRailRule`) the team block: the
@@ -2725,14 +2725,14 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   agents' faces. From another page the rail sends scope picks home as `/?scope=` and new workspaces as
   `/?workspace=new`; a canvas made from Recents goes to the last team picked (`src/lib/homeScope.ts`, with the
   scope rules; `homeScope.test.ts`).
-  Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, as in Paper, and the
+  Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, and the
   rail opens with the team in view, the trigger of a menu that upgrades it (where
   the server bills; its Free or Pro badge sits beside the name, and a Free one opens the upgrade too),
   switches to another team or to Personal (the canvases outside their teams, `isPersonalCanvas`: All, Owned by
   me, Shared with me), makes a new team and lists the teams this person has on other Doop servers and accounts
   (`otherTeams` in `src/lib/teamDirectory.ts`, `shared/teamServers.ts`, each with its own sign-in), so every team
   is one list wherever it lives. In the full rail the trigger is the team's name alone, a row heading the team's
-  own rows as in Paper; the collapsed rail shows its picture. The team in view is the page's workspace, Personal
+  own rows; the collapsed rail shows its picture. The team in view is the page's workspace, Personal
   on the personal scopes, else the last one picked (`readLastTeam`, `doop-team`). Home at a bare `/` (the tab strip's
   Home button, Go to files) opens on Recents, which is no team's, so the rail keeps the team picked last and falls
   back to Personal only once the list shows the person has left it; every other scope is named in the URL

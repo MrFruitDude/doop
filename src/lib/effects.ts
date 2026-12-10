@@ -67,7 +67,7 @@ export function formatShadows(shadows: readonly Shadow[]): string {
     .join(', ')
 }
 
-/** The shadow a new row adds, as Paper's and Figma's: 0 2 3 0 at 20% black. */
+/** The shadow a new row adds, as Figma's: 0 2 3 0 at 20% black. */
 export const NEW_SHADOW: Omit<Shadow, 'inset'> = { x: 0, y: 2, blur: 3, spread: 0, color: 'rgba(0, 0, 0, 0.2)' }
 
 export type FilterKind =

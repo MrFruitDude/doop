@@ -5,12 +5,11 @@ import { css2Axes, sortAxes, type FontAxis } from './typeFeatures'
 
 /**
  * What the Design panel knows of a family's variable axes and OpenType
- * features, as Paper learns them from the font itself. A library family's
+ * features. A library family's
  * faces are read by the server (`GET /api/fonts/details`, from the file's
  * `fvar`, `GSUB` and `GPOS`); a hosted (Google Fonts) family's axes are the
  * ranges its css2 spec asks for, and its features are unknown, since the
- * css2 files are subset and Paper says as much ("Google Fonts does not serve
- * font features"). Anything else (a device font, a family the frame loads
+ * css2 files are subset. Anything else (a device font, a family the frame loads
  * itself) has no known axes and unknown features.
  */
 

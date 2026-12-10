@@ -627,8 +627,7 @@ function FrameFillSection({ frame }: { frame: Frame }) {
 
 type RootRead = { frameId: string; info: ElementInfo }
 
-/** The frame's own styles, as Paper gives an artboard every control a layer
- *  has: the element panel's Design sections (auto layout, padding, gap,
+/** The frame's own styles, every control a layer has: the element panel's Design sections (auto layout, padding, gap,
  *  radius, clip, stroke, outline, shadows, filters…) on the frame's root
  *  element, the `<body>` whose box is the frame, with the frame's Fill in
  *  place of the layer's. Position, size and text stay the frame's own above. */

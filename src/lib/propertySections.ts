@@ -36,7 +36,7 @@ function writeChoices(choices: Choices) {
 /**
  * Which sections of the Design panel and the frame Inspector are folded away,
  * by section id. A section opens or starts folded by its own default (the
- * essentials open, the rest folded, as Paper's panel does) until the person
+ * essentials open, the rest folded) until the person
  * folds or unfolds it, and that choice is kept. Per browser, like the rail's
  * folded groups, and shared by every panel on the page, so a section folded on
  * one layer stays folded on the next.

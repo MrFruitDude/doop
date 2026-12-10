@@ -13,7 +13,7 @@ export interface VectorPaint {
   fillOpacity: number | null
   stroke: string
   strokeWidth: number | null
-  /** Paper's stroke position: `stroke` first draws it below the fill */
+  /** Stroke position: `stroke` first draws it below the fill */
   paintOrder: string
   inline: Record<string, string>
 }

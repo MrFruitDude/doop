@@ -12,7 +12,7 @@ export type ElementExportFormat = Exclude<ExportPickFormat, 'pdf'>
 export interface ExportSettings {
   scale: number
   format: ExportPickFormat
-  /** the first row's file suffix (Paper's "File suffix"); none when absent */
+  /** the first row's file suffix ("File suffix"); none when absent */
   suffix?: string
   /** export rows past the first, each a file of its own */
   extra?: ExportRow[]
@@ -25,7 +25,7 @@ export interface ExportRow {
   suffix: string
 }
 
-/* enough for every density of every format; Paper sets no limit, a person never needs more */
+/* enough for every density of every format; a person never needs more */
 export const MAX_EXPORT_ROWS = 8
 
 /* Per browser, like the panel layout: someone who exports 3x posters
@@ -44,7 +44,7 @@ export function elementFormat(format: ExportPickFormat): ElementExportFormat {
   return format === 'pdf' ? 'png' : format
 }
 
-/** A suffix as Paper keeps it: trimmed, runs of spaces as one, and nothing
+/** A suffix: trimmed, runs of spaces as one, and nothing
  *  a file name cannot hold. */
 export function cleanSuffix(raw: unknown): string {
   if (typeof raw !== 'string') return ''
@@ -74,7 +74,7 @@ export function settingsOfRows(rows: readonly ExportRow[]): ExportSettings {
   return { scale: first.scale, format: first.format, suffix: first.suffix, extra: rest.slice(0, MAX_EXPORT_ROWS - 1) }
 }
 
-/** A row added after `rows`, as Figma and Paper add one: the next density up
+/** A row added after `rows`, as Figma adds one: the next density up
  *  in the last row's format, with that density as its suffix. */
 export function nextExportRow(rows: readonly ExportRow[]): ExportRow {
   const last = rows[rows.length - 1] ?? { ...DEFAULTS, suffix: '' }

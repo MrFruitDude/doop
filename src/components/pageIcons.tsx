@@ -24,7 +24,7 @@ import {
 type Glyph = typeof PageIcon
 
 /** Each page icon's glyph and the name a screen reader hears, in the order
- *  the picker shows them (shared/pageLook.ts lists the names, Paper's own). */
+ *  the picker shows them (shared/pageLook.ts lists the names). */
 export const PAGE_ICON_GLYPHS: Record<PageIconName, { Glyph: Glyph; label: PlainMessageKey }> = {
   arrow: { Glyph: ArrowBigRightIcon, label: 'panels.pageIconArrow' },
   padlock: { Glyph: LockIcon, label: 'panels.pageIconPadlock' },

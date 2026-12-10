@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/assets/banner.png" alt="Doop, the open-source alternative to Paper.design: a live canvas where Claude Code streams a pricing section while ChatGPT and Claude Code cursors move across the frames" width="100%">
+  <img src=".github/assets/banner.png" alt="Doop, an open-source design canvas: a live canvas where Claude Code streams a pricing section while ChatGPT and Claude Code cursors move across the frames" width="100%">
 </p>
 
 <p align="center">
@@ -10,7 +10,7 @@
   <a href="https://discord.gg/EMvwFq6QAC"><img src="https://img.shields.io/badge/chat-Discord-5865F2" alt="Discord"></a>
 </p>
 
-**[Doop](https://doop.design/?utm_source=github) is the open-source alternative to [Paper.design](https://paper.design) — a multiplayer
+**[Doop](https://doop.design/?utm_source=github) is an open-source, multiplayer
 design canvas for humans _and_ AI agents.** Every design lives on a shareable **Canvas**
 (`/c/<id>`) holding **Frames** — artboards that render real HTML in sandboxed iframes. People edit
 in the browser; AI agents edit through the built-in **MCP server**, streaming their designs in
@@ -943,7 +943,7 @@ the author is always the signed-in user.
 
 ### How agents learn the workflow
 
-Steering happens at three layers (the same architecture paper.design uses, plus result nudges):
+Steering happens at three layers (plus result nudges):
 
 1. **Server `instructions`** at MCP initialize — a compact contract: load the guide, get context
    first, stream designs, review with screenshots, keep one `agent_name`.

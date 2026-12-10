@@ -5,6 +5,7 @@ import {
   forkOnlyParts,
   journalProblems,
   keepOurVersionLines,
+  keptOutLines,
   planJournal,
   rebaseSnapshot,
   upstreamNotes,
@@ -159,17 +160,56 @@ describe('version lines', () => {
 
 describe('upstreamNotes', () => {
   it('lists upstream’s conventional commits for release-please, linking upstream’s PRs', () => {
-    const subjects = ['feat(cli): import Paper designs (#832)', 'Merge branch main', 'fix(desktop): drops on Windows']
+    const subjects = ['feat(cli): import JSX designs (#832)', 'Merge branch main', 'fix(desktop): drops on Windows']
     expect(upstreamNotes(subjects, '', 'doop-design/doop')).toBe(
-      'feat(cli): import Paper designs (doop-design/doop#832)\n\nfix(desktop): drops on Windows',
+      'feat(cli): import JSX designs (doop-design/doop#832)\n\nfix(desktop): drops on Windows',
     )
   })
 
   it('leaves out what an earlier sync since the last release already noted', () => {
-    const earlier =
-      'chore(sync): merge doop-design/doop main\n\nfeat(cli): import Paper designs (doop-design/doop#832)\n'
-    const subjects = ['feat(cli): import Paper designs (#832)', 'fix(server): new since']
+    const earlier = 'chore(sync): merge doop-design/doop main\n\nfeat(cli): import JSX designs (doop-design/doop#832)\n'
+    const subjects = ['feat(cli): import JSX designs (#832)', 'fix(server): new since']
     expect(upstreamNotes(subjects, earlier, 'doop-design/doop')).toBe('fix(server): new since')
+  })
+})
+
+describe('keptOutLines', () => {
+  const diff = [
+    'diff --git a/src/a.ts b/src/a.ts',
+    '--- a/src/a.ts',
+    '+++ b/src/a.ts',
+    '@@ -3,0 +4,2 @@',
+    '+// laid out as Acme does',
+    '+const acmeless = 1',
+    'diff --git a/cli/import/acme.ts b/cli/import/acme.ts',
+    '--- /dev/null',
+    '+++ b/cli/import/acme.ts',
+    '@@ -0,0 +1 @@',
+    '+// reads an Acme file',
+    'diff --git a/src/b.ts b/src/b.ts',
+    '--- a/src/b.ts',
+    '+++ b/src/b.ts',
+    '@@ -10 +10 @@',
+    '-// as Acme draws it',
+    '+// as drawn',
+    'diff --git a/src/gone.ts b/src/gone.ts',
+    '--- a/src/gone.ts',
+    '+++ /dev/null',
+    '@@ -1 +0,0 @@',
+    '-// Acme',
+  ].join('\n')
+
+  it('lists the added lines naming the word, by file and line', () => {
+    expect(keptOutLines(diff, /\bAcme\b/u, [])).toEqual([
+      { file: 'src/a.ts', line: 4, text: '// laid out as Acme does' },
+      { file: 'cli/import/acme.ts', line: 1, text: '// reads an Acme file' },
+    ])
+  })
+
+  it('passes over the allowed paths and the lines a merge removes', () => {
+    expect(keptOutLines(diff, /\bAcme\b/u, ['cli/import/'])).toEqual([
+      { file: 'src/a.ts', line: 4, text: '// laid out as Acme does' },
+    ])
   })
 })
 

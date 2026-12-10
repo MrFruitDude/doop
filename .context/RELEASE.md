@@ -78,6 +78,14 @@ The rules (`scripts/upstream-sync.ts`):
   release-please reads each as a change of its own. Without them it never releases a sync: it walks
   history newest first and stops at the last release, and upstream's commits are older than that.
 
+- Words kept out. Some words stay out of this repository's files. The words are a regular expression in
+  the repository variable `SYNC_KEPT_OUT`, and the paths where they may stay are a comma-separated list of
+  prefixes in `SYNC_KEPT_OUT_ALLOW`. The variables are read from the repository settings, not from this
+  repository, so the words are not written here. `node scripts/upstream-sync.ts kept-out origin/main` lists
+  every line a sync adds that names one, outside those paths, and fails. The workflow runs it as a check
+  ("words kept out"). It changes nothing itself: the person or agent finishing the sync rewords each line it
+  names before the merge. Tests: the `keptOutLines` cases in `tests/upstreamSync.test.ts`.
+
 The first sync (32 commits, 2026-12-08) met the case the migration rule is for: upstream's
 `0069_activity_canvas_at` and `0070_tasks_by_canvas` were older than the fork's `0069_touch_id_devices`,
 which Lumo had run, so in upstream's order Lumo would have skipped both.

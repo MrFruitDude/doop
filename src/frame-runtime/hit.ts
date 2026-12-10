@@ -29,7 +29,7 @@ export interface HitInfo {
   locked: boolean
   snapRects?: Rect[]
   /** the layer's parent when it lays its children out (flex, grid, block),
-   *  dashed around a pick as Paper does; null at the frame's top */
+   *  dashed around a pick; null at the frame's top */
   parentRect: Rect | null
 }
 
@@ -52,8 +52,8 @@ export interface HoverHit {
   rect: Rect
   href: string | null
   linkRect: Rect | null
-  /** the hovered layer's own layers, dashed under the hover as Paper draws
-   *  them: empty for a text block, an image or a free (absolute) layout */
+  /** the hovered layer's own layers, dashed under the hover:
+   *  empty for a text block, an image or a free (absolute) layout */
   children: Rect[]
 }
 
@@ -98,7 +98,7 @@ function flowParentRect(el: Element): Rect | null {
   return isFlowParent(parent) ? designRect(parent) : null
 }
 
-/* The layers inside a hovered box, Paper's dashed child outlines: its
+/* The layers inside a hovered box, dashed child outlines: its
    element children (through display: contents wrappers) that take space,
    not the picked ones, which wear the selection outline. A text block shows
    none: its runs are text, not layers. */
@@ -277,7 +277,7 @@ function groupLevel(el: Element, selected: Selected): Element {
   return chain[chain.length - 1]!
 }
 
-/* the element a click picks the way Paper picks: layers from the outside
+/* the element a click picks: layers from the outside
    in. A click lands on the top-level layer around the hit, the frame's own
    children. With layers picked it lands at their level instead: on a
    sibling of a picked layer, or of one of its ancestors, so a click beside
@@ -349,7 +349,7 @@ function probeTarget(x: number, y: number, grouped: boolean, selected: Selected,
   return grouped ? pickLevel(leaf, selected, deep, hitsAt(x, y)) : leaf
 }
 
-/* A double-click goes one level in, as in Paper: from the layer a click at
+/* A double-click goes one level in: from the layer a click at
    the point lands on to its child under the point, which is picked. Null
    when that layer has nothing to go into (a text block, an image, an SVG),
    so the double-click edits it instead. */

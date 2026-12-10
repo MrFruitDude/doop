@@ -1,15 +1,15 @@
 import type { StylePatch } from './frameBridge'
 
 /* Where a layer sits in its parent and what its size is measured against,
-   for the Design panel's layout controls (src/components/LayoutSections.tsx),
-   after Paper's: pinning an absolutely placed layer to its parent's edges or
+   for the Design panel's layout controls (src/components/LayoutSections.tsx):
+   pinning an absolutely placed layer to its parent's edges or
    centre, sizing it as a share of its parent, and filling the parent. Pure
    geometry on what the frame runtime measured (src/frame-runtime/placement.ts);
    every patch keeps the layer's box where it is on screen. */
 
 export type Axis = 'x' | 'y'
 
-/** Paper's constraints: pinned to the start edge (left or top), the end edge,
+/** Constraints: pinned to the start edge (left or top), the end edge,
  *  both edges in px ("Left + Right"), the centre, or both edges as shares of
  *  the parent ("Stretch", which scales with it). */
 export type Pin = 'start' | 'end' | 'both' | 'center' | 'stretch'
@@ -142,8 +142,7 @@ function translateWith(p: Placement, inline: Record<string, string>, axis: Axis,
 
 /* ---- pins ---- */
 
-/** The pin a placed layer has on one axis, read from its insets as Paper
- *  reads them; null when it is not placed. */
+/** The pin a placed layer has on one axis, read from its insets; null when it is not placed. */
 export function pinOf(layer: PlacedLayer, axis: Axis): Pin | null {
   const p = layer.placement
   if (!p || !isPlaced(layer)) return null
@@ -227,7 +226,7 @@ export function pinPatch(layer: PlacedLayer, axis: Axis, pin: Pin): StylePatch |
 
 export type PinSide = 'top' | 'right' | 'bottom' | 'left' | 'center'
 
-/** A click on Paper's pin diagram: a side pins that edge alone (a second
+/** A click on the pin diagram: a side pins that edge alone (a second
  *  click on the only pinned edge does nothing); with Shift it adds that
  *  edge to the other (both), takes it away again, or makes a lone edge
  *  stretch. The centre pins both axes to the centre; with Shift, once they
@@ -255,7 +254,7 @@ export function pinClick(side: PinSide, extend: boolean, x: Pin | null, y: Pin |
 /* ---- sizes ---- */
 
 /** The parent box a percentage of the layer's size is measured against, or
- *  null where Paper's "Relative" is not offered (nothing measured, or a
+ *  null where "Relative" is not offered (nothing measured, or a
  *  height inside a parent whose height follows its content). */
 function relativeBase(layer: PlacedLayer, axis: Axis): number | null {
   const c = layer.placement?.container
@@ -269,7 +268,7 @@ export function canBeRelative(layer: PlacedLayer, axis: Axis): boolean {
   return relativeBase(layer, axis) !== null
 }
 
-/** Paper's "Relative": the layer's size as a percentage of its parent,
+/** "Relative": the layer's size as a percentage of its parent,
  *  keeping the size it renders at. Null where that is not offered. */
 export function relativeSize(layer: PlacedLayer, axis: Axis): StylePatch | null {
   const base = relativeBase(layer, axis)
@@ -281,7 +280,7 @@ export function relativeSize(layer: PlacedLayer, axis: Axis): StylePatch | null 
   return { [size]: pctOf(Math.max(0, own) / base) }
 }
 
-/** A placed layer fills its parent as Paper writes it: pinned to both
+/** A placed layer fills its parent: pinned to both
  *  edges at 0, its own size left to follow. */
 export function fillPlaced(layer: PlacedLayer, axis: Axis): StylePatch | null {
   const p = layer.placement
@@ -337,12 +336,12 @@ export function combine<T extends PlacedLayer>(layer: T, steps: ((layer: T) => S
   return out
 }
 
-/** Paper's "Resize to fit": a layer with text or laid-out children hugs them. */
+/** "Resize to fit": a layer with text or laid-out children hugs them. */
 export function canFit(layer: PlacedLayer): boolean {
   return !REPLACED.test(layer.tag) && (layer.hasText || (layer.placement?.flowChildren ?? 0) > 0)
 }
 
-/** Paper's "Resize to fill": anything inside a parent can fill it. */
+/** "Resize to fill": anything inside a parent can fill it. */
 export function canFill(layer: PlacedLayer): boolean {
   return !!layer.parent
 }

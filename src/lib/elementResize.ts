@@ -6,8 +6,7 @@
  */
 import type { StylePatch } from './frameBridge'
 
-/** Four corners draw a grip; the four edges are grabbable but unmarked, the
- *  way Paper's selection reads. Flow layout places an element's left and
+/** Four corners draw a grip; the four edges are grabbable but unmarked. Flow layout places an element's left and
  *  top, so a pull on a west or north side still grows the box to the right
  *  or down: the drag changes the size, never the place. */
 export type ResizeHandle = 'n' | 'e' | 's' | 'w' | 'nw' | 'ne' | 'sw' | 'se'

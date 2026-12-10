@@ -71,8 +71,7 @@ function geometryOf(info: ElementInfo): ElementGeometry {
   return { rect: info.rect, rotation: info.geometry.rotation ?? 0, box: info.box ?? info.rect }
 }
 
-/** The selection furniture of an element inside a frame, the way Paper draws
- *  it: a square grip in each corner, grabbable (unmarked) edges, the box's
+/** The selection furniture of an element inside a frame: a square grip in each corner, grabbable (unmarked) edges, the box's
  *  size on a badge underneath, and just outside each corner a zone that
  *  shows the rotate cursor. A resize drag previews inline `width` /
  *  `height` in the live frame on every move and commits once on release, so

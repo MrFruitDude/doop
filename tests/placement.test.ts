@@ -57,7 +57,7 @@ describe('translate', () => {
 })
 
 describe('pins', () => {
-  it('reads Paper’s constraints from the insets', () => {
+  it('reads constraints from the insets', () => {
     expect(pinOf(layer(), 'x')).toBe('start')
     expect(pinOf(layer({ insets: { top: '20px', right: '10px', bottom: 'auto', left: 'auto' } }), 'x')).toBe('end')
     expect(pinOf(layer({ insets: { top: '20px', right: '10px', bottom: 'auto', left: '30px' } }), 'x')).toBe('both')
@@ -123,7 +123,7 @@ describe('pins', () => {
     expect(patch).toMatchObject({ left: 'calc(50% - 120px)', top: 'calc(50% - 110px)', translate: '-50% -50%' })
   })
 
-  it('clicks the pin diagram as Paper does', () => {
+  it('clicks the pin diagram', () => {
     expect(pinClick('left', false, 'start', 'start')).toBeNull()
     expect(pinClick('right', false, 'start', 'start')).toEqual({ x: 'end' })
     expect(pinClick('right', true, 'start', 'start')).toEqual({ x: 'both' })
@@ -149,7 +149,7 @@ describe('sizes', () => {
     expect(relativeSize(flow, 'y')).toBeNull()
   })
 
-  it('fills a placed parent with insets, as Paper writes it', () => {
+  it('fills a placed parent with insets', () => {
     expect(fillPlaced(layer(), 'x')).toEqual({ left: '0px', right: '0px', width: 'auto' })
     const filled = layer(
       { insets: { top: '20px', right: '0px', bottom: 'auto', left: '0px' } },

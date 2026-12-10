@@ -62,7 +62,7 @@ export function compactBox(values: [number | null, number | null, number | null,
 }
 
 /** Preserve auto as distinct from explicitly hugging the content. */
-/** Paper's size intents: Fixed, Fit (`hug`), Fill and Relative (a share of
+/** Size intents: Fixed, Fit (`hug`), Fill and Relative (a share of
  *  the parent), plus CSS's own auto. */
 export type SizeMode = 'fixed' | 'fill' | 'hug' | 'auto' | 'relative'
 export function sizeMode(value: string | undefined): SizeMode {

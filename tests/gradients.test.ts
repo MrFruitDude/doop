@@ -76,7 +76,7 @@ describe('gradients', () => {
     expect(formatGradient(newGradient('conic'))).toBe('conic-gradient(in oklab, #dddddd 0deg, #a4a4a4 360deg)')
   })
 
-  it('distributes, reverses and adds stops as Paper does', () => {
+  it('distributes, reverses and adds stops', () => {
     const stops = [
       { color: 'red', position: 0.1 },
       { color: 'lime', position: 0.2, hint: 0.25 },

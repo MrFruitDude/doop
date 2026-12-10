@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
    design in the Community gallery, a canvas in the admin index. The shell is
    the raised Card surface with the panel corner; `frosted` lets the dotted
    page show through at 72% and lifts on hover, `solid` is the plain surface,
-   and `flat` is Paper's file card: no lift, a hairline on the surface, the
+   and `flat` is a file card: no lift, a hairline on the surface, the
    card corner, and a brand ring while hovered or focused within. Its cover is
    the `inset` well, set in from the card's edge under the title.
    No backdrop blur and no forced GPU layer: with both on this clipped

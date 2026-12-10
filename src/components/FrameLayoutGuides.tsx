@@ -41,8 +41,7 @@ function guidePaint(guide: LayoutGuide): string {
    `--zoom` is the camera's, so this is a hairline however far in or out */
 const HAIRLINE = 'calc(1px / var(--zoom, 1))'
 
-/** A frame's layout guides, drawn over its document on the canvas, as Paper
- *  draws an artboard's: column and row tracks filled with the guide's
+/** A frame's layout guides, drawn over its document on the canvas: column and row tracks filled with the guide's
  *  colour, a grid as hairlines. In the frame's design px, under the frame's
  *  chrome; never part of the document, so no export or screenshot has them. */
 export const LayoutGuidesOverlay = memo(function LayoutGuidesOverlay({
@@ -122,7 +121,7 @@ function saveGuides(frameId: string, before: readonly LayoutGuide[], after: Layo
   save.catch(console.error)
 }
 
-/** The frame panel's Guides, as Paper's artboard has them: any number of
+/** The frame panel's Guides: any number of
  *  grid, column and row guides, each with its own tracks, colour and eye. A
  *  scrubbed number previews on the canvas and saves once, on release. */
 export function LayoutGuidesSection({ frame }: { frame: Frame }) {
@@ -210,7 +209,7 @@ function GuideRows({
   const t = useT()
   const tracks = guide.type !== 'grid'
   const dim = !guide.visible && 'opacity-60'
-  /* an edit shows the guide again, as Paper's does */
+  /* an edit shows the guide again */
   const change = (patch: Partial<LayoutGuide>) => onChange({ ...patch, visible: true })
   const Icon = guide.type === 'grid' ? GridIcon : guide.type === 'column' ? ColumnsGuideIcon : RowsGuideIcon
   return (

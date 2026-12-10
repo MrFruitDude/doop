@@ -166,7 +166,7 @@ export function drawingPage(): void {
 
 /** Pick a layer of the Layers frame, as a Layers row or a click into it
  *  does: a press then drags that layer rather than the outer layer around
- *  it, which a press on an unpicked nested layer takes (Paper's outside-in
+ *  it, which a press on an unpicked nested layer takes (outside-in
  *  picking). */
 export async function pickLayer(selector: string, frameId = 'layers') {
   await page.evaluate((el) => window.drawingHarness.pick(el), { frameId, selector })

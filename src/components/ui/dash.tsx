@@ -233,7 +233,7 @@ function DashNavItem(props: DashNavItemProps) {
   )
 }
 
-/** The rail's search, as Paper's sidebar draws it: a field-shaped button
+/** The rail's search: a field-shaped button
  *  under the account row that opens the search palette, with its shortcut at
  *  the right edge. It is a button, not an input: typing happens in the
  *  palette, so the rail never holds half a query. */
@@ -260,8 +260,8 @@ function DashSearchRow({
   )
 }
 
-/** A thin rule across the rail between its groups, reaching its edges as
- *  Paper's does: what is yours above, a team's below. */
+/** A thin rule across the rail between its groups, reaching its edges:
+ *  what is yours above, a team's below. */
 function DashRailRule({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div

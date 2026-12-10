@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * A frame's layout guides, as Paper's artboard Guides: a square grid, or
+ * A frame's layout guides: a square grid, or
  * columns or rows of tracks, drawn over the frame on the canvas and never
  * inside its HTML (exports and screenshots never show them). A frame keeps
  * them as `Frame.layoutGuides` beside its box and rotation; the geometry
@@ -37,7 +37,7 @@ export interface LayoutGuide {
   opacity: number
 }
 
-/** Paper's guide colour, rgb(0 56 128 / 10%). */
+/** The guide colour, rgb(0 56 128 / 10%). */
 const LAYOUT_GUIDE_COLOR = '#003880'
 const LAYOUT_GUIDE_OPACITY = 0.1
 /** As many as anyone sets on one frame, and a bound on what is stored. */
@@ -45,7 +45,7 @@ export const MAX_LAYOUT_GUIDES = 12
 const MAX_TRACKS = 1000
 const MAX_SIZE = 100_000
 
-/** A new guide with Paper's defaults: an 8px grid, or 12 stretched tracks
+/** A new guide with the defaults: an 8px grid, or 12 stretched tracks
  *  with an 8px gutter. */
 export function newLayoutGuide(type: LayoutGuideType = 'grid'): LayoutGuide {
   return {
@@ -84,7 +84,7 @@ export const layoutGuidesSchema = z.array(layoutGuideSchema).max(MAX_LAYOUT_GUID
 type Track = readonly [start: number, end: number]
 
 /** The tracks of a column guide across a frame `width` wide, or a row guide
- *  down one `height` tall (`length`). Paper's rule: stretched tracks share
+ *  down one `height` tall (`length`). The rule: stretched tracks share
  *  what the margins and gutters leave; start and end tracks run in from
  *  that edge's margin; centred ones sit in the middle. Each is clipped to
  *  the frame and rounded to a whole px; one entirely outside is dropped. */

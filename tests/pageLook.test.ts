@@ -29,7 +29,7 @@ const drawn = (pages: CanvasPageInfo[]) =>
     .map((row) => (row.kind === 'divider' ? '-' : row.page.id))
     .join(' ')
 
-test("the icons are Paper's seventeen, grouped as its picker groups them", () => {
+test('the icons are seventeen, grouped as the picker groups them', () => {
   expect(PAGE_ICONS).toEqual([
     'arrow',
     'padlock',

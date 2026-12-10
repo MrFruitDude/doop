@@ -42,7 +42,7 @@ describe('font feature settings', () => {
     expect(parseFeatureSettings('normal').size).toBe(0)
   })
 
-  it('writes them as Paper does: sorted, on bare, off as 0', () => {
+  it('writes them: sorted, on bare, off as 0', () => {
     expect(
       formatFeatureSettings(
         new Map([
@@ -110,7 +110,7 @@ describe('setFeature', () => {
 })
 
 describe('feature lists', () => {
-  it("groups a font's own tags in Paper's order and drops what it lacks", () => {
+  it("groups a font's own tags in order and drops what it lacks", () => {
     expect(featureGroups(['tnum', 'liga', 'ss02', 'onum', 'aalt'])).toEqual([
       { id: 'numbers', tags: ['tnum', 'onum'] },
       { id: 'stylisticSets', tags: ['ss02'] },
@@ -125,7 +125,7 @@ describe('feature lists', () => {
     expect(tags).not.toContain('cv42')
   })
 
-  it("names features as Paper's list does", () => {
+  it('names features', () => {
     expect(featureName('tnum')).toBe('Tabular figures')
     expect(featureName('ss07')).toBe('Stylistic set 7')
     expect(featureName('cv11')).toBe('Character variant 11')
@@ -194,7 +194,7 @@ describe('variable axes', () => {
     ])
   })
 
-  it('orders axes as Paper does: registered first, optical size last', () => {
+  it('orders axes: registered first, optical size last', () => {
     expect(
       sortAxes([
         { tag: 'opsz', min: 8, max: 144, default: 14 },

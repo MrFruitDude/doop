@@ -22,7 +22,7 @@ lists every file in this folder.
 - [components.md](components.md) - Reusable components: mains, materialized instances, `<doop-use>`,
   props, enum variants, slots, overrides and three-way merge, propagation and sign-off, libraries,
   the MCP and resident tools, and the editor UI.
-- [design-tokens.md](design-tokens.md) - Design tokens and themes: Paper's eleven token types as
+- [design-tokens.md](design-tokens.md) - Design tokens and themes: eleven token types as
   CSS custom properties per canvas, the managed `<style data-doop-tokens>` block every frame
   carries, propagation as annotation writes, modes via `data-doop-mode`, REST + MCP + the
   styleguide export, and the Layers panel's Tokens tab.

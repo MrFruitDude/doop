@@ -1,6 +1,6 @@
 import { formatColor, formatOf, mixColors, parseColor, withAlpha, type Color } from './colorFormats'
 
-/* A layer's fills, as Paper keeps them: a list of solid colours, gradients
+/* A layer's fills: a list of solid colours, gradients
    and images, each shown or hidden, written as CSS background layers. The
    bottom fill, when it is a visible solid, is `background-color`; every other
    fill is a `background-image` layer (a solid as `linear-gradient(c, c)`). A
@@ -14,7 +14,7 @@ export interface GradientStop {
   color: string
   /** 0..1 along the gradient line */
   position: number
-  /** a transition hint after this stop, 0..1, as Paper's midpoint */
+  /** a transition hint after this stop, 0..1 (a midpoint) */
   hint?: number
 }
 
@@ -66,14 +66,14 @@ export interface BackgroundPatch {
 
 export const GRADIENT_SHAPES: readonly GradientShape[] = ['linear', 'radial', 'conic']
 
-/** Interpolation spaces the editor offers; Paper offers the two OK spaces, `oklab` first. */
+/** Interpolation spaces the editor offers: the two OK spaces, `oklab` first. */
 export const INTERPOLATIONS = ['oklab', 'oklch', 'srgb', 'srgb-linear', 'display-p3', 'hsl'] as const
 
 const GRADIENT_BOX: LayerBox = { size: 'auto', position: '0% 0%', repeat: 'repeat' }
-/** Paper's image fill: cover, centred, once */
+/** The image fill: cover, centred, once */
 export const IMAGE_BOX: LayerBox = { size: 'cover', position: '50% 50%', repeat: 'no-repeat' }
 const HIDDEN_SIZE = '0px 0px'
-/** Paper's default colour for a new fill */
+/** The default colour for a new fill */
 export const DEFAULT_FILL_COLOR = '#dddddd'
 
 /* ---------- lists ---------- */
@@ -295,7 +295,7 @@ export function formatGradient(g: Gradient): string {
   return `${g.repeating ? 'repeating-' : ''}${g.shape}-gradient(${head ? `${head}, ` : ''}${stops.join(', ')})`
 }
 
-/** Paper's new gradient of a shape: two greys, OKLab, top to bottom (Paper's 180deg). */
+/** A shape's new gradient: two greys, OKLab, top to bottom (180deg). */
 export function newGradient(shape: GradientShape = 'linear', from?: string): Gradient {
   const start = from ?? DEFAULT_FILL_COLOR
   const end = from ? (withAlpha(from, 0) ?? 'transparent') : '#a4a4a4'
@@ -329,7 +329,7 @@ export function sortStops(stops: GradientStop[]): GradientStop[] {
   return [...stops].sort((a, b) => a.position - b.position)
 }
 
-/** Paper's "Distribute colors": the stops evenly between the first and the last, hints dropped. */
+/** "Distribute colors": the stops evenly between the first and the last, hints dropped. */
 export function distributeStops(stops: GradientStop[]): GradientStop[] {
   const sorted = sortStops(stops)
   if (sorted.length < 2) return sorted.map(({ hint: _hint, ...s }) => s)
@@ -361,7 +361,7 @@ function colorAt(stops: GradientStop[], t: number): Color | null {
   return colors.at(-1)!
 }
 
-/** A new stop at `t` (Paper adds halfway between the last two without one), coloured as the gradient is there. */
+/** A new stop at `t` (halfway between the last two without one), coloured as the gradient is there. */
 export function addStop(stops: GradientStop[], t?: number): { stops: GradientStop[]; index: number } {
   const sorted = sortStops(stops)
   const at = t ?? (sorted.length >= 2 ? (sorted.at(-2)!.position + sorted.at(-1)!.position) / 2 : sorted.length ? 1 : 0)
@@ -381,7 +381,7 @@ function isHiddenSize(size: string): boolean {
   return /^0(?:px|%)?(?:\s+0(?:px|%)?)?$/.test(size.trim())
 }
 
-/** A layer that is one colour throughout: Paper's way of stacking a solid over other fills. */
+/** A layer that is one colour throughout, which is how a solid stacks over other fills. */
 function solidOf(g: Gradient): string | null {
   if (g.shape !== 'linear' || g.repeating || g.stops.length < 1) return null
   const first = g.stops[0]!.color

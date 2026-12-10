@@ -8,14 +8,14 @@ import { flushStyleSave, patchStyle } from './styles'
 import type { SelectionColor, SelectionColors } from '../lib/frameBridge'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 
-/* Paper's Selection colors: every colour painted inside the picked layers
+/* Selection colors: every colour painted inside the picked layers
    (fills, text, borders, outlines, shadows, gradient stops, SVG fill and
    stroke), counted by the layers that use it, and replaced everywhere at
    once. Values are computed, so a colour a stylesheet gives counts like an
    inline one; a use declared as `var(--name)` is listed as that variable,
-   the way Paper lists a theme token, not as the colour it resolves to. */
+   not as the colour it resolves to. */
 
-/** Paper's limits: past a thousand layers or a hundred colours it stops reading */
+/** Limits: past a thousand layers or a hundred colours it stops reading */
 const MAX_LAYERS = 1000
 const MAX_COLORS = 100
 /** layers a colour remembers for its select button */

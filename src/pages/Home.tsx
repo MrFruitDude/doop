@@ -147,7 +147,7 @@ export function Home() {
   const [composerFocusAt, setComposerFocusAt] = useState(0)
   const { data: session } = authClient.useSession()
   /* with the prompt box shown, Import and New canvas stay in the top bar, above the fold; without it they join the
-     list's title row, as Paper's dashboard has them */
+     list's title row */
   const promptBoxHidden = usePromptBoxHidden()
   const t = useT()
 
@@ -503,7 +503,7 @@ export function Home() {
             }}
           />
 
-          {/* one centred column, as Paper's dashboard: the title row, then the grid */}
+          {/* one centred column: the title row, then the grid */}
           <div className="mx-auto w-full max-w-[1240px] px-4 pt-6 md:px-8 md:pt-9">
             {currentWorkspace && !currentWorkspace.active && (
               <Callout className="mb-5 flex max-w-[760px] flex-col gap-2 sm:flex-row sm:items-center">

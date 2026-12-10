@@ -1,9 +1,9 @@
 import { useStore } from '../lib/store'
 
-/* Paper's hover and layout outlines, drawn in frame px over the frame:
+/* Hover and layout outlines, drawn in frame px over the frame:
    the hovered layer in a 2px line on its edge, its own layers in 1px
    dashes (2 on, 2 off), and a pick's laying-out parent in the same dashes.
-   The colours are Paper's: the hover a lighter blue than the dashes. */
+   The colours: the hover a lighter blue than the dashes. */
 const HOVER_OUTLINE = 'oklch(0.7 0.15 258)'
 const FLOW_OUTLINE = 'oklch(0.67 0.17 258)'
 
@@ -31,7 +31,7 @@ function snap(v: number, zoom: number): number {
 
 /** The rects' edges as dash runs: an edge two neighbouring boxes share is
  *  drawn once, and every run's pattern is phased by where it starts along
- *  its line, so overlapping runs dash in step, as Paper strokes them. */
+ *  its line, so overlapping runs dash in step. */
 function dashSegments(rects: Rect[], zoom: number): Segment[] {
   const period = 4 / zoom
   const seen = new Map<string, Segment>()
