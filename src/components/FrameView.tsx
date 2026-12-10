@@ -263,6 +263,10 @@ function badgeBottom(frame: Frame): number {
 const SELECTION_CHROME_Z = 1_000_000
 /* how long a hover probe may go unanswered before the pointer's new spot is asked regardless */
 const HOVER_PATIENCE_MS = 120
+/* two presses this close in time (ms) and place (screen px) are a double-click,
+   counted as the second goes down */
+const DOUBLE_PRESS_MS = 500
+const DOUBLE_PRESS_PX = 5
 const EDITOR_CHIP =
   'inline-flex items-center gap-1 rounded-full px-[7px] py-0.5 text-micro font-semibold text-white animate-[chip-in_0.25s_ease] @max-[180px]/title:px-[4px] @max-[180px]/title:py-[3px]'
 /* a frame narrower on screen than a chip's words keeps only its icon, so
@@ -606,6 +610,9 @@ export const FrameView = memo(function FrameView({
     // A new surface press supersedes the previous click, including an iframe
     // reply that is already in flight when the next layer starts moving.
     if (mode === 'move' && probeOnClick && !skipElement) cancelProbe()
+    /* the second press of a double-click goes in a level as it goes down, and
+       is then a press at that level */
+    const entering = mode === 'move' && probeOnClick && !skipElement ? countPress(e) : null
     if (
       mode === 'move' &&
       probeOnClick &&
@@ -618,6 +625,9 @@ export const FrameView = memo(function FrameView({
           if (released) drag?.up()
         },
         (selector, picked) => {
+          /* the press counter took this double-click as it went down, and the
+             browser's dblclick edits when there was nothing to go into */
+          if (doublePress.current) return
           /* a double-click on a picked group goes into it, else edits. The
              browser's own dblclick may have gone in already: from the pick
              the press saw, both go to the same layer */
@@ -630,6 +640,7 @@ export const FrameView = memo(function FrameView({
           clearHover()
           setProbe(hit)
         },
+        entering,
       )
     )
       return
@@ -1100,7 +1111,13 @@ export const FrameView = memo(function FrameView({
       else if (more.length) recordUpdates(updates)
       /* a click (no drag) on the frame surface targets the element under
          the cursor: probe it and pick it */
-      if (!moved && probeOnClick) probeAt(off.x, off.y, togglesElement ? 'toggle' : 'pick', deepModifier(e))
+      const double = doublePress.current?.at === e.timeStamp ? doublePress.current : null
+      /* a double-click's press that went in has picked already */
+      if (!moved && probeOnClick && double)
+        void double.entering.then((entered) => {
+          if (!entered) probeAt(off.x, off.y, 'pick')
+        })
+      else if (!moved && probeOnClick) probeAt(off.x, off.y, togglesElement ? 'toggle' : 'pick', deepModifier(e))
       /* a moved frame carries its picked element along, so the pick (and
          the panel showing it) stays; a press on a layer that cannot move
          lands here too, and must not close the panel it was meant for. A
@@ -1610,7 +1627,6 @@ export const FrameView = memo(function FrameView({
     [frame.id],
   )
   const probeReq = useRef(0)
-  const probeTimer = useRef<number | null>(null)
   /* what the pending probe is for: picking the element, (Comment tool) a
      composer opened straight away on the hit, or (⇧-click) adding the hit
      to the picked set or dropping it */
@@ -1748,10 +1764,6 @@ export const FrameView = memo(function FrameView({
 
   function cancelProbe() {
     probeReq.current += 1
-    if (probeTimer.current) {
-      window.clearTimeout(probeTimer.current)
-      probeTimer.current = null
-    }
   }
 
   /* everything hanging off the picked element except the pick itself */
@@ -1778,9 +1790,6 @@ export const FrameView = memo(function FrameView({
     setComposing(true)
   }
 
-  /* delayed slightly so the second click of a double-click (→ edit mode)
-     cancels it instead of flashing the pick; a comment click has no
-     double-click to wait out, so it probes at once */
   /* the layers picked in this frame, which tell the runtime how deep in its
      groups a click lands */
   function pickedHere(): string[] {
@@ -1796,14 +1805,57 @@ export const FrameView = memo(function FrameView({
     closeElementPopovers()
     probeIntent.current = intent
     probePoint.current = { x, y }
-    probeTimer.current = window.setTimeout(
-      () => {
-        probeTimer.current = null
-        /* a click picks a group as a whole; the Comment tool pins to what is under it */
-        askProbe({ x, y, grouped: intent !== 'comment', selected: pickedHere(), deep })
-      },
-      intent === 'pick' ? 250 : 0,
-    )
+    /* at once: the second press of a double-click goes in
+       from this pick as it goes down (countPress), rather than this waiting
+       to see whether one follows. A click picks a group as a whole; the
+       Comment tool pins to what is under it */
+    askProbe({ x, y, grouped: intent !== 'comment', selected: pickedHere(), deep })
+  }
+
+  /* the last plain press on the surface, and the double-click being handled:
+     the press it went down with, and whether it went in a level */
+  const lastPress = useRef<{ at: number; x: number; y: number } | null>(null)
+  const doublePress = useRef<{ at: number; entering: Promise<boolean> } | null>(null)
+
+  /* Counts presses on the surface: a plain press within
+     DOUBLE_PRESS_MS and DOUBLE_PRESS_PX of the last one is a double-click,
+     and goes one level in at once, from the pick the first click made, rather
+     than once the release and the browser's dblclick follow. It counts as the
+     first of the next pair too, so quick presses keep going in. Answers
+     whether it went in, or null for a press that is not a double-click. */
+  function countPress(e: React.PointerEvent<HTMLDivElement>): Promise<boolean> | null {
+    const last = lastPress.current
+    const plain = e.button === 0 && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey
+    lastPress.current = plain ? { at: e.timeStamp, x: e.clientX, y: e.clientY } : null
+    const double =
+      plain &&
+      !!last &&
+      e.timeStamp - last.at < DOUBLE_PRESS_MS &&
+      Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_PRESS_PX
+    if (!double) {
+      doublePress.current = null
+      return null
+    }
+    const entering = enterAtPress(designOffset(e, frame.rotation))
+    doublePress.current = { at: e.timeStamp, entering }
+    return entering
+  }
+
+  /* the double-click's drill-in: the layer one level in from the pick is
+     picked, its outline drawn straight away */
+  function enterAtPress(at: { x: number; y: number }): Promise<boolean> {
+    if (!frame.html || editing || pathEdit || cropEdit || readOnly) return Promise.resolve(false)
+    const selected = pickedHere()
+    return requestFrame(frame.id, 'doop:enter-group', { ...at, selected }).then((reply) => {
+      const hit = reply?.hit
+      if (!hit || typeof hit.selector !== 'string') return false
+      /* a pick made meanwhile (a Layers row) is newer than this press */
+      if (pickedHere().join('\n') !== selected.join('\n')) return false
+      cancelProbe()
+      useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector })
+      setProbe({ ...hit, point: at })
+      return true
+    })
   }
 
   /** Hit-test the document for the probe; only the latest probe's answer
@@ -1987,6 +2039,28 @@ export const FrameView = memo(function FrameView({
   )
   const picked = JSON.parse(pickedKey) as string[]
   const multiPick = picked.length > 1
+  /* the pick moved under a still pointer (a click, a double-click going in, a
+     Layers row): what a click there would pick moved with it, so the hover is
+     asked again, following the selection, rather than once the
+     pointer moves */
+  useEffect(() => {
+    const at = hoverAt.current
+    if (
+      !at ||
+      !runtimeReady ||
+      editing ||
+      pathEdit ||
+      cropEdit ||
+      dragging ||
+      elementMove.moving ||
+      resizing ||
+      frame.locked ||
+      tool === 'hand' ||
+      tool === 'zoom'
+    )
+      return
+    sendHover(at.x, at.y, true)
+  }, [pickedKey]) // oxlint-disable-line react-hooks/exhaustive-deps
   /* the picked element's grips and rotate zones: only where a drag can
      change the box, and never on a locked layer or frame, or under the
      Comment tool — nor on a multi-element pick, where a drag would size
@@ -2142,9 +2216,7 @@ export const FrameView = memo(function FrameView({
     const hit = reply?.hit
     if (!hit || typeof hit.selector !== 'string') return false
     /* the pending single-click probe would put the group back */
-    if (probeTimer.current !== null) window.clearTimeout(probeTimer.current)
-    probeTimer.current = null
-    probeReq.current += 1
+    cancelProbe()
     /* so would the double-click's own second press, when its hit test (asked
        with the group still picked) answers after this */
     elementMove.cancel(press)
@@ -2809,7 +2881,15 @@ export const FrameView = memo(function FrameView({
             }}
             onDoubleClick={(e) => {
               if (onFollowLink && linkModifier(e)) return
-              void enterElementEdit(designPoint(e, e.currentTarget, frame.rotation))
+              const at = designPoint(e, e.currentTarget, frame.rotation)
+              /* the press counter took this double-click as it went down and
+                 went in then: it edits only when there was nothing to go into */
+              const double = doublePress.current
+              if (double)
+                void double.entering.then((entered) => {
+                  if (!entered) void enterElementEdit(at)
+                })
+              else void enterElementEdit(at)
             }}
             onPointerMove={(e) => {
               /* where the pointer is stays current through a drag or a resize

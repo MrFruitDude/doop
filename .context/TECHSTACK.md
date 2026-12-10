@@ -1582,7 +1582,16 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   pointer has reached when it is answered is asked next (again after `HOVER_PATIENCE_MS` when a frame is slow),
   so the outline follows the pointer as fast as the frame answers and always ends on the layer the pointer
   rests on. A fixed 40 ms throttle before this dropped the last move of a fast pointer and left the outline on
-  the layer it had passed. Test: the resting-pointer case in `pageCanvas.browser.test.ts`.
+  the layer it had passed. The hover is asked again whenever the frame's pick changes under a still pointer (a
+  click, a double-click going in, a Layers row), so it outlines what a click there would pick now. Test: the
+  resting-pointer case in `pageCanvas.browser.test.ts`, the hover case in `drillIn.browser.test.ts`.
+- Clicks and double-clicks on a frame's layers (`countPress`, `enterAtPress` in `FrameView.tsx`): a click picks at once, with no wait to see
+  whether a second follows. A plain press within `DOUBLE_PRESS_MS` (500) and `DOUBLE_PRESS_PX` (5) of the last one is
+  a double-click and goes one level in as it goes down (`doop:enter-group`), not after the release and the browser's
+  `dblclick`; the same press then hit-tests at the new level (`ElementMove`'s `entering`), so a double-press-drag moves
+  the layer it went into, and it counts as the first press of the next pair, so quick presses keep going in. The
+  browser's `dblclick` after it edits (text, path, crop) only when there was nothing to go into. Chromium's
+  `pointerdown` carries no click count (`detail` is 0), hence the counter. Tests: `drillIn.browser.test.ts`.
 - Following (`src/lib/follow.ts`, the loop in `Stage.tsx`, `FollowFrame.tsx`): every face in the
   presence stack is a toggle. A person is followed by their camera (`cameraToFollow`). An agent is
   followed to the frame it works on (`agentFollowFrame`, by `locatePresence`), fitted into the open

@@ -129,6 +129,10 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     /* `picked`: this frame's picked layers as the second press found them */
     onDoubleClick: (selector: string, picked: string[]) => void,
     onLayerHit: (hit: ElementMoveHit) => void,
+    /* the second press of a double-click goes in a level first (FrameView's
+       drill-in): the press waits for it and is then a press at the new level,
+       so a double-press-drag moves the layer it went into */
+    entering: Promise<unknown> | null = null,
   ): boolean {
     const s = useStore.getState()
     /* ⌥-drag with a layer of this frame picked copies the layer, not the
@@ -359,7 +363,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
          release: a pick made in between is newer than this press and stays
          (a double-click that went into a group, which this would pick back) */
       const now = useStore.getState()
-      if (now.selectedElement !== s.selectedElement || now.selectedElements !== s.selectedElements) return
+      if (now.selectedElement !== pickedFrom.selectedElement || now.selectedElements !== pickedFrom.selectedElements)
+        return
       useStore.getState().select(frame.id)
       if (layer) {
         /* a drag of one of several picked layers keeps the pick, the pressed
@@ -923,13 +928,22 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     window.addEventListener('blur', onBlur)
     surface.addEventListener('lostpointercapture', onLostCapture)
     cleanup.current = cancel
-    const selected = s.selectedElement?.frameId === frame.id ? s.selectedElement.selector : undefined
+    /* the pick the press starts from: the one at the press, or the one a
+       drill-in on it went to */
+    let pickedFrom = s
+    let selected = s.selectedElement?.frameId === frame.id ? s.selectedElement.selector : undefined
     /* every picked layer of this frame: a press on one of them, or inside one,
        moves (or, ⌥, copies) them all */
-    const pickedHere = selected ? pickedSelectors(s) : []
+    let pickedHere = selected ? pickedSelectors(s) : []
     /* hit-test the document this gesture checks against, not the one the
        frame still shows while a newer version is on its way in */
     const drawingHit = finishing.current.then(async () => {
+      if (entering) {
+        await entering
+        pickedFrom = useStore.getState()
+        selected = pickedFrom.selectedElement?.frameId === frame.id ? pickedFrom.selectedElement.selector : undefined
+        pickedHere = selected ? pickedSelectors(pickedFrom) : []
+      }
       if (!(await frameShows(frame.id, frame.html))) return undefined
       /* a copy is made of a layer, a drawing included, by the layer move */
       return frame.html.includes(DOOP_ATTR.drawing) && !duplicating
