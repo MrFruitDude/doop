@@ -8,6 +8,15 @@ vi.mock('../src/lib/auth', () => ({
 }))
 vi.mock('../src/lib/me', () => ({ useMe: () => state.me }))
 vi.mock('../src/lib/navigate', () => ({ navigate: state.navigate }))
+vi.mock('../src/lib/teams', () => ({
+  useTeams: (pick: (s: { teams: unknown }) => unknown) =>
+    pick({
+      teams: [
+        { id: 't1', name: 'Lumo' },
+        { id: 't2', name: 'Advanced Imagination' },
+      ],
+    }),
+}))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 vi.mock('../src/lib/api', async (original) => ({
   ...(await original<typeof import('../src/lib/api')>()),
@@ -40,7 +49,7 @@ async function open() {
 }
 const text = () => document.body.textContent ?? ''
 const row = (label: string) =>
-  [...document.querySelectorAll<HTMLElement>('[data-slot="choice-row"]')].find((r) => r.textContent?.includes(label))
+  [...document.querySelectorAll<HTMLElement>('[data-where-tile]')].find((r) => r.textContent?.includes(label))
 const click = (el: HTMLElement | undefined) => act(async () => el!.click())
 
 it('names the team straight away when the server offers no server of its own', async () => {
@@ -54,8 +63,12 @@ it('asks where the team lives, then names a team here', async () => {
   state.me = { team: { name: 'Lumo', servers: [], launch: 'https://launch.example.com/launch' } }
   const { onCreated } = await open()
   expect(text()).toContain('Where should this team live?')
+  /* no eyebrow over the question, and the teams the new one joins are shown beside it */
+  expect(text()).not.toContain('New team')
+  expect(row(`On ${location.host}`)!.querySelectorAll('[data-slot="avatar"]').length).toBe(2)
   await click(row(`On ${location.host}`))
   expect(text()).toContain('Name your workspace')
+  expect(text()).not.toContain('Workspaces')
   /* Back returns to the question rather than closing */
   await click([...document.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Back'))
   expect(text()).toContain('Where should this team live?')
