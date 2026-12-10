@@ -81,6 +81,8 @@ describe.skipIf(!findBrowserPath())('importing from Paper', () => {
         DOOP_AGENT_NAME: 'Importer',
         PAPER_MCP: `node ${join(FIXTURES, 'fakePaper.mjs')}`,
         PAPER_PICTURE: picture,
+        /* never the Paper Desktop that may be running on this machine */
+        PAPER_DESKTOP_PORT: '1',
         ...env,
       },
       timeout: 120_000,
