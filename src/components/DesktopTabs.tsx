@@ -39,6 +39,8 @@ import { avatarUrl } from '../../shared/avatar'
 import { colorFor, type WorkspaceSummary } from '../../shared/types'
 import { Avatar } from './ui/avatar'
 import { TeamAvatar } from './TeamAvatar'
+import { type DesktopSession, ownSessionId, sessionLabel, sessionTitle, useSessions } from '../lib/sessionState'
+import { activateSession, closeSession, closeSessionTab } from '../lib/desktopSessions'
 
 /**
  * Figma-style tab strip, desktop shell only. It sits where the title bar
@@ -48,10 +50,18 @@ import { TeamAvatar } from './TeamAvatar'
  * element carrying the attribute, leaving the tabs themselves clickable.
  * On Windows the page replaces the native frame too (src/lib/windowFrame.ts)
  * and the strip ends in the caption buttons.
+ *
+ * With several servers or accounts open in the window (src/lib/desktopSessions.ts)
+ * the strip shows every session's tabs, each session's run led by its chip,
+ * in the order the shell keeps them; another session's tab shows that session.
  */
 export function DesktopTabs({ path }: { path: string }) {
   const t = useT()
   const tabs = useTabs((s) => s.tabs)
+  const sessions = useSessions((s) => s.sessions)
+  const own = ownSessionId()
+  /* one session: the strip as it always was */
+  const multi = own !== null && sessions.length > 1
   const activeId = path.match(/^\/c\/([^/]+)/)?.[1] ?? null
   const listRef = useRef<HTMLDivElement>(null)
   const cancelDrag = useRef<(() => void) | null>(null)
@@ -257,6 +267,70 @@ export function DesktopTabs({ path }: { path: string }) {
     cancelDrag.current = cancel
   }
 
+  /* this page's own tabs, grouped by team */
+  const localTabs = groupTabs(tabs).map((group) => {
+    const folded = grouped && collapsed.has(group.key)
+    const color = group.team ? colorFor(group.team) : 'var(--ink-faint)'
+    return [
+      grouped && group.team !== undefined ? (
+        <TabGroupChip
+          key={`group:${group.key}`}
+          group={group}
+          teams={teams}
+          color={color}
+          folded={folded}
+          onToggle={() => toggleGroup(group.key)}
+        />
+      ) : null,
+      ...group.tabs.map((tab) => {
+        const index = tabs.indexOf(tab)
+        const on = tab.id === activeId
+        /* a collapsed group shows only its chip */
+        if (folded) return null
+        return (
+          <ContextMenu key={tab.id}>
+            <ContextMenuTrigger asChild>
+              <div
+                role="tab"
+                data-group={group.key}
+                aria-selected={on}
+                tabIndex={0}
+                title={withShortcut(tab.name, index + 1)}
+                className={cn(
+                  'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft',
+                  on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]',
+                )}
+                style={grouped && group.team !== undefined ? { boxShadow: `inset 0 -2px 0 ${color}` } : undefined}
+                onPointerDown={(e) => onTabPointerDown(e, tab, index)}
+                onClick={() => navigate(tabPath(tab))}
+                onKeyDown={(e) => e.key === 'Enter' && navigate(tabPath(tab))}
+                onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
+              >
+                <span className="min-w-0 flex-1 truncate">{tab.name}</span>
+                <Pressable
+                  layout="inline"
+                  focus="ring"
+                  className={cn(
+                    'grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100',
+                    on && 'opacity-100',
+                  )}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeTab(tab.id, path)
+                  }}
+                  title={t('canvas.closeTab')}
+                >
+                  <XIcon className="size-3" />
+                </Pressable>
+              </div>
+            </ContextMenuTrigger>
+            <TabContextMenu tab={tab} path={path} />
+          </ContextMenu>
+        )
+      }),
+    ]
+  })
+
   return (
     <div
       data-tauri-drag-region
@@ -282,68 +356,18 @@ export function DesktopTabs({ path }: { path: string }) {
         aria-label={t('canvas.openCanvases')}
         className="flex min-w-0 items-end overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {groupTabs(tabs).map((group) => {
-          const folded = grouped && collapsed.has(group.key)
-          const color = group.team ? colorFor(group.team) : 'var(--ink-faint)'
-          return [
-            grouped && group.team !== undefined ? (
-              <TabGroupChip
-                key={`group:${group.key}`}
-                group={group}
-                teams={teams}
-                color={color}
-                folded={folded}
-                onToggle={() => toggleGroup(group.key)}
-              />
-            ) : null,
-            ...group.tabs.map((tab) => {
-              const index = tabs.indexOf(tab)
-              const on = tab.id === activeId
-              /* a collapsed group shows only its chip */
-              if (folded) return null
-              return (
-                <ContextMenu key={tab.id}>
-                  <ContextMenuTrigger asChild>
-                    <div
-                      role="tab"
-                      data-group={group.key}
-                      aria-selected={on}
-                      tabIndex={0}
-                      title={withShortcut(tab.name, index + 1)}
-                      className={cn(
-                        'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft',
-                        on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]',
-                      )}
-                      style={grouped && group.team !== undefined ? { boxShadow: `inset 0 -2px 0 ${color}` } : undefined}
-                      onPointerDown={(e) => onTabPointerDown(e, tab, index)}
-                      onClick={() => navigate(tabPath(tab))}
-                      onKeyDown={(e) => e.key === 'Enter' && navigate(tabPath(tab))}
-                      onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
-                    >
-                      <span className="min-w-0 flex-1 truncate">{tab.name}</span>
-                      <Pressable
-                        layout="inline"
-                        focus="ring"
-                        className={cn(
-                          'grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100',
-                          on && 'opacity-100',
-                        )}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          closeTab(tab.id, path)
-                        }}
-                        title={t('canvas.closeTab')}
-                      >
-                        <XIcon className="size-3" />
-                      </Pressable>
-                    </div>
-                  </ContextMenuTrigger>
-                  <TabContextMenu tab={tab} path={path} />
-                </ContextMenu>
-              )
-            }),
-          ]
-        })}
+        {multi
+          ? sessions.map((session) =>
+              session.id === own
+                ? [<SessionChip key={`session:${session.id}`} session={session} own />, localTabs]
+                : [
+                    <SessionChip key={`session:${session.id}`} session={session} own={false} />,
+                    ...session.tabs.map((tab) => (
+                      <SessionTab key={`${session.id}:${tab.id}`} session={session} tab={tab} />
+                    )),
+                  ],
+            )
+          : localTabs}
       </div>
       <Pressable
         layout="inline"
@@ -403,6 +427,83 @@ function TabGroupChip({
       )}
       <span className="min-w-0 truncate">{name}</span>
     </Pressable>
+  )
+}
+
+/** The chip that leads a session's run in the strip: who is signed in there
+ *  and the server's team. A click on another session's chip shows it; on
+ *  this page's own, it opens the session's home. */
+function SessionChip({ session, own }: { session: DesktopSession; own: boolean }) {
+  const t = useT()
+  const sessions = useSessions((s) => s.sessions)
+  const name = sessionLabel(session, sessions)
+  const account = session.account
+  const detail = account?.email || t('shell.sessionSignedOut')
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <Pressable
+          layout="inline"
+          focus="ring"
+          data-session-chip={session.id}
+          aria-current={own ? 'true' : undefined}
+          title={own ? `${name} · ${detail}` : `${t('shell.sessionShow', { name })} · ${detail}`}
+          className={cn(
+            'mb-[5px] ml-1 flex h-[26px] max-w-[220px] flex-none cursor-default items-center gap-1.5 rounded-control px-1.5 text-label font-medium transition-colors',
+            own ? 'bg-surface text-ink shadow-ring' : 'text-ink-soft hover:bg-ink/[0.06] hover:text-ink',
+          )}
+          onClick={() => (own ? navigate('/') : activateSession(session.id).catch(console.error))}
+        >
+          <Avatar
+            name={account?.name || name}
+            image={account?.image ?? undefined}
+            color={colorFor(session.id)}
+            size={16}
+            className="shadow-none"
+          />
+          <span className="min-w-0 truncate">{name}</span>
+        </Pressable>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="z-[850]">
+        <ContextMenuItem onSelect={() => closeSession(session.id).catch(console.error)}>
+          {t('shell.sessionClose', { name })}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+/** A tab of another session: a click shows that session at the canvas. */
+function SessionTab({ session, tab }: { session: DesktopSession; tab: { id: string; name: string } }) {
+  const t = useT()
+  const open = () => void activateSession(session.id, `/c/${tab.id}`).catch(console.error)
+  const close = () => void closeSessionTab(session.id, tab.id).catch(console.error)
+  return (
+    <div
+      role="tab"
+      aria-selected={false}
+      tabIndex={0}
+      data-session-tab={session.id}
+      title={t('shell.sessionTab', { tab: tab.name, name: sessionTitle(session) })}
+      className="group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft transition-colors hover:bg-ink/[0.04]"
+      onClick={open}
+      onKeyDown={(e) => e.key === 'Enter' && open()}
+      onAuxClick={(e) => e.button === 1 && close()}
+    >
+      <span className="min-w-0 flex-1 truncate">{tab.name}</span>
+      <Pressable
+        layout="inline"
+        focus="ring"
+        className="grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100"
+        onClick={(e) => {
+          e.stopPropagation()
+          close()
+        }}
+        title={t('canvas.closeTab')}
+      >
+        <XIcon className="size-3" />
+      </Pressable>
+    </div>
   )
 }
 

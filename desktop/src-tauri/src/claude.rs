@@ -1095,6 +1095,7 @@ fn valid_effort(effort: &str) -> bool {
 #[tauri::command]
 pub async fn claude_run(
     app: AppHandle,
+    webview: tauri::Webview,
     user_id: String,
     job: Value,
     state: State<'_, ClaudeState>,
@@ -1115,12 +1116,14 @@ pub async fn claude_run(
         *active = Some((id.clone(), cancel.clone()));
     }
     let handle = app.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || run_cli(&handle, &job, cancel)).await;
+    // the run's tools are on the server of the page that took the job
+    let server = crate::sessions::server_of(&app, webview.label());
+    let result = tauri::async_runtime::spawn_blocking(move || run_cli(&handle, &server, &job, cancel)).await;
     *state.active.lock().map_err(|e| e.to_string())? = None;
     result.map_err(|e| e.to_string())?
 }
 
-fn run_cli(app: &AppHandle, job: &Value, cancel: Arc<AtomicBool>) -> Result<Value, String> {
+fn run_cli(app: &AppHandle, server: &str, job: &Value, cancel: Arc<AtomicBool>) -> Result<Value, String> {
     let id = field(job, "id")?;
     let token = field(job, "token")?;
     if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -1152,7 +1155,7 @@ fn run_cli(app: &AppHandle, job: &Value, cancel: Arc<AtomicBool>) -> Result<Valu
             options.mode(0o600);
         }
         // Server URL is compiled into the app; a web page cannot choose an arbitrary target.
-        let mcp = json!({"mcpServers":{"doop":{"type":"http", "url":format!("{}/local-agent/mcp/{}", crate::base_url(), id), "headers":{"Authorization":format!("Bearer {}", token)}}}});
+        let mcp = json!({"mcpServers":{"doop":{"type":"http", "url":format!("{}/local-agent/mcp/{}", server, id), "headers":{"Authorization":format!("Bearer {}", token)}}}});
         options
             .open(&config)
             .map_err(|e| e.to_string())?

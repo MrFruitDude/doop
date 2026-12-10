@@ -4,6 +4,8 @@
    menu's checkmarks and disabled items follow the page. Outside the shell
    (and in shells older than the menu) nothing is relayed and nothing is sent. */
 
+import { isActiveSession } from './sessionState'
+
 const VIEW_COMMANDS = [
   'rulers',
   'ui',
@@ -68,7 +70,7 @@ export function runViewCommand(command: ViewCommand) {
 /** Mirror the page's view state into the shell's menu; a shell whose menu bar
  *  the page builds (appMenu.ts) has no fixed View menu to keep in step. */
 export function syncViewMenu(state: ViewMenuState) {
-  const fixedMenu = bridge.__DOOP_VIEW_MENU__ === true && bridge.__DOOP_APP_MENU__ !== true
+  const fixedMenu = bridge.__DOOP_VIEW_MENU__ === true && bridge.__DOOP_APP_MENU__ !== true && isActiveSession()
   const invoke = fixedMenu ? bridge.__TAURI__?.core?.invoke : undefined
   invoke?.('view_menu_state', state).catch(console.error)
 }

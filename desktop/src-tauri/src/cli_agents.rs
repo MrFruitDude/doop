@@ -442,7 +442,7 @@ fn field<'a>(job: &'a Value, name: &str) -> Result<&'a str, String> {
 }
 
 #[tauri::command]
-pub async fn cli_agent_run(app: AppHandle, user_id: String, job: Value, state: State<'_, CliAgentState>) -> Result<Value, String> {
+pub async fn cli_agent_run(app: AppHandle, webview: tauri::Webview, user_id: String, job: Value, state: State<'_, CliAgentState>) -> Result<Value, String> {
     let agent = agent(field(&job, "agent")?)?;
     if !connected(&app, agent, &user_id)? {
         return Err(format!("Connect {} on this device first", agent.name));
@@ -460,10 +460,12 @@ pub async fn cli_agent_run(app: AppHandle, user_id: String, job: Value, state: S
         *active = Some((id.clone(), cancel.clone()));
     }
     let handle = app.clone();
+    // the run's tools are on the server of the page that took the job
+    let base = crate::sessions::server_of(&app, webview.label());
     let result = tauri::async_runtime::spawn_blocking(move || {
         let dir = directory(&handle)?.join(agent.id).join(&id);
         let cli = supported_cli(agent)?;
-        let server = format!("{}/local-agent/mcp/{}", crate::base_url(), id);
+        let server = format!("{}/local-agent/mcp/{}", base, id);
         let outcome = run(agent, &cli, &dir, &server, &job, &cancel, |text| {
             let _ = handle.emit_to("main", "cli-agent-progress", json!({"id": id, "text": text}));
         });

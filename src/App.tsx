@@ -43,6 +43,8 @@ import { WindowControls } from './components/WindowControls'
 import { useWindowFrame } from './lib/windowFrame'
 import { cn } from './lib/utils'
 import { setTabsUser } from './lib/desktop'
+import { reportSessionAccount, reportSessionName, reportSessionPath } from './lib/desktopSessions'
+import { avatarUrl } from '../shared/avatar'
 import { isDesktopShell } from './lib/shell'
 import { takeResumeNote } from './lib/updateResume'
 import { SIGNUP_PARAM, parseSignupMethod } from '../shared/firstCanvas'
@@ -144,6 +146,18 @@ export function App() {
   useEffect(() => {
     if (!isPending) setTabsUser(session?.user?.id ?? null)
   }, [isPending, session?.user?.id])
+
+  /* the other sessions in the desktop window show who is signed in here,
+     this server's team and where this page is (src/lib/desktopSessions.ts) */
+  const signedIn = session?.user
+  useEffect(() => {
+    if (!isPending)
+      reportSessionAccount(
+        signedIn ? { name: signedIn.name, email: signedIn.email, image: avatarUrl(signedIn.image) } : null,
+      )
+  }, [isPending, signedIn?.id, signedIn?.name, signedIn?.email, signedIn?.image, signedIn])
+  useEffect(() => reportSessionName(me?.team?.name), [me?.team?.name])
+  useEffect(() => reportSessionPath(route), [route])
 
   /* back where the desktop app was before it restarted into an update: the
      shell always opens /auth, so the page left itself a note (src/lib/updateResume.ts) */

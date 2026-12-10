@@ -8,7 +8,7 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["unstable"] }
 tauri-plugin-opener = "2"
 # doop:// links: how a sign-in finished in the system browser reaches the app
 # (src/lib/desktopAuth.ts). single-instance routes a link that Windows/Linux

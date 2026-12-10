@@ -21,6 +21,12 @@ export const shell: Catalog['shell'] = {
   website: 'Site do Zoop',
   /* the account menu's Teams list (src/lib/teamServers.ts) */
   teamsConnect: 'Conectar outro servidor…',
+  sessionsCaption: 'Abertos nesta janela',
+  sessionAddAccount: 'Adicionar outra conta…',
+  sessionClose: 'Fechar {name}',
+  sessionSignedOut: 'Sem login',
+  sessionShow: 'Mostrar {name}',
+  sessionTab: '{tab} em {name}',
   appearance: 'Aparência',
   logOut: 'Sair',
   windowMinimize: 'Minimizar',

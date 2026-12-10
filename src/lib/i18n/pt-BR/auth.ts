@@ -93,7 +93,7 @@ export const auth: Catalog['auth'] = {
   serverLede: 'Este app está conectado a {host}. Informe outro endereço para usar um servidor Zoop auto-hospedado.',
   serverLedeLoading: 'Informe o endereço do servidor Zoop que este app deve usar.',
   serverAddress: 'Endereço do servidor',
-  serverHint: 'O app verifica o servidor, pede sua confirmação e reinicia.',
+  serverHint: 'O app verifica o servidor, pede sua confirmação para um novo e o abre.',
   serverConnect: 'Conectar',
   serverConnecting: 'Verificando…',
   serverUseDefault: 'Usar {host}',

@@ -36,7 +36,7 @@ use objc2_foundation::{
     NSURL,
 };
 use objc2_web_kit::{WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
-use tauri::{AppHandle, Manager, Url, WebviewWindow};
+use tauri::{AppHandle, Manager, Url, Webview};
 
 /// The document the window waits on: the app's origin, no scripts.
 pub const LANDING_PATH: &str = "/favicon.ico";
@@ -93,7 +93,7 @@ struct Read {
 #[derive(Default)]
 struct Progress {
     data: Option<WebKitData>,
-    landed: Option<WebviewWindow<crate::ShellRuntime>>,
+    landed: Option<Webview<crate::ShellRuntime>>,
     applied: bool,
 }
 
@@ -167,11 +167,11 @@ fn give_up(app: &AppHandle) {
     let entry = state.entry.clone();
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        let Some(window) = handle.get_webview_window("main") else {
+        let Some(window) = crate::sessions::active_label(&handle).and_then(|label| handle.get_webview(&label)) else {
             eprintln!("WebKit migration: no main window to show");
             return;
         };
-        if let Err(error) = window.show() {
+        if let Err(error) = window.window().show() {
             eprintln!("WebKit migration: could not show the window: {error}");
         }
         let _ = window.navigate(entry);
@@ -179,7 +179,7 @@ fn give_up(app: &AppHandle) {
 }
 
 /// The window has finished loading the landing document.
-pub fn landed(window: WebviewWindow<crate::ShellRuntime>) {
+pub fn landed(window: Webview<crate::ShellRuntime>) {
     let app = window.app_handle().clone();
     let Some(state) = app.try_state::<Migration>() else {
         return;
@@ -233,7 +233,7 @@ fn apply_when_ready(app: &AppHandle) {
 /// Writes the cookies into the webview's own Chromium cookie manager, then
 /// flushes it, so even a quit right after the first launch keeps them.
 fn set_cookies(
-    window: &WebviewWindow<crate::ShellRuntime>,
+    window: &Webview<crate::ShellRuntime>,
     origin: &Url,
     cookies: Vec<MigratedCookie>,
 ) {
@@ -291,7 +291,7 @@ fn chromium_time(unix_secs: f64) -> i64 {
 }
 
 fn wait_for_cookies(
-    window: &WebviewWindow<crate::ShellRuntime>,
+    window: &Webview<crate::ShellRuntime>,
     origin: &Url,
     wanted: &[MigratedCookie],
 ) {

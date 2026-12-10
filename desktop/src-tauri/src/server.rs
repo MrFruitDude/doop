@@ -3,19 +3,22 @@
 //! settings (src/components/ServerSettings.tsx) let a person point the same
 //! build at a self-hosted instance instead, through `server_choose`.
 //!
-//! The choice is the server's origin in `server.json` in the app's data
+//! The window holds several servers at once, each a session of its own
+//! (src/sessions.rs), and nothing restarts to change one. What this module
+//! keeps is the servers themselves: checking an address is a Doop server,
+//! the person's say-so for one this app has never opened, the IPC grant and
+//! the list of servers opened before. `server.json` in the app's data
 //! directory (`server-dev.json` for debug builds, which otherwise open the
-//! local dev server). It is read once at launch: the navigation allowlist,
-//! the remote IPC grant and the first page all follow it, so changing it
-//! restarts the app.
+//! local dev server) is the server an older version was pointed at, which
+//! the first launch with sessions opens.
 //!
 //! The IPC grant is capabilities/default.json with its remote URLs swapped
-//! for the chosen origin, added at runtime: that file is the one list of
-//! what a page may ask the shell for, and a chosen server gets exactly that.
-//! It is also why a change needs the person's say-so in a native dialog. The
-//! asking page is the current server's, and the next one can run Claude Code
-//! on this computer, read fonts the person picks and write their Codex and
-//! Claude settings.
+//! for a server's origin, added at runtime when its first session loads:
+//! that file is the one list of what a page may ask the shell for, and every
+//! server gets exactly that. It is also why a new server needs the person's
+//! say-so in a native dialog: its pages can run Claude Code on this
+//! computer, read fonts the person picks and write their Codex and Claude
+//! settings.
 //!
 //! A server that never loads leaves no page to change it from. So at launch
 //! the shell checks a chosen server answers and, when it does not, asks in a
@@ -25,10 +28,10 @@
 //!
 //! Every server the app opens is remembered in `servers.json` beside it
 //! (`servers-dev.json` for debug builds), newest first, with the team name its
-//! page reports (`servers_name`). The account menu lists them (`servers_list`,
-//! src/lib/teamServers.ts), and switching back to one asks a plain "Switch to
-//! …?" instead of the trust warning, which the person already answered for it.
-//! Shells advertise this with `__DOOP_SERVERS__`.
+//! page reports (`servers_name`). The team switcher lists them (`servers_list`,
+//! src/lib/teamServers.ts), and opening one again asks nothing: the person
+//! answered the trust warning for it the first time. Shells advertise this
+//! with `__DOOP_SERVERS__`.
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -39,7 +42,6 @@ use tauri::{AppHandle, Manager, Url};
 
 const CAPABILITY: &str = include_str!("../capabilities/default.json");
 const CONNECT: &str = "Connect";
-const SWITCH: &str = "Switch";
 const CANCEL: &str = "Cancel";
 const RETRY: &str = "Try Again";
 /// How long a server gets to answer the check before it counts as absent.
@@ -60,16 +62,11 @@ pub fn default_url() -> String {
     url.trim_end_matches('/').to_string()
 }
 
-/// The server this launch opens, without a trailing slash. Read from disk on
-/// the first call (the menu or setup, both before any page loads).
+/// The server an older version was pointed at, else the default, without a
+/// trailing slash: what the first session opens on a first launch, and the
+/// server of a page no session owns.
 pub fn active(app: &AppHandle) -> &'static str {
     ACTIVE.get_or_init(|| chosen(app).unwrap_or_else(default_url))
-}
-
-/// The server this launch opens, for code with no app handle; only valid
-/// once the app is running.
-pub fn active_url() -> String {
-    ACTIVE.get().cloned().unwrap_or_else(default_url)
 }
 
 pub fn is_custom(app: &AppHandle) -> bool {
@@ -89,26 +86,6 @@ fn chosen(app: &AppHandle) -> Option<String> {
     let text = std::fs::read_to_string(config_file(app)?).ok()?;
     let value: Value = serde_json::from_str(&text).ok()?;
     normalize(value.get("url")?.as_str()?).ok()
-}
-
-fn save(app: &AppHandle, url: Option<&str>) -> Result<(), String> {
-    let file = config_file(app).ok_or("Could not find the app's data folder.")?;
-    match url {
-        None => match std::fs::remove_file(&file) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err("Could not reset the server setting.".into())
-            }
-            _ => Ok(()),
-        },
-        Some(url) => {
-            if let Some(dir) = file.parent() {
-                std::fs::create_dir_all(dir)
-                    .map_err(|_| "Could not create the app's data folder.")?;
-            }
-            std::fs::write(&file, json!({ "url": url }).to_string())
-                .map_err(|_| "Could not save the server setting.".into())
-        }
-    }
 }
 
 /// How many servers the list keeps; the oldest drop off.
@@ -226,6 +203,14 @@ fn is_saved(app: &AppHandle, server: &str) -> bool {
     read_saved(app).iter().any(|s| same_server(&s.url, server))
 }
 
+/// Puts `server` at the front of the list of servers opened before.
+pub fn remember(app: &AppHandle, server: &str) {
+    let list = with_front(read_saved(app), server);
+    if let Err(error) = write_saved(app, &list) {
+        eprintln!("{error}");
+    }
+}
+
 /// A typed address as the origin it names: `doop.example.com`,
 /// `https://doop.example.com/c/abc` and `HTTPS://Doop.Example.com/` are all
 /// `https://doop.example.com`. Only a server it is safe to hand the shell's
@@ -284,7 +269,7 @@ fn parse_origin(input: &str) -> Result<Url, String> {
 }
 
 /// doop.design and www.doop.design are one server.
-fn same_server(a: &str, b: &str) -> bool {
+pub fn same_server(a: &str, b: &str) -> bool {
     let bare = |url: &str| url.trim_end_matches('/').replacen("://www.", "://", 1);
     bare(a) == bare(b)
 }
@@ -326,21 +311,23 @@ fn bundled_covers(server: &str) -> bool {
     })
 }
 
-/// Lets the active server's pages use the shell's IPC. The bundled capability
-/// covers doop.design and dev builds' local pages; anything else, a server
-/// picked in the app or a build's own `DOOP_APP_URL`, gets it here.
-pub fn grant(app: &AppHandle) -> Result<(), String> {
-    let server = active(app);
-    if bundled_covers(server) || (cfg!(debug_assertions) && !is_custom(app)) {
+/// Lets `server`'s pages use the shell's IPC. The bundled capability covers
+/// doop.design and dev builds' local pages; anything else, a server picked
+/// in the app or a build's own `DOOP_APP_URL`, gets it here. `n` keeps each
+/// grant's identifier its own.
+pub fn grant_origin(app: &AppHandle, server: &str, n: usize) -> Result<(), String> {
+    if bundled_covers(server) || (cfg!(debug_assertions) && same_server(server, &default_url())) {
         return Ok(());
     }
-    let capability = capability_for(server)?;
-    app.add_capability(capability)
+    let mut capability: Value =
+        serde_json::from_str(&capability_for(server)?).map_err(|error| error.to_string())?;
+    capability["identifier"] = json!(format!("shell-server-{n}"));
+    app.add_capability(capability.to_string())
         .map_err(|error| error.to_string())
 }
 
 /// Every Doop server answers this public route, so a typo or another site
-/// is caught before the app restarts onto it. Resolves to the origin that
+/// is caught before a session opens on it. Resolves to the origin that
 /// answered: an address that redirects (http to https, the bare host to
 /// `www.`) is saved and granted as where the pages actually load, and that
 /// one has to be secure too.
@@ -385,7 +372,7 @@ fn dialog(app: &AppHandle, title: &str, description: &str) -> AsyncMessageDialog
     let dialog = AsyncMessageDialog::new()
         .set_title(title)
         .set_description(description);
-    match app.get_webview_window("main") {
+    match app.get_window(crate::sessions::WINDOW) {
         Some(window) => dialog.set_parent(&window),
         None => dialog,
     }
@@ -398,60 +385,58 @@ fn display(server: &str) -> String {
         .unwrap_or_else(|| server.to_string())
 }
 
-/// Asks, saves and restarts; false when the person said no. Going back to
-/// the default needs no warning, since the bundled grant already covers it,
-/// and nor does a server this app has opened before: the person answered the
-/// warning for it then.
-async fn switch(app: &AppHandle, server: String) -> Result<bool, String> {
-    let to_default = same_server(&server, &default_url());
-    let known = to_default || is_saved(app, &server);
-    let choice = if known {
-        dialog(
-            app,
-            &format!("Switch back to {}?", display(&server)),
-            "doop will restart and open it.",
-        )
-        .set_buttons(MessageButtons::OkCancelCustom(SWITCH.into(), CANCEL.into()))
-        .show()
-        .await
-    } else {
-        dialog(
-            app,
-            &format!("Connect doop to {}?", display(&server)),
-            &format!(
-                "doop will restart and open {server}.\n\nThe server you connect to can use this app's access to your computer: it can run Claude Code here, read fonts you pick and add itself to your Codex and Claude settings. Only connect to a server you trust."
-            ),
-        )
-        .set_level(MessageLevel::Warning)
-        .set_buttons(MessageButtons::OkCancelCustom(CONNECT.into(), CANCEL.into()))
-        .show()
-        .await
-    };
-    if !accepted(&choice, if known { SWITCH } else { CONNECT }) {
-        return Ok(false);
+/// Whether the person trusts `server` with the app's access to this
+/// computer. The default server needs no asking, since the bundled grant
+/// already covers it, and nor does one this app has opened before: the
+/// person answered for it then.
+async fn trusted(app: &AppHandle, server: &str) -> bool {
+    if same_server(server, &default_url()) || is_saved(app, server) {
+        return true;
     }
-    save(app, if to_default { None } else { Some(&server) })?;
-    app.request_restart();
-    Ok(true)
+    let choice = dialog(app, &format!("Connect doop to {}?", display(server)), &format!(
+        "doop will open {server} beside your other servers.
+
+The server you connect to can use this app's access to your computer: it can run Claude Code here, read fonts you pick and add itself to your Codex and Claude settings. Only connect to a server you trust."
+    ))
+    .set_level(MessageLevel::Warning)
+    .set_buttons(MessageButtons::OkCancelCustom(CONNECT.into(), CANCEL.into()))
+    .show()
+    .await;
+    accepted(&choice, CONNECT)
 }
 
-/// The chosen server's launch check: nothing for the default server, which
-/// the app menu and the bundled grant already cover, and nothing while the
-/// chosen one answers. Otherwise the window shows the webview's error page,
-/// so ask until the person goes back to the default or the server answers,
-/// and then load `entry` again. Closing the dialog leaves the window as it is.
-pub fn check_on_launch(app: &AppHandle, entry: Url) {
-    if !is_custom(app) {
+/// A typed address as the Doop server it names, checked to answer and, for
+/// a new one, trusted by the person; None when they said no. Rejects with
+/// the reason when it is not an address or no Doop server answers.
+pub async fn checked(app: &AppHandle, url: &str) -> Result<Option<String>, String> {
+    // the default needs no check: the bundled grant already covers it
+    let typed = parse_origin(url)?.origin().ascii_serialization();
+    let server = if same_server(&typed, &default_url()) {
+        default_url()
+    } else {
+        probe(&normalize(url)?).await?
+    };
+    Ok(trusted(app, &server).await.then_some(server))
+}
+
+/// The active session's launch check: nothing for the default server, and
+/// nothing while the server answers. Otherwise the window shows the
+/// webview's error page, so ask until the person goes back to the default
+/// (that session is pointed there) or the server answers, and then load the
+/// session again. Closing the dialog leaves the window as it is.
+pub fn check_on_launch(app: &AppHandle) {
+    let Some(label) = crate::sessions::active_label(app) else { return };
+    let server = crate::sessions::server_of(app, &label);
+    if same_server(&server, &default_url()) {
         return;
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let server = active(&app);
         let mut failed = false;
-        while let Err(error) = probe(server).await {
+        while let Err(error) = probe(&server).await {
             failed = true;
             let back = format!("Use {}", display(&default_url()));
-            let choice = dialog(&app, &format!("Can’t reach {}", display(server)), &error)
+            let choice = dialog(&app, &format!("Can’t reach {}", display(&server)), &error)
                 .set_level(MessageLevel::Warning)
                 .set_buttons(MessageButtons::OkCancelCustom(RETRY.into(), back.clone()))
                 .show()
@@ -459,22 +444,24 @@ pub fn check_on_launch(app: &AppHandle, entry: Url) {
             match launch_choice(&choice, &back) {
                 LaunchChoice::Retry => continue,
                 LaunchChoice::Default => {
-                    if let Err(error) = save(&app, None) {
-                        dialog(&app, "Couldn’t switch servers", &error)
-                            .set_level(MessageLevel::Error)
-                            .show()
-                            .await;
-                        return;
+                    if let Some(id) = label.strip_prefix("s-") {
+                        if let Err(error) = crate::sessions::retarget_session(&app, id, &default_url()) {
+                            dialog(&app, "Couldn’t switch servers", &error)
+                                .set_level(MessageLevel::Error)
+                                .show()
+                                .await;
+                        }
                     }
-                    app.request_restart();
                     return;
                 }
                 LaunchChoice::Dismissed => return,
             }
         }
         if failed {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.navigate(entry);
+            if let Some(webview) = app.get_webview(&label) {
+                if let Ok(entry) = Url::parse(&format!("{server}/auth")) {
+                    let _ = webview.navigate(entry);
+                }
             }
         }
     });
@@ -499,11 +486,12 @@ fn launch_choice(choice: &MessageDialogResult, back: &str) -> LaunchChoice {
 }
 
 #[tauri::command]
-pub fn server_status(app: AppHandle) -> Value {
+pub fn server_status(app: AppHandle, webview: tauri::Webview) -> Value {
+    let server = crate::sessions::server_of(&app, webview.label());
     json!({
-        "url": active(&app),
+        "custom": !same_server(&server, &default_url()),
+        "url": server,
         "defaultUrl": default_url(),
-        "custom": is_custom(&app),
     })
 }
 
@@ -516,9 +504,10 @@ pub fn servers_list(app: AppHandle) -> Vec<SavedServer> {
 /// The open server's page names its team, so the list can show it. A page
 /// can only name its own server.
 #[tauri::command]
-pub fn servers_name(app: AppHandle, name: String) -> Result<(), String> {
+pub fn servers_name(app: AppHandle, webview: tauri::Webview, name: String) -> Result<(), String> {
     let name = clean_name(&name).ok_or("Give the team a name.")?;
-    let server = active(&app);
+    let server = crate::sessions::server_of(&app, webview.label());
+    let server = server.as_str();
     let mut list = with_front(read_saved(&app), server);
     if let Some(entry) = list.iter_mut().find(|s| same_server(&s.url, server)) {
         if entry.name.as_deref() == Some(name.as_str()) {
@@ -529,21 +518,22 @@ pub fn servers_name(app: AppHandle, name: String) -> Result<(), String> {
     write_saved(&app, &list)
 }
 
-/// Point the app at `url` (the default server's address resets the choice).
-/// Resolves false when nothing changed: the same server, or a cancel.
+/// Opens `url` without a restart: the session the window has there, else a
+/// new one, else (from a signed-out page) this page's session pointed there
+/// (src/sessions.rs `open`). Resolves false when nothing changed: the page's
+/// own server, or a cancel. Older pages call this from the server settings
+/// and the team switcher.
 #[tauri::command]
-pub async fn server_choose(app: AppHandle, url: String) -> Result<bool, String> {
-    // the default needs no check: the bundled grant already covers it
-    let typed = parse_origin(&url)?.origin().ascii_serialization();
-    let server = if same_server(&typed, &default_url()) {
-        default_url()
-    } else {
-        probe(&normalize(&url)?).await?
+pub async fn server_choose(app: AppHandle, webview: tauri::Webview, url: String) -> Result<bool, String> {
+    let Some(server) = checked(&app, &url).await? else {
+        return Ok(false);
     };
-    if same_server(&server, active(&app)) {
+    if same_server(&server, &crate::sessions::server_of(&app, webview.label())) {
         return Ok(false);
     }
-    switch(&app, server).await
+    remember(&app, &server);
+    crate::sessions::open(&app, Some(webview.label()), &server, false)?;
+    Ok(true)
 }
 
 /// The app menu's way back while another server is chosen, for a server
@@ -564,10 +554,17 @@ pub mod menu {
         MenuItem::with_id(app, MENU_ID, label, true, None::<&str>).map(Some)
     }
 
+    /// Points the session on screen at the default server.
     pub fn reset(app: &AppHandle) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
-            if let Err(error) = switch(&app, default_url()).await {
+            let id = crate::sessions::active_label(&app)
+                .and_then(|label| label.strip_prefix("s-").map(str::to_string));
+            let result = match id {
+                Some(id) => crate::sessions::retarget_session(&app, &id, &default_url()),
+                None => Ok(()),
+            };
+            if let Err(error) = result {
                 dialog(&app, "Couldn’t switch servers", &error)
                     .set_level(MessageLevel::Error)
                     .show()
@@ -799,7 +796,7 @@ mod tests {
     }
 
     #[test]
-    fn restarts_only_on_the_confirm_button() {
+    fn connects_only_on_the_confirm_button() {
         assert!(accepted(
             &MessageDialogResult::Custom(CONNECT.into()),
             CONNECT

@@ -20,6 +20,13 @@ export const shell = {
   website: 'Zoop website',
   /* the account menu's Teams list (src/lib/teamServers.ts) */
   teamsConnect: 'Connect another server…',
+  /* the desktop window's sessions: several servers and accounts side by side (src/lib/desktopSessions.ts) */
+  sessionsCaption: 'Open in this window',
+  sessionAddAccount: 'Add another account…',
+  sessionClose: 'Close {name}',
+  sessionSignedOut: 'Signed out',
+  sessionShow: 'Show {name}',
+  sessionTab: '{tab} on {name}',
   appearance: 'Appearance',
   logOut: 'Log out',
   windowMinimize: 'Minimize',

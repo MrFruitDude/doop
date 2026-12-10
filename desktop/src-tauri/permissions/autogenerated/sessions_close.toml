@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sessions-close"
+description = "Enables the sessions_close command without any pre-configured scope."
+commands.allow = ["sessions_close"]
+
+[[permission]]
+identifier = "deny-sessions-close"
+description = "Denies the sessions_close command without any pre-configured scope."
+commands.deny = ["sessions_close"]

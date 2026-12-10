@@ -1,8 +1,10 @@
-// doop desktop shell: a single webview over the hosted app. The window is
-// built in code (not tauri.conf.json) because the navigation handler below
-// needs the app handle. It opens on /auth, not /: someone launching the
-// installed app never wants the marketing landing page — /auth shows the
-// sign-in form when logged out and renders Home once a session exists.
+// doop desktop shell: one window over the hosted app, holding a webview per
+// server and account it has open (src/sessions.rs), one of them showing. The
+// window is built in code (not tauri.conf.json) because the navigation
+// handler below needs the app handle. A session opens on /auth, not /:
+// someone launching the installed app never wants the marketing landing page
+// — /auth shows the sign-in form when logged out and renders Home once a
+// session exists.
 //
 // The title bar is an overlay (macOS): the web app draws a Figma-style tab
 // strip at the top of the page (src/components/DesktopTabs.tsx) and leaves
@@ -65,6 +67,7 @@ mod external;
 mod fonts;
 mod host_env;
 mod server;
+mod sessions;
 mod touch_id;
 mod updates;
 mod view_menu;
@@ -76,7 +79,8 @@ use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::webview::{DownloadEvent, PageLoadEvent};
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::WebviewBuilder;
+use tauri::{AppHandle, Manager, Url, WebviewUrl};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -90,9 +94,12 @@ type ShellRuntime = tauri::DynRuntime;
 /// Bring the (only) window forward: after a doop:// link, or when a second
 /// instance was launched to deliver one.
 fn focus_main_window(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_window(sessions::WINDOW) {
         let _ = window.unminimize();
         let _ = window.set_focus();
+    }
+    if let Some(webview) = sessions::active_label(app).and_then(|label| app.get_webview(&label)) {
+        let _ = webview.set_focus();
     }
 }
 
@@ -116,10 +123,6 @@ const MOCK_COOKIE_KEY: bool = match option_env!("DOOP_COOKIE_STORE") {
 };
 
 /// The server this launch opens (src/server.rs), without a trailing slash.
-fn base_url() -> String {
-    server::active_url()
-}
-
 /// Where the traffic lights sit: on the tab strip's content line. The strip
 /// is 40px and tab content centres 21px from the top (DesktopTabs.tsx keeps
 /// its buttons and labels on that line); the ~14px buttons start at 21 - 7.
@@ -340,6 +343,161 @@ fn chromium_profile_dir() -> Option<PathBuf> {
     )
 }
 
+/// Marks every page loaded in the shell so the app can tell desktop sessions
+/// from browser ones (src/lib/shell.ts) and render the tab strip; the version
+/// lets the app adapt to shell capabilities (traffic-light inset arrived with
+/// the overlay title bar, 0.1.2) and the platform tells it which window
+/// framing it lives under.
+pub(crate) fn desktop_marker(app: &AppHandle) -> String {
+    format!(
+        "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_SERVERS__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {}; window.__DOOP_TOUCH_ID__ = {};",
+        app.package_info().version,
+        std::env::consts::OS,
+        cfg!(any(target_os = "macos", target_os = "windows")),
+        // only macOS has a menu bar for the page to build (app_menu.rs)
+        cfg!(target_os = "macos"),
+        // the CLIs this shell can run tasks on over ACP (cli_agents.rs)
+        serde_json::json!(cli_agents::ids()),
+        // Touch ID sign-in is macOS only (touch_id.rs)
+        cfg!(target_os = "macos")
+    )
+}
+
+/// A session's webview (src/sessions.rs): the page at `url`, marked by
+/// `marker`, keeping `app_hosts` in the window and saving downloads through a
+/// native panel. `store` gives it a browser store of its own.
+pub(crate) fn webview_builder(
+    app: &AppHandle,
+    label: &str,
+    url: WebviewUrl,
+    marker: String,
+    app_hosts: Vec<String>,
+    migrating: bool,
+    store: Option<PathBuf>,
+) -> WebviewBuilder<ShellRuntime> {
+    let handle = app.clone();
+    // macOS never reports the saved path on `Finished`, so remember
+    // the destinations chosen on `Requested`, keyed by URL. The same
+    // URL can be in flight more than once (double-clicking Download),
+    // so each key holds a queue: wry gives every request its own
+    // deduplicated filename and completions arrive in request order.
+    let download_handle = app.clone();
+    let downloads: Mutex<HashMap<String, VecDeque<PathBuf>>> = Mutex::new(HashMap::new());
+    let _ = migrating;
+    let builder = WebviewBuilder::new(label, url)
+        .initialization_script(&marker)
+        // Files dropped from the desktop (an image onto the canvas, a font,
+        // an import) are handled by the page's own HTML5 drop listeners.
+        // Tauri's handler would swallow them: on Windows WebView2 then never
+        // fires `drop`, and nothing here listens to Tauri's drag-drop events.
+        .disable_drag_drop_handler()
+        .on_download(move |_webview, event| {
+            match event {
+                DownloadEvent::Requested { url, destination } => {
+                    let mut picker = rfd::FileDialog::new().set_title("Save export");
+                    // wry suggests ~/Downloads/<name>, CEF the bare
+                    // name; both panels open in Downloads.
+                    let dir = destination
+                        .parent()
+                        .filter(|dir| !dir.as_os_str().is_empty())
+                        .map(PathBuf::from)
+                        .or_else(|| download_handle.path().download_dir().ok());
+                    if let Some(dir) = dir {
+                        picker = picker.set_directory(dir);
+                    }
+                    if let Some(name) = destination.file_name().and_then(|n| n.to_str()) {
+                        picker = picker.set_file_name(name);
+                    }
+                    if let Some(ext) = destination.extension().and_then(|e| e.to_str()) {
+                        picker = picker.add_filter(ext.to_uppercase(), &[ext]);
+                    }
+                    // Cancelling the panel cancels the download.
+                    let Some(chosen) = picker.save_file() else {
+                        return false;
+                    };
+                    *destination = chosen;
+                    if let Ok(mut map) = downloads.lock() {
+                        map.entry(url.to_string())
+                            .or_default()
+                            .push_back(destination.clone());
+                    }
+                }
+                DownloadEvent::Finished { url, path, success } => {
+                    let remembered = downloads.lock().ok().and_then(|mut map| {
+                        let queue = map.get_mut(url.as_str())?;
+                        let front = queue.pop_front();
+                        if queue.is_empty() {
+                            map.remove(url.as_str());
+                        }
+                        front
+                    });
+                    if success {
+                        if let Some(saved) = path.or(remembered) {
+                            let _ = download_handle.opener().reveal_item_in_dir(saved);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            true
+        })
+        .on_page_load(move |webview, payload| {
+            if payload.event() == PageLoadEvent::Started {
+                updates::page_loading(webview.app_handle());
+                // Windows: the page drops the native frame once it
+                // has loaded (src/lib/windowFrame.ts). Give it back
+                // on every full load, so a page that never takes
+                // over (the webview's error page after a failed
+                // reload, an older app) still has a way to close.
+                #[cfg(windows)]
+                let _ = webview.window().set_decorations(true);
+            }
+            #[cfg(all(chromium, target_os = "macos"))]
+            if migrating {
+                let on_landing = payload.url().path() == webkit_migration::LANDING_PATH;
+                match payload.event() {
+                    PageLoadEvent::Finished if on_landing => webkit_migration::landed(webview),
+                    PageLoadEvent::Started if !on_landing => {
+                        let _ = webview.window().show();
+                    }
+                    _ => {}
+                }
+            }
+        })
+        // Hosts that stay inside the shell; any other http(s) target opens
+        // in the system browser. Hostless web schemes (about:, blob:) stay
+        // in — sandboxed frame content depends on them — but mailto: and
+        // tel: are hostless too and WKWebView drops them silently, so they
+        // go to the system handler (Mail) instead.
+        .on_navigation(move |url| {
+            // A file dropped where no page listener takes it would
+            // load in place of the app, which has no Back button.
+            if url.scheme() == "file" {
+                return false;
+            }
+            let in_app = match (url.scheme(), url.host_str()) {
+                ("mailto" | "tel", _) => false,
+                (_, Some(host)) => app_hosts.iter().any(|h| h == host),
+                (_, None) => true,
+            };
+            if !in_app {
+                // off the UI thread: opening can wait on xdg-open
+                let handle = handle.clone();
+                let url = url.to_string();
+                std::thread::spawn(move || {
+                    if let Err(error) = external::open_url(&handle, &url) {
+                        eprintln!("Opening {url} failed: {error}");
+                    }
+                });
+            }
+            in_app
+        });
+    match store {
+        Some(dir) => builder.data_directory(dir),
+        None => builder,
+    }
+}
+
 // CEF starts its renderer, GPU and utility processes from this same binary;
 // the entry point hands those to Chromium before any of main() runs.
 #[cfg_attr(chromium, tauri_runtime_cef::cef_entry_point)]
@@ -355,6 +513,7 @@ fn main() {
         .manage(cli_agents::CliAgentState::default())
         .manage(fonts::LocalFonts::default())
         .manage(app_menu::AppMenu::default())
+        .manage(sessions::Sessions::default())
         .invoke_handler(tauri::generate_handler![
             claude::claude_status,
             claude::claude_connect,
@@ -376,6 +535,12 @@ fn main() {
             fonts::fonts_choose_local,
             fonts::fonts_read_local,
             server::server_status,
+            sessions::sessions_list,
+            sessions::sessions_report,
+            sessions::sessions_activate,
+            sessions::sessions_close_tab,
+            sessions::sessions_open,
+            sessions::sessions_close,
             touch_id::touch_id_status,
             touch_id::touch_id_enable,
             touch_id::touch_id_sign_in,
@@ -444,11 +609,8 @@ fn main() {
             let focus_handle = app.handle().clone();
             app.deep_link().on_open_url(move |_event| focus_main_window(&focus_handle));
             updates::start(app.handle());
-            server::grant(app.handle())?;
             server::remember_active(app.handle());
 
-            let handle = app.handle().clone();
-            let entry = format!("{}/auth", server::active(app.handle()));
             // The first Chromium launch after the WebKit app opens hidden on
             // the app's origin and brings the WebKit storage over before the
             // app loads (src/webkit_migration.rs).
@@ -456,166 +618,33 @@ fn main() {
             let migrating = webkit_migration::pending();
             #[cfg(not(all(chromium, target_os = "macos")))]
             let migrating = false;
-            let first_url: Url = if migrating {
+            let window = tauri::window::WindowBuilder::new(app, sessions::WINDOW)
+                .title("doop")
+                .visible(!migrating)
+                .inner_size(1440.0, 900.0)
+                .min_inner_size(900.0, 600.0);
+            #[cfg(target_os = "macos")]
+            let window = window
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true);
+            let _window = window.build()?;
+            let landing: Option<Url> = if migrating {
                 #[cfg(all(chromium, target_os = "macos"))]
                 {
-                    let origin = Url::parse(&base_url())?;
-                    webkit_migration::start(app.handle(), origin.clone(), entry.parse()?);
-                    webkit_migration::landing(&origin)
+                    let origin = Url::parse(server::active(app.handle()))?;
+                    let entry: Url = format!("{}/auth", server::active(app.handle())).parse()?;
+                    webkit_migration::start(app.handle(), origin.clone(), entry);
+                    Some(webkit_migration::landing(&origin))
                 }
                 #[cfg(not(all(chromium, target_os = "macos")))]
                 unreachable!()
             } else {
-                entry.parse()?
+                None
             };
-            // Hosts that stay inside the shell; any other http(s) target opens
-            // in the system browser. Hostless web schemes (about:, blob:) stay
-            // in — sandboxed frame content depends on them — but mailto: and
-            // tel: are hostless too and WKWebView drops them silently, so they
-            // go to the system handler (Mail) instead.
-            let app_hosts = server::app_hosts(server::active(app.handle()));
-            // Marks every page loaded in the shell so the app can tell desktop
-            // sessions from browser ones (src/lib/shell.ts) and render the
-            // tab strip; the version lets the app adapt to shell capabilities
-            // (traffic-light inset arrived with the overlay title bar, 0.1.2)
-            // and the platform tells it which window framing it lives under.
-            let desktop_marker = format!(
-                "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_SERVERS__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {}; window.__DOOP_TOUCH_ID__ = {};",
-                app.package_info().version,
-                std::env::consts::OS,
-                cfg!(any(target_os = "macos", target_os = "windows")),
-                // only macOS has a menu bar for the page to build (app_menu.rs)
-                cfg!(target_os = "macos"),
-                // the CLIs this shell can run tasks on over ACP (cli_agents.rs)
-                serde_json::json!(cli_agents::ids()),
-                // Touch ID sign-in is macOS only (touch_id.rs)
-                cfg!(target_os = "macos")
-            );
-            // macOS never reports the saved path on `Finished`, so remember
-            // the destinations chosen on `Requested`, keyed by URL. The same
-            // URL can be in flight more than once (double-clicking Download),
-            // so each key holds a queue: wry gives every request its own
-            // deduplicated filename and completions arrive in request order.
-            let download_handle = app.handle().clone();
-            let downloads: Mutex<HashMap<String, VecDeque<PathBuf>>> =
-                Mutex::new(HashMap::new());
-            let builder =
-                WebviewWindowBuilder::new(app, "main", WebviewUrl::External(first_url))
-                    .initialization_script(&desktop_marker)
-                    // Files dropped from the desktop (an image onto the
-                    // canvas, a font, an import) are handled by the page's own
-                    // HTML5 drop listeners. Tauri's handler would swallow
-                    // them: on Windows WebView2 then never fires `drop`, and
-                    // nothing here listens to Tauri's drag-drop events.
-                    .disable_drag_drop_handler()
-                    .on_download(move |_webview, event| {
-                        match event {
-                            DownloadEvent::Requested { url, destination } => {
-                                let mut picker = rfd::FileDialog::new().set_title("Save export");
-                                // wry suggests ~/Downloads/<name>, CEF the bare
-                                // name; both panels open in Downloads.
-                                let dir = destination
-                                    .parent()
-                                    .filter(|dir| !dir.as_os_str().is_empty())
-                                    .map(PathBuf::from)
-                                    .or_else(|| download_handle.path().download_dir().ok());
-                                if let Some(dir) = dir {
-                                    picker = picker.set_directory(dir);
-                                }
-                                if let Some(name) = destination.file_name().and_then(|n| n.to_str()) {
-                                    picker = picker.set_file_name(name);
-                                }
-                                if let Some(ext) = destination.extension().and_then(|e| e.to_str()) {
-                                    picker = picker.add_filter(ext.to_uppercase(), &[ext]);
-                                }
-                                // Cancelling the panel cancels the download.
-                                let Some(chosen) = picker.save_file() else {
-                                    return false;
-                                };
-                                *destination = chosen;
-                                if let Ok(mut map) = downloads.lock() {
-                                    map.entry(url.to_string())
-                                        .or_default()
-                                        .push_back(destination.clone());
-                                }
-                            }
-                            DownloadEvent::Finished { url, path, success } => {
-                                let remembered = downloads.lock().ok().and_then(|mut map| {
-                                    let queue = map.get_mut(url.as_str())?;
-                                    let front = queue.pop_front();
-                                    if queue.is_empty() {
-                                        map.remove(url.as_str());
-                                    }
-                                    front
-                                });
-                                if success {
-                                    if let Some(saved) = path.or(remembered) {
-                                        let _ = download_handle.opener().reveal_item_in_dir(saved);
-                                    }
-                                }
-                            }
-                            _ => {}
-                        }
-                        true
-                    })
-                    .on_page_load(move |window, payload| {
-                        if payload.event() == PageLoadEvent::Started {
-                            updates::page_loading(window.app_handle());
-                            // Windows: the page drops the native frame once it
-                            // has loaded (src/lib/windowFrame.ts). Give it back
-                            // on every full load, so a page that never takes
-                            // over (the webview's error page after a failed
-                            // reload, an older app) still has a way to close.
-                            #[cfg(windows)]
-                            let _ = window.set_decorations(true);
-                        }
-                        #[cfg(all(chromium, target_os = "macos"))]
-                        if migrating {
-                            let on_landing = payload.url().path() == webkit_migration::LANDING_PATH;
-                            match payload.event() {
-                                PageLoadEvent::Finished if on_landing => webkit_migration::landed(window),
-                                PageLoadEvent::Started if !on_landing => {
-                                    let _ = window.show();
-                                }
-                                _ => {}
-                            }
-                        }
-                    })
-                    .title("doop")
-                    .visible(!migrating)
-                    .inner_size(1440.0, 900.0)
-                    .min_inner_size(900.0, 600.0)
-                    .on_navigation(move |url| {
-                        // A file dropped where no page listener takes it would
-                        // load in place of the app, which has no Back button.
-                        if url.scheme() == "file" {
-                            return false;
-                        }
-                        let in_app = match (url.scheme(), url.host_str()) {
-                            ("mailto" | "tel", _) => false,
-                            (_, Some(host)) => app_hosts.iter().any(|h| h == host),
-                            (_, None) => true,
-                        };
-                        if !in_app {
-                            // off the UI thread: opening can wait on xdg-open
-                            let handle = handle.clone();
-                            let url = url.to_string();
-                            std::thread::spawn(move || {
-                                if let Err(error) = external::open_url(&handle, &url) {
-                                    eprintln!("Opening {url} failed: {error}");
-                                }
-                            });
-                        }
-                        in_app
-                    });
+            sessions::start(app.handle(), landing)?;
+            server::check_on_launch(app.handle());
             #[cfg(target_os = "macos")]
-            let builder = builder
-                .title_bar_style(tauri::TitleBarStyle::Overlay)
-                .hidden_title(true);
-            let _webview_window = builder.build()?;
-            server::check_on_launch(app.handle(), entry.parse()?);
-            #[cfg(target_os = "macos")]
-            if let Ok(ns_window) = _webview_window.ns_window() {
+            if let Ok(ns_window) = _window.ns_window() {
                 place_traffic_lights(ns_window);
             }
             Ok(())

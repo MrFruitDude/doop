@@ -97,7 +97,7 @@ export const auth = {
   serverLede: 'This app is connected to {host}. Enter another address to use a self-hosted Zoop server.',
   serverLedeLoading: 'Enter the address of the Zoop server this app should use.',
   serverAddress: 'Server address',
-  serverHint: 'The app checks the server, asks you to confirm, then restarts.',
+  serverHint: 'The app checks the server, asks you to confirm a new one, then opens it.',
   serverConnect: 'Connect',
   serverConnecting: 'Checking…',
   serverUseDefault: 'Use {host}',

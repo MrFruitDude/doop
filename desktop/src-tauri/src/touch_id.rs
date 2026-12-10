@@ -17,7 +17,6 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
-use crate::server;
 
 const ENROLL_PATH: &str = "/desktop/touch-id/enroll";
 const TICKET_PATH: &str = "/desktop/touch-id/ticket";
@@ -43,19 +42,20 @@ pub struct Status {
 
 /// Whether this Mac can sign in with Touch ID, and whether it is on for this server.
 #[tauri::command]
-pub fn touch_id_status(app: AppHandle) -> Status {
-    let server = server::active(&app);
+pub fn touch_id_status(app: AppHandle, webview: tauri::Webview) -> Status {
+    let key = crate::sessions::account_key(&app, webview.label());
     Status {
         available: native::available(),
-        enabled: native::read_secret(keychain_service(), server).is_some(),
+        enabled: native::read_secret(keychain_service(), &key).is_some(),
     }
 }
 
 /// Turns Touch ID sign-in on for this server: Touch ID, then the enrollment ticket the
 /// signed-in page asked for is traded for this Mac's device secret.
 #[tauri::command]
-pub async fn touch_id_enable(app: AppHandle, ticket: String) -> Result<(), String> {
-    let server = server::active(&app).to_string();
+pub async fn touch_id_enable(app: AppHandle, webview: tauri::Webview, ticket: String) -> Result<(), String> {
+    let server = crate::sessions::server_of(&app, webview.label());
+    let key = crate::sessions::account_key(&app, webview.label());
     authenticate(format!("turn on Touch ID sign-in for {}", host(&server))).await?;
     let body = json!({ "ticket": ticket, "name": native::computer_name() });
     let answer = request(&server, ENROLL_PATH, None, &body).await?;
@@ -63,15 +63,16 @@ pub async fn touch_id_enable(app: AppHandle, ticket: String) -> Result<(), Strin
         .as_str()
         .filter(|secret| secret.starts_with("dts_"))
         .ok_or("The server did not answer with a Touch ID key. Try again.")?;
-    native::write_secret(keychain_service(), &server, secret)
+    native::write_secret(keychain_service(), &key, secret)
 }
 
 /// Signs in with Touch ID: answers a one-minute sign-in ticket for the page to open
 /// `/desktop/touch-id/sign-in` with.
 #[tauri::command]
-pub async fn touch_id_sign_in(app: AppHandle) -> Result<String, String> {
-    let server = server::active(&app).to_string();
-    let secret = native::read_secret(keychain_service(), &server)
+pub async fn touch_id_sign_in(app: AppHandle, webview: tauri::Webview) -> Result<String, String> {
+    let server = crate::sessions::server_of(&app, webview.label());
+    let key = crate::sessions::account_key(&app, webview.label());
+    let secret = native::read_secret(keychain_service(), &key)
         .ok_or("Touch ID sign-in is not on for this server. Sign in with your password.")?;
     authenticate(format!("sign in to {}", host(&server))).await?;
     match request(&server, TICKET_PATH, Some(&secret), &json!({})).await {
@@ -83,7 +84,7 @@ pub async fn touch_id_sign_in(app: AppHandle) -> Result<String, String> {
             }),
         Err(error) => {
             if error == REVOKED {
-                native::delete_secret(keychain_service(), &server);
+                native::delete_secret(keychain_service(), &key);
             }
             Err(error)
         }
@@ -93,12 +94,13 @@ pub async fn touch_id_sign_in(app: AppHandle) -> Result<String, String> {
 /// Turns Touch ID sign-in off for this server: tells the server (best effort, so a server
 /// that is down cannot keep the key here) and deletes the key.
 #[tauri::command]
-pub async fn touch_id_disable(app: AppHandle) -> Result<(), String> {
-    let server = server::active(&app).to_string();
-    if let Some(secret) = native::read_secret(keychain_service(), &server) {
+pub async fn touch_id_disable(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
+    let server = crate::sessions::server_of(&app, webview.label());
+    let key = crate::sessions::account_key(&app, webview.label());
+    if let Some(secret) = native::read_secret(keychain_service(), &key) {
         let _ = request(&server, FORGET_PATH, Some(&secret), &json!({})).await;
     }
-    native::delete_secret(keychain_service(), &server);
+    native::delete_secret(keychain_service(), &key);
     Ok(())
 }
 
