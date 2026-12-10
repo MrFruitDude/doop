@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.18.0...desktop-v0.19.0) (2026-12-10)
+
+
+### Features
+
+* **brand:** zoop name and character everywhere, and a zoop colour scheme ([#77](https://github.com/MrFruitDude/doop/issues/77)) ([5ba656b](https://github.com/MrFruitDude/doop/commit/5ba656b391deeae758fd6c5cb0badf19ab92fa34))
+
 ## [0.18.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.17.0...desktop-v0.18.0) (2026-12-09)
 
 
