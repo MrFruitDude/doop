@@ -82,14 +82,8 @@ export function AccountMenu({
                 size={28}
                 className="shadow-none"
               />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-body text-ink-soft group-hover:text-ink group-data-[state=open]:text-ink">
-                  {name}
-                </span>
-                {/* once there is another server or account to be on, say which one this is */}
-                {(accounts.others.length > 0 || accounts.closed.length > 0) && (
-                  <span className="truncate text-caption text-ink-faint">{accounts.current.name}</span>
-                )}
+              <span className="min-w-0 flex-1 truncate text-body text-ink-soft group-hover:text-ink group-data-[state=open]:text-ink">
+                {name}
               </span>
               <ChevronsUpDownIcon size="rail" className="flex-none text-ink-faint" aria-hidden />
             </Pressable>

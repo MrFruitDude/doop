@@ -2682,8 +2682,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   The rail is `src/components/AppRail.tsx`, mounted by Home, Automations, Community, Workspace and Admin alike (a
   page's own group, such as the admin indexes, goes in as children; Settings draws its own rail from the same
   `ui/dash.tsx` parts), laid out as Paper's sidebar is. At the top the account row (`RailTop`: face, name and an
-  up/down chevron, all one trigger for `AccountMenu named`, which holds the servers and accounts this person can
-  switch to; once there is another, the row names this server on a second line), then the search row
+  up/down chevron, all one trigger for `AccountMenu named`, which is the account alone), then the search row
   (`DashSearchRow`, the ⌘K palette, `CanvasSearchModal.tsx`), Recents (Home's default scope: every canvas the
   person reaches on this server, newest first) and Community. Under a rule (`DashRailRule`) the team block: the
   team switcher as a named row, then that team's Canvases, its top folders, Automations and Settings (the
@@ -2696,12 +2695,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `/?workspace=new`; a canvas made from Recents goes to the last team picked (`src/lib/homeScope.ts`, with the
   scope rules; `homeScope.test.ts`).
   Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, as in Paper, and the
-  rail opens with the team in view, its picture and name the trigger of a menu that upgrades it (where
+  rail opens with the team in view, the trigger of a menu that upgrades it (where
   the server bills; its Free or Pro badge sits beside the name, and a Free one opens the upgrade too),
   switches to another team or to Personal (the canvases outside their teams, `isPersonalCanvas`: All, Owned by
-  me, Shared with me) and makes a new team. Teams are this server's: other Doop servers and accounts
-  (`shared/teamServers.ts`, each with its own sign-in) are the account menu's (`AccountSwitch.tsx`), so switching
-  server changes the whole rail beneath it. The team in view is the page's workspace, Personal
+  me, Shared with me), makes a new team and lists the teams this person has on other Doop servers and accounts
+  (`otherTeams` in `src/lib/teamDirectory.ts`, `shared/teamServers.ts`, each with its own sign-in), so every team
+  is one list wherever it lives. In the full rail the trigger is the team's name alone, a row heading the team's
+  own rows as in Paper; the collapsed rail shows its picture. The team in view is the page's workspace, Personal
   on the personal scopes, else the last one picked (`readLastTeam`, `doop-team`). Home at a bare `/` (the tab strip's
   Home button, Go to files) opens on Recents, which is no team's, so the rail keeps the team picked last and falls
   back to Personal only once the list shows the person has left it; every other scope is named in the URL

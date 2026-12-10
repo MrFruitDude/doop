@@ -610,8 +610,8 @@ function useRailOffers() {
 
 /**
  * The head of a full-width rail, as Paper's sidebar opens: who is signed in,
- * whose name is the way into the account menu (its servers and accounts in
- * the desktop app, settings, help, the theme, sign out), and room at the
+ * whose name is the way into the account menu (settings, help, the theme,
+ * sign out; teams on other servers are the team switcher's), and room at the
  * right for the rail's own controls. The app rail opens on it, and so do
  * Settings and Admin, which draw their own rails, so every rail starts the
  * same way.
