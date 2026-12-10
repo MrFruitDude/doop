@@ -71,6 +71,17 @@ export type HomeScope = 'all' | 'mine' | 'shared' | `ws:${string}`
 /** which row is lit: a home scope, a workspace or folder, or one of the other pages */
 export type RailActive = HomeScope | 'automations' | 'integrations' | 'community' | null
 
+/** The scope Home opens on: the one its URL names (`?scope=`), else the team
+ *  picked last (`lastTeam`: 'personal' or a workspace id), so a plain `/` (the
+ *  tab strip's Home button, Go to files) returns to that team rather than to
+ *  Personal. A team the person has since left is dropped by Home itself. */
+export function openingScope(search: string, lastTeam: string): HomeScope {
+  const wanted = new URLSearchParams(search).get('scope')
+  if (wanted === 'all' || wanted === 'mine' || wanted === 'shared' || wanted?.startsWith('ws:'))
+    return wanted as HomeScope
+  return lastTeam && lastTeam !== 'personal' ? `ws:${lastTeam}` : 'all'
+}
+
 /** The workspace a scope is in, and the folder, when it names one. */
 export function scopeParts(scope: RailActive): { workspaceId?: string; folderId?: string } {
   if (!scope?.startsWith('ws:')) return {}
@@ -235,7 +246,8 @@ export function AppRail({
   function scope(next: HomeScope) {
     setDrawer(false)
     if (onScope) onScope(next)
-    else navigate(next === 'all' ? '/' : `/?scope=${encodeURIComponent(next)}`)
+    /* 'all' is named too: a bare / opens on the team picked last */
+    else navigate(`/?scope=${encodeURIComponent(next)}`)
   }
 
   function createWorkspace() {
