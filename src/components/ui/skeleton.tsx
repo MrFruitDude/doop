@@ -5,13 +5,15 @@ import { cn } from '@/lib/utils'
 import { TILE_ASPECTS, type TileAspect } from './tile'
 
 /* The shapes a screen waits on. `tile` is a Tile's footprint (the cover at
-   its aspect over a one-line body), `row` a list or table row, `card` a
+   its aspect over a one-line body), `flatTile` a flat Tile's (the title over
+   an inset cover), `row` a list or table row, `card` a
    settings or integration card. With no shape the caller sizes it. */
 const skeletonVariants = cva('animate-[skeleton-pulse_1.4s_ease-in-out_infinite] bg-paper-deep', {
   variants: {
     shape: {
       none: 'rounded-control',
       tile: 'flex flex-col rounded-panel corner-squircle',
+      flatTile: 'flex flex-col rounded-card',
       row: 'h-14 rounded-card',
       card: 'min-h-[150px] rounded-card',
     },
@@ -23,7 +25,7 @@ type SkeletonProps = React.ComponentProps<'div'> &
   VariantProps<typeof skeletonVariants> & {
     /** staggers a grid of them so the wait reads as one wave, not a flash */
     index?: number
-    /** `tile` only: the cover aspect of the Tile it stands in for */
+    /** `tile` and `flatTile` only: the cover aspect of the Tile it stands in for */
     aspect?: TileAspect
   }
 
@@ -40,6 +42,11 @@ function Skeleton({ className, shape, index = 0, aspect = '5/3', style, children
         <>
           <div aria-hidden className={TILE_ASPECTS[aspect]} />
           <div aria-hidden className="h-[60px]" />
+        </>
+      ) : shape === 'flatTile' ? (
+        <>
+          <div aria-hidden className="h-[54px]" />
+          <div aria-hidden className={cn('mx-1.5 mb-1.5', TILE_ASPECTS[aspect])} />
         </>
       ) : (
         children
