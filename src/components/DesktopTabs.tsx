@@ -22,6 +22,7 @@ import {
   openExternal,
   openNewCanvas,
   tabPath,
+  tabsRestored,
   useTabs,
 } from '../lib/desktop'
 import { chordHint } from '../lib/actions/chords'
@@ -41,7 +42,7 @@ import { Avatar } from './ui/avatar'
 import { TeamAvatar } from './TeamAvatar'
 import { type DesktopSession, ownSessionId, sessionTitle, useSessions } from '../lib/sessionState'
 import { activateSession, closeSessionTab } from '../lib/desktopSessions'
-import { type RemoteTabGroup, remoteTabGroups, teamPath } from '../lib/teamDirectory'
+import { type StripGroup, stripGroups, teamPath } from '../lib/teamDirectory'
 
 /**
  * Figma-style tab strip, desktop shell only. It sits where the title bar
@@ -64,8 +65,6 @@ export function DesktopTabs({ path }: { path: string }) {
   const own = ownSessionId()
   /* one session: the strip as it always was */
   const multi = own !== null && sessions.length > 1
-  const signedIn = authClient.useSession().data?.user
-  const viewer = { email: signedIn?.email, name: signedIn?.name }
   const activeId = path.match(/^\/c\/([^/]+)/)?.[1] ?? null
   const listRef = useRef<HTMLDivElement>(null)
   const cancelDrag = useRef<(() => void) | null>(null)
@@ -271,69 +270,111 @@ export function DesktopTabs({ path }: { path: string }) {
     cancelDrag.current = cancel
   }
 
-  /* this page's own tabs, grouped by team */
-  const localTabs = groupTabs(tabs).map((group) => {
-    const folded = grouped && collapsed.has(group.key)
-    const color = group.team ? colorFor(group.team) : 'var(--ink-faint)'
-    return [
-      grouped && group.team !== undefined ? (
-        <TabGroupChip
-          key={`group:${group.key}`}
-          group={group}
-          teams={teams}
-          color={color}
-          folded={folded}
-          onToggle={() => toggleGroup(group.key)}
-        />
-      ) : null,
-      ...group.tabs.map((tab) => {
-        const index = tabs.indexOf(tab)
-        const on = tab.id === activeId
+  /* One of this page's tabs. `dragGroup` is the tabs it trades places with
+     (its group in the tab store); `line` the team colour along its foot. */
+  function localTab(tab: CanvasTab, dragGroup: string, line: string | undefined) {
+    const index = tabs.indexOf(tab)
+    const on = tab.id === activeId
+    return (
+      <ContextMenu key={tab.id}>
+        <ContextMenuTrigger asChild>
+          <div
+            role="tab"
+            data-group={dragGroup}
+            aria-selected={on}
+            tabIndex={0}
+            title={withShortcut(tab.name, index + 1)}
+            className={cn(TAB_CLASS, on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]')}
+            style={line ? { boxShadow: `inset 0 -2px 0 ${line}` } : undefined}
+            onPointerDown={(e) => onTabPointerDown(e, tab, index)}
+            onClick={() => navigate(tabPath(tab))}
+            onKeyDown={(e) => e.key === 'Enter' && navigate(tabPath(tab))}
+            onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
+          >
+            <span className="min-w-0 flex-1 truncate">{tab.name}</span>
+            <Pressable
+              layout="inline"
+              focus="ring"
+              className={cn(CLOSE_CLASS, on && 'opacity-100')}
+              onClick={(e) => {
+                e.stopPropagation()
+                closeTab(tab.id, path)
+              }}
+              title={t('canvas.closeTab')}
+            >
+              <XIcon className="size-3" />
+            </Pressable>
+          </div>
+        </ContextMenuTrigger>
+        <TabContextMenu tab={tab} path={path} />
+      </ContextMenu>
+    )
+  }
+
+  /* With one session: this page's own tabs, grouped by team, each group
+     collapsible to its chip. */
+  const localTabs = () =>
+    groupTabs(tabs).map((group) => {
+      const folded = grouped && collapsed.has(group.key)
+      const color = group.team ? colorFor(group.team) : 'var(--ink-faint)'
+      const chip = grouped && group.team !== undefined
+      return [
+        chip ? (
+          <TabGroupChip
+            key={`group:${group.key}`}
+            group={group}
+            teams={teams}
+            color={color}
+            folded={folded}
+            onToggle={() => toggleGroup(group.key)}
+          />
+        ) : null,
         /* a collapsed group shows only its chip */
-        if (folded) return null
-        return (
-          <ContextMenu key={tab.id}>
-            <ContextMenuTrigger asChild>
-              <div
-                role="tab"
-                data-group={group.key}
-                aria-selected={on}
-                tabIndex={0}
-                title={withShortcut(tab.name, index + 1)}
-                className={cn(
-                  'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft',
-                  on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]',
-                )}
-                style={grouped && group.team !== undefined ? { boxShadow: `inset 0 -2px 0 ${color}` } : undefined}
-                onPointerDown={(e) => onTabPointerDown(e, tab, index)}
-                onClick={() => navigate(tabPath(tab))}
-                onKeyDown={(e) => e.key === 'Enter' && navigate(tabPath(tab))}
-                onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
-              >
-                <span className="min-w-0 flex-1 truncate">{tab.name}</span>
-                <Pressable
-                  layout="inline"
-                  focus="ring"
-                  className={cn(
-                    'grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100',
-                    on && 'opacity-100',
-                  )}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    closeTab(tab.id, path)
-                  }}
-                  title={t('canvas.closeTab')}
-                >
-                  <XIcon className="size-3" />
-                </Pressable>
-              </div>
-            </ContextMenuTrigger>
-            <TabContextMenu tab={tab} path={path} />
-          </ContextMenu>
-        )
-      }),
-    ]
-  })
+        ...(folded ? [] : group.tabs.map((tab) => localTab(tab, group.key, chip ? color : undefined))),
+      ]
+    })
+
+  /* With several sessions every page draws every session's tabs, and from
+     one model (stripGroups), so the strip looks the same whichever page is on
+     screen: switching servers moves no tab. This page's tabs keep what only
+     this page can do with them (select, drag, the menu); groups do not
+     collapse here, since the other pages could not show that. */
+  const sessionStrip = () => {
+    const byId = new Map(tabs.map((tab) => [tab.id, tab]))
+    return stripGroups(
+      sessions,
+      { personal: t('canvas.tabGroupPersonal'), otherTeam: t('canvas.tabGroupOtherTeam') },
+      /* until this page has restored its tabs (the first frames of a page
+         just loaded) the shell's copy of them is the truer one */
+      own && tabsRestored() ? { id: own, tabs, teams } : undefined,
+    ).flatMap((group) => {
+      const session = sessions.find((s) => s.id === group.sessionId)
+      if (!session) return []
+      const color = group.teamId ? colorFor(group.teamId) : 'var(--ink-faint)'
+      const mine = session.id === own
+      return [
+        <SessionGroupChip
+          key={`group:${group.key}`}
+          session={session}
+          group={group}
+          color={color}
+          onOpen={() =>
+            mine
+              ? navigate(teamPath(group.teamId))
+              : void activateSession(session.id, teamPath(group.teamId)).catch(console.error)
+          }
+        />,
+        ...group.tabs.map((tab) => {
+          const local = mine ? byId.get(tab.id) : undefined
+          return local ? (
+            localTab(local, tabGroupKey(local), color)
+          ) : (
+            <SessionTab key={`${session.id}:${tab.id}`} session={session} tab={tab} color={color} />
+          )
+        }),
+      ]
+    })
+  }
 
   return (
     <div
@@ -360,24 +401,7 @@ export function DesktopTabs({ path }: { path: string }) {
         aria-label={t('canvas.openCanvases')}
         className="flex min-w-0 items-end overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {multi
-          ? sessions.map((session) =>
-              session.id === own
-                ? localTabs
-                : remoteTabGroups(session, viewer, {
-                    personal: t('canvas.tabGroupPersonal'),
-                    otherTeam: t('canvas.tabGroupOtherTeam'),
-                  }).flatMap((group) => {
-                    const color = group.teamId ? colorFor(group.teamId) : 'var(--ink-faint)'
-                    return [
-                      <RemoteGroupChip key={`group:${group.key}`} session={session} group={group} color={color} />,
-                      ...group.tabs.map((tab) => (
-                        <SessionTab key={`${session.id}:${tab.id}`} session={session} tab={tab} color={color} />
-                      )),
-                    ]
-                  }),
-            )
-          : localTabs}
+        {multi ? sessionStrip() : localTabs()}
       </div>
       <Pressable
         layout="inline"
@@ -440,10 +464,21 @@ function TabGroupChip({
   )
 }
 
-/** The chip that leads a team's tabs from another server or account, as
- *  TabGroupChip leads this page's: the team's picture and name in its colour,
- *  and whose account when it is someone else's. A click shows that team. */
-function RemoteGroupChip({ session, group, color }: { session: DesktopSession; group: RemoteTabGroup; color: string }) {
+/** The chip that leads a team's tabs while several sessions are open, this
+ *  page's and the others' alike: the team's picture and name in its colour,
+ *  and whose account when it is not the window's first. A click shows that
+ *  team on its own server. */
+function SessionGroupChip({
+  session,
+  group,
+  color,
+  onOpen,
+}: {
+  session: DesktopSession
+  group: StripGroup
+  color: string
+  onOpen: () => void
+}) {
   const label = group.trail ? `${group.label} · ${group.trail}` : group.label
   return (
     <Pressable
@@ -453,7 +488,7 @@ function RemoteGroupChip({ session, group, color }: { session: DesktopSession; g
       title={label}
       className="mb-[5px] ml-1 flex h-[26px] max-w-[180px] flex-none cursor-default items-center gap-1.5 rounded-control px-1.5 text-label font-medium text-ink"
       style={{ background: `color-mix(in srgb, ${color} 18%, transparent)` }}
-      onClick={() => void activateSession(session.id, teamPath(group.teamId)).catch(console.error)}
+      onClick={onOpen}
     >
       {group.teamId ? (
         <TeamAvatar
@@ -495,7 +530,7 @@ function SessionTab({
       data-session-tab={session.id}
       style={{ boxShadow: `inset 0 -2px 0 ${color}` }}
       title={t('shell.sessionTab', { tab: tab.name, name: sessionTitle(session) })}
-      className="group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft transition-colors hover:bg-ink/[0.04]"
+      className={cn(TAB_CLASS, 'transition-colors hover:bg-ink/[0.04]')}
       onClick={open}
       onKeyDown={(e) => e.key === 'Enter' && open()}
       onAuxClick={(e) => e.button === 1 && close()}
@@ -504,7 +539,7 @@ function SessionTab({
       <Pressable
         layout="inline"
         focus="ring"
-        className="grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100"
+        className={CLOSE_CLASS}
         onClick={(e) => {
           e.stopPropagation()
           close()
@@ -516,6 +551,13 @@ function SessionTab({
     </div>
   )
 }
+
+/* A tab, this page's or another session's: one box, so a tab is the same
+   size and in the same place whichever page draws the strip. */
+const TAB_CLASS =
+  'group relative -mb-px flex h-[36px] min-w-[110px] max-w-[210px] flex-1 basis-[210px] cursor-default select-none items-center gap-1 rounded-t-control border border-b-0 border-transparent pb-[2px] pl-3 pr-1.5 text-body text-ink-soft'
+const CLOSE_CLASS =
+  'grid size-[18px] flex-none cursor-default place-items-center rounded-tag p-0 text-ink-faint opacity-0 transition-opacity hover:bg-ink/[0.08] hover:text-ink group-hover:opacity-100'
 
 /** A tooltip with its ⌘1…⌘9 shortcut, when the slot has one. */
 function withShortcut(label: string, slot: number): string {

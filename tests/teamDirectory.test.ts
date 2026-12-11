@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { otherTeams, remoteTabGroups, teamPath } from '../src/lib/teamDirectory'
+import { otherTeams, stripGroups, teamPath } from '../src/lib/teamDirectory'
 import type { DesktopSession } from '../src/lib/sessionState'
 
 const session = (over: Partial<DesktopSession> & Pick<DesktopSession, 'id' | 'server'>): DesktopSession => ({
@@ -70,7 +70,9 @@ it('opens a team on its own server at its canvases, the personal space at home',
   expect(teamPath(null)).toBe('/')
 })
 
-it('groups another session’s tabs by the team they live in', () => {
+const names = { personal: 'Personal', otherTeam: 'Another team' }
+
+it('groups each session’s tabs by the team they live in, naming an account not the first one’s', () => {
   const tabs = session({
     ...ana,
     tabs: [
@@ -80,10 +82,48 @@ it('groups another session’s tabs by the team they live in', () => {
       { id: 'c4', name: 'Old board', team: 'gone' },
     ],
   })
-  const groups = remoteTabGroups(tabs, me, { personal: 'Personal', otherTeam: 'Another team' })
-  expect(groups.map((g) => [g.label, g.trail, g.tabs.map((t) => t.id)])).toEqual([
-    ['Kitchen ops', 'Ana', ['c1', 'c3']],
-    ['Personal', 'Ana', ['c2']],
-    ['Another team', 'Ana', ['c4']],
+  const groups = stripGroups([here, tabs], names)
+  expect(groups.map((g) => [g.sessionId, g.label, g.trail, g.tabs.map((t) => t.id)])).toEqual([
+    ['ana', 'Kitchen ops', 'Ana', ['c1', 'c3']],
+    ['ana', 'Personal', 'Ana', ['c2']],
+    ['ana', 'Another team', 'Ana', ['c4']],
   ])
+})
+
+it('draws the same strip whichever session’s page draws it', () => {
+  const lumo = session({
+    ...here,
+    teams: [{ id: 'kitchen', name: 'Kitchen ops' }],
+    tabs: [
+      { id: 'l1', name: 'Menu board', team: 'kitchen' },
+      { id: 'l2', name: 'Sketches', team: null },
+    ],
+  })
+  const other = session({
+    ...fiq,
+    account: { name: 'Ana Souza', email: 'ana@frontlineiq.com' },
+    tabs: [
+      { id: 'f1', name: 'Scenario map', team: 'coach' },
+      { id: 'f2', name: 'Scratch', team: null },
+    ],
+  })
+  const shape = (groups: ReturnType<typeof stripGroups>) =>
+    groups.map((g) => [g.key, g.label, g.image, g.trail, g.tabs.map((t) => [t.id, t.name, t.team])])
+  /* each page knows its own tabs better than the shell does: a tab of
+     unknown team, a rename, its team list; the others read the shell's copy */
+  const fromLumo = stripGroups([lumo, other], names, {
+    id: lumo.id,
+    tabs: [
+      { id: 'l1', name: 'Menu board', team: 'kitchen' },
+      { id: 'l2', name: 'Sketches', team: null },
+    ],
+    teams: [{ id: 'kitchen', name: 'Kitchen ops' }],
+  })
+  const fromOther = stripGroups([lumo, other], names, { id: other.id, tabs: other.tabs, teams: null })
+  expect(shape(fromLumo)).toEqual(shape(fromOther))
+  /* a page's tab whose team it has not learned yet sits with Personal, as the shell reports it */
+  const unknown = stripGroups([lumo], names, { id: lumo.id, tabs: [{ id: 'l2', name: 'Sketches' }] })
+  expect(unknown.map((g) => g.label)).toEqual(['Personal'])
+  /* the second account is named on both pages, the first on neither */
+  expect(fromLumo.map((g) => g.trail)).toEqual([undefined, undefined, 'Ana', 'Ana'])
 })
