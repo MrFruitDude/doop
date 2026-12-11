@@ -1514,6 +1514,7 @@ const SHARED_PARAMETERS = {
   export_layer: residentParameters(TOOL_SHAPES.export_layer),
   list_shaders: residentParameters(TOOL_SHAPES.list_shaders),
   set_shader: residentParameters(TOOL_SHAPES.set_shader),
+  create_shader: residentParameters(TOOL_SHAPES.create_shader),
 } satisfies Record<SharedToolName, z.ZodObject>
 
 /* screenshot_component is the Doop Agent's preview of get_component_preview, which has no shared shape */
@@ -1831,8 +1832,14 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'set_shader',
     description:
-      "Put a shader fill behind one element of a frame (a hero, a card's ground, a texture over a photo), change its parameters, or take it off (shader null). Name the element by element_id (its data-doop-id) or, when it has none, by selector. The shader draws behind the element's content, as a background does; the element keeps its own background as the fallback. preset starts from one of the shader's presets; params (the library's names, from list_shaders) merge over what the element has unless replace. Checked against the catalog before anything is written. Answers the shader as stored and code for a React app (@paper-design/shaders-react). Check it with a screenshot afterwards.",
+      "Put a shader fill behind one element of a frame (a hero, a card's ground, a texture over a photo), change its parameters, or take it off (shader null). Name the element by element_id (its data-doop-id) or, when it has none, by selector. The shader draws behind the element's content, as a background does; the element keeps its own background as the fallback. preset starts from one of the shader's presets; params (the library's names, from list_shaders) merge over what the element has unless replace. Checked against the catalog before anything is written. shader may also name one create_shader wrote for this canvas: set on another frame, its definition is copied in. Answers the shader as stored and code for a React app (@paper-design/shaders-react). Check it with a screenshot afterwards.",
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.set_shader),
+  },
+  {
+    name: 'create_shader',
+    description:
+      "Write a new shader fill in GLSL when none of list_shaders draws what the design needs: a fragment shader (GLSL ES 3.00) and the parameters people tune, each a uniform u_<name>. It is compiled, linked and drawn once in the server's Chrome against the library's own vertex shader before anything is written, and a failure answers with the compiler's words to fix and call again. The definition goes into the frame's head; then set_shader with its id puts it on an element, of this frame or any other on the canvas (set_shader copies the definition along), and the editor's Shader panel tunes it like any other. Ids are unique per canvas: replace: true changes an existing one in every frame carrying it. Load get_guide topic \"shaders\" first: it has the GLSL contract (built-in uniforms, varyings, precision) and a worked example.",
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.create_shader),
   },
 ]
 

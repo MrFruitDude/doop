@@ -14,7 +14,7 @@ import {
 import { replaceSelectionColor, selectionColors } from './colors'
 import { isLocked, styleTarget } from './dom'
 import { layerPlacement, moveTarget, placementOrigin } from './drop'
-import { activate, activeEl, candidate, deactivate, editing, editsSent, selectAllIn, setEdit } from './edit'
+import { activate, activeEl, candidate, deactivate, editing, editsSent, placeCaret, selectAllIn, setEdit } from './edit'
 import { designRect, elementGeometry, ownRotation, renderedBox, sizable } from './geometry'
 import {
   contextHit,
@@ -23,6 +23,7 @@ import {
   enterTarget,
   hitInfo,
   hoverProbe,
+  textHoverProbe,
   linkHrefAt,
   measure,
   moveHit,
@@ -367,7 +368,9 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
       const dblEl = candidate(document.elementFromPoint(viewX(d.x), viewX(d.y)))
       if (dblEl) {
         activate(dblEl, d.x, d.y, true)
-        selectAllIn(dblEl)
+        /* the Text tool's click puts the caret where it landed; a double-click selects the whole text */
+        if (d.caret) placeCaret(d.x, d.y)
+        else selectAllIn(dblEl)
       }
     }
   },
@@ -411,7 +414,10 @@ const handlers: { [T in CommandType]: (d: EditorMessageOf<T>, ev: MessageEvent) 
     setMovingDrawing(d.selector || null)
     answer('doop:drawing-moving-result', d.reqId, {})
   },
-  'doop:hover': (d) => answer('doop:hover-result', d.reqId, { hit: hoverProbe(d.x, d.y, d.selected, d.deep === true) }),
+  'doop:hover': (d) =>
+    answer('doop:hover-result', d.reqId, {
+      hit: d.text ? textHoverProbe(d.x, d.y) : hoverProbe(d.x, d.y, d.selected, d.deep === true),
+    }),
   'doop:measure': (d) => answer('doop:measure-result', d.reqId, { measure: measure(d.selector, d.x, d.y, d.selected) }),
   'doop:selection-colors': (d) =>
     answer('doop:selection-colors-result', d.reqId, { colors: selectionColors(d.selectors) }),

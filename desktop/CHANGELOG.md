@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.22.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.21.0...desktop-v0.22.0) (2026-12-11)
+
+
+### Features
+
+* **canvas:** text tool edits the text layer under it (doop-design/doop[#857](https://github.com/MrFruitDude/doop/issues/857)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+
+
+### Bug Fixes
+
+* **desktop:** stop typed keys firing macOS menu items, keep the shortcut hints (doop-design/doop[#859](https://github.com/MrFruitDude/doop/issues/859)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+
 ## [0.21.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.20.0...desktop-v0.21.0) (2026-12-10)
 
 

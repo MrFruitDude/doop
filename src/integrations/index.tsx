@@ -21,6 +21,8 @@ export interface SettingsCardProps {
   showToast(message: string): void
   /** open the shared "Disconnect …?" confirm; the page calls `disconnect` */
   requestDisconnect(): void
+  /** a fresh canvas, opened on this import source's screen (the import picker's id) */
+  startImport(source: string): void
 }
 
 export interface ImportSectionProps {
@@ -37,6 +39,8 @@ export interface ImportSectionProps {
 interface ClientIntegrationBase {
   id: string
   name: string
+  /** its section on Settings → Integrations: a tool the team connects, or a source to import from */
+  group: 'team' | 'import'
   /** the integration's mark on a paper tile (step chains, list rows) */
   Tile?: ComponentType<{ size?: number; className?: string }>
   /** its row in the import modal's source picker (with `ImportSection`);
@@ -67,4 +71,4 @@ export type ClientIntegration =
       }
     })
 
-export const clientIntegrations: ClientIntegration[] = [linearIntegration, slackIntegration, storybookIntegration]
+export const clientIntegrations: ClientIntegration[] = [slackIntegration, linearIntegration, storybookIntegration]

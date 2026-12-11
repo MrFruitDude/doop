@@ -338,7 +338,10 @@ async function resolveMigrations(base: string): Promise<string[]> {
     const idx = /^(\d{4})_snapshot\.json$/.exec(name)?.[1]
     if (idx !== undefined && Number(idx) > (journal.entries.at(-1)?.idx ?? -1)) rmSync(path.join(meta, name))
   }
-  await writeJson(JOURNAL, journal)
+  /* With nothing added the journal is the fork's as it was: keep its bytes, since drizzle-kit's
+     layout is not prettier's and a reformatted journal is churn in the sync. */
+  if (added.length) await writeJson(JOURNAL, journal)
+  else writeFileSync(JOURNAL, git('show', `HEAD:${JOURNAL}`))
   git('add', '--all', '--', meta)
   return added.map(
     ({ entry, upstreamIdx }) => `${entry.tag}: upstream ${upstreamIdx}, here ${entry.idx}, when ${entry.when}`,

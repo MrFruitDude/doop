@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.42.0](https://github.com/MrFruitDude/doop/compare/v0.41.1...v0.42.0) (2026-12-11)
+
+
+### Features
+
+* **canvas:** agents write their own shaders with create_shader ([#119](https://github.com/MrFruitDude/doop/issues/119)) ([cf47a59](https://github.com/MrFruitDude/doop/commit/cf47a599b5d0b96e3ac7d9f6a2e4f0840253a67b))
+* **canvas:** text tool edits the text layer under it (doop-design/doop[#857](https://github.com/MrFruitDude/doop/issues/857)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+* **settings:** show every integration that works, as polished cards in three groups ([#114](https://github.com/MrFruitDude/doop/issues/114)) ([a8ad7e8](https://github.com/MrFruitDude/doop/commit/a8ad7e8bb2d5346400cd1ffb2414b0f7f57a0114))
+
+
+### Bug Fixes
+
+* **desktop:** stop typed keys firing macOS menu items, keep the shortcut hints (doop-design/doop[#859](https://github.com/MrFruitDude/doop/issues/859)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+
+## [0.41.1](https://github.com/MrFruitDude/doop/compare/v0.41.0...v0.41.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **canvas:** a modifier-click on a link follows it before its hover answers ([1265e0c](https://github.com/MrFruitDude/doop/commit/1265e0c4fc41d4cd29edb6d26c6d044f6f5096ae))
+* **settings:** open on General when no pane is named ([#856](https://github.com/MrFruitDude/doop/issues/856)) ([671953e](https://github.com/MrFruitDude/doop/commit/671953ed665335b5782f7a735a2de60222779a72))
+* **settings:** open on General when no pane is named (doop-design/doop[#856](https://github.com/MrFruitDude/doop/issues/856)) ([240a9a2](https://github.com/MrFruitDude/doop/commit/240a9a21350d3c0e394969e24a089c7102fb96d3))
+* **sync:** leave the migration journal's bytes alone when upstream adds no migration ([fdb1037](https://github.com/MrFruitDude/doop/commit/fdb10373ec727742b8070f81d622aaf38d4f73c6))
+* **sync:** take the fork's 0084 and 0085 back in the OAuth migration test ([a96c156](https://github.com/MrFruitDude/doop/commit/a96c15613ca8d6dfc33bf444cc4741b074c109ec))
+
+
+### Documentation
+
+* **env:** document LINEAR_AUTHORIZE_URL and LINEAR_KEYS_URL ([8e3c54b](https://github.com/MrFruitDude/doop/commit/8e3c54bd1c3a2992a851a0788be974f2c7caa155))
+
 ## [0.41.0](https://github.com/MrFruitDude/doop/compare/v0.40.0...v0.41.0) (2026-12-10)
 
 

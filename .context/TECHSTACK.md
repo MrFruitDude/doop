@@ -915,7 +915,11 @@ build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes `
   picture in the copy (`paintShaders` in the runtime's serializer). The catalog (`shared/shaderCatalog.ts`) is
   generated from the library's definitions by `scripts/generate-shader-catalog.mjs`. Agents: `list_shaders`, `set_shader`
   (`server/shaderTools.ts`, shared handlers), guide topic `shaders`, `SHADERS:` write notes. Editor: the Design
-  panel's Shader section (`ShaderSection.tsx`). Tests: `shaders.test.ts`, `shaderCatalog.test.ts`,
+  panel's Shader section (`ShaderSection.tsx`). Agents write their own with `create_shader` (`shared/customShaders.ts`):
+  GLSL ES 3.00 for the library's `ShaderMount`, kept in the head of each frame using it as a
+  `<script type="x-shader/x-fragment" data-doop-shader-def>`, compiled first in the server's Chrome
+  (`server/shaderCheck.ts`, the compiler's words when it fails), copied into another frame by `set_shader`; tests
+  `customShaders.test.ts`, `shaderCheck.test.ts`. Tests: `shaders.test.ts`, `shaderCatalog.test.ts`,
   `shaderTools.test.ts`, `shaderSection.test.tsx`, `shaderMotion.test.ts`, `renderShaders.test.ts`,
   `shaders.browser.test.ts`, `shaderContexts.browser.test.ts`.
 - Design tokens (`shared/designTokens.ts`, spec `.context/specs/design-tokens.md`): a canvas's
@@ -1774,7 +1778,12 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `actionChords.test.ts`, `arrange.test.ts`, `groupLayers.test.ts`, `findText.test.ts`.
 - `src/lib/tools.ts` defines bottom-toolbar tools and shortcuts. `Stage.tsx` delegates drawing
   gestures and world-space previews to `CanvasDrawing.tsx`; Space/middle-button panning takes
-  precedence over drawing.
+  precedence over drawing. The Text tool outlines only text layers on hover (`doop:hover`
+  with `text`, the layer a text edit there would open), and a click on text edits it instead of drawing a new
+  text, the caret where it landed: the Stage's press asks the frame under it what is there now
+  (`textEditUnder` in `src/lib/textToolTarget.ts`, at most 300 ms), never the hover's outline, which may be
+  from another spot or not there yet (a first tap). The tool stays Text while the text is edited; the edit's
+  end (Esc, a click on nothing, a press outside the frame, which draws nothing) goes back to Select. Tests: the Text tool cases in `drawingShapes.browser.test.ts`.
 - Zoom tool (Z, keyboard only; math in `src/lib/zoomTool.ts`): a click doubles the
   zoom about the pointer, ⌥-click halves it (the cursor turns to zoom-out while ⌥ is down), and a
   drag zooms onto the box it draws, filling the stage's open area. Z is the tool only while held:
@@ -2815,6 +2824,14 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   blink its rows out, and fades only when collapsed or expanded. Home warms the Workspace page's
   detail while a workspace's canvases are in view (`src/lib/workspaceCache.ts`), so its panes draw on
   the first frame instead of a skeleton; the page refetches on arrival.
+- Settings → Integrations (`src/pages/Integrations.tsx`, `src/integrations/ui.tsx`): every integration that works today,
+  one flat card each (`IntegrationCard`: icon, name, one line, then facts as badges and one action), in three groups:
+  the team's tools (the registry's `group: 'team'` extensions, then Meta Ads), agents and code (coding agents from
+  `/api/mcp-connections`, the VS Code extension, the CLI's install line, webhooks) and import sources (`group: 'import'`
+  extensions, then GitHub, live app and website). A card shows its connection in its foot (an account's badges, where
+  designs go as a `MenuButton variant="fact"` dropdown, a ⋯ menu with Disconnect), never as a status mark; a provider
+  this server has no app for keeps its place, faded, with "Not set up". Import buttons go to `/?import=<source>`, which
+  Home turns into its own import once the workspaces are in (an unknown source opens the picker).
 - Error boundaries (`src/components/ui/error-boundary.tsx`): a render error unmounts everything up to the nearest
   `ErrorBoundary`, which shows one line in the failed area's place ("This couldn't be shown", Retry) and reports it:
   to the console and to PostHog (`captureCaughtError`, with the component that threw), once per repeated failure.

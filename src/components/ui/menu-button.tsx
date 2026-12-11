@@ -7,7 +7,8 @@ import { ChevronDownIcon } from './icons'
 /* The trigger of a dropdown: what is chosen, then a chevron. `ring` is the
    30px pill a page header wears (the sort order); `quiet` is the 28px text
    row inside a composer or a toolbar (drafts, model), which only fills on
-   hover. Wrap it in a DropdownMenuTrigger asChild; it forwards the ref. */
+   hover; `fact` is a fact badge you can change, on a flat card (where an
+   integration's designs go). Wrap it in a DropdownMenuTrigger asChild; it forwards the ref. */
 const menuButtonVariants = cva(
   [
     'inline-flex flex-none cursor-pointer items-center text-ink-soft',
@@ -20,6 +21,7 @@ const menuButtonVariants = cva(
       variant: {
         ring: 'h-[30px] gap-[6px] rounded-control bg-surface px-[10px] text-body shadow-ring hover:shadow-ring-hover',
         quiet: 'h-7 gap-[6px] rounded-row px-1.5 text-label hover:bg-paper-deep hover:text-ink',
+        fact: 'h-7 min-w-0 gap-1.5 rounded-control bg-surface px-2.5 text-label font-medium hover:text-ink',
       },
     },
     defaultVariants: { variant: 'ring' },

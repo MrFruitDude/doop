@@ -16,6 +16,7 @@ import {
   ArrowUpIcon,
   CommentIcon,
   CopyIcon,
+  FolderIcon,
   GridIcon,
   LayoutTemplateIcon,
   MoreHorizontalIcon,
@@ -202,7 +203,22 @@ function MenuButtonDemo() {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="text-caption text-ink-faint">ring in a header; quiet inside a composer</span>
+      <div className="rounded-card bg-paper-deep p-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <MenuButton variant="fact" icon={<FolderIcon size={13} />} aria-label="Designs go to: Kitchen ops">
+              Kitchen ops
+            </MenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" width="sm">
+            <DropdownMenuItem>Kitchen ops</DropdownMenuItem>
+            <DropdownMenuItem>Personal</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <span className="text-caption text-ink-faint">
+        ring in a header; quiet inside a composer; fact on a flat card
+      </span>
     </div>
   )
 }

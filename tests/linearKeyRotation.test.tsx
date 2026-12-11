@@ -38,6 +38,7 @@ beforeEach(async () => {
         setStatus={setStatus}
         requestDisconnect={disconnect}
         showToast={vi.fn()}
+        startImport={vi.fn()}
       />,
     ),
   )
@@ -114,6 +115,7 @@ it('keeps setup details inside the modal until Connect is clicked', async () => 
         setStatus={setStatus}
         requestDisconnect={disconnect}
         showToast={vi.fn()}
+        startImport={vi.fn()}
       />,
     ),
   )
@@ -150,6 +152,7 @@ it('sends the address of a Linear-compatible server with the key, and names its 
           setStatus={setStatus}
           requestDisconnect={disconnect}
           showToast={vi.fn()}
+          startImport={vi.fn()}
         />,
       ),
     )
@@ -190,6 +193,7 @@ it('forgets the server of a connection that is gone', async () => {
           setStatus={setStatus}
           requestDisconnect={disconnect}
           showToast={vi.fn()}
+          startImport={vi.fn()}
         />,
       ),
     )

@@ -4,7 +4,7 @@ import { api, errorMessage } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { Button } from '../components/ui/button'
 import { AppIcon } from '../components/ui/brand-mark'
-import { IntegrationCard } from './ui'
+import { Fact, IntegrationCard } from './ui'
 
 /* the toolkit this card adds (server/builtinSkills.ts) */
 const TOOLKIT = 'brand'
@@ -13,7 +13,7 @@ const TOOLKIT = 'brand'
  * The Brand toolkit on the Integrations page: one click adds its skills
  * (/extract-taste, /brand) to the person's own canvases. A team adds it for
  * its canvases from the workspace's Agents page, where the skills card lists
- * every built-in toolkit; the footnote says so.
+ * every built-in toolkit.
  */
 export function BrandToolkitCard({ showToast }: { showToast: (message: string) => void }) {
   const t = useT()
@@ -43,23 +43,20 @@ export function BrandToolkitCard({ showToast }: { showToast: (message: string) =
 
   return (
     <IntegrationCard
-      tile={<AppIcon brand="website" size={36} />}
+      tile={<AppIcon brand="website" size={40} flat />}
       name={toolkit.name}
-      detail={toolkit.skills.map((skill) => `/${skill.handle}`).join(' · ')}
-      connected={null}
-      footnote={t('skills.toolkitTeamHint')}
+      line={toolkit.description}
+      facts={<Fact>{toolkit.skills.map((skill) => `/${skill.handle}`).join(' ')}</Fact>}
       actions={
         <Button
-          variant={toolkit.added ? 'bare' : 'default'}
-          size="sm"
+          variant={toolkit.added ? 'default' : 'primary'}
           disabled={busy}
+          title={t('skills.toolkitTeamHint')}
           onClick={() => void toggle(toolkit)}
         >
           {toolkit.added ? t('skills.toolkitRemove') : t('skills.toolkitAdd')}
         </Button>
       }
-    >
-      <p className="text-caption text-ink-soft">{toolkit.description}</p>
-    </IntegrationCard>
+    />
   )
 }

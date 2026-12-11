@@ -1,21 +1,37 @@
-import { useEffect, useState } from 'react'
-import type { Automation } from '../../shared/automations'
-import { api, type IntegrationsStatus } from '../lib/api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { agentBrandOf } from '../../shared/agentBrand'
+import { navigate } from '../App'
+import type { WebhookInfo } from '../../shared/webhooks'
+import { api, type IntegrationsStatus, type McpConnectionInfo } from '../lib/api'
 import { posthog } from '../lib/posthog'
 import { connectIntegration } from '../lib/integrationConnect'
-import { MetaTile } from '../components/AutomateShell'
-import { clientIntegrations } from '../integrations'
-import { DisconnectButton, IntegrationCard } from '../integrations/ui'
+import { clientIntegrations, type ClientIntegration } from '../integrations'
+import { CardMenu, DisconnectItem, Fact, IntegrationCard, NotSetUpFact } from '../integrations/ui'
 import { BrandToolkitCard } from '../integrations/BrandToolkitCard'
+import { AgentTile } from '../components/AgentIcon'
+import { ConnectModal } from '../components/ConnectModal'
+import { AppIcon } from '../components/ui/brand-mark'
 import { Button } from '../components/ui/button'
 import { Callout } from '../components/ui/callout'
+import { DropdownMenuItem } from '../components/ui/dropdown-menu'
+import { ClockIcon, LinkIcon, UserIcon } from '../components/ui/icons'
 import { Skeleton } from '../components/ui/skeleton'
 import { Toast } from '../components/ui/toast'
 import { ConfirmDialog } from '../components/ui/alert-dialog'
 import { t as translate, useT } from '../lib/i18n'
+import { EDITOR_EXTENSION_ID } from '../../shared/editorConnect'
 
 /** Meta plus every registered extension — what the disconnect dialog names. */
 type Disconnectable = { name: string; copy: string; disconnect: () => Promise<IntegrationsStatus> }
+
+/** The Settings panes this one sends people on to. */
+export type IntegrationsTarget = 'keys' | 'webhooks'
+
+const DAY = 86_400_000
+const CLI_INSTALL = 'npm i -g @doop-design/cli'
+const VSCODE_LISTING = `https://marketplace.visualstudio.com/items?itemName=${EDITOR_EXTENSION_ID}`
+/* how many connected agents the coding agents card shows */
+const AGENT_FACES = 4
 
 /** The OAuth round-trips land back here with their outcome in the query. */
 function readNotice(): { tone: 'error' | 'success'; text: string } | null {
@@ -30,28 +46,57 @@ function readNotice(): { tone: 'error' | 'success'; text: string } | null {
   return null
 }
 
+/** One connected agent per product, as their app icons: two Claude Code sessions are one face. */
+function agentFaces(connections: McpConnectionInfo[]) {
+  const seen = new Set<string>()
+  const faces: { key: string; name: string }[] = []
+  for (const connection of connections) {
+    const key = agentBrandOf(connection.name) ?? connection.name
+    if (seen.has(key)) continue
+    seen.add(key)
+    faces.push({ key, name: connection.name })
+  }
+  return faces
+}
+
+/** A fresh canvas, opened on an import source: Home makes it where New canvas would, with its upgrade wall. */
+function startImport(source: string) {
+  posthog.capture('integration_import_started', { source })
+  navigate(`/?import=${encodeURIComponent(source)}`)
+}
+
 /**
- * Integrations, a pane of Settings: the outside services this account is
- * connected to, one card each. Connections are per user, not per canvas — an
- * automation or an import you start draws on them wherever it runs. The
- * OAuth round trips still land on /integrations, which opens Settings here.
+ * Integrations, a pane of Settings: every outside service and tool Zoop works
+ * with, one card each, in three groups (the team's tools, agents and code,
+ * import sources). Connections are per user, not per canvas — an automation or
+ * an import you start draws on them wherever it runs. The OAuth round trips
+ * still land on /integrations, which opens Settings here.
  */
-export function IntegrationsPane() {
+export function IntegrationsPane({ openPane }: { openPane(pane: IntegrationsTarget): void }) {
   const t = useT()
   const [status, setStatus] = useState<IntegrationsStatus | null>(null)
-  const [automations, setAutomations] = useState<Automation[]>([])
+  const [agents, setAgents] = useState<McpConnectionInfo[] | null>(null)
+  const [webhooks, setWebhooks] = useState<WebhookInfo[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [connecting, setConnecting] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState<Disconnectable | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   /* read once: the warning is about the week ahead, not this render */
-  const [soon] = useState(() => Date.now() + 7 * 86_400_000)
+  const [now] = useState(() => Date.now())
   /* read once (initialisers run twice under StrictMode, so the URL is
      cleaned in an effect, not here) */
   const [notice] = useState(readNotice)
 
   useEffect(() => {
     api.integrations().then(setStatus).catch(console.error)
-    api.listAutomations().then(setAutomations).catch(console.error)
+    api.listMcpConnections().then(setAgents, (error: unknown) => {
+      console.error(error)
+      setAgents([])
+    })
+    api.listWebhooks().then(setWebhooks, (error: unknown) => {
+      console.error(error)
+      setWebhooks([])
+    })
     if (notice) history.replaceState(null, '', location.pathname)
   }, [notice])
 
@@ -99,112 +144,202 @@ export function IntegrationsPane() {
     }
   }
 
+  async function copyInstall() {
+    try {
+      await navigator.clipboard.writeText(CLI_INSTALL)
+      showToast(t('automations.cliCopied'))
+    } catch {
+      showToast(t('automations.copyFailed', { command: CLI_INSTALL }))
+    }
+  }
+
+  function card(integration: ClientIntegration, loaded: IntegrationsStatus) {
+    return (
+      <integration.SettingsCard
+        key={integration.id}
+        status={loaded}
+        busy={busy}
+        setBusy={setBusy}
+        setStatus={setStatus}
+        showToast={showToast}
+        startImport={startImport}
+        requestDisconnect={() =>
+          requestDisconnect(
+            { name: integration.name, copy: t(integration.disconnectCopy), disconnect: integration.disconnect },
+            integration.id,
+          )
+        }
+      />
+    )
+  }
+
   const meta = status?.meta
-  const usedBy = automations.filter((a) => a.steps.some((s) => s.type === 'pull')).length
+  const metaEndsIn = meta?.connected && meta.expiresAt ? Math.max(0, Math.ceil((meta.expiresAt - now) / DAY)) : null
+  const metaEnding = metaEndsIn !== null && metaEndsIn <= 7
+  const metaUnavailable = !!meta && !meta.enabled && !meta.connected
+  const faces = agents ? agentFaces(agents) : []
+  const webhookCount = webhooks?.length ?? 0
+  /* one primary on the screen: an ending Meta connection, else the first agent */
+  const agentsPrimary = !metaEnding && agents !== null && agents.length === 0
+  const teamTools = clientIntegrations.filter((integration) => integration.group === 'team')
+  const importSources = clientIntegrations.filter((integration) => integration.group === 'import')
 
   return (
-    <>
+    <div className="@container">
       {notice && (
-        <Callout tone={notice.tone} className="mb-4 max-w-[720px]">
+        <Callout tone={notice.tone} className="mb-6 max-w-[720px]">
           {notice.text}
         </Callout>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <Section title={t('automations.sectionTeam')} wide={false}>
         {!meta || !status ? (
           <>
+            <Skeleton shape="card" />
             <Skeleton shape="card" />
             <Skeleton shape="card" />
           </>
         ) : (
           <>
-            {clientIntegrations.map((integration) => (
-              <integration.SettingsCard
-                key={integration.id}
-                status={status}
-                busy={busy}
-                setBusy={setBusy}
-                setStatus={setStatus}
-                showToast={showToast}
-                requestDisconnect={() =>
-                  requestDisconnect(
-                    {
-                      name: integration.name,
-                      copy: t(integration.disconnectCopy),
-                      disconnect: integration.disconnect,
-                    },
-                    integration.id,
-                  )
-                }
-              />
-            ))}
-
-            <BrandToolkitCard showToast={showToast} />
-
+            {teamTools.map((integration) => card(integration, status))}
             <IntegrationCard
-              tile={<MetaTile size={36} />}
+              tile={<AppIcon brand="meta" size={40} flat />}
               name="Meta Ads"
-              detail={
-                meta.connected
-                  ? t('automations.metaAccounts', {
-                      name: meta.accountName ?? 'Meta',
-                      count: meta.accounts?.length ?? 0,
-                    })
-                  : t('automations.metaPitch')
-              }
-              connected={meta.connected}
-              footnote={
-                meta.connected
-                  ? usedBy > 0
-                    ? t('automations.usedBy', { count: usedBy })
-                    : t('automations.notUsedYet')
-                  : ''
+              line={t('automations.metaLine')}
+              unavailable={metaUnavailable}
+              facts={
+                metaEnding ? (
+                  <Fact icon={<ClockIcon size={13} />}>
+                    {meta.expiresAt && meta.expiresAt <= now
+                      ? t('automations.accessEnded')
+                      : metaEndsIn === 0
+                        ? t('automations.endsToday')
+                        : t('automations.endsIn', { count: metaEndsIn })}
+                  </Fact>
+                ) : meta.connected ? (
+                  meta.accountName && <Fact icon={<UserIcon size={13} />}>{meta.accountName}</Fact>
+                ) : metaUnavailable ? (
+                  <NotSetUpFact />
+                ) : null
               }
               actions={
                 meta.connected ? (
                   <>
-                    <Button
-                      variant="bare"
-                      size="sm"
-                      disabled={busy || !meta.enabled}
-                      onClick={() => void connectMeta()}
-                    >
-                      {t('automations.reconnect')}
-                    </Button>
-                    <DisconnectButton
-                      disabled={busy}
-                      onClick={() =>
-                        requestDisconnect(
-                          {
-                            name: 'Meta',
-                            copy: t('automations.metaDisconnectCopy'),
-                            disconnect: api.disconnectMeta,
-                          },
-                          'meta',
-                        )
-                      }
-                    />
+                    {metaEnding && (
+                      <Button variant="primary" disabled={busy || !meta.enabled} onClick={() => void connectMeta()}>
+                        {t('automations.reconnect')}
+                      </Button>
+                    )}
+                    <CardMenu name="Meta Ads" disabled={busy}>
+                      {!metaEnding && meta.enabled && (
+                        <DropdownMenuItem onSelect={() => void connectMeta()}>
+                          {t('automations.reconnect')}
+                        </DropdownMenuItem>
+                      )}
+                      <DisconnectItem
+                        onSelect={() =>
+                          requestDisconnect(
+                            { name: 'Meta', copy: t('automations.metaDisconnectCopy'), disconnect: api.disconnectMeta },
+                            'meta',
+                          )
+                        }
+                      />
+                    </CardMenu>
                   </>
                 ) : (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    disabled={busy || !meta.enabled}
-                    onClick={() => void connectMeta()}
-                  >
+                  <Button disabled={busy || !meta.enabled} onClick={() => void connectMeta()}>
                     {t('automations.connect')}
                   </Button>
                 )
               }
-            >
-              {meta.connected && meta.expiresAt && meta.expiresAt < soon && (
-                <p className="text-caption text-accent-ink">{t('automations.metaExpiresSoon')}</p>
-              )}
-              {!meta.enabled && <p className="text-caption text-ink-faint">{t('automations.metaNotConfigured')}</p>}
-            </IntegrationCard>
+            />
           </>
         )}
-      </div>
+      </Section>
+
+      <Section title={t('automations.sectionAgents')}>
+        <IntegrationCard
+          tile={<AppIcon brand="agents" size={40} flat />}
+          name={t('automations.agentsName')}
+          line={t('automations.agentsLine')}
+          facts={
+            faces.length > 0 && (
+              <span className="flex items-center gap-1.5">
+                {faces.slice(0, AGENT_FACES).map((face) => (
+                  <span key={face.key} title={face.name} className="flex">
+                    <AgentTile name={face.name} size={22} />
+                  </span>
+                ))}
+                {faces.length > AGENT_FACES && <Fact>+{faces.length - AGENT_FACES}</Fact>}
+              </span>
+            )
+          }
+          actions={
+            agents === null ? null : agents.length > 0 ? (
+              <Button onClick={() => openPane('keys')}>{t('automations.manage')}</Button>
+            ) : (
+              <Button variant={agentsPrimary ? 'primary' : 'default'} onClick={() => setConnecting(true)}>
+                {t('automations.connectAgent')}
+              </Button>
+            )
+          }
+        />
+        <IntegrationCard
+          tile={<AppIcon brand="vscode" size={40} flat />}
+          name="VS Code"
+          line={t('automations.vscodeLine')}
+          actions={
+            <Button asChild>
+              <a href={VSCODE_LISTING} target="_blank" rel="noreferrer">
+                {t('automations.install')}
+              </a>
+            </Button>
+          }
+        />
+        <IntegrationCard
+          tile={<AppIcon brand="cli" size={40} flat />}
+          name={t('automations.cliName')}
+          line={t('automations.cliLine')}
+          actions={<Button onClick={() => void copyInstall()}>{t('automations.copyInstall')}</Button>}
+        />
+        <IntegrationCard
+          tile={<AppIcon brand="webhooks" size={40} flat />}
+          name={t('automations.webhooksName')}
+          line={t('automations.webhooksLine')}
+          facts={
+            webhookCount > 0 && (
+              <Fact icon={<LinkIcon size={13} />}>{t('automations.webhookCount', { count: webhookCount })}</Fact>
+            )
+          }
+          actions={
+            webhooks === null ? null : (
+              <Button onClick={() => openPane('webhooks')}>
+                {webhookCount > 0 ? t('automations.manage') : t('automations.addWebhook')}
+              </Button>
+            )
+          }
+        />
+        <BrandToolkitCard showToast={showToast} />
+      </Section>
+
+      <Section title={t('automations.sectionImport')}>
+        {status ? importSources.map((integration) => card(integration, status)) : <Skeleton shape="card" />}
+        <ImportCard brand="github" name="GitHub" line={t('automations.githubLine')} source="github" />
+        <ImportCard
+          brand="live-app"
+          name={t('automations.liveAppName')}
+          line={t('automations.liveAppLine')}
+          source="liveapp"
+        />
+        <ImportCard
+          brand="website"
+          name={t('automations.websiteName')}
+          line={t('automations.websiteLine')}
+          source="website"
+        />
+      </Section>
+
+      {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
       <ConfirmDialog
         open={!!confirmDisconnect}
         onOpenChange={(open) => !open && setConfirmDisconnect(null)}
@@ -219,6 +354,43 @@ export function IntegrationsPane() {
         }}
       />
       {toast && <Toast>{toast}</Toast>}
-    </>
+    </div>
+  )
+}
+
+/** A group of cards under its heading: three across for the team's tools, four for the rest. */
+function Section({ title, wide = true, children }: { title: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <section className="mb-12 last:mb-0">
+      <h2 className="mb-3 text-heading font-medium">{title}</h2>
+      <div
+        className={wide ? 'grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-4' : 'grid gap-3 @xl:grid-cols-2 @3xl:grid-cols-3'}
+      >
+        {children}
+      </div>
+    </section>
+  )
+}
+
+/** A source to import from: nothing to connect, its button starts an import on a fresh canvas. */
+function ImportCard({
+  brand,
+  name,
+  line,
+  source,
+}: {
+  brand: 'github' | 'live-app' | 'website'
+  name: string
+  line: string
+  source: string
+}) {
+  const t = useT()
+  return (
+    <IntegrationCard
+      tile={<AppIcon brand={brand} size={40} flat />}
+      name={name}
+      line={line}
+      actions={<Button onClick={() => startImport(source)}>{t('automations.import')}</Button>}
+    />
   )
 }

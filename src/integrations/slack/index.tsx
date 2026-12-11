@@ -3,10 +3,10 @@ import { useState } from 'react'
 import type { ClientIntegration, SettingsCardProps } from '../index'
 import { ApiError, req, type IntegrationsStatus } from '../../lib/api'
 import { Button } from '../../components/ui/button'
-import { Note } from '../../components/ui/note'
-import { DesignsHomeField, DisconnectButton, IntegrationCard } from '../ui'
+import { HashIcon } from '../../components/ui/icons'
+import { CardError, CardMenu, DesignsHomeFact, DisconnectItem, Fact, IntegrationCard, NotSetUpFact } from '../ui'
 import type { DesignsStatus } from '../../../shared/designHome'
-import { BrandMark } from '@/components/ui/brand-mark'
+import { AppIcon, BrandMark } from '@/components/ui/brand-mark'
 import { useT } from '@/lib/i18n'
 
 interface SlackStatus {
@@ -29,6 +29,7 @@ function SlackSettingsCard({ status, busy, setBusy, setStatus, requestDisconnect
   const t = useT()
   const slack = statusOf(status)
   const [error, setError] = useState<string | null>(null)
+  const unavailable = !slack.connected && !slack.agentConfigured
 
   async function install() {
     if (busy) return
@@ -48,41 +49,42 @@ function SlackSettingsCard({ status, busy, setBusy, setStatus, requestDisconnect
 
   return (
     <IntegrationCard
-      tile={<SlackTile size={36} />}
+      tile={<AppIcon brand="slack" size={40} flat />}
       name="Slack"
-      detail={
-        slack.connected
-          ? t('automations.doopAgentIn', { workspace: slack.workspaceName ?? t('automations.slackWorkspace') })
-          : t('automations.slackPitch')
-      }
-      connected={slack.connected}
-      footnote={
-        slack.agentConfigured || slack.connected ? t('automations.slackFootnote') : t('automations.slackNeedsApp')
+      line={t('automations.slackLine')}
+      unavailable={unavailable}
+      facts={
+        slack.connected ? (
+          <>
+            <Fact icon={<HashIcon size={13} />}>{slack.workspaceName ?? t('automations.slackWorkspace')}</Fact>
+            {slack.designs && (
+              <DesignsHomeFact
+                integration="slack"
+                designs={slack.designs}
+                busy={busy}
+                setBusy={setBusy}
+                setStatus={setStatus}
+                onError={setError}
+              />
+            )}
+          </>
+        ) : unavailable ? (
+          <NotSetUpFact />
+        ) : null
       }
       actions={
         slack.connected ? (
-          <DisconnectButton disabled={busy} onClick={requestDisconnect} />
+          <CardMenu name="Slack" disabled={busy}>
+            <DisconnectItem onSelect={requestDisconnect} />
+          </CardMenu>
         ) : (
-          <Button size="sm" disabled={busy || !slack.agentConfigured} onClick={() => void install()}>
-            {t('automations.installSlack')}
+          <Button disabled={busy || unavailable} onClick={() => void install()}>
+            {t('automations.connect')}
           </Button>
         )
       }
     >
-      {slack.connected && slack.designs && (
-        <DesignsHomeField
-          integration="slack"
-          designs={slack.designs}
-          busy={busy}
-          setBusy={setBusy}
-          setStatus={setStatus}
-        />
-      )}
-      {error && (
-        <Note role="alert" tone="error">
-          {error}
-        </Note>
-      )}
+      {error && <CardError>{error}</CardError>}
     </IntegrationCard>
   )
 }
@@ -90,6 +92,7 @@ function SlackSettingsCard({ status, busy, setBusy, setStatus, requestDisconnect
 export const slackIntegration: ClientIntegration = {
   id: 'slack',
   name: 'Slack',
+  group: 'team',
   Tile: SlackTile,
   SettingsCard: SlackSettingsCard,
   isConnected: (status) => statusOf(status).connected,
