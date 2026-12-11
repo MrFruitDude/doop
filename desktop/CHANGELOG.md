@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.23.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.22.0...desktop-v0.23.0) (2026-12-11)
+
+
+### Features
+
+* **ios:** with a side rail, put the canvas actions in a capsule by the camera (doop-design/doop[#865](https://github.com/MrFruitDude/doop/issues/865)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
+
+
+### Bug Fixes
+
+* **prototype:** keep open overlays attached to their triggers (doop-design/doop[#858](https://github.com/MrFruitDude/doop/issues/858)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
+
 ## [0.22.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.21.0...desktop-v0.22.0) (2026-12-11)
 
 
