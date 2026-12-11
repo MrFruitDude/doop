@@ -7,6 +7,7 @@ import { posthog } from '../lib/posthog'
 import { connectIntegration } from '../lib/integrationConnect'
 import { clientIntegrations, type ClientIntegration } from '../integrations'
 import { CardMenu, DisconnectItem, Fact, IntegrationCard, NotSetUpFact } from '../integrations/ui'
+import { BrandToolkitCard } from '../integrations/BrandToolkitCard'
 import { AgentTile } from '../components/AgentIcon'
 import { ConnectModal } from '../components/ConnectModal'
 import { AppIcon } from '../components/ui/brand-mark'
@@ -318,6 +319,7 @@ export function IntegrationsPane({ openPane }: { openPane(pane: IntegrationsTarg
             )
           }
         />
+        <BrandToolkitCard showToast={showToast} />
       </Section>
 
       <Section title={t('automations.sectionImport')}>

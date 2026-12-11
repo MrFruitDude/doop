@@ -2,7 +2,15 @@ import { reportError } from './errorReports.ts'
 import { Router, type Request, type Response } from 'express'
 import type { AgentScope } from '../shared/customAgents.ts'
 import { parseSkillInput, parseSkillPatch } from '../shared/skills.ts'
-import { createSkill, deleteSkill, listSkills, SkillInputError, updateSkill } from './skills.ts'
+import {
+  createSkill,
+  deleteSkill,
+  listSkills,
+  listToolkits,
+  setToolkitAdded,
+  SkillInputError,
+  updateSkill,
+} from './skills.ts'
 import { isWorkspaceMember } from './workspaces.ts'
 
 /** /api/skills: the skills Settings and Workspace manage. `?workspace=` names
@@ -35,6 +43,30 @@ skillsRouter.get('/', (req, res) => {
   const scope = scopeOf(req, res)
   if (scope) res.json(listSkills(scope, req.user!.id))
 })
+
+/* the toolkits that ship with Zoop (server/builtinSkills.ts), each with its
+   skills' text, and whether this scope added them; PUT adds one, DELETE
+   takes it away. Registered ahead of /:handle. */
+skillsRouter.get('/toolkits', (req, res) => {
+  const scope = scopeOf(req, res)
+  if (scope) res.json(listToolkits(scope, req.user!.id))
+})
+
+for (const [method, added] of [['put', true] as const, ['delete', false] as const]) {
+  skillsRouter[method]('/toolkits/:id', async (req, res) => {
+    const scope = scopeOf(req, res)
+    if (!scope) return
+    const userId = req.user!.id
+    try {
+      if (!(await setToolkitAdded(scope, userId, req.params.id, added, () => canUseScope(scope, userId))))
+        return res.status(404).json({ error: 'toolkit not found' })
+      res.json(listToolkits(scope, userId))
+    } catch (e) {
+      reportError(e, { where: 'skills.toolkit', req })
+      res.status(500).json({ error: `the toolkit could not be ${added ? 'added' : 'removed'} — try again` })
+    }
+  })
+}
 
 skillsRouter.post('/', async (req, res) => {
   const scope = scopeOf(req, res)

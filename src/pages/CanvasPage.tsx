@@ -1450,6 +1450,10 @@ export function CanvasPage({
             setShowImport(false)
             showToast(t('canvas.framesImporting', { count: frameCount }))
           }}
+          onTasteQueued={() => {
+            setShowImport(false)
+            showToast(t('canvas.tasteQueued'))
+          }}
           onQueued={(cardCount, runner) => {
             setShowImport(false)
             setGhInstallPass(null)

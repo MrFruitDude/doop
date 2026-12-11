@@ -1906,7 +1906,11 @@ app.get('/api/canvases/:id/skills', async (req, res) => {
         ? { personal: true }
         : null
   res.json({
-    skills: skillsForCanvas(canvas).map(({ handle, description }) => ({ handle, description })),
+    skills: skillsForCanvas(canvas).map(({ handle, description, builtin }) => ({
+      handle,
+      description,
+      ...(builtin ? { builtin } : {}),
+    })),
     addIn,
   } satisfies CanvasSkills)
 })

@@ -23,11 +23,18 @@ export type SkillSource = { canvasId: string } | { scope: AgentScope }
 function fetchSkills(from: SkillSource): Promise<CanvasSkills> {
   if ('canvasId' in from) return api.canvasSkills(from.canvasId)
   const { scope } = from
-  return api.listSkills('workspaceId' in scope ? scope.workspaceId : undefined).then((skills) => ({
-    skills: skills.map(({ handle, description }) => ({ handle, description })),
-    /* the list route answers members and owners only, who may add to it */
-    addIn: scope,
-  }))
+  const workspaceId = 'workspaceId' in scope ? scope.workspaceId : undefined
+  return Promise.all([api.listSkills(workspaceId), api.listSkillToolkits(workspaceId).catch(() => [])]).then(
+    ([own, toolkits]) => ({
+      /* the scope's own, then the added toolkits' skills it does not shadow,
+         as the canvas route answers them */
+      skills: [...own, ...toolkits.filter((toolkit) => toolkit.added).flatMap((toolkit) => toolkit.skills)]
+        .filter((skill, i, all) => all.findIndex((other) => other.handle === skill.handle) === i)
+        .map(({ handle, description, builtin }) => ({ handle, description, ...(builtin ? { builtin } : {}) })),
+      /* the list route answers members and owners only, who may add to it */
+      addIn: scope,
+    }),
+  )
 }
 
 /** The skills card's create form, in the scope the canvas's skills come from. */
@@ -226,7 +233,10 @@ export function useSkillMenu({
                 {...row(i)}
                 className={cn(menuItemVariants(), 'cursor-pointer flex-col items-start gap-0', i === index && 'bg-sub')}
               >
-                <span className="font-mono text-ink">/{skill.handle}</span>
+                <span className="flex w-full items-center gap-2">
+                  <span className="font-mono text-ink">/{skill.handle}</span>
+                  {skill.builtin && <span className="text-micro text-ink-faint">{t('skills.menuBuiltIn')}</span>}
+                </span>
                 <span className="w-full truncate text-caption text-ink-faint">{skill.description}</span>
               </div>
             ))}

@@ -2,8 +2,15 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const mocks = vi.hoisted(() => ({ listSkills: vi.fn() }))
-vi.mock('../src/lib/api', () => ({ api: { listSkills: mocks.listSkills }, errorMessage: () => 'failed' }))
+const mocks = vi.hoisted(() => ({ listSkills: vi.fn(), listSkillToolkits: vi.fn(), setSkillToolkit: vi.fn() }))
+vi.mock('../src/lib/api', () => ({
+  api: {
+    listSkills: mocks.listSkills,
+    listSkillToolkits: mocks.listSkillToolkits,
+    setSkillToolkit: mocks.setSkillToolkit,
+  },
+  errorMessage: () => 'failed',
+}))
 import { Skills } from '../src/components/Skills'
 import { MAX_SKILLS, type Skill } from '../shared/skills'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -16,9 +23,20 @@ const skill = (i: number): Skill => ({
   updatedAt: i,
 })
 
+const toolkit = (added: boolean) => ({
+  id: 'brand',
+  name: 'Brand toolkit',
+  description: 'Extract a taste, build a brand.',
+  added,
+  skills: [
+    { ...skill(9), handle: 'brand', description: 'Build a brand', body: 'Do the brand work.'.repeat(2), builtin: true },
+  ],
+})
+
 let host: HTMLDivElement
 let root: Root
 beforeEach(() => {
+  mocks.listSkillToolkits.mockResolvedValue([])
   /* the composer's "New skill" lands here */
   history.replaceState(null, '', '/w/ws1?pane=agents&skill=new')
   host = document.createElement('div')
@@ -67,4 +85,26 @@ it('keeps a typed "/" in the handle and adds one when it is left out', async () 
   type('')
   type('brand-check')
   expect(field.value).toBe('/brand-check')
+})
+
+it('adds a built-in toolkit with one click and duplicates its skill into the form', async () => {
+  history.replaceState(null, '', '/w/ws1?pane=agents')
+  mocks.listSkills.mockResolvedValue([])
+  mocks.listSkillToolkits.mockResolvedValue([toolkit(false)])
+  mocks.setSkillToolkit.mockResolvedValue([toolkit(true)])
+  await act(async () => root.render(<Skills workspaceId="ws1" />))
+  expect(host.textContent).toContain('Brand toolkit')
+  expect(host.textContent).not.toContain('Duplicate to edit')
+
+  const button = (label: string) =>
+    [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement
+  await act(async () => button('Add').click())
+  expect(mocks.setSkillToolkit).toHaveBeenCalledWith('brand', true, 'ws1')
+  expect(host.textContent).toContain('/brand')
+  expect(host.textContent).toContain('Built in')
+
+  await act(async () => button('Duplicate to edit').click())
+  expect(formOpen()).toBe(true)
+  expect(document.querySelector<HTMLInputElement>('input[placeholder="/brand-check"]')!.value).toBe('/brand')
+  expect(document.querySelector('textarea')!.value).toBe('Do the brand work.'.repeat(2))
 })

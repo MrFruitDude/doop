@@ -170,7 +170,7 @@ import type {
   CustomAgentInput,
   CustomAgentPatch,
 } from '../../shared/customAgents'
-import type { CanvasSkills, Skill, SkillInput, SkillPatch } from '../../shared/skills'
+import type { CanvasSkills, Skill, SkillInput, SkillPatch, SkillToolkitView } from '../../shared/skills'
 import type { AgentRole } from '../../shared/agents'
 import type { DesignToken, DesignTokenInput, ThemeRename, TokenEdit, TokenResult } from '../../shared/designTokens'
 
@@ -695,6 +695,14 @@ export const api = {
     }),
   deleteSkill: (handle: string, workspaceId?: string) =>
     req<{ ok: true }>(`/api/skills/${encodeURIComponent(handle)}${agentScope(workspaceId)}`, { method: 'DELETE' }),
+  /** the toolkits that ship with Zoop, and whether this scope added each */
+  listSkillToolkits: (workspaceId?: string) =>
+    req<SkillToolkitView[]>(`/api/skills/toolkits${agentScope(workspaceId)}`),
+  /** add a toolkit to the scope, or take it away; answers the list again */
+  setSkillToolkit: (id: string, added: boolean, workspaceId?: string) =>
+    req<SkillToolkitView[]>(`/api/skills/toolkits/${encodeURIComponent(id)}${agentScope(workspaceId)}`, {
+      method: added ? 'PUT' : 'DELETE',
+    }),
   /** a canvas's team (the built-in agents it has on, then its custom ones) */
   canvasTeam: (canvasId: string) => req<AgentRole[]>(`/api/canvases/${canvasId}/agents`),
   listBuiltInAgents: (workspaceId?: string) => req<BuiltInAgent[]>(`/api/agents/builtin${agentScope(workspaceId)}`),

@@ -26,6 +26,8 @@ export interface Skill {
   body: string
   createdAt: number
   updatedAt: number
+  /** Shipped with Zoop in a toolkit (server/builtinSkills.ts), not written by the team. */
+  builtin?: boolean
 }
 
 /** What the editor sends to create a skill. */
@@ -35,7 +37,17 @@ export type SkillInput = Pick<Skill, 'handle' | 'description' | 'body'>
 export type SkillPatch = Partial<Pick<Skill, 'description' | 'body'>>
 
 /** A skill as a canvas's /handle menu lists it: never its body. */
-export type OfferedSkill = Pick<Skill, 'handle' | 'description'>
+export type OfferedSkill = Pick<Skill, 'handle' | 'description' | 'builtin'>
+
+/** `GET /api/skills/toolkits`: a toolkit that ships with Zoop, its skills, and
+ *  whether the scope asked about has added it. */
+export interface SkillToolkitView {
+  id: string
+  name: string
+  description: string
+  skills: Skill[]
+  added: boolean
+}
 
 /** `GET /api/canvases/:id/skills`: the skills a request there can name, and
  *  the scope this viewer may add one to (null when they may not). */

@@ -28,6 +28,7 @@ import { useT } from '../../lib/i18n'
 import { errorNoteCls, importNoteCls } from './notes'
 import { SyncKeysSection } from './SyncKeysSection'
 import { GithubSection } from './GithubSection'
+import { TasteSection } from './TasteSection'
 
 export function ImportModal({
   canvasId,
@@ -38,6 +39,7 @@ export function ImportModal({
   onDone,
   onImporting,
   onQueued,
+  onTasteQueued,
   onConnectAgent,
 }: {
   canvasId: string
@@ -51,6 +53,8 @@ export function ImportModal({
   onImporting: (frameCount: number) => void
   /** a repo import queues cards on the board instead of landing frames */
   onQueued: (cardCount: number, runner: GithubImportRunner) => void
+  /** "Style from a site" queued its /extract-taste card */
+  onTasteQueued: () => void
   /** open Connect AI over the import, for a repo import's own agent */
   onConnectAgent: () => void
 }) {
@@ -485,6 +489,8 @@ export function ImportModal({
                   </Button>
                 </ImportStepFooter>
               </>
+            ) : source === 'taste' ? (
+              <TasteSection canvasId={canvasId} onBack={() => setSource(null)} onQueued={onTasteQueued} />
             ) : source === 'liveapp' ? (
               <SyncKeysSection canvasId={canvasId} onBack={() => setSource(null)} />
             ) : source === 'github' ? (

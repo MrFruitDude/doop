@@ -127,3 +127,47 @@ describe('the skills a canvas offers', () => {
     expect((await (await stranger.get(`/api/canvases/${canvasId}/skills`)).json()).addIn).toBeNull()
   })
 })
+
+describe('built-in toolkits', () => {
+  type Toolkit = { id: string; added: boolean; skills: Skill[] }
+  const toolkits = async (client: Client, query = '') =>
+    (await (await client.get(`/api/skills/toolkits${query}`)).json()) as Toolkit[]
+
+  it('are added to a workspace by a member, offered on its canvases and shadowed by its own skill', async () => {
+    const query = `?workspace=${workspaceId}`
+    expect((await toolkits(mate, query)).find((t) => t.id === 'brand')).toMatchObject({ added: false })
+    expect((await stranger.put(`/api/skills/toolkits/brand${query}`, {})).status).toBe(403)
+    expect((await mate.put(`/api/skills/toolkits/nope${query}`, {})).status).toBe(404)
+
+    const added = (await (await mate.put(`/api/skills/toolkits/brand${query}`, {})).json()) as Toolkit[]
+    expect(added.find((t) => t.id === 'brand')).toMatchObject({ added: true })
+    /* the list of the team's own skills stays theirs alone */
+    expect(await handles(owner, query)).not.toContain('extract-taste')
+
+    const canvasId = (await (await owner.post('/api/canvases', { name: 'Brand', workspaceId })).json()).id
+    const offered = async () =>
+      ((await (await owner.get(`/api/canvases/${canvasId}/skills`)).json()) as { skills: Skill[] }).skills
+    expect(await offered()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ handle: 'extract-taste', builtin: true }),
+        expect.objectContaining({ handle: 'brand', builtin: true }),
+      ]),
+    )
+    expect((await offered()).every((skill) => !('body' in skill))).toBe(true)
+
+    /* a team skill of the same handle is the one offered */
+    await owner.post(`/api/skills${query}`, { ...BRAND, handle: 'brand' })
+    expect((await offered()).filter((skill) => skill.handle === 'brand')).toEqual([
+      expect.not.objectContaining({ builtin: true }),
+    ])
+
+    expect((await mate.delete(`/api/skills/toolkits/brand${query}`)).status).toBe(200)
+    expect((await offered()).map((skill) => skill.handle)).not.toContain('extract-taste')
+  })
+
+  it('are a person’s own on their personal canvases', async () => {
+    await stranger.put('/api/skills/toolkits/brand', {})
+    expect((await toolkits(stranger)).find((t) => t.id === 'brand')).toMatchObject({ added: true })
+    expect((await toolkits(owner)).find((t) => t.id === 'brand')).toMatchObject({ added: false })
+  })
+})

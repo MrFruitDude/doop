@@ -12,6 +12,10 @@ describe('home composer', () => {
   it('names the canvas after the prompt, cut at a word', () => {
     expect(canvasNameFromPrompt('  Landing page for a bakery  ')).toBe('Landing page for a bakery')
     expect(canvasNameFromPrompt('first line\nsecond line')).toBe('first line')
+    expect(canvasNameFromPrompt('/brand Laat, a night pharmacy in Rotterdam')).toBe(
+      'Laat, a night pharmacy in Rotterdam',
+    )
+    expect(canvasNameFromPrompt('/extract-taste')).toBe('/extract-taste')
     expect(canvasNameFromPrompt('')).toBe('Untitled canvas')
     const long = 'Design a pricing page with three tiers, annual toggle, FAQ and a comparison table'
     const name = canvasNameFromPrompt(long)

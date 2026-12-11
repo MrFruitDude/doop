@@ -26,18 +26,33 @@ const row = (scope: string, handle: string) => ({
   updatedAt: 1,
 })
 
-/* the skills table as two scopes have it: this workspace's and another's */
-vi.mock('../server/db/index.ts', async (original) => ({
-  ...(await original<object>()),
-  db: {
-    select: () => ({
-      from: async () => [row('ws:ours', 'brand-check'), row('ws:theirs', 'legal'), row('user:alice', 'tone')],
-    }),
-  },
-}))
+/* the skills table as two scopes have it: this workspace's and another's;
+   this workspace and alice added the Brand toolkit, and alice wrote her own
+   /extract-taste, which shadows the built-in one */
+vi.mock('../server/db/index.ts', async (original) => {
+  const schema = await import('../server/db/schema.ts')
+  const added = (scope: string) => ({ scope, toolkit: 'brand', addedBy: 'alice', addedAt: 1 })
+  return {
+    ...(await original<object>()),
+    db: {
+      select: () => ({
+        from: async (table: unknown) =>
+          table === schema.skillToolkits
+            ? [added('ws:ours'), added('user:alice')]
+            : [
+                row('ws:ours', 'brand-check'),
+                row('ws:theirs', 'legal'),
+                row('user:alice', 'tone'),
+                row('user:alice', 'extract-taste'),
+              ],
+      }),
+    },
+  }
+})
 
 const actions = await import('../server/actions.ts')
-const { hydrateSkills } = await import('../server/skills.ts')
+const { hydrateSkills, skillsForCanvas } = await import('../server/skills.ts')
+const { toolkitById } = await import('../server/builtinSkills.ts')
 const { requestedSkillsPrompt } = await import('../server/resident.ts')
 
 const CANVAS = 'canvas-1'
@@ -100,5 +115,25 @@ describe('the skills a run is given', () => {
     expect(requestedSkillsPrompt(ours, work, { ...reviewer, briefByTeam: true })).toContain(body('brand-check'))
     /* a shipped brief is never read for handles */
     expect(requestedSkillsPrompt(ours, work, reviewer)).toBeUndefined()
+  })
+
+  it('gives a built-in skill from a toolkit the scope added, and only there', () => {
+    const brand = toolkitById('brand')!.skills.find((skill) => skill.handle === 'brand')!
+    expect(requestedSkillsPrompt(ours, { ...none, cards: [card('/brand Laat, a night pharmacy')] })).toContain(
+      brand.body,
+    )
+    expect(requestedSkillsPrompt({ workspaceId: 'theirs' }, { ...none, cards: [card('/brand Laat')] })).toBeUndefined()
+  })
+
+  it('lets a team’s own skill shadow the built-in one of the same handle', () => {
+    const handles = skillsForCanvas({ ownerId: 'alice' }).map((skill) => [skill.handle, !!skill.builtin])
+    expect(handles).toEqual([
+      ['tone', false],
+      ['extract-taste', false],
+      ['brand', true],
+    ])
+    expect(
+      requestedSkillsPrompt({ ownerId: 'alice' }, { ...none, cards: [card('/extract-taste acme.com')] }),
+    ).toContain(body('extract-taste'))
   })
 })

@@ -2,7 +2,12 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const mocks = vi.hoisted(() => ({ listBuiltInAgents: vi.fn(), listCustomAgents: vi.fn(), listSkills: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  listBuiltInAgents: vi.fn(),
+  listCustomAgents: vi.fn(),
+  listSkills: vi.fn(),
+  listSkillToolkits: vi.fn(async () => []),
+}))
 vi.mock('../src/lib/api', () => ({ api: mocks, errorMessage: () => 'failed' }))
 import { CustomAgents } from '../src/components/CustomAgents'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

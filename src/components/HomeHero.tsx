@@ -21,6 +21,8 @@ import { Textarea } from './ui/textarea'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { Modal, ModalActions, ModalLede, ModalTitle } from './ui/modal'
+import { Note } from './ui/note'
+import { api, errorMessage } from '../lib/api'
 import {
   DropdownMenu,
   DropdownMenuCaption,
@@ -41,7 +43,9 @@ import {
   CopyIcon,
   LayoutTemplateIcon,
   MinusIcon,
+  PaletteIcon,
   PlusIcon,
+  SwatchBookIcon,
   UploadIcon,
   WebIcon,
   XIcon,
@@ -67,12 +71,15 @@ export interface HeroActions {
   onCommunity: () => void
 }
 
-/** a chip either fills the composer with a brief or runs an action */
+/** a chip either fills the composer with a brief or runs an action. A chip
+ *  whose brief asks for a built-in skill names the toolkit that skill ships
+ *  in (server/builtinSkills.ts), so the box can offer to add it. */
 interface Chip {
   id: string
   label: PlainMessageKey
   icon: ReactNode
   prompt?: PlainMessageKey
+  toolkit?: string
   action?: keyof Omit<HeroActions, 'onPrompt'>
 }
 
@@ -90,6 +97,20 @@ const CHIPS: Chip[] = [
     label: 'home.chipAutomation',
     icon: <span className="font-mono text-caption">/</span>,
     action: 'onAutomations',
+  },
+  {
+    id: 'taste',
+    label: 'home.chipTaste',
+    icon: <SwatchBookIcon {...chipIcon} />,
+    prompt: 'home.chipTastePrompt',
+    toolkit: 'brand',
+  },
+  {
+    id: 'brand',
+    label: 'home.chipBrand',
+    icon: <PaletteIcon {...chipIcon} />,
+    prompt: 'home.chipBrandPrompt',
+    toolkit: 'brand',
   },
   { id: 'agents', label: 'home.chipAgents', icon: <CirclePlusIcon {...chipIcon} />, action: 'onConnectAgents' },
   { id: 'import', label: 'home.chipImport', icon: <UploadIcon {...chipIcon} />, action: 'onImport' },
@@ -147,6 +168,10 @@ export function HomeHero({
   /* no "New skill" here, because this page holds the box's text and leaving it loses the text */
   const skillMenu = useSkillMenu({ from: { scope: skillScope }, text, setText, inputRef })
   const t = useT()
+  /* a built-in toolkit a chip's skill needs, which this scope has not added */
+  const [missing, setMissing] = useState<{ id: string; name: string } | null>(null)
+  const [toolkitError, setToolkitError] = useState('')
+  const scopeWorkspace = 'workspaceId' in skillScope ? skillScope.workspaceId : undefined
 
   useLayoutEffect(() => {
     if (inputRef.current) autosize(inputRef.current)
@@ -190,6 +215,28 @@ export function HomeHero({
     if (chip.prompt) {
       setText(t(chip.prompt))
       inputRef.current?.focus()
+    }
+    setMissing(null)
+    setToolkitError('')
+    if (chip.toolkit) {
+      /* one canvas per brand or taste: drafts would run the whole skill N times */
+      setDrafts(1)
+      void checkToolkit(chip.toolkit)
+    }
+  }
+
+  async function checkToolkit(id: string) {
+    const toolkit = (await api.listSkillToolkits(scopeWorkspace).catch(() => [])).find((each) => each.id === id)
+    if (toolkit && !toolkit.added) setMissing({ id: toolkit.id, name: toolkit.name })
+  }
+
+  async function addMissing() {
+    if (!missing) return
+    try {
+      await api.setSkillToolkit(missing.id, true, scopeWorkspace)
+      setMissing(null)
+    } catch (e) {
+      setToolkitError(errorMessage(e, t('home.toolkitAddFailed')))
     }
   }
 
@@ -336,6 +383,14 @@ export function HomeHero({
             onKeyDown={onKeyDown}
             className="min-h-[52px] text-lead placeholder:text-ink-ghost md:text-lead"
           />
+          {missing && (
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-left" data-slot="toolkit-missing">
+              <Note className="min-w-0 flex-1">{toolkitError || t('home.toolkitMissing', { name: missing.name })}</Note>
+              <Button size="sm" variant="primary" onClick={() => void addMissing()}>
+                <PlusIcon /> {t('home.toolkitAdd')}
+              </Button>
+            </div>
+          )}
           <div className="mt-1 flex items-center gap-3 text-body text-ink-soft md:gap-5">
             <Pressable
               layout="inline"
