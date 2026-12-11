@@ -13,8 +13,10 @@ design moves between Paper, Doop and the person's code without translation.
 - **Open, with exportable source.** Paper Shaders is a published library; a shader in code is
   `<MeshGradient colors={…} distortion={0.8} />` from `@paper-design/shaders-react`. Figma's runtime
   is closed and its plugin API reads no source.
-- **A fixed, named set with typed parameters.** Agents set a name and values the catalog checks,
-  not free-form GLSL. Agent-written shaders (Figma's model) are a later step (Not yet, below).
+- **A fixed, named set with typed parameters.** Agents set a name and values the catalog checks.
+- **And a mount for anything else.** When none of the thirty fits, an agent writes its own fragment
+  shader (Custom shaders, below), as Figma's agents do: Paper's `ShaderMount` draws it with the same
+  vertex shader, sizing and motion, so it exports as `<ShaderMount fragmentShader={…} uniforms={…} />`.
 
 ## In a frame
 
@@ -189,6 +191,53 @@ The loader (`window.doopShaders`):
   or GitHub screen's snapshot: `scriptsBlocked`, a `Content-Security-Policy` meta whose `script-src`, or `default-src`, is `'none'`) cannot draw a
   shader: `set_shader` refuses it and the Design panel shows no Shader section there.
 
+## Custom shaders
+
+An agent writes a shader when the catalog has nothing near what it needs (`create_shader`, MCP and the
+Doop Agent, shared handler). `shared/customShaders.ts` reads one; `server/shaderTools.ts`
+(`checkShaderDef`) checks it; `server/shaderCheck.ts` compiles it.
+
+- **In the frame.** The definition lives in the head of each frame that uses it, so a frame stays
+  self-contained (exports, the server's renders, copies, the CLI's files):
+  `<script type="x-shader/x-fragment" data-doop-shader-def="aurora-bands"
+data-doop-shader-meta='{"name","description","moves","params":[…]}'>GLSL</script>`. No browser runs
+  that type. An element names it as it names a catalog shader (`data-doop-shader="aurora-bands"`), with
+  the same parameter attribute. `shaderDefTags` reads definitions with the HTML tokenizer (a comment or
+  a script of another type is not one), `withShaderDef` writes one in place or at the end of the head,
+  and `withoutShaderScript` leaves definitions out of a check for the design's own scripts.
+- **The contract.** GLSL ES 3.00 (`#version 300 es` first, a `void main()`, at most 16,000
+  characters, no `</script` or `<!--`). Paper's vertex shader hands it `v_objectUV` (the box,
+  -0.5 to 0.5), `v_patternUV` (px / 100) and `v_responsiveUV`; the mount sets `u_time`,
+  `u_resolution` and `u_pixelRatio`, and the standard sizing parameters set `u_fit`, `u_scale`,
+  `u_rotation`, `u_offsetX/Y`, `u_originX/Y` and `u_worldWidth/Height`. Every custom shader takes
+  the standard parameters (speed, frame and the sizing ones); a parameter may not reuse their names.
+- **Parameters to uniforms.** At most 16, camelCase. `number` sets `float u_<name>`; `color` a
+  `vec4` (Paper's colour reader, so `var(--token)` works); `colors` a `vec4 u_<name>[max]`
+  (max 1 to 10) and `float u_<name>Count`; `enum` a float, the option's index; `boolean` a `bool`.
+  Each default is checked as `set_shader` checks a value. `moves` follows whether the GLSL reads
+  `u_time`; a still one's speed defaults to 0.
+- **Compiled before it is written.** `checkShaderInChrome` loads a 256 px document holding the
+  definition and one element drawing it through `loadFramePage` (the renderer every screenshot uses),
+  waits on `settleShaders` and reads `doopShaders.report()`: the compiler's own words when it fails,
+  and notes on a parameter whose uniform the GLSL never declares. A server with no renderer, or a
+  renderer without WebGL, accepts it unchecked and says so; the frame's loader reports the failure in
+  the browser either way.
+- **Ids.** Kebab-case, 2 to 40 characters, never a catalog id, one definition per id on a canvas.
+  The same definition again changes nothing (compared by meaning, since a browser save respells the
+  tag). Another one under a taken id is refused unless `replace: true`, which rewrites every frame
+  carrying it, each at the version it was read (a frame changed meanwhile is skipped and named).
+- **Using it elsewhere.** `set_shader` on a frame without the definition copies it in from the frame
+  that has it (`canvasShaders`). `list_shaders` lists the canvas's custom shaders beside the catalog,
+  and one in full with the frames carrying it.
+- **Drawing.** The loader (`customWrapper`) builds the mount's arguments from the definition, so it
+  shares the budget, stills, parking and freeze of the catalog's shaders. A program that fails to
+  compile or link is remembered by its source and never mounted again until the source changes; its
+  canvas and context are let go.
+- **Editor.** The Design panel's shader menu lists the frame's own shaders first ("Written for this
+  frame"), and their parameters get the same controls.
+- **Code.** `shaderCode` answers `ShaderMount` with the GLSL and each uniform.
+- `shader_created` goes to PostHog through `captureFeature`.
+
 ## Renders and exports
 
 - **Server renders** (screenshots, thumbnails, `/i/`, `export_layer`, PDF): `/shaders/` is one of
@@ -226,14 +275,21 @@ The loader (`window.doopShaders`):
   pictures, a moving shader switched to another getting the new program, a shader taken off and put
   back, a frozen token shader drawn once (Paper's head style is not a token change), a missing shader
   script asked for once (and its export sent to the server), both moving shaders back after a pause.
-  `tests/browser.ts` builds the shader scripts into the fixtures it serves.
+  `tests/browser.ts` builds the shader scripts into the fixtures it serves. Custom shaders there: a
+  frame's own GLSL drawn in its colour and kept by the serializer, and GLSL that does not compile
+  reported with the compiler's words, settled, with no canvas left.
+- `customShaders.test.ts`: `checkShaderDef`, definitions in a frame, uniforms and code, `set_shader`
+  copying a definition, and `create_shader` over MCP (written, used on another frame, an id clash and
+  `replace`, the same definition again, a compile error writing nothing).
+- `shaderCheck.test.ts`: the server's Chrome compiles good GLSL and notes an undeclared uniform,
+  answers the compiler's words for bad GLSL, and a render draws a frame's own definition.
 
 ## Not yet
 
 - **Shader effects** that take the layer's own pixels (Figma's effects). Paper's image filters
   take a picture by URL, not what the element draws.
-- **Agent-written shaders**: a `create_shader` taking GLSL for `ShaderMount`, checked by compiling
-  it in the server's Chrome.
+- **Custom shaders that take a picture** (an `image` parameter for agent-written filters) or a
+  `vec4` array past ten colours.
 - **A frame's own shader fill from the frame Inspector** (an agent's `set_shader` with `selector: "body"` sets one today).
 - **Paper import**: `doop import paper` mapping Paper's shader nodes to the attributes.
 - **Scrubbing a parameter live**: number fields save on commit; only a colour being picked is

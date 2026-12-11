@@ -1,5 +1,15 @@
-import { ShaderMount, type ShaderMountUniforms } from '@paper-design/shaders'
+import { ShaderMount, getShaderColorFromString, type ShaderMountUniforms } from '@paper-design/shaders'
+import {
+  CUSTOM_SHADER_TYPE,
+  countUniform,
+  customShaderInfo,
+  customUniforms,
+  parseShaderMeta,
+  uniformName,
+  type ShaderReport,
+} from '../../shared/customShaders'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
+import type { ShaderParams } from '../../shared/shaders'
 import { SHADER_HOST_TAGS } from '../../shared/shaderHosts'
 
 /*
@@ -7,7 +17,9 @@ import { SHADER_HOST_TAGS } from '../../shared/shaderHosts'
  * (`<script data-doop-shaders src="/shaders/doop-shaders.js">`, added by withShaderScript), so it runs wherever the
  * frame does: the canvas, the prototype player, the server's renders. It owns nothing in the light DOM: each
  * element with `data-doop-shader` gets an open shadow root holding the canvas, so the design as written is what the
- * editor saves, lists and hit-tests.
+ * editor saves, lists and hit-tests. A custom shader an agent wrote (create_shader) is defined in the frame's head
+ * (shared/customShaders.ts) and drawn by the same mount; one whose GLSL does not compile or link is reported by
+ * report() and never mounted again until it changes.
  */
 
 /** What Paper's React wrapper for a shader hands its ShaderMount (scripts/paperShaders.mjs). */
@@ -28,6 +40,8 @@ interface Host {
   mount: ShaderMount | null
   /** the shader the mount runs, which a still drawn since may not be */
   mountedId: string
+  /** the GLSL the mount runs: a custom shader's definition may change under the same id */
+  mountedSource: string
   /** the attributes last drawn, `id\nparams` */
   drawnKey: string
   /** the shader last drawn: a new one starts from its own frame */
@@ -45,6 +59,10 @@ interface Host {
   pending: Promise<void>
   releaseTimer: ReturnType<typeof setTimeout> | null
   losses: number[]
+  /** why the last configure drew nothing, or null when it drew */
+  problem: string | null
+  /** what a custom shader's uniforms say about its parameters, from its last mount */
+  notes: string[]
 }
 
 interface Settle {
@@ -56,6 +74,8 @@ export interface DoopShaders {
   settle(options?: Settle): Promise<void>
   pixels(el: Element): string | null
   pause(paused: boolean): void
+  /** each shader element's state after its last draw */
+  report(): ShaderReport[]
 }
 
 declare global {
@@ -69,6 +89,8 @@ declare global {
 
 const SHADER = DOOP_ATTR.shader
 const PARAMS = DOOP_ATTR.shaderParams
+const DEF = DOOP_ATTR.shaderDef
+const META = DOOP_ATTR.shaderMeta
 /** a moving shader off screen this long gives its WebGL context back */
 const RELEASE_AFTER_MS = 3000
 /** shaders of one document moving at once; the rest show a still of their frame until one stops. Chrome keeps
@@ -137,6 +159,8 @@ function install(): void {
   let drawing = 0
   let frozen = false
   let paused = window.__doopShadersPaused === true
+  /** custom GLSL that would not compile or link, by its source, with the compiler's words: never mounted again */
+  const badPrograms = new Map<string, string>()
 
   /* ---- shader scripts ---- */
 
@@ -166,6 +190,30 @@ function install(): void {
     modules.set(id, loading)
     loading.catch(() => {})
     return loading
+  }
+
+  /** A custom shader's tag in the head (create_shader), by its id; ids are checked before they reach here. */
+  function defTag(id: string): HTMLScriptElement | null {
+    return document.head.querySelector<HTMLScriptElement>(`script[type="${CUSTOM_SHADER_TYPE}"][${DEF}="${id}"]`)
+  }
+
+  /** What a custom shader draws from: its meta and GLSL, so a changed definition draws again. */
+  const defKey = (id: string) => {
+    const tag = defTag(id)
+    return tag ? `${tag.getAttribute(META) ?? ''}\n${tag.text}` : ''
+  }
+
+  /** A custom shader as the wrapper the catalog's scripts register: parameters in, the mount's arguments out. */
+  function customWrapper(tag: HTMLScriptElement, id: string): Wrapper {
+    const meta = parseShaderMeta(tag.getAttribute(META))
+    if (!meta) throw new Error(`the definition of "${id}" has no readable ${META}`)
+    const info = customShaderInfo(id, meta, tag.text)
+    return (params) => {
+      const { uniforms, speed, frame } = customUniforms(info, params as ShaderParams, (color) =>
+        getShaderColorFromString(color),
+      )
+      return { fragmentShader: info.fragment ?? '', uniforms, speed, frame }
+    }
   }
 
   const isThenable = (value: unknown): value is PromiseLike<unknown> =>
@@ -255,6 +303,8 @@ function install(): void {
 
   function warn(el: HTMLElement, why: string): null {
     console.warn(`Doop shader on <${el.tagName.toLowerCase()}> not drawn: ${why}`)
+    const host = hosts.get(el)
+    if (host) host.problem = why
     return null
   }
 
@@ -285,6 +335,7 @@ function install(): void {
       still,
       mount: null,
       mountedId: '',
+      mountedSource: '',
       drawnKey: '',
       drawnId: '',
       drawnFrame: 0,
@@ -295,6 +346,8 @@ function install(): void {
       pending: Promise.resolve(),
       releaseTimer: null,
       losses: [],
+      problem: null,
+      notes: [],
     }
     hosts.set(el, host)
     byLayer.set(host.layer, host)
@@ -356,6 +409,50 @@ function install(): void {
     hosts.delete(host.el)
   }
 
+  const isCustom = (id: string) => defTag(id) !== null
+
+  /** What the linked program's uniforms say about a custom shader's parameters: one it never reads (the compiler
+   *  drops an unused uniform), or one declared as another type than its parameter sets, which draws wrong. */
+  function uniformNotes(mount: ShaderMount, id: string): string[] {
+    const tag = defTag(id)
+    const meta = tag ? parseShaderMeta(tag.getAttribute(META)) : null
+    const { gl, program } = mount as unknown as { gl: WebGL2RenderingContext; program?: WebGLProgram }
+    if (!meta || !program) return []
+    const active = new Map<string, { type: number; size: number }>()
+    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number
+    for (let i = 0; i < count; i++) {
+      const info = gl.getActiveUniform(program, i)
+      if (info) active.set(info.name.replace(/\[0\]$/, ''), { type: info.type, size: info.size })
+    }
+    const want: Record<string, [number, string]> = {
+      number: [gl.FLOAT, 'float'],
+      enum: [gl.FLOAT, 'float'],
+      color: [gl.FLOAT_VEC4, 'vec4'],
+      colors: [gl.FLOAT_VEC4, 'vec4[]'],
+      boolean: [gl.BOOL, 'bool'],
+    }
+    const notes: string[] = []
+    for (const param of meta.params) {
+      const expected = want[param.type]
+      if (!expected) continue
+      const name = uniformName(param.name)
+      const found = active.get(name)
+      if (!found) {
+        notes.push(`${param.name}: the shader never reads ${name}, so changing it changes nothing`)
+        continue
+      }
+      if (found.type !== expected[0]) notes.push(`!${param.name}: ${name} must be declared as ${expected[1]}`)
+      if (param.type === 'colors') {
+        if (found.size < param.max)
+          notes.push(`${param.name}: ${name} holds ${found.size} colours, fewer than its max of ${param.max}`)
+        const counter = active.get(countUniform(param.name))
+        if (counter && counter.type !== gl.FLOAT)
+          notes.push(`!${param.name}: ${countUniform(param.name)} must be a float`)
+      }
+    }
+    return notes
+  }
+
   function mountFor(
     host: Host,
     id: string,
@@ -365,19 +462,44 @@ function install(): void {
     frame: number,
   ) {
     unmount(host)
-    const mount = new ShaderMount(
-      host.layer,
-      described.fragmentShader,
-      uniforms,
-      { preserveDrawingBuffer: true },
-      speed,
-      frame,
-      undefined,
-      undefined,
-      described.mipmaps,
-    )
+    const known = badPrograms.get(described.fragmentShader)
+    if (known) throw new Error(known)
+    /* the library logs a compile or link failure and then throws on the missing program, leaving its canvas and
+       context behind: the log is the reason, and the canvas goes */
+    const logged: string[] = []
+    const log = console.error
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(' '))
+      log.apply(console, args)
+    }
+    let mount: ShaderMount
+    try {
+      mount = new ShaderMount(
+        host.layer,
+        described.fragmentShader,
+        uniforms,
+        { preserveDrawingBuffer: true },
+        speed,
+        frame,
+        undefined,
+        undefined,
+        described.mipmaps,
+      )
+    } catch (error) {
+      for (const canvas of host.layer.querySelectorAll(':scope > canvas')) {
+        ;(canvas as HTMLCanvasElement).getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+        canvas.remove()
+      }
+      const why = logged.length ? logged.join('\n') : error instanceof Error ? error.message : String(error)
+      if (logged.length) badPrograms.set(described.fragmentShader, why)
+      throw new Error(why, { cause: error })
+    } finally {
+      console.error = log
+    }
+    host.notes = isCustom(id) ? uniformNotes(mount, id) : []
     host.mount = mount
     host.mountedId = id
+    host.mountedSource = described.fragmentShader
     /* Paper's mount styles its canvas from the head; ours is styled in the shadow root */
     document.head.querySelector(':scope > style[data-paper-shader]')?.remove()
     watchLoss(host, mount.canvasElement)
@@ -405,14 +527,15 @@ function install(): void {
   async function configure(host: Host): Promise<void> {
     const generation = ++host.generation
     const id = host.el.getAttribute(SHADER) ?? ''
-    const key = `${id}\n${host.el.getAttribute(PARAMS) ?? ''}`
+    const key = `${id}\n${host.el.getAttribute(PARAMS) ?? ''}\n${defKey(id)}`
     const current = () => generation === host.generation && hosts.get(host.el) === host
     if (!/^[a-z0-9-]{1,40}$/.test(id)) {
       warn(host.el, `no shader named "${id}"`)
       return
     }
     try {
-      const wrapper = await loadModule(id)
+      const tag = defTag(id)
+      const wrapper = tag ? customWrapper(tag, id) : await loadModule(id)
       const described = await describe(wrapper, resolveParams(readParams(host.el), host))
       const uniforms = await withImages(described.uniforms)
       if (!current()) return
@@ -430,12 +553,14 @@ function install(): void {
       host.drawnFrame = authored
       if (host.wantsMotion && !frozen && !paused && host.visible && (moving.has(host) || moving.size < MAX_MOVING)) {
         moving.add(host)
-        if (host.mount && host.mountedId === id) {
+        if (host.mount && host.mountedId === id && host.mountedSource === described.fragmentShader) {
           host.mount.setUniforms(uniforms)
           host.mount.setSpeed(speed)
           if (frameMoved) host.mount.setFrame(authored)
         } else mountFor(host, id, described, uniforms, speed, frame)
+        refuseMistyped(host)
         await drawn(host)
+        if (current()) host.problem = null
         return
       }
       /* drawn once and kept as a still: a still shader, a moving one with no room to move, or a frozen render */
@@ -444,8 +569,10 @@ function install(): void {
       try {
         if (!current()) return
         mountFor(host, id, described, uniforms, 0, frame)
+        refuseMistyped(host)
         await drawn(host)
         if (!current()) return
+        host.problem = null
         keepStill(host)
         host.resumeFrame = host.wantsMotion ? frame : null
         unmount(host)
@@ -455,6 +582,15 @@ function install(): void {
     } catch (error) {
       if (current()) warn(host.el, error instanceof Error ? error.message : String(error))
     }
+  }
+
+  /** A uniform declared as another type than its parameter sets: drawn wrong, so not drawn at all. */
+  function refuseMistyped(host: Host): void {
+    const mistyped = host.notes.filter((note) => note.startsWith('!')).map((note) => note.slice(1))
+    if (!mistyped.length) return
+    unmount(host)
+    host.notes = host.notes.filter((note) => !note.startsWith('!'))
+    throw new Error(mistyped.join('; '))
   }
 
   function redraw(host: Host): void {
@@ -535,7 +671,8 @@ function install(): void {
     for (const el of document.querySelectorAll<HTMLElement>(`[${SHADER}]`)) {
       const host = hostFor(el)
       if (!host) continue
-      const key = `${el.getAttribute(SHADER) ?? ''}\n${el.getAttribute(PARAMS) ?? ''}`
+      const id = el.getAttribute(SHADER) ?? ''
+      const key = `${id}\n${el.getAttribute(PARAMS) ?? ''}\n${/^[a-z0-9-]{1,40}$/.test(id) ? defKey(id) : ''}`
       if (key !== host.drawnKey) redraw(host)
     }
   }
@@ -610,6 +747,14 @@ function install(): void {
         }
       }
       return host.still.hidden ? null : host.still.src
+    },
+    report() {
+      return [...hosts.values()].map((host) => ({
+        shader: host.el.getAttribute(SHADER) ?? '',
+        ok: host.problem === null && host.drawnKey !== '',
+        ...(host.problem !== null ? { error: host.problem } : {}),
+        notes: host.notes,
+      }))
     },
     pause(on) {
       if (paused === on) return

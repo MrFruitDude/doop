@@ -1,3 +1,4 @@
+import { CUSTOM_SHADER_TYPE } from './customShaders.ts'
 import { DOOP_ATTR } from './doopAttrs.ts'
 import { placeInHead } from './htmlSlots.ts'
 import { htmlTokens } from './htmlTokens.ts'
@@ -111,22 +112,74 @@ export function scriptsBlocked(html: string): boolean {
   return false
 }
 
+/** An agent-written shader in the head: `<script type="x-shader/x-fragment" data-doop-shader-def>` (customShaders.ts). */
+export interface ShaderDefTag {
+  id: string
+  /** the meta attribute's text, decoded */
+  meta: string | null
+  /** the GLSL between the tags */
+  source: string
+  /** the whole element's place in the HTML, tags included */
+  start: number
+  end: number
+}
+
+/** Every custom shader definition in the HTML, as the tokenizer finds them (a comment or another script's text is
+ *  not one). A tag of another type, which a browser would run, is never one. */
+export function shaderDefTags(html: string): ShaderDefTag[] {
+  if (!html.includes(DOOP_ATTR.shaderDef)) return []
+  const found: ShaderDefTag[] = []
+  const tokens = [...htmlTokens(html)]
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
+    if (token.kind !== 'tag' || token.closing || token.name !== 'script') continue
+    const attrs = tagAttributes(html.slice(token.start, token.end))
+    const id = attrs.get(DOOP_ATTR.shaderDef)
+    if (id === undefined || attrs.get('type')?.trim().toLowerCase() !== CUSTOM_SHADER_TYPE) continue
+    const body = tokens[i + 1]?.kind === 'text' ? tokens[i + 1]! : null
+    const close = tokens[body ? i + 2 : i + 1]
+    if (!close || close.kind !== 'tag' || !close.closing || close.name !== 'script') continue
+    found.push({
+      id: id.trim(),
+      meta: attrs.get(DOOP_ATTR.shaderMeta) ?? null,
+      source: body ? html.slice(body.start, body.end) : '',
+      start: token.start,
+      end: close.end,
+    })
+  }
+  return found
+}
+
+/** The HTML with `tag` as its definition of `id`: in place of the one it has, else at the end of the head. */
+export function withShaderDef(html: string, id: string, tag: string): string {
+  const existing = shaderDefTags(html).filter((def) => def.id === id)
+  if (!existing.length) return placeInHead(html, tag, 'end')
+  let out = html
+  for (const [index, def] of [...existing.entries()].reverse()) {
+    out = out.slice(0, def.start) + (index === 0 ? tag : '') + out.slice(def.end)
+  }
+  return out
+}
+
 /**
- * The HTML without its shader script tag, when that tag is exactly the one withShaderScript writes (the attribute,
- * Doop's own URL, nothing inside): what a check for the document's own scripts reads, since the loader never
- * touches the light DOM. Any other script, one dressed as it included, stays.
+ * The HTML without the tags Doop keeps there for its shaders: the loader's script tag, when it is exactly the one
+ * withShaderScript writes (the attribute, Doop's own URL, nothing inside), and the custom shader definitions, a
+ * type no browser runs. What a check for the document's own scripts reads, since neither touches the light DOM.
+ * Any other script, one dressed as the loader included, stays.
  */
 export function withoutShaderScript(html: string): string {
-  const found = scriptTag(html)
-  if (!found) return html
-  const text = html.slice(found.start, found.end)
+  let out = html
+  for (const def of shaderDefTags(html).reverse()) out = out.slice(0, def.start) + out.slice(def.end)
+  const found = scriptTag(out)
+  if (!found) return out
+  const text = out.slice(found.start, found.end)
   const open = text.indexOf('>') + 1
   const attrs = tagAttributes(text.slice(0, open))
   const body = text.slice(open).replace(/<\/script\s*>$/i, '')
-  if (attrs.get('src') !== SHADER_SCRIPT_URL || body.trim() !== '') return html
+  if (attrs.get('src') !== SHADER_SCRIPT_URL || body.trim() !== '') return out
   /* a <base> could send that path to another origin */
-  for (const token of htmlTokens(html)) if (token.kind === 'tag' && !token.closing && token.name === 'base') return html
-  return html.slice(0, found.start) + html.slice(found.end)
+  for (const token of htmlTokens(out)) if (token.kind === 'tag' && !token.closing && token.name === 'base') return out
+  return out.slice(0, found.start) + out.slice(found.end)
 }
 
 /**

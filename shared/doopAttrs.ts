@@ -87,6 +87,11 @@ export const DOOP_ATTR = {
   shaderParams: 'data-doop-shader-params',
   /** the `<script>` in the head that draws a frame's shaders (src/frame-shaders/loader.ts) */
   shaders: 'data-doop-shaders',
+  /** an agent-written shader in the head, by its id: `<script type="x-shader/x-fragment" data-doop-shader-def="ripple">`
+   *  holding its GLSL (shared/customShaders.ts) */
+  shaderDef: 'data-doop-shader-def',
+  /** that shader's name, description and parameters as JSON, on the same tag */
+  shaderMeta: 'data-doop-shader-meta',
 
   /* --- prototypes (shared/prototype.ts) --- */
   /** an interaction's trigger: `click`, `hover`, `press`, `key:Escape` … */

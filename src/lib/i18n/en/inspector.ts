@@ -304,6 +304,7 @@ export const inspector = {
   shaderCustom: 'Custom',
   shaderGroupFills: 'Fills',
   shaderGroupFilters: 'Image filters',
+  shaderGroupCustom: 'Written for this frame',
   shaderLoading: 'Loading shaders…',
   shaderUnknown: '“{name}” is not a shader Doop knows. Remove it or pick another.',
   addShaderColor: 'Add color',
