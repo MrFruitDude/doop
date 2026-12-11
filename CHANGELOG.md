@@ -5,15 +5,12 @@
 
 ### Features
 
-* **i18n:** add Simplified Chinese support ([#815](https://github.com/MrFruitDude/doop/issues/815)) ([d149419](https://github.com/MrFruitDude/doop/commit/d149419ffb82dbcb67e8b50abafa6a824b1511c0))
 * **i18n:** add Simplified Chinese support (doop-design/doop[#815](https://github.com/MrFruitDude/doop/issues/815)) ([7d1c060](https://github.com/MrFruitDude/doop/commit/7d1c06065192ad4d962e499426e2a063eac60f83))
-* **ios:** with a side rail, put the canvas actions in a capsule by the camera ([#865](https://github.com/MrFruitDude/doop/issues/865)) ([ae20413](https://github.com/MrFruitDude/doop/commit/ae20413efb960ded9b44bc251428f751dab65434))
 * **ios:** with a side rail, put the canvas actions in a capsule by the camera (doop-design/doop[#865](https://github.com/MrFruitDude/doop/issues/865)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
 
 
 ### Bug Fixes
 
-* **prototype:** keep open overlays attached to their triggers ([#858](https://github.com/MrFruitDude/doop/issues/858)) ([e2e1afe](https://github.com/MrFruitDude/doop/commit/e2e1afec4897dbd3c9be7eb503523f27af7792a6))
 * **prototype:** keep open overlays attached to their triggers (doop-design/doop[#858](https://github.com/MrFruitDude/doop/issues/858)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
 * **sync:** bring the zh-CN catalog level with the fork's English ([7015a68](https://github.com/MrFruitDude/doop/commit/7015a685604b2001610d7d32ac0acbd12b98b640))
 * **sync:** take back the fork's 0086 in the OAuth migration test ([64951a1](https://github.com/MrFruitDude/doop/commit/64951a1d7abd8c532040a26e05bb9944621f4e4e))
