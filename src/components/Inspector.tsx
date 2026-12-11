@@ -50,6 +50,8 @@ import { FramePresetMenu, FrameTurnButtons } from './FrameSizeControls'
 
 /* the rail's filled buttons: a grey well, 28px, tall enough to hit on a phone */
 const fillBtn = 'h-7 rounded-row bg-sub px-2 text-label font-normal text-ink hover:bg-paper-deep max-md:min-h-10'
+/* a third of the row less two thirds of a gap (Copy, Save HTML, Edit); a label wider than that wraps the button */
+const codeBtn = 'grow basis-[calc(33.333%_-_0.25rem)] gap-1.5'
 /* the position and size fields, tall enough to hit on a phone */
 const boxField = 'max-md:h-10 max-md:min-h-10'
 
@@ -423,14 +425,15 @@ export function Inspector({
           </Button>
         </InspectorGroup>
         {/* the frame's HTML is one click away rather than always on screen:
-            Copy and Export take it as is, Edit opens the editor below */}
+            Copy and Save HTML take it as is, Edit opens the editor below */}
         <section className="flex min-h-0 flex-col">
           <div className={cn('px-3 py-2', codeOpen && 'border-b border-line-soft')}>
             <h3 className="mb-1.5 flex h-5 items-center text-label font-normal text-ink-soft">{t('inspector.code')}</h3>
-            <div className="grid grid-cols-3 gap-1.5">
+            {/* side by side at equal widths while every label fits, else wrapping onto more lines */}
+            <div className="flex flex-wrap gap-1.5">
               <Button
                 variant="bare"
-                className={cn(fillBtn, 'gap-1.5')}
+                className={cn(fillBtn, codeBtn)}
                 title={t('inspector.copyHtmlTitle')}
                 disabled={!htmlReady}
                 onClick={copyHtml}
@@ -440,16 +443,16 @@ export function Inspector({
               </Button>
               <Button
                 variant="bare"
-                className={cn(fillBtn, 'gap-1.5')}
+                className={cn(fillBtn, codeBtn)}
                 title={t('inspector.exportHtmlTitle')}
                 onClick={() => downloadFrameHtml(frame, draft)}
               >
                 <DownloadIcon className="size-3.5" />
-                {t('inspector.export')}
+                {t('inspector.saveHtml')}
               </Button>
               <Button
                 variant="bare"
-                className={cn(fillBtn, 'gap-1.5', codeOpen && 'bg-paper-deep')}
+                className={cn(fillBtn, codeBtn, codeOpen && 'bg-paper-deep')}
                 aria-expanded={codeOpen}
                 aria-controls={codeOpen ? editorId : undefined}
                 title={t('inspector.editHtml')}
