@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.23.0...desktop-v0.24.0) (2026-12-11)
+
+
+### Features
+
+* **desktop:** one appearance for every team in the window ([#129](https://github.com/MrFruitDude/doop/issues/129)) ([b773837](https://github.com/MrFruitDude/doop/commit/b77383729d6d9d77bb5294437742308e1401732b))
+
 ## [0.23.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.22.0...desktop-v0.23.0) (2026-12-11)
 
 
