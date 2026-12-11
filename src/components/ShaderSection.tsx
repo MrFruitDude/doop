@@ -63,12 +63,13 @@ export function ShaderSection({ frame, selector, tag }: { frame: Frame; selector
   const mod = useShaderModule(host && !!current)
   if (!host) return null
 
-  const shader = current && mod ? mod.shaderById(current.shader) : undefined
+  const shader = current && mod ? mod.findShader(current.shader, frame.html) : undefined
+  const own = mod && current ? mod.frameShaders(frame.html) : []
   const stored: ShaderParams = (current && mod?.parseShaderParams(current.params)) || {}
   const resolved = shader && mod ? mod.resolvedParams(shader, stored) : {}
 
   const save = (id: string | null, params: ShaderParams | null) => {
-    const info = id && mod ? mod.shaderById(id) : undefined
+    const info = id && mod ? mod.findShader(id, frame.html) : undefined
     const text = info && params && mod ? paramsText(mod, info, params) : null
     setLayerShader(frame, selector, id, text)
   }
@@ -131,11 +132,15 @@ export function ShaderSection({ frame, selector, tag }: { frame: Frame; selector
             <SelectField
               label={t('inspector.shaderKind')}
               value={shader.id}
-              options={mod.SHADER_CATALOG.map((s) => ({
-                value: s.id,
-                label: s.name,
-                group: s.image === 'none' ? t('inspector.shaderGroupFills') : t('inspector.shaderGroupFilters'),
-              })).sort((a, b) => (a.group === b.group ? 0 : a.group === t('inspector.shaderGroupFills') ? -1 : 1))}
+              options={[
+                /* the shaders agents wrote for this frame (create_shader) come first */
+                ...own.map((s) => ({ value: s.id, label: s.name, group: t('inspector.shaderGroupCustom') })),
+                ...mod.SHADER_CATALOG.map((s) => ({
+                  value: s.id,
+                  label: s.name,
+                  group: s.image === 'none' ? t('inspector.shaderGroupFills') : t('inspector.shaderGroupFilters'),
+                })).sort((a, b) => (a.group === b.group ? 0 : a.group === t('inspector.shaderGroupFills') ? -1 : 1)),
+              ]}
               onChange={(id) => save(id, null)}
             />
           </PropertyRow>

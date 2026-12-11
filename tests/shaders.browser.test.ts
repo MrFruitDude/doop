@@ -299,4 +299,81 @@ describe.skipIf(!findBrowserPath())('shader fills in a frame', () => {
     ))!
     expect(html).toMatch(/<img[^>]*min-height: ?100vh/)
   })
+  /* create_shader's definitions: the GLSL in the head, drawn by the same loader through the library's mount */
+  const customDef = (id: string, body: string) =>
+    `<script type="x-shader/x-fragment" data-doop-shader-def="${id}" data-doop-shader-meta='{"name":"${id}","description":"","moves":false,"params":[{"name":"paint","description":"","type":"color","default":"#00ff00"}]}'>
+#version 300 es
+precision mediump float;
+uniform vec4 u_paint;
+out vec4 fragColor;
+void main() {
+  ${body}
+}
+</scr` + `ipt>`
+
+  it("draws a frame's own GLSL, and the definition comes back with the document", async () => {
+    const own = await mountOwn(
+      page2(
+        customDef('flat-paint', 'fragColor = u_paint;'),
+        `<section data-doop-shader="flat-paint" data-doop-shader-params='{"paint":"#ff0000"}' style="width:120px;height:80px;background:#00ffff"></section>`,
+      ),
+    )
+    await own.evaluate(() =>
+      (window as unknown as { doopShaders: { settle: () => Promise<void> } }).doopShaders.settle(),
+    )
+    const report = await own.evaluate(() =>
+      (window as unknown as { doopShaders: { report: () => unknown[] } }).doopShaders.report(),
+    )
+    expect(report).toEqual([{ shader: 'flat-paint', ok: true, notes: [] }])
+    const red = await own.evaluate(async () => {
+      const el = document.querySelector('section')!
+      const url = (window as unknown as { doopShaders: { pixels: (el: Element) => string | null } }).doopShaders.pixels(
+        el,
+      )
+      if (!url) return null
+      const img = new Image()
+      img.src = url
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0)
+      return Array.from(ctx.getImageData(4, 4, 1, 1).data)
+    })
+    expect(red).toEqual([255, 0, 0, 255])
+    const html = await page.evaluate(() => (window as unknown as { snapshot: () => Promise<string | null> }).snapshot())
+    expect(html).toContain('data-doop-shader-def="flat-paint"')
+    expect(html).toContain('fragColor = u_paint;')
+  })
+
+  it('settles a frame whose shader attribute is not an id', async () => {
+    const own = await mountOwn(
+      page2('', `<section data-doop-shader='a"b]' style="width:120px;height:80px;background:#00ffff"></section>`),
+    )
+    await own.evaluate(() =>
+      (window as unknown as { doopShaders: { settle: () => Promise<void> } }).doopShaders.settle(),
+    )
+  })
+
+  it('reports GLSL that does not compile, settles and keeps no canvas', async () => {
+    const own = await mountOwn(
+      page2(
+        customDef('broken-paint', 'fragColor = u_pain;'),
+        `<section data-doop-shader="broken-paint" style="width:120px;height:80px;background:#00ffff"></section>`,
+      ),
+    )
+    await own.evaluate(() =>
+      (window as unknown as { doopShaders: { settle: () => Promise<void> } }).doopShaders.settle(),
+    )
+    const state = await own.evaluate(() => ({
+      report: (
+        window as unknown as { doopShaders: { report: () => { ok: boolean; error?: string }[] } }
+      ).doopShaders.report(),
+      canvases: document.querySelector('section')!.shadowRoot?.querySelectorAll('canvas').length ?? 0,
+    }))
+    expect(state.report[0]?.ok).toBe(false)
+    expect(state.report[0]?.error).toMatch(/u_pain/)
+    expect(state.canvases).toBe(0)
+  })
 })

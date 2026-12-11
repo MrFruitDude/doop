@@ -531,6 +531,7 @@ export const inspector: Catalog['inspector'] = {
   shaderCustom: 'Personalizado',
   shaderGroupFills: 'Preenchimentos',
   shaderGroupFilters: 'Filtros de imagem',
+  shaderGroupCustom: 'Feitos para este frame',
   shaderLoading: 'Carregando shaders…',
   shaderUnknown: '“{name}” não é um shader que o Zoop conhece. Remova ou escolha outro.',
   addShaderColor: 'Adicionar cor',

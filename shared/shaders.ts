@@ -1,7 +1,8 @@
+import { customShaderInfo, parseShaderMeta } from './customShaders.ts'
 import { DOOP_ATTR } from './doopAttrs.ts'
 import { SHADER_CATALOG } from './shaderCatalog.ts'
 import { SHADER_HOST_TAGS } from './shaderHosts.ts'
-import { shaderElements } from './shaderMarkup.ts'
+import { shaderDefTags, shaderElements } from './shaderMarkup.ts'
 
 /**
  * Shader fills (.context/specs/shaders.md): the library's thirty shaders, set on an element as
@@ -58,6 +59,8 @@ export interface ShaderInfo {
   image: 'none' | 'optional' | 'required'
   params: ShaderParam[]
   presets: ShaderPreset[]
+  /** an agent-written shader's GLSL, carried by the frame (shared/customShaders.ts); absent for the catalog's */
+  fragment?: string
 }
 
 export { PAPER_SHADERS_VERSION, SHADER_CATALOG } from './shaderCatalog.ts'
@@ -72,6 +75,26 @@ const byId = new Map(SHADER_CATALOG.map((shader) => [shader.id, shader]))
 
 export function shaderById(id: string): ShaderInfo | undefined {
   return byId.get(id)
+}
+
+/** The custom shaders a frame's HTML defines (shared/customShaders.ts), the first of each id. */
+export function frameShaders(html: string): ShaderInfo[] {
+  const out: ShaderInfo[] = []
+  const seen = new Set<string>()
+  for (const def of shaderDefTags(html)) {
+    if (seen.has(def.id)) continue
+    seen.add(def.id)
+    const meta = parseShaderMeta(def.meta)
+    if (meta) out.push(customShaderInfo(def.id, meta, def.source))
+  }
+  return out
+}
+
+/** A shader by id as a frame draws it: the frame's own definition first, as the loader reads it, else the
+ *  catalog's. */
+export function findShader(id: string, html?: string): ShaderInfo | undefined {
+  const own = html ? frameShaders(html).find((shader) => shader.id === id) : undefined
+  return own ?? byId.get(id)
 }
 
 /** The shader's parameters with every default filled in, then the preset's, then the given ones. */
@@ -189,6 +212,7 @@ export function parseShaderParams(text: string | null | undefined): ShaderParams
 
 /** The shader as code in the person's codebase, with the library's React package. */
 export function shaderCode(shader: ShaderInfo, params: ShaderParams): string {
+  if (shader.fragment !== undefined) return customShaderCode(shader, params)
   const props = shader.params
     .filter((param) => params[param.name] !== undefined)
     .map((param) => {
@@ -204,14 +228,58 @@ export function shaderCode(shader: ShaderInfo, params: ShaderParams): string {
   ].join('\n')
 }
 
+/** An agent-written shader as code: its GLSL and the library's ShaderMount component, with each parameter as the
+ *  uniform it sets (colours through the library's own reader, as the frame's loader does). */
+function customShaderCode(shader: ShaderInfo, params: ShaderParams): string {
+  const resolved = resolvedParams(shader, params)
+  const uniforms: string[] = []
+  let speed = 0
+  let frame = 0
+  for (const param of shader.params) {
+    const value = resolved[param.name]
+    if (value === undefined) continue
+    const uniform = `u_${param.name}`
+    if (param.name === 'speed') speed = Number(value)
+    else if (param.name === 'frame') frame = Number(value)
+    else if (param.name === 'fit') uniforms.push(`u_fit: ShaderFitOptions[${JSON.stringify(value)}]`)
+    else if (param.type === 'color') uniforms.push(`${uniform}: getShaderColorFromString(${JSON.stringify(value)})`)
+    else if (param.type === 'colors' && Array.isArray(value)) {
+      uniforms.push(`${uniform}: ${JSON.stringify(value)}.map(getShaderColorFromString)`)
+      uniforms.push(`${uniform}Count: ${value.length}`)
+    } else if (param.type === 'enum') uniforms.push(`${uniform}: ${Math.max(0, param.options.indexOf(String(value)))}`)
+    else uniforms.push(`${uniform}: ${JSON.stringify(value)}`)
+  }
+  const tokens = JSON.stringify(resolved).includes('var(')
+    ? ['', "// var(--token) colours are the canvas's tokens: put in their values"]
+    : []
+  return [
+    `import { ShaderFitOptions, getShaderColorFromString } from '@paper-design/shaders'`,
+    `import { ShaderMount } from '@paper-design/shaders-react'`,
+    ...tokens,
+    '',
+    `const fragmentShader = ${JSON.stringify(shader.fragment ?? '')}`,
+    '',
+    `<ShaderMount`,
+    `  fragmentShader={fragmentShader}`,
+    `  uniforms={{${uniforms.map((u) => `\n    ${u},`).join('')}\n  }}`,
+    `  speed={${speed}}`,
+    `  frame={${frame}}`,
+    `  style={{ position: 'absolute', inset: 0 }}`,
+    `/>`,
+  ].join('\n')
+}
+
 /** What a frame write should hear about its shaders: one that will not draw, and why. */
 export function shaderNotes(html: string): string[] {
   const notes: string[] = []
+  const own = frameShaders(html)
   for (const element of shaderElements(html)) {
     const where = `<${element.tag} ${DOOP_ATTR.shader}="${element.shader}">`
-    const shader = shaderById(element.shader)
+    const shader = own.find((s) => s.id === element.shader) ?? shaderById(element.shader)
     if (!shader) {
-      notes.push(`${where}: there is no shader "${element.shader}"; list_shaders lists them`)
+      notes.push(
+        `${where}: there is no shader "${element.shader}" in the catalog or this frame; list_shaders lists them (a custom one from create_shader lives in the frames that use it: set_shader copies it in)`,
+      )
       continue
     }
     if (!SHADER_HOST_TAGS.includes(element.tag)) {
