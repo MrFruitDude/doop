@@ -808,7 +808,7 @@ ${TANGO_SPRING_CSS}
 - A flow's style or response: data-doop-transition and data-doop-duration on its trigger (in the
   instance's overrides for a component, as above), by the table.
 - A shader is a frame shader fill (get_guide topic "shaders"): set_shader with the nearest of
-  the library's shaders, or list it for the person when none is near. Logic, gestures past tap /
+  the library's shaders, or write it with create_shader when none is near. Logic, gestures past tap /
   hover / press, 3D and Morph have no frame equivalent: list them for the person instead of
   inventing markup.
 
@@ -948,7 +948,7 @@ any public image URL. Source images in this order:
   wants a real scene in the frame's exact palette — a monochrome mountain range behind
   a product window, a desert at dusk in the brand's two colors — the library will not
   have it: generate it (next section, "hero backgrounds").
-- **Shader fills — set_shader.** A live WebGL fill behind an element (a moving mesh
+- **Shader fills — set_shader, create_shader.** A live WebGL fill behind an element (a moving mesh
   gradient, grain, dithering, a halftone or liquid-metal treatment of a photo): when
   the ground should move or carry a texture CSS cannot draw. get_guide topic "shaders".
 - **UI icons — search_icons.** 200k+ open-source icons (Material, Lucide, Tabler,
@@ -1156,6 +1156,48 @@ attributes when you rewrite the element.
 
 **To code.** set_shader and list_shaders answer \`code\`: the same shader as a React component from
 @paper-design/shaders-react, with the same parameter names, for the person's codebase.
+
+**Writing your own (create_shader).** When nothing in list_shaders draws what the design needs (a
+brand's own pattern, a particular motion), write the fragment shader yourself. create_shader checks it
+by compiling, linking and drawing it once in the server's Chrome against the library's own vertex
+shader; a failure answers with the compiler's words: fix them and call again. Then set_shader with its
+id, as for any shader, on this frame or any other on the canvas (set_shader copies the definition in).
+list_shaders lists the canvas's own under custom. The contract:
+- Start with \`#version 300 es\` then \`precision mediump float;\`. Not highp: the vertex shader
+  declares u_resolution and u_pixelRatio mediump, and a uniform declared at two precisions does not link
+  (the library raises both to highp itself where mediump is weak).
+- Write \`out vec4 fragColor;\` with premultiplied alpha (\`vec4(rgb * a, a)\`).
+- Built in, declare only what you read: \`uniform float u_time;\` (seconds, scaled by speed),
+  \`uniform vec2 u_resolution;\` (the canvas in device px), \`uniform float u_pixelRatio;\`, and the
+  varyings \`in vec2 v_objectUV;\` (-0.5 to 0.5 across the box, already fitted, scaled, rotated and
+  offset by fit, scale, rotation and offsetX/Y), \`v_patternUV\` (in px / 100, for repeating patterns),
+  \`v_responsiveUV\`.
+- Each parameter is a uniform \`u_<name>\`: number → float, color → vec4 (rgba 0 to 1, not
+  premultiplied), colors → \`vec4 u_<name>[max]\` with \`float u_<name>Count\`, enum → float (the
+  option's index), boolean → bool. speed, frame and the sizing parameters come with every shader; do not
+  declare parameters of those names. A parameter the GLSL never reads is answered as a note.
+- Keep it light: it draws every frame at device resolution. Loops of a few dozen steps at most.
+
+\`\`\`glsl
+#version 300 es
+precision mediump float;
+uniform float u_time;
+uniform vec4 u_colorA;
+uniform vec4 u_colorB;
+uniform float u_bands;
+in vec2 v_objectUV;
+out vec4 fragColor;
+void main() {
+  vec2 uv = v_objectUV + .5;
+  float wave = sin((uv.x * u_bands + u_time * .4) * 6.2832) * .5 + .5;
+  vec4 color = mix(u_colorA, u_colorB, smoothstep(.2, .8, wave * uv.y));
+  fragColor = vec4(color.rgb * color.a, color.a);
+}
+\`\`\`
+with params \`[{ name: "colorA", type: "color", default: "#0b1d51" }, { name: "colorB", type: "color",
+default: "var(--brand)" }, { name: "bands", type: "number", default: 3, min: 1, max: 12 }]\`. In markup it
+is a \`<script type="x-shader/x-fragment" ${DOOP_ATTR.shaderDef}="…" ${DOOP_ATTR.shaderMeta}='…'>\` in the
+head: keep it when you rewrite the head, since the elements naming it draw nothing without it.
 `,
   export: `# Exporting frames (images, PDF)
 

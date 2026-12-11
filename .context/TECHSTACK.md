@@ -907,7 +907,11 @@ build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes `
   picture in the copy (`paintShaders` in the runtime's serializer). The catalog (`shared/shaderCatalog.ts`) is
   generated from the library's definitions by `scripts/generate-shader-catalog.mjs`. Agents: `list_shaders`, `set_shader`
   (`server/shaderTools.ts`, shared handlers), guide topic `shaders`, `SHADERS:` write notes. Editor: the Design
-  panel's Shader section (`ShaderSection.tsx`). Tests: `shaders.test.ts`, `shaderCatalog.test.ts`,
+  panel's Shader section (`ShaderSection.tsx`). Agents write their own with `create_shader` (`shared/customShaders.ts`):
+  GLSL ES 3.00 for the library's `ShaderMount`, kept in the head of each frame using it as a
+  `<script type="x-shader/x-fragment" data-doop-shader-def>`, compiled first in the server's Chrome
+  (`server/shaderCheck.ts`, the compiler's words when it fails), copied into another frame by `set_shader`; tests
+  `customShaders.test.ts`, `shaderCheck.test.ts`. Tests: `shaders.test.ts`, `shaderCatalog.test.ts`,
   `shaderTools.test.ts`, `shaderSection.test.tsx`, `shaderMotion.test.ts`, `renderShaders.test.ts`,
   `shaders.browser.test.ts`, `shaderContexts.browser.test.ts`.
 - Design tokens (`shared/designTokens.ts`, spec `.context/specs/design-tokens.md`): a canvas's
