@@ -192,9 +192,12 @@ function install(): void {
     return loading
   }
 
-  /** A custom shader's tag in the head (create_shader), by its id; ids are checked before they reach here. */
+  /** A custom shader's tag in the head (create_shader), by its id. The id is an element's attribute, which a
+   *  person or an edit can set to anything, so it is escaped. */
   function defTag(id: string): HTMLScriptElement | null {
-    return document.head.querySelector<HTMLScriptElement>(`script[type="${CUSTOM_SHADER_TYPE}"][${DEF}="${id}"]`)
+    return document.head.querySelector<HTMLScriptElement>(
+      `script[type="${CUSTOM_SHADER_TYPE}"][${DEF}="${CSS.escape(id)}"]`,
+    )
   }
 
   /** What a custom shader draws from: its meta and GLSL, so a changed definition draws again. */

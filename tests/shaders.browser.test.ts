@@ -347,6 +347,15 @@ void main() {
     expect(html).toContain('fragColor = u_paint;')
   })
 
+  it('settles a frame whose shader attribute is not an id', async () => {
+    const own = await mountOwn(
+      page2('', `<section data-doop-shader='a"b]' style="width:120px;height:80px;background:#00ffff"></section>`),
+    )
+    await own.evaluate(() =>
+      (window as unknown as { doopShaders: { settle: () => Promise<void> } }).doopShaders.settle(),
+    )
+  })
+
   it('reports GLSL that does not compile, settles and keeps no canvas', async () => {
     const own = await mountOwn(
       page2(
