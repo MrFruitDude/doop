@@ -1072,7 +1072,7 @@ class Store {
       }
     }
     /* a page-list save renames, reorders, adds or deletes pages — it never
-       moves a flow start, recolours a page or changes its icon, which only
+       moves a flow start, recolors a page or changes its icon, which only
        setFlowStart, setPageBackground and setPageIcon change; and dividers
        stay in their gaps between pages (setPageDividers moves them) */
     const current = canvasPages(canvas)
@@ -1127,7 +1127,7 @@ class Store {
     return canvas.pages
   }
 
-  /** Set (a `#rrggbb`) or clear (null) a page's own canvas colour. */
+  /** Set (a `#rrggbb`) or clear (null) a page's own canvas color. */
   setPageBackground(canvasId: string, pageId: string, background: string | null) {
     const canvas = this.canvases.get(canvasId)
     if (!canvas) return undefined

@@ -176,7 +176,7 @@ export function PropertyRow({ label, children }: { label: string; children: Reac
  *  the field shows the name in place of the value, and a click detaches it. */
 export interface FieldToken {
   name: string
-  /** the resolved colour, for a swatch */
+  /** the resolved color, for a swatch */
   swatch?: string
   onDetach: () => void
 }
@@ -593,8 +593,8 @@ function colorIn(value: string, format: ColorFormat): string {
 }
 
 /** Swatch + hex. Typing a hex or picking from the swatch commits; clearing
- *  the text removes the colour. With `picker`, the swatch opens Doop's own
- *  picker in place of the system one, the value may be any CSS colour, and
+ *  the text removes the color. With `picker`, the swatch opens Doop's own
+ *  picker in place of the system one, the value may be any CSS color, and
  *  any format typed (hex, rgb(), hsl(), oklch(), color(display-p3 …)) commits
  *  in that format. */
 export function ColorField({
@@ -614,7 +614,7 @@ export function ColorField({
   label?: string
   mixed?: boolean
   commitPickerOnChange?: boolean
-  /** shown for a null value in place of "none" (a mixed colour) */
+  /** shown for a null value in place of "none" (a mixed color) */
   placeholder?: string
   className?: string
   /** a control after the hex: the token menu */
@@ -682,9 +682,7 @@ export function ColorField({
             <PopoverTrigger asChild>
               <button
                 type="button"
-                aria-label={
-                  label ? t('inspector.pickLabel', { label: label.toLowerCase() }) : t('inspector.pickColour')
-                }
+                aria-label={label ? t('inspector.pickLabel', { label: label.toLowerCase() }) : t('inspector.pickColor')}
                 className="absolute -inset-1 cursor-pointer"
               />
             </PopoverTrigger>
@@ -703,7 +701,7 @@ export function ColorField({
           <input
             key={commitPickerOnChange ? shown : undefined}
             type="color"
-            aria-label={label ? t('inspector.pickLabel', { label: label.toLowerCase() }) : t('inspector.pickColour')}
+            aria-label={label ? t('inspector.pickLabel', { label: label.toLowerCase() }) : t('inspector.pickColor')}
             className="absolute -inset-1 cursor-pointer opacity-0"
             defaultValue={commitPickerOnChange ? (value ?? '#ffffff') : undefined}
             value={commitPickerOnChange ? undefined : (value ?? '#ffffff')}

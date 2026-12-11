@@ -4,7 +4,7 @@ import type { Canvas } from '../shared/types.ts'
 import { authoredCss, hexesIn } from './reuseNotes.ts'
 
 /**
- * What an agent should know before adding to a canvas that already has a look: the colours
+ * What an agent should know before adding to a canvas that already has a look: the colors
  * and fonts its frames share. Without it an agent asked
  * for "one more page" copies hex values and redraws the nav by hand, and the canvas ends up
  * with seven copies of a header instead of a component and a set of tokens.
@@ -12,13 +12,13 @@ import { authoredCss, hexesIn } from './reuseNotes.ts'
 
 /** Below this many frames there is no established style to read, only a first frame. */
 const MIN_FRAMES = 2
-const MAX_COLOURS = 8
+const MAX_COLORS = 8
 const MAX_FONTS = 4
 
 export interface ExistingStyle {
   frames: number
   /** most shared first; only filled when the canvas has no tokens */
-  colours: { value: string; frames: number }[]
+  colors: { value: string; frames: number }[]
   fonts: { family: string; frames: number }[]
 }
 
@@ -67,11 +67,11 @@ interface FrameLook {
   /** the HTML it was read from, as a hash: keeping the HTML itself would hold every frame's markup in memory
    *  after the store lets a page go */
   digest: string
-  colours: Set<string>
+  colors: Set<string>
   fonts: Set<string>
 }
 
-/* Reading a frame's colours and fonts runs a dozen regular expressions over its HTML; get_canvas asks on every
+/* Reading a frame's colors and fonts runs a dozen regular expressions over its HTML; get_canvas asks on every
    call, so each frame's answer is kept until its HTML changes (140 ms a call on 300 frames, then ~5 ms of
    hashing).
    Bounded: past the limit the cache starts again rather than growing with every frame ever read. */
@@ -85,7 +85,7 @@ function frameLook(frameId: string, html: string): FrameLook {
   const { sheets, inline } = authoredCss(html)
   const look: FrameLook = {
     digest,
-    colours: new Set([
+    colors: new Set([
       ...sheets.flatMap((sheet) => [...hexesIn(sheet, { sheet: true })]),
       ...inline.flatMap((style) => [...hexesIn(style, { sheet: false })]),
     ]),
@@ -107,17 +107,17 @@ export function existingStyle(canvas: Canvas): ExistingStyle | null {
   const frames = canvas.frames.filter((frame) => !frame.demo && !library.has(framePageId(canvas, frame)))
   if (frames.length < MIN_FRAMES) return null
   /* with tokens the palette is already named: nothing to read off the frames */
-  if ((canvas.tokens ?? []).length) return { frames: frames.length, colours: [], fonts: [] }
+  if ((canvas.tokens ?? []).length) return { frames: frames.length, colors: [], fonts: [] }
   const read = frames.map((frame) => frameLook(frame.id, frame.html))
-  const colours = tally(
-    read.map((look) => look.colours),
-    MAX_COLOURS,
+  const colors = tally(
+    read.map((look) => look.colors),
+    MAX_COLORS,
   )
   const fonts = tally(
     read.map((look) => look.fonts),
     MAX_FONTS,
   ).map(({ value, frames }) => ({ family: value, frames }))
-  return { frames: frames.length, colours, fonts }
+  return { frames: frames.length, colors, fonts }
 }
 
 /** What to do with it, in the words both get_canvas and the resident kickoff use. */
@@ -126,12 +126,12 @@ export function existingStyleBrief(style: ExistingStyle, { tokens }: { tokens: b
     `This canvas already has a style: ${style.frames} frames set it. New work follows it rather than a fresh brief.`,
   ]
   if (!tokens) {
-    const colours = style.colours.map((colour) => `${colour.value} (${colour.frames} frames)`).join(', ')
+    const colors = style.colors.map((color) => `${color.value} (${color.frames} frames)`).join(', ')
     const fonts = style.fonts.map((font) => `${font.family} (${font.frames} frames)`).join(', ')
     lines.push(
       'It has no design tokens yet. Before your first new frame, read its values off the existing frames' +
-        (colours
-          ? ` (shared colours: ${colours}` + (fonts ? `; fonts: ${fonts})` : ')')
+        (colors
+          ? ` (shared colors: ${colors}` + (fonts ? `; fonts: ${fonts})` : ')')
           : fonts
             ? ` (fonts: ${fonts})`
             : '') +

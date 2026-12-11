@@ -544,7 +544,7 @@ function readFillInto(latest: { current: number }, frameId: string, setRead: (re
 
 /** The frame's Fill, as Figma's frame has one: the background of the root
  *  element that paints the frame, edited with the element panel's own Fill
- *  section (colour, opacity, tokens, an image fill) through the live frame,
+ *  section (color, opacity, tokens, an image fill) through the live frame,
  *  so the edit is saved and undone like any style edit. */
 function FrameFillSection({ frame }: { frame: Frame }) {
   const t = useT()
@@ -579,7 +579,7 @@ function FrameFillSection({ frame }: { frame: Frame }) {
   const { selector } = fill
 
   function apply(styles: StylePatch) {
-    /* gradients and images over the colour are fills of their own in the
+    /* gradients and images over the color are fills of their own in the
        list (FillList.tsx), kept; a token set through the shorthand is unset
        before the longhand replaces it */
     const unset = !!fill?.shorthand && 'background-color' in styles

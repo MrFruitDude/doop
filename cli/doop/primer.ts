@@ -44,7 +44,7 @@ your own tools, and images land on disk instead of in your context.
 - A frame captured from the person's app: \`doop apply <frame>\` lists what was designed on it since
   the code matched (file:line:col with the Vite plugin) for you to write into the code;
   \`doop apply <frame> --done\` moves the baseline to this checkout's commit. \`doop guide code\` has the loop.
-- Colours, fonts and sizes are design tokens, written var(--name). \`doop tokens pull\` lists them;
+- Colors, fonts and sizes are design tokens, written var(--name). \`doop tokens pull\` lists them;
   \`doop tokens push tokens.json\` adds or changes them. Never a palette on a frame's :root.
 - Images: \`doop asset upload ./logo.svg\` prints a URL to reference. Never a base64 data: URI.
 - A line starting HUMAN FEEDBACK is a request from a person on the canvas: handle it before your plan.
