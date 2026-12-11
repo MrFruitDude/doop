@@ -10,10 +10,8 @@
 
 ### Bug Fixes
 
-* **export:** wait for an image's load event, not just its complete flag ([#863](https://github.com/MrFruitDude/doop/issues/863)) ([6982be8](https://github.com/MrFruitDude/doop/commit/6982be8170134681c05a4d25599ef4542fe00e73))
-* **export:** wait for an image's load event, not just its complete flag (doop-design/doop[#863](https://github.com/MrFruitDude/doop/issues/863)) ([8b8e6ac](https://github.com/MrFruitDude/doop/commit/8b8e6acf97ca4ec37b3a4dda95fdaf034b1201a3))
-* **inspector:** call the frame's HTML download Save HTML ([#861](https://github.com/MrFruitDude/doop/issues/861)) ([1af79b4](https://github.com/MrFruitDude/doop/commit/1af79b4477911eab983244e3071e17703c9e8baa))
-* **inspector:** call the frame's HTML download Save HTML (doop-design/doop[#861](https://github.com/MrFruitDude/doop/issues/861)) ([8b8e6ac](https://github.com/MrFruitDude/doop/commit/8b8e6acf97ca4ec37b3a4dda95fdaf034b1201a3))
+* **export:** wait for an image's load event, not just its complete flag (`doop-design/doop#863`) ([8b8e6ac](https://github.com/MrFruitDude/doop/commit/8b8e6acf97ca4ec37b3a4dda95fdaf034b1201a3))
+* **inspector:** call the frame's HTML download Save HTML (`doop-design/doop#861`) ([8b8e6ac](https://github.com/MrFruitDude/doop/commit/8b8e6acf97ca4ec37b3a4dda95fdaf034b1201a3))
 
 ## [0.42.0](https://github.com/MrFruitDude/doop/compare/v0.41.1...v0.42.0) (2026-12-11)
 
