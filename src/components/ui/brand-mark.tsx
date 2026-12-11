@@ -1,6 +1,18 @@
 import { useId, type JSX } from 'react'
 import { cn } from '@/lib/utils'
-import { CodeIcon, ImageIcon, PdfIcon, PuzzleIcon, RadioTowerIcon, ServerIcon, VectorIcon, WebIcon } from './icons'
+import {
+  BotIcon,
+  CodeIcon,
+  ImageIcon,
+  PdfIcon,
+  PuzzleIcon,
+  RadioTowerIcon,
+  ServerIcon,
+  TerminalIcon,
+  VectorIcon,
+  WebhookIcon,
+  WebIcon,
+} from './icons'
 import canvaLogo from './brand/canva.svg'
 import linearLogo from './brand/linear.svg'
 import slackLogo from './brand/slack.svg'
@@ -396,6 +408,13 @@ export type AppIconBrand =
   | 'jpg'
   | 'svg'
   | 'html'
+  | 'slack'
+  | 'linear'
+  | 'meta'
+  | 'vscode'
+  | 'cli'
+  | 'webhooks'
+  | 'agents'
 
 /* the tile's light: a hairline edge, a highlight along the top, a soft drop */
 const APP_TILE_SHADOW =
@@ -410,6 +429,9 @@ type AppTile =
 function chromeGlyph(Glyph: typeof WebIcon, color = '#fff') {
   return (side: number) => <Glyph size={Math.round(side * 0.56)} style={{ color }} />
 }
+
+const VSCODE_PATH =
+  'M23.15 2.587L18.21.21a1.49 1.49 0 0 0-1.705.29l-9.46 8.63l-4.12-3.128a1 1 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12L.326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a1 1 0 0 0 1.276.057l4.12-3.128l9.46 8.63a1.49 1.49 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352m-5.146 14.861L10.826 12l7.178-5.448z'
 
 /* T3 Code's app icon: the white T3 on black, on its own 128 grid */
 const T3_PATH =
@@ -516,6 +538,22 @@ const APP_TILES: Record<AppIconBrand, AppTile> = {
   jpg: { tile: '#0891b2', art: chromeGlyph(ImageIcon) },
   svg: { tile: '#d97706', art: chromeGlyph(VectorIcon) },
   html: { tile: '#2563eb', art: chromeGlyph(CodeIcon) },
+  /* the integrations a person connects (Settings → Integrations) */
+  slack: {
+    tile: '#4a154b',
+    art: (side) => <img src={slackLogo} alt="" width={Math.round(side * 0.56)} height={Math.round(side * 0.56)} />,
+  },
+  linear: {
+    tile: '#5e6ad2',
+    art: (side) => <img src={linearLogo} alt="" width={Math.round(side * 0.56)} height={Math.round(side * 0.56)} />,
+  },
+  meta: { tile: '#fff', glyph: () => <path fill="#0866FF" d={META_PATH} /> },
+  /* Simple Icons (CC0) in Visual Studio Code's blue */
+  vscode: { tile: '#fff', glyph: () => <path fill="#007ACC" d={VSCODE_PATH} /> },
+  cli: { tile: '#fff', art: chromeGlyph(TerminalIcon, '#111') },
+  webhooks: { tile: '#fff', art: chromeGlyph(WebhookIcon, '#111') },
+  /* coding agents as a kind, not one brand: each connected agent wears its own */
+  agents: { tile: '#fff', art: chromeGlyph(BotIcon, '#111') },
 }
 
 export const APP_ICON_BRANDS = Object.keys(APP_TILES) as AppIconBrand[]
@@ -525,7 +563,18 @@ export const APP_ICON_BRANDS = Object.keys(APP_TILES) as AppIconBrand[]
  * agents it works with: the brand's tile (corners at 23% of the side) with its
  * glyph at 56%. 32px in a list row, 40px beside a modal title.
  */
-export function AppIcon({ brand, size = 32, className }: { brand: AppIconBrand; size?: number; className?: string }) {
+export function AppIcon({
+  brand,
+  size = 32,
+  flat = false,
+  className,
+}: {
+  brand: AppIconBrand
+  size?: number
+  /** no lift: the tile sits on its card without the edge and drop (a flat surface's icon) */
+  flat?: boolean
+  className?: string
+}) {
   const id = useId()
   const tile = APP_TILES[brand]
   const inner = Math.round(size * 0.56)
@@ -533,7 +582,13 @@ export function AppIcon({ brand, size = 32, className }: { brand: AppIconBrand; 
     <span
       aria-hidden
       className={cn('grid flex-none place-items-center overflow-hidden', className)}
-      style={{ width: size, height: size, borderRadius: '23%', background: tile.tile, boxShadow: APP_TILE_SHADOW }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '23%',
+        background: tile.tile,
+        boxShadow: flat ? undefined : APP_TILE_SHADOW,
+      }}
     >
       {'art' in tile ? (
         tile.art(size)

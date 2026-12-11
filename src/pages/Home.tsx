@@ -140,7 +140,14 @@ export function Home() {
     () => new URLSearchParams(location.search).get('workspace') === 'new',
   )
   const [showConnect, setShowConnect] = useState(false)
-  const [importing, setImporting] = useState(false)
+  /* ?import=<source> from Settings → Integrations: a source the picker lists starts at once
+     (below); anything else opens the picker */
+  const [importAsked] = useState(() => {
+    const asked = new URLSearchParams(location.search).get('import')
+    if (!asked) return null
+    return importSources().some((source) => source.id === asked) ? asked : 'pick'
+  })
+  const [importing, setImporting] = useState(importAsked === 'pick')
   /* the upgrade wall, aimed at one workspace, with what they were doing */
   const [upgrade, setUpgrade] = useState<{ workspaceId: string; reason?: string } | null>(null)
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
@@ -159,13 +166,27 @@ export function Home() {
     /* the rail on another page sends people here with a scope or a request
        in the URL; it comes off once read so a reload does not replay it */
     const url = new URL(location.href)
-    if (url.searchParams.has('scope') || url.searchParams.has('workspace')) {
+    if (url.searchParams.has('scope') || url.searchParams.has('workspace') || url.searchParams.has('import')) {
       url.searchParams.delete('scope')
       url.searchParams.delete('workspace')
+      url.searchParams.delete('import')
       history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`)
     }
     reload()
   }, [])
+
+  /* ?import=<source> (Settings → Integrations' Import buttons) starts that import once the
+     workspaces are in, so the canvas lands where New canvas would put it. Once per page
+     load, StrictMode's second run included. */
+  const importStarted = useRef(false)
+  useEffect(() => {
+    if (!importAsked || importAsked === 'pick' || !workspacesLoaded || importStarted.current) return
+    importStarted.current = true
+    void importInto(importAsked)
+    /* the render that sees the workspaces arrive holds the importInto that files the canvas with them;
+       later renders are guarded off by the ref */
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [importAsked, workspacesLoaded])
 
   /* a canvas shared with (or taken from) this account, elsewhere: refetch so
      "Shared with me" follows without a reload */

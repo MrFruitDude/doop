@@ -2807,6 +2807,14 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   blink its rows out, and fades only when collapsed or expanded. Home warms the Workspace page's
   detail while a workspace's canvases are in view (`src/lib/workspaceCache.ts`), so its panes draw on
   the first frame instead of a skeleton; the page refetches on arrival.
+- Settings → Integrations (`src/pages/Integrations.tsx`, `src/integrations/ui.tsx`): every integration that works today,
+  one flat card each (`IntegrationCard`: icon, name, one line, then facts as badges and one action), in three groups:
+  the team's tools (the registry's `group: 'team'` extensions, then Meta Ads), agents and code (coding agents from
+  `/api/mcp-connections`, the VS Code extension, the CLI's install line, webhooks) and import sources (`group: 'import'`
+  extensions, then GitHub, live app and website). A card shows its connection in its foot (an account's badges, where
+  designs go as a `MenuButton variant="fact"` dropdown, a ⋯ menu with Disconnect), never as a status mark; a provider
+  this server has no app for keeps its place, faded, with "Not set up". Import buttons go to `/?import=<source>`, which
+  Home turns into its own import once the workspaces are in (an unknown source opens the picker).
 - Error boundaries (`src/components/ui/error-boundary.tsx`): a render error unmounts everything up to the nearest
   `ErrorBoundary`, which shows one line in the failed area's place ("This couldn't be shown", Retry) and reports it:
   to the console and to PostHog (`captureCaughtError`, with the component that threw), once per repeated failure.

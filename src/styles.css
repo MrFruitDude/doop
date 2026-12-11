@@ -137,6 +137,9 @@
   --radius-pill: var(--r-pill, 10px);
   --radius-card: var(--r-card, 12px);
   --radius-panel: var(--r-panel, 14px);
+  /* a roomy card whose controls sit 16px in from its edge (Settings → Integrations):
+     concentric with them in every scheme */
+  --radius-feature: calc(var(--radius-control) + 16px);
   /* Marks drawn on the canvas, not in the chrome: a comment pin's teardrop and
      a cursor's name flag point their square corner at the spot they mark, and
      a hover outline keeps its 2px corner at any zoom. `inherit` lets a halo
