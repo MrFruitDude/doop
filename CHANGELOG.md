@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.45.0](https://github.com/MrFruitDude/doop/compare/v0.44.0...v0.45.0) (2026-12-11)
+
+
+### Features
+
+* **desktop:** one appearance for every team in the window ([#129](https://github.com/MrFruitDude/doop/issues/129)) ([b773837](https://github.com/MrFruitDude/doop/commit/b77383729d6d9d77bb5294437742308e1401732b))
+
+
+### Bug Fixes
+
+* **desktop:** keep the tab strip the same on every session's page ([#127](https://github.com/MrFruitDude/doop/issues/127)) ([1b3cfea](https://github.com/MrFruitDude/doop/commit/1b3cfeae7faefd2085bd2d4a541ebf9fbe38a368))
+
 ## [0.44.0](https://github.com/MrFruitDude/doop/compare/v0.43.0...v0.44.0) (2026-12-11)
 
 
