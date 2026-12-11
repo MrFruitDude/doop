@@ -45,6 +45,8 @@ const LATER_TABLES = [
   'code_baselines',
   /* the fork's 0085: accounts linked on other Doop servers */
   'linked_accounts',
+  /* the fork's 0086: toolkits a workspace or person added */
+  'skill_toolkits',
 ]
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */
