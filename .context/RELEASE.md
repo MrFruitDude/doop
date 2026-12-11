@@ -211,7 +211,7 @@ in `.github/actions/setup-desktop`:
   origin (https, or http on loopback only), check `/api/locale-config` answers, take the origin any redirect lands
   on and confirm natively the first time a server is opened; the session's webview gets the server's navigation
   allowlist and `capabilities/default.json` for its origin as a runtime capability. A second account on a server
-  gets a browser store of its own (`data_directory`). Every page draws every session's tabs grouped by team, and the team switcher lists every session's teams as one list (`src/lib/teamDirectory.ts`): the person never picks a server (`doop-sessions`).
+  gets a browser store of its own (`data_directory`). Every page draws every session's tabs grouped by team, all from one model (`stripGroups` in `src/lib/teamDirectory.ts`, its own tabs read as the shell reports them, an account named against the window's first one), so switching servers moves no tab; groups do not collapse while several sessions are open. The team switcher lists every session's teams as one list (`src/lib/teamDirectory.ts`): the person never picks a server (`doop-sessions`).
   The server on screen at launch that does not answer gets a native Try Again / Use doop.design dialog
   (`check_on_launch`, every platform); macOS also has "Use doop.design…" in the app menu. Official builds keep
   updating from the doop.design feed whatever servers are open. Needs a desktop release; older shells restart

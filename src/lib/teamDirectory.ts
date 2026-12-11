@@ -94,41 +94,68 @@ export function otherTeams({
   return rows
 }
 
-export interface RemoteTabGroup {
+/** A run of the tab strip: one session's tabs of one team, led by its chip. */
+export interface StripGroup {
   key: string
+  sessionId: string
   /** the workspace; null for personal canvases and ones not opened yet */
   teamId: string | null
   label: string
   image?: string
+  /** whose account it is, when it is not the window's first account */
   trail?: string
   tabs: SessionTab[]
 }
 
-/** Another session's tabs as team groups, each where its first tab was, named
- *  by the team they live in (the session's report of its teams). */
-export function remoteTabGroups(
-  session: DesktopSession,
-  viewer: Viewer,
+/** The page's own session as it knows itself, fresher than the shell's copy. */
+export interface OwnStrip {
+  id: string
+  tabs: readonly { id: string; name: string; team?: string | null }[]
+  teams?: readonly { id: string; name: string; image?: string | null }[] | null
+}
+
+/**
+ * Every session's tabs as the strip draws them, in the window's order: each
+ * session's tabs grouped by team, each group where its first tab was, named by
+ * the team they live in. Every page of the window draws the strip, so nothing
+ * here depends on which page is drawing it: the page's own tabs are read the
+ * way the shell hands them to the others (a tab with no team is Personal), and
+ * an account is named against the window's first signed-in account, never the
+ * viewer's. Switching between servers then leaves every tab where it was.
+ */
+export function stripGroups(
+  sessions: readonly DesktopSession[],
   names: { personal: string; otherTeam: string },
-): RemoteTabGroup[] {
-  const trail = whose(session.account, viewer)
-  const groups: RemoteTabGroup[] = []
-  for (const tab of session.tabs) {
-    const key = `${session.id}:${tab.team ?? 'personal'}`
-    const group = groups.find((g) => g.key === key)
-    if (group) {
-      group.tabs.push(tab)
-      continue
+  own?: OwnStrip,
+): StripGroup[] {
+  const first = sessions.find((s) => s.account)?.account
+  const reference: Viewer = { email: first?.email, name: first?.name }
+  return sessions.flatMap((session) => {
+    const mine = own?.id === session.id
+    const tabs: SessionTab[] = mine
+      ? own.tabs.map((t) => ({ id: t.id, name: t.name, team: typeof t.team === 'string' ? t.team : null }))
+      : session.tabs
+    const known = mine ? [...session.teams, ...(own.teams ?? [])] : session.teams
+    const trail = whose(session.account, reference)
+    const groups: StripGroup[] = []
+    for (const tab of tabs) {
+      const key = `${session.id}:${tab.team ?? 'personal'}`
+      const group = groups.find((g) => g.key === key)
+      if (group) {
+        group.tabs.push(tab)
+        continue
+      }
+      const team = tab.team ? known.find((t) => t.id === tab.team) : undefined
+      groups.push({
+        key,
+        sessionId: session.id,
+        teamId: tab.team,
+        label: tab.team ? (team?.name ?? names.otherTeam) : names.personal,
+        ...(team?.image ? { image: team.image } : {}),
+        ...(trail ? { trail } : {}),
+        tabs: [tab],
+      })
     }
-    const team = tab.team ? session.teams.find((t) => t.id === tab.team) : undefined
-    groups.push({
-      key,
-      teamId: tab.team,
-      label: tab.team ? (team?.name ?? names.otherTeam) : names.personal,
-      ...(team?.image ? { image: team.image } : {}),
-      ...(trail ? { trail } : {}),
-      tabs: [tab],
-    })
-  }
-  return groups
+    return groups
+  })
 }

@@ -20,7 +20,7 @@ const shell = globalThis as {
 
 const { navigate } = await import('../src/App')
 const { DesktopTabs } = await import('../src/components/DesktopTabs')
-const { useTabs } = await import('../src/lib/desktop')
+const { useTabs, setTabsUser } = await import('../src/lib/desktop')
 const { readSessionsView, isActiveSession, sessionTitle, useSessions, onSessionShown } =
   await import('../src/lib/sessionState')
 const { initDesktopSessions, reportSessionAccount } = await import('../src/lib/desktopSessions')
@@ -63,6 +63,7 @@ beforeEach(() => {
   shell.__DOOP_SESSION__ = lumo.id
   shell.__TAURI__ = { core: { invoke } }
   useSessions.setState({ active: lumo.id, sessions: [lumo, fiq] })
+  setTabsUser('u')
   useTabs.setState({ tabs: [{ id: 'c1', name: 'Menu board', team: null }] })
   container = document.createElement('div')
   document.body.append(container)
@@ -126,6 +127,44 @@ it('groups other servers’ tabs by their team, never naming the server, and sho
   /* the team's chip shows that team on its own server */
   act(() => chips[1]?.click())
   expect(invoke).toHaveBeenCalledWith('sessions_activate', { id: fiq.id, path: '/?scope=ws%3Acoach' })
+})
+
+it('draws the same strip from every session’s page, so switching moves no tab', () => {
+  /* what each chip and tab says and how big it is; colour aside, which marks the selected tab */
+  const COLOUR = /^(border-transparent|border-line|bg-surface|text-ink|text-ink-soft|transition-colors|hover:.*)$/
+  const strip = () =>
+    [...container.querySelectorAll<HTMLElement>('[data-tab-group], [role="tab"]')].map((el) => [
+      el.matches('[data-tab-group]') ? 'chip' : 'tab',
+      el.textContent,
+      el.className
+        .split(' ')
+        .filter((c) => !COLOUR.test(c))
+        .join(' '),
+      el.style.boxShadow,
+    ])
+  act(() => root.render(<DesktopTabs path="/c/c1" />))
+  const fromLumo = strip()
+  act(() => root.unmount())
+  root = createRoot(container)
+
+  /* the FrontlineIQ page: its own tabs come from its store, Lumo's from the shell */
+  shell.__DOOP_SESSION__ = fiq.id
+  useSessions.setState({ active: fiq.id })
+  useTabs.setState({ tabs: fiq.tabs })
+  act(() => root.render(<DesktopTabs path="/c/c7" />))
+  expect(strip()).toEqual(fromLumo)
+  expect(fromLumo.filter(([kind]) => kind === 'chip')).toHaveLength(2)
+})
+
+it('draws a page just loaded from the shell’s copy of its tabs until it has restored its own', () => {
+  act(() => root.render(<DesktopTabs path="/c/c1" />))
+  const settled = [...container.querySelectorAll('[role="tab"]')].map((el) => el.textContent)
+  act(() => root.unmount())
+  root = createRoot(container)
+  setTabsUser(null)
+  useTabs.setState({ tabs: [] })
+  act(() => root.render(<DesktopTabs path="/" />))
+  expect([...container.querySelectorAll('[role="tab"]')].map((el) => el.textContent)).toEqual(settled)
 })
 
 it('closes another session’s tab through the shell', () => {

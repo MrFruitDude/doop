@@ -97,6 +97,13 @@ function setTabs(unordered: CanvasTab[]) {
   }
 }
 
+/** Whether this page's tabs are its account's: restored once the session
+ *  resolved. Until then the store holds only tabs a deep link opened, and the
+ *  strip draws this session from the shell's copy instead. */
+export function tabsRestored(): boolean {
+  return userId !== null
+}
+
 /** Called by App whenever the session's user changes (including to null on
  *  sign-out). Restores that account's tabs, keeping any opened before the
  *  session resolved — a deep link's tab must survive the swap. */
