@@ -80,16 +80,16 @@ const BRAND = `
 Build a brand from a short brief, the way a studio would: research, one idea, three directions, then the identity, checked before anyone sees it. Work on this canvas; every step leaves frames people can comment on.
 
 ## 1. The brief
-Collect, from the request or by asking in one message (reply_to_comment with awaiting_answer when the work came from a comment): the name, what it does, for whom, where it is seen first, two or three competitors, words it must never feel like, and any constraint (an existing colour, a licence budget). Do not start designing on guesses about the business.
+Collect from the request: the name, what it does, for whom, where it is seen first, two or three competitors, words it must never feel like, and any constraint (an existing colour, a licence budget). Put it in a "Brief · <name>" frame on a "Brand · <name>" page (create_canvas_page): what you were told, what you assume, and the open questions. When the work came from a comment and the business itself is unclear, ask in that thread (reply_to_comment with awaiting_answer) and stop. Otherwise carry on with the assumptions marked, so the person can correct them on the brief.
 
 ## 2. One sentence
 Write the idea in one sentence a stranger would repeat: what it is, who it is for, and the one feeling it leaves. Save it with save_decision. Every later choice is checked against it.
 
 ## 3. The field
-For each competitor: measure_style on its site for its palette, type and corners, view_website to see it. Put a "Field · <names>" frame on a "Brand · <name>" page (create_canvas_page): each competitor as a row of its colours, its type and one line on what it says. Name the colour, type genre and shape none of them use. That gap is where the brand starts. search_inspiration for exemplars outside the category when the field is thin.
+For each competitor: measure_style on its site for its palette, type and corners, view_website to see it. Put a "Field · <names>" frame on the brand page: each competitor as a row of its colours, its type and one line on what it says. Name the colour, type genre and shape none of them use. That gap is where the brand starts. search_inspiration for exemplars outside the category when the field is thin.
 
 ## 4. Three directions
-Three frames, "Direction A · <idea>", B and C, each 1200 wide, side by side. Each one: a name for the idea in two words, the reasoning in one line against the sentence, a palette of 3 to 5 colours with one that owns the brand, a type pairing on the hosted roster, a first sketch of the mark, and the brand on one real surface (the sign, the app icon, the packaging, whatever is seen first). Make them truly different (not three colourways of one idea). Mark one as recommended and say why in a line. Then stop and ask which one to take (awaiting_answer). Never pick for them.
+Three frames, "Direction A · <idea>", B and C, each 1200 wide, side by side. Each one: a name for the idea in two words, the reasoning in one line against the sentence, a palette of 3 to 5 colours with one that owns the brand, a type pairing on the hosted roster, a first sketch of the mark, and the brand on one real surface (the sign, the app icon, the packaging, whatever is seen first). Make them truly different (not three colourways of one idea). Mark one as recommended and say why in a line. Then stop: end the run by asking which direction to take (from a comment, reply_to_comment with awaiting_answer). Never pick for them; their answer starts step 5.
 
 ## 5. The identity, from the chosen direction
 - Tokens: create_tokens for the palette, type, radius and spacing, named by role.
