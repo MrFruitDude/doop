@@ -38,6 +38,10 @@ export const settings = {
   imageDescriptionsReasonTextOnly: 'No model here can see images.',
   imageDescriptionsReasonNoModel: 'No model is available.',
 
+  appearanceScopeRow: 'Applies to',
+  appearanceScopeAria: 'Where this appearance applies',
+  appearanceScopeEverywhere: 'Every team',
+  appearanceScopeHere: 'Only here',
   themeRow: 'Theme',
   themeAria: 'Theme',
   themeSystem: 'System',

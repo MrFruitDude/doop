@@ -42,6 +42,10 @@ export const settings: Catalog['settings'] = {
   imageDescriptionsReasonTextOnly: 'Nenhum modelo aqui enxerga imagens.',
   imageDescriptionsReasonNoModel: 'Nenhum modelo disponível.',
 
+  appearanceScopeRow: 'Vale para',
+  appearanceScopeAria: 'Onde esta aparência vale',
+  appearanceScopeEverywhere: 'Todas as equipes',
+  appearanceScopeHere: 'Só aqui',
   themeRow: 'Tema',
   themeAria: 'Tema',
   themeSystem: 'Sistema',

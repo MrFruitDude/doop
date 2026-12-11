@@ -130,6 +130,83 @@ pub struct Session {
 struct Saved {
     active: String,
     sessions: Vec<Session>,
+    /// the window's appearance, kept here so every session's page shares it
+    #[serde(default)]
+    appearance: Appearance,
+}
+
+/// How the app looks: theme, colour scheme and canvas panel layout. Each page
+/// keeps its own copy in its server's browser storage, which is per server;
+/// while `shared` is on (the default) the shell keeps one copy for the whole
+/// window and hands it to every page, so switching teams changes nothing.
+/// The values are the page's own words (`dark`, `papyrus`, `docked`): the
+/// shell only checks their shape, so a new scheme needs no desktop release.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Appearance {
+    #[serde(default = "shared_by_default")]
+    pub shared: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panels: Option<String>,
+    /// counts every change, so a page reloading with the value its webview
+    /// was built with can tell it is older than the one it last applied
+    #[serde(default)]
+    pub rev: u64,
+}
+
+fn shared_by_default() -> bool {
+    true
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Appearance { shared: true, theme: None, scheme: None, panels: None, rev: 0 }
+    }
+}
+
+/// A change a page asks for: only the parts it names.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppearanceReport {
+    #[serde(default)]
+    shared: Option<bool>,
+    #[serde(default)]
+    theme: Option<String>,
+    #[serde(default)]
+    scheme: Option<String>,
+    #[serde(default)]
+    panels: Option<String>,
+}
+
+/// An appearance value as the app writes them: a short lowercase word.
+fn plain_word(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 24 && value.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+}
+
+/// Applies a page's appearance change; true when anything changed.
+fn apply_appearance(appearance: &mut Appearance, report: AppearanceReport) -> bool {
+    let before = appearance.clone();
+    if let Some(shared) = report.shared {
+        appearance.shared = shared;
+    }
+    for (slot, value) in [
+        (&mut appearance.theme, report.theme),
+        (&mut appearance.scheme, report.scheme),
+        (&mut appearance.panels, report.panels),
+    ] {
+        if let Some(value) = value.filter(|v| plain_word(v)) {
+            *slot = Some(value);
+        }
+    }
+    let changed = *appearance != before;
+    if changed {
+        appearance.rev = before.rev + 1;
+    }
+    changed
 }
 
 #[derive(Default)]
@@ -313,6 +390,7 @@ pub fn active_label(app: &AppHandle) -> Option<String> {
 fn view(state: &State) -> Value {
     json!({
         "active": state.saved.active,
+        "appearance": state.saved.appearance,
         "sessions": state.saved.sessions.iter().map(|s| json!({
             "id": s.id,
             "server": s.server,
@@ -405,12 +483,19 @@ fn load(app: &AppHandle, session: &Session, url: Url, visible: bool, launch: boo
         let state = sessions.inner.lock().map_err(|e| e.to_string())?;
         state.migrating.as_deref() == Some(session.id.as_str())
     };
-    // the launch page alone takes the doop:// link the app was opened with
+    let appearance = {
+        let sessions = app.state::<Sessions>();
+        let state = sessions.inner.lock().map_err(|e| e.to_string())?;
+        serde_json::to_string(&state.saved.appearance).map_err(|e| e.to_string())?
+    };
+    // the launch page alone takes the doop:// link the app was opened with;
+    // the appearance is there before the page's first paint (index.html)
     let marker = format!(
-        "{} window.__DOOP_SESSION__ = '{}'; window.__DOOP_SESSIONS__ = true; window.__DOOP_SESSION_LAUNCH__ = {};",
+        "{} window.__DOOP_SESSION__ = '{}'; window.__DOOP_SESSIONS__ = true; window.__DOOP_SESSION_LAUNCH__ = {}; window.__DOOP_APPEARANCE__ = {};",
         crate::desktop_marker(app),
         session.id,
-        launch
+        launch,
+        appearance
     );
     let store = if session.own_store {
         store_dir(app, &session.id)
@@ -713,6 +798,9 @@ pub struct Report {
     personal: Option<Vec<PersonalCanvas>>,
     #[serde(default)]
     path: Option<String>,
+    /// the window's appearance, not this session's: see `Appearance`
+    #[serde(default)]
+    appearance: Option<AppearanceReport>,
 }
 
 /// The most personal canvases a page may report for its account.
@@ -812,8 +900,13 @@ pub fn sessions_report(app: AppHandle, webview: tauri::Webview, report: Report) 
     let changed = {
         let sessions = app.state::<Sessions>();
         let mut state = sessions.inner.lock().map_err(|e| e.to_string())?;
+        let mut report = report;
+        let appearance = report.appearance.take();
         let session = state.saved.sessions.iter_mut().find(|s| s.id == id).ok_or("That session is closed.")?;
-        let changed = apply(session, report);
+        let mut changed = apply(session, report);
+        if let Some(appearance) = appearance {
+            changed |= apply_appearance(&mut state.saved.appearance, appearance);
+        }
         write(app.app_handle(), &state.saved);
         changed
     };
@@ -902,6 +995,41 @@ mod tests {
         assert_eq!(saved.active, "a1");
         assert!(saved.sessions[1].own_store);
         assert_eq!(saved.sessions[1].tabs.len(), 1);
+    }
+
+    #[test]
+    fn a_file_from_before_the_shared_appearance_shares_it() {
+        // written by a shell that kept no appearance: every session stays open
+        let saved = parse(r#"{"active":"a1","sessions":[{"id":"a1","server":"https://doop.design"}]}"#);
+        assert_eq!(saved.sessions.len(), 1);
+        assert_eq!(saved.appearance, Appearance::default());
+        assert!(saved.appearance.shared);
+    }
+
+    #[test]
+    fn an_appearance_change_keeps_to_plain_words_and_counts() {
+        let mut look = Appearance::default();
+        let changed = apply_appearance(
+            &mut look,
+            AppearanceReport {
+                theme: Some("dark".into()),
+                scheme: Some("papyrus'; alert(1); '".into()),
+                panels: Some("docked".into()),
+                ..Default::default()
+            },
+        );
+        assert!(changed);
+        assert_eq!(look.theme.as_deref(), Some("dark"));
+        // a value that is not a plain word is dropped, never stored or sent to a page
+        assert_eq!(look.scheme, None);
+        assert_eq!(look.panels.as_deref(), Some("docked"));
+        assert_eq!(look.rev, 1);
+        // the same values again change nothing, and the count stays
+        assert!(!apply_appearance(&mut look, AppearanceReport { theme: Some("dark".into()), ..Default::default() }));
+        assert_eq!(look.rev, 1);
+        assert!(apply_appearance(&mut look, AppearanceReport { shared: Some(false), ..Default::default() }));
+        assert!(!look.shared);
+        assert_eq!(look.rev, 2);
     }
 
     #[test]
@@ -998,6 +1126,7 @@ mod tests {
                     Tab { id: "bad id!".into(), name: "x".into(), team: None },
                 ]),
                 path: Some("/c/abc".into()),
+                appearance: None,
             },
         );
         assert!(changed);
@@ -1020,11 +1149,11 @@ mod tests {
         );
 
         // moving around alone changes nothing another page draws
-        let moved = apply(&mut s, Report { name: None, account: None, signed_out: false, tabs: None, teams: None, personal: None, path: Some("/".into()) });
+        let moved = apply(&mut s, Report { name: None, account: None, signed_out: false, tabs: None, teams: None, personal: None, path: Some("/".into()), appearance: None });
         assert!(!moved);
         assert_eq!(s.path.as_deref(), Some("/"));
 
-        let out = apply(&mut s, Report { name: None, account: None, signed_out: true, tabs: None, teams: None, personal: None, path: None });
+        let out = apply(&mut s, Report { name: None, account: None, signed_out: true, tabs: None, teams: None, personal: None, path: None, appearance: None });
         assert!(out);
         assert!(s.account.is_none());
     }

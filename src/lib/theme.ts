@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { reportAppearance } from './appearanceReport'
 
 /** What a person asks for: a fixed look, or whatever the OS is set to. */
 export type Theme = 'light' | 'dark' | 'system'
@@ -76,7 +77,15 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** A person's pick: applied here and shared with the window's other
+ *  servers when they share one appearance. */
 export function setTheme(theme: Theme): void {
+  applyTheme(theme)
+  reportAppearance({ theme })
+}
+
+/** Applies a theme without telling anyone: one that came from elsewhere. */
+export function applyTheme(theme: Theme): void {
   active = theme
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme)

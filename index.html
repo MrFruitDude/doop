@@ -5,16 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <!-- Paints the saved theme before the bundle loads, so a reload never
-         flashes light. src/lib/theme.ts owns the key and takes over after. -->
+         flashes light. src/lib/theme.ts owns the key and takes over after.
+         In the desktop app the window's shared look (src/lib/sharedAppearance.ts)
+         wins when it is newer than the one this page last applied. -->
     <script>
       ;(function () {
         try {
-          var saved = localStorage.getItem('doop-theme')
+          var look = window.__DOOP_APPEARANCE__
+          var shell =
+            look && look.shared !== false && look.rev > (Number(localStorage.getItem('doop-appearance-rev')) || 0)
+              ? look
+              : {}
+          var saved = shell.theme || localStorage.getItem('doop-theme')
           var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
           document.documentElement.classList.toggle('dark', dark)
           document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
           /* src/lib/colorScheme.ts owns this key */
-          var scheme = localStorage.getItem('doop-color-scheme')
+          var scheme = shell.scheme || localStorage.getItem('doop-color-scheme')
           if (scheme === 'papyrus' || scheme === 'zoop') document.documentElement.setAttribute('data-scheme', scheme)
         } catch (e) {}
       })()

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { reportAppearance } from './appearanceReport'
 
 /** How the canvas editor lays out its side panels: islands floating over
  *  the board, or columns docked to the window's edges with the board
@@ -30,7 +31,15 @@ export function getPanelLayout(): PanelLayout {
   return 'floating'
 }
 
+/** A person's pick: applied here and shared with the window's other
+ *  servers when they share one appearance. */
 export function setPanelLayout(layout: PanelLayout): void {
+  applyPanelLayout(layout)
+  reportAppearance({ panels: layout })
+}
+
+/** Applies a layout without telling anyone: one that came from elsewhere. */
+export function applyPanelLayout(layout: PanelLayout): void {
   try {
     localStorage.setItem(PANEL_LAYOUT_STORAGE_KEY, layout)
     unsaved = null
