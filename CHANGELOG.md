@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.42.0](https://github.com/MrFruitDude/doop/compare/v0.41.1...v0.42.0) (2026-12-11)
+
+
+### Features
+
+* **canvas:** agents write their own shaders with create_shader ([#119](https://github.com/MrFruitDude/doop/issues/119)) ([cf47a59](https://github.com/MrFruitDude/doop/commit/cf47a599b5d0b96e3ac7d9f6a2e4f0840253a67b))
+* **canvas:** text tool edits the text layer under it (doop-design/doop[#857](https://github.com/MrFruitDude/doop/issues/857)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+* **settings:** show every integration that works, as polished cards in three groups ([#114](https://github.com/MrFruitDude/doop/issues/114)) ([a8ad7e8](https://github.com/MrFruitDude/doop/commit/a8ad7e8bb2d5346400cd1ffb2414b0f7f57a0114))
+
+
+### Bug Fixes
+
+* **desktop:** stop typed keys firing macOS menu items, keep the shortcut hints (doop-design/doop[#859](https://github.com/MrFruitDude/doop/issues/859)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+
 ## [0.41.1](https://github.com/MrFruitDude/doop/compare/v0.41.0...v0.41.1) (2026-12-11)
 
 
