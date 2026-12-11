@@ -100,7 +100,7 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   browser. `index.html` paints it before the bundle loads; `src/lib/theme.ts` owns it after that
   (`initTheme()` in `main.tsx`, `useTheme()` in components). Controls: Settings -> Appearance and
   the account menu.
-- Colour scheme (`src/lib/colorScheme.ts`, Settings -> Appearance -> Colour scheme): a second
+- Color scheme (`src/lib/colorScheme.ts`, Settings -> Appearance -> Color scheme): a second
   choice beside light / dark, kept per browser under `doop-color-scheme` and painted by
   `index.html` as `data-scheme` on `<html>`. `doop` (no attribute) is the palette above; `papyrus`
   is a neutral grey chrome (`#f2f2f2` panels, controls a step lighter at `#f9f9f9` raised by a
@@ -120,7 +120,7 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   Every scheme defines `--on-brand` (text on a brand fill), `--live` / `--on-live` (the standard
   scheme's is the accent) and `--select` (the standard and Papyrus marks are `#3c82f6`).
   Tests: `colorScheme.test.tsx`, `papyrusScheme.browser.test.ts`.
-- `--success` / `--success-ink` and `--warning` / `--warning-ink` are the status colours; use
+- `--success` / `--success-ink` and `--warning` / `--warning-ink` are the status colors; use
   them (`bg-success`, `text-success-ink`) rather than literal greens. Text on an ink fill is
   `text-paper`, never `text-white`, so it flips with the theme. On a brand fill it is
   `text-on-brand` (paper on ink under Zoop). `text-white` is for
@@ -132,18 +132,18 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   `storybook-static/`. Config in `.storybook/`, stories in `src/stories/` (CSF3, `*.stories.tsx`).
   It rides on the app's own `vite.config.ts`, so Tailwind, the `@` alias and the fonts need no second
   setup, and the toolbar's theme switch flips `.dark` the way `src/lib/theme.ts` does.
-- Foundations (colours, the type scale, radii, shadows, every icon) render from the live tokens;
+- Foundations (colors, the type scale, radii, shadows, every icon) render from the live tokens;
   Primitives cover `src/components/ui`; Marks is the one page every logo and avatar comes from;
   Shell shows the rail and the search palette with sample data. A new primitive is not done until it
   has a story, and a new screen starts from this catalogue rather than from a blank file.
 
 ## Component index (`src/components/ui`)
 
-Screens compose these; they do not draw their own buttons, fields, sizes, weights or colours (a
+Screens compose these; they do not draw their own buttons, fields, sizes, weights or colors (a
 `no-restricted-syntax` rule in `.oxlintrc.json` holds `src/pages/**`, `src/components/**`
 and `src/integrations/**` to it, banning raw elements and `role="button"` divs, arbitrary and
 stock Tailwind type sizes and radii, `leading-[…]` / `tracking-[…]`, weights past `font-semibold`
-and hex colours; nothing outside `src/components/ui` is exempt).
+and hex colors; nothing outside `src/components/ui` is exempt).
 Each has a story.
 
 - `Button` - the ring button, one black `primary` per screen (`variant="brand"` is the accent
@@ -222,7 +222,7 @@ Each has a story.
   `error`, and the `manual` steps in a `Disclosure`.
 - `Avatar` - the one presence face: a disc on a 2px surface collar, any px `size` (24 in the
   presence pill, 18 on a canvas card, 28-32 in menus and rows); a person is initials on a 22% tint
-  of their colour, an agent its brand mark on the surface, `glaze` for an agent at work, `stacked`
+  of their color, an agent its brand mark on the surface, `glaze` for an agent at work, `stacked`
   to overlap, `children` replaces the initials. `PresenceFace` in `PeerAvatars.tsx` is the same
   component under the canvas chrome's name. `AvatarStack` (the first `max` people plus a "+N"
   disc), `tone="ink"` (the account's own face: initials on an ink disc, no collar), `initials()`

@@ -185,6 +185,7 @@ interface FrameCommands {
   'doop:anchor': { id: string }
   /** the player's missed click: flash where the hotspots are */
   'doop:proto-hotspots': NoFields
+  'doop:proto-track-anchor': { anchorId: number; overlayKey: number } | { anchorId: null }
   /** session replay inside the frame (replay.ts) */
   'doop:replay': { generation: number; options: Record<string, unknown> | null; url: string; snapshot: boolean }
 }
@@ -210,7 +211,8 @@ interface FrameEvents {
   /** the margin the document wants drawn outside its box */
   'doop:bleed-want': { px: number }
   /** a prototype trigger fired; `press` reverts on release */
-  'doop:proto-action': { interaction: Interaction; press: boolean; rect: Rect }
+  'doop:proto-action': { interaction: Interaction; press: boolean; rect: Rect; anchorId?: number }
+  'doop:proto-anchor': { overlayKey: number; rect: Rect }
   'doop:proto-release': NoFields
   /** a wheel no box of a playing screen could take, in px: the player's to scroll */
   'doop:proto-wheel': { deltaX: number; deltaY: number }

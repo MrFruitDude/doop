@@ -231,7 +231,7 @@ export function rootFill(): FrameFill {
     backgroundColor: cs.backgroundColor,
     image: imageFill(el, cs),
     background: backgroundLayers(cs),
-    /* a gradient or layered image over the colour, which a colour edit replaces */
+    /* a gradient or layered image over the color, which a color edit replaces */
     overlay: cs.backgroundImage !== 'none' && !imageFill(el, cs),
     inline,
     shorthand: !!shorthand,

@@ -85,7 +85,7 @@ function FollowAvatar({ presence: p }: { presence: Presence }) {
         color={p.color}
         kind={p.kind}
         brand={p.brand}
-        /* a halo in their colour marks who we are following */
+        /* a halo in their color marks who we are following */
         style={followed ? { boxShadow: `0 0 0 2px var(--surface), 0 0 0 3.5px ${p.color}` } : undefined}
       >
         {p.kind === 'agent' ? <LiveAgentFace presence={p} /> : undefined}
