@@ -20,6 +20,8 @@ export const admin: Catalog['admin'] = {
   accountCount: { one: '{count} 个账号', other: '{count} 个账号' },
   canvasCount: { one: '{count} 个画布', other: '{count} 个画布' },
   frameCount: { one: '{count} 个画框', other: '{count} 个画框' },
+  imageSpendOfLimit: '本月已用图片预算 ${spent} / ${limit}',
+  imageSpend: '本月图片支出 ${spent}',
   canvasesTab: '画布 · {count}',
   accountsTab: '账号 · {count}',
   showingRecent: '显示最近更新的 {shown} / {total} 项',
@@ -61,10 +63,10 @@ export const admin: Catalog['admin'] = {
   addToWorkspaceGone: '该工作区或账号已不存在，列表已更新。',
   addToWorkspaceBanned: '该账号已被封禁，请先解封。',
   noWorkspaces: '此实例上暂无工作区。',
-
   feedbackNav: 'Agent 反馈',
   feedbackTab: '反馈 · {count}',
-  feedbackEmpty: '尚无 Agent 提交反馈。当 Doop 阻碍操作时 Agent 会调用 report_issue，提出建议时会调用 share_feedback。',
+  feedbackEmpty:
+    '尚无 Agent 发送任何内容。当 Zoop 阻碍 Agent 时，它们会调用 report_issue；有想法时会调用 share_feedback。',
   feedbackKind: '类型',
   feedbackAll: '全部 · {count}',
   feedbackIssues: '问题 · {count}',
@@ -78,7 +80,6 @@ export const admin: Catalog['admin'] = {
   loading: '加载中…',
   showingNewest: '显示最新的 {shown} / {total} 条',
   loadOlder: '加载更早记录',
-
   signInNav: '登录方式',
   signInTab: '登录方式',
   signInLoadFailed: '无法加载登录设置。',
@@ -97,7 +98,8 @@ export const admin: Catalog['admin'] = {
   newAccountsTitle: '新账号',
   newAccountsDescription: '新账号注册后的默认去向。',
   emailPasswordSignup: '允许新账号注册',
-  emailPasswordSignupHint: '关闭后将隐藏注册表单并拒绝注册请求。已有账号仍可登录，SSO 和社交登录注册不受影响。',
+  emailPasswordSignupHint:
+    '关闭后实例仅限邀请加入：注册表单将被隐藏，新账号（无论通过邮箱，还是通过 Google、Microsoft、GitHub 或 Apple）都需要工作区邀请。已有账号仍可登录；SSO 注册由身份提供商决定。',
   defaultWorkspace: '默认工作区',
   defaultWorkspaceHint: '每个新账号都将作为成员自动加入此工作区。',
   defaultWorkspaceNone: '无',

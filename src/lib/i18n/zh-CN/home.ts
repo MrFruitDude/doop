@@ -1,15 +1,12 @@
 import type { Catalog } from '..'
 
 export const home: Catalog['home'] = {
-  /* header */
   import: '导入',
   newCanvas: '新建画布',
   newShort: '新建',
   hidePromptBox: '隐藏提示框',
   hidePromptBoxTitle: '隐藏提示框？',
   hidePromptBoxLede: '这会从首页工作台隐藏提示框，你可以随时在“设置 → 通用”中重新开启。',
-
-  /* failures and toasts */
   createCanvasFailed: '无法创建画布',
   startCanvasFailed: '无法打开画布',
   startImportFailed: '无法启动导入',
@@ -20,24 +17,18 @@ export const home: Catalog['home'] = {
   movedTo: '已移至 {name}',
   movedToFallback: '该工作区',
   movedToPersonal: '已移至个人空间',
-
-  /* upgrade reasons */
   reasonAddCanvas: '向工作区添加画布需要 Pro 套餐。',
   reasonMoveCanvas: '将画布移入工作区需要 Pro 套餐。',
   reasonWorkspaceReady: '“{name}”已就绪——请选择套餐以开始使用。',
-
-  /* scopes */
   ownedByMe: '我拥有的',
   sharedWithMe: '与我共享',
   allCanvases: '全部画布',
-
-  /* a workspace without a plan */
+  recents: '最近',
+  personalFilter: '个人画布',
   noPlanTitle: '{name} 尚未选择套餐。',
   noPlanAskOwner: '请联系所有者选择套餐——在此之前无法向该工作区添加画布。',
   noPlanChoose: '选择 Pro 套餐即可添加画布并邀请团队成员。',
   choosePlan: '选择套餐',
-
-  /* list header */
   people: { one: '{count} 位成员', other: '{count} 位成员' },
   teamPlan: 'Pro 套餐',
   sharedWorkspace: '共享工作区',
@@ -49,31 +40,22 @@ export const home: Catalog['home'] = {
   viewAria: '视图',
   gridView: '网格视图',
   listView: '列表视图',
-
-  /* list body */
   emptyTitle: '创建你的第一个画布',
   emptyDescription:
     '画布是承载实时 HTML 画框的共享空间——你在浏览器中设计，AI Agent 通过 MCP 协作设计，所有人都能实时看到每一个变化。',
   createCanvas: '+ 创建画布',
   nothingHere: '这里暂时没有内容——试试切换其他范围。',
-  createNewCanvasAria: '创建新画布',
   frames: { one: '{count} 个画框', other: '{count} 个画框' },
-
-  /* delete */
   deleteTitle: '删除“{name}”？',
   deleteFallbackName: '画布',
   deleteDescription: '这将永久删除该画布及其中所有内容，且无法撤销。',
   deleteConfirm: '删除画布',
-
-  /* tile meta */
   claimTitle: '此画布创建于账号系统之前，所有人可见。认领后即可归属于你。',
   claimBadge: '未认领——归入我的名下',
   sharedByTitle: '你受邀协作编辑此画布',
   sharedBy: '由 {name} 共享',
   edited: '编辑于 {time}',
   inWorkspace: '位于 {workspace} 工作区',
-
-  /* canvas actions */
   actionsFor: '{name} 的操作',
   share: '分享',
   duplicating: '复制中…',
@@ -85,18 +67,24 @@ export const home: Catalog['home'] = {
   renameFailed: '无法重命名画布',
   move: '移动…',
   moveToWorkspace: '移至工作区…',
-
-  /* hero */
   greeting: '告诉我你想设计什么',
+  zoopNote: '这是 zoop。\n活儿都交给它。',
   chipLanding: '设计落地页',
   chipLandingPrompt: '为以下产品设计一个落地页：',
+  chipTaste: '提取风格品味',
+  chipTastePrompt: '/extract-taste ',
+  chipBrand: '打造品牌',
+  chipBrandPrompt: '/brand ',
+  toolkitMissing: '此技能属于 {name}，该工具包尚未添加到这里。',
+  toolkitAdd: '添加工具包',
+  toolkitAddFailed: '无法添加工具包。',
   chipAutomation: '运行自动化',
   chipAgents: '连接你的 Agent',
   chipImport: '导入设计',
   chipIntegrations: '探索集成',
   chipTemplates: '浏览模板',
   composerPlaceholder: '描述一个界面、一段流程或整个网站…',
-  composerAria: '让 Doop 帮你设计',
+  composerAria: '让 Zoop 帮你设计',
   attachTitle: '附加现有设计作为起点',
   files: '文件',
   draftsAria: '每次提示生成草稿数：{count}',
@@ -111,44 +99,43 @@ export const home: Catalog['home'] = {
   draftsCustomAria: '自定义草稿数量',
   send: '发送',
   connectDesigns: '连接你现有的设计以获得更佳效果',
-
-  /* agent allowance */
-  meterGeminiCloud: 'Doop Agent 正在使用你的 Gemini 云端连接',
-  meterClaudeLocal: 'Doop Agent 正在使用本机 Claude CLI',
-  meterCliAgent: 'Doop Agent 正在使用本机 {agent}',
-  meterChatgpt: 'Doop Agent 正在使用你的 ChatGPT',
-  meterProviderKey: 'Doop Agent 正在使用你的 {provider} 密钥',
-  meterCustomProvider: 'Doop Agent 正在使用 {provider}',
-  meterCustomProviderUnnamed: 'Doop Agent 正在使用自定义提供商',
-  meterNoFreeTier: '在设置中连接模型套餐即可使用 Doop Agent',
-  meterUsedUp: '免费 Doop Agent 任务额度已用完——连接 ChatGPT 即可继续',
-  meterUsedUpLine: '免费 Doop Agent 任务额度已用完——连接 ChatGPT 即可继续',
-  meterLeft: {
-    one: '剩余 {left} / {count} 次免费 Doop Agent 任务',
-    other: '剩余 {left} / {count} 次免费 Doop Agent 任务',
-  },
-  wallUsedUpTitle: '你的免费 Doop Agent 任务额度已用完',
-  wallConnectTitle: '连接套餐以使用 Doop Agent',
+  meterGeminiCloud: 'Zoop Agent 正在使用你的 Gemini 云端连接',
+  meterClaudeLocal: 'Zoop Agent 正在使用本机 Claude CLI',
+  meterCliAgent: 'Zoop Agent 正在使用本机 {agent}',
+  meterChatgpt: 'Zoop Agent 正在使用你的 ChatGPT',
+  meterProviderKey: 'Zoop Agent 正在使用你的 {provider} 密钥',
+  meterCustomProvider: 'Zoop Agent 正在使用 {provider}',
+  meterCustomProviderUnnamed: 'Zoop Agent 正在使用你的自定义提供商',
+  meterNoFreeTier: '在设置中连接套餐即可使用 Zoop Agent',
+  meterUsedUp: '免费 Zoop Agent 任务已用完——连接 ChatGPT 即可继续',
+  meterUsedUpLine: '免费 Zoop Agent 任务已用完——连接 ChatGPT 即可继续',
+  meterLeft: { one: '剩余 {left}/{count} 个免费 Zoop Agent 任务', other: '剩余 {left}/{count} 个免费 Zoop Agent 任务' },
+  wallUsedUpTitle: '你的免费 Zoop Agent 任务已用完',
+  wallConnectTitle: '连接套餐以使用 Zoop Agent',
   wallUsedUpBefore: '此前的免费额度由我们提供。连接你的',
   wallUsedUpBold: 'ChatGPT 订阅',
-  wallUsedUpAfter: '，Doop Agent 就能继续照常工作——同样的画布、同样的 Agent，改用你的套餐运行。',
-  wallConnectBefore: 'Doop Agent 可使用你已有的订阅在画布上设计。只需连接',
+  wallUsedUpAfter: '，Zoop Agent 就能继续照常工作——同样的画布、同样的 Agent，改用你的套餐而非我们的运行。',
+  wallConnectBefore: 'Zoop Agent 使用你已有的订阅在你的画布上设计。只需连接',
   wallConnectAfter: '一次，之后的任务均使用你的订阅额度，Doop 不另行计费。',
   wallConnectButton: '连接你的套餐',
   wallMcp:
-    '更习惯通过 Claude Code、Codex 或其他 MCP 客户端亲自驱动画布？你的 Agent 会随指令设计，排队的任务仍由 Doop Agent 处理。',
+    '更想通过 Claude Code、Codex 或其他 MCP 客户端亲自驱动画布？该 Agent 会按你的指令设计——排队的任务仍由 Zoop Agent 处理。',
   wallMcpLink: '查看连接方法',
-
-  /* create a workspace */
-  workspacesEyebrow: '工作区',
+  newTeamWhere: '这个团队要放在哪里？',
+  newTeamHere: '在 {host} 上',
+  newTeamHereLine: '与你的其他团队放在一起，使用相同的登录方式。',
+  newTeamHereReady: '立即可用',
+  newTeamHereSignIn: '相同登录',
+  newTeamOwnServer: '使用独立服务器',
+  newTeamOwnServerLine: '拥有独立的地址、数据和登录方式。此服务器上的任何人都无法查看其中内容。',
+  newTeamOwnServerTime: '只需几分钟',
+  newTeamOwnServerKeys: '无需密钥',
   nameWorkspace: '为你的工作区命名',
   createWorkspaceLede: '工作区是团队的共享空间：所有成员都能打开其中的每个画布。创建后也可以将现有画布移入。',
   workspaceNameAria: '工作区名称',
   creating: '创建中…',
   createWorkspace: '创建工作区',
   createWorkspaceFailed: '无法创建工作区',
-
-  /* the upgrade wall */
   plansFor: '{name} 的套餐方案',
   unlock: '解锁 {name}',
   plans: '套餐方案',
@@ -177,8 +164,6 @@ export const home: Catalog['home'] = {
   perSeatMonth: '/ 席位 / 月',
   billedYearly: '按年计费，每席位 {price}',
   contactUs: '联系我们',
-
-  /* move a canvas */
   moveTitle: '移动“{name}”',
   moveLede: '工作区内的画布对所有成员可见。将其移回个人空间后，只有你和受邀者保留访问权限。',
   destinationAria: '目标位置',

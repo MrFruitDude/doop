@@ -1,7 +1,6 @@
 import type { Catalog } from '..'
 
 export const folders: Catalog['folders'] = {
-  /* Home */
   folders: '文件夹',
   canvases: '画布',
   newFolder: '新建文件夹',
@@ -13,8 +12,6 @@ export const folders: Catalog['folders'] = {
   actionsAria: '文件夹 {name} 的操作',
   rename: '重命名',
   delete: '删除',
-
-  /* new and rename */
   newFolderTitle: '新建文件夹',
   newFolderLede: '文件夹用于整理工作区中的画布。管理员可为每个顶层文件夹设置可见成员。',
   newSubfolderLede: '位于 {name} 内，可见成员与之一致。',
@@ -24,15 +21,11 @@ export const folders: Catalog['folders'] = {
   createFailed: '无法创建文件夹。',
   renameTitle: '重命名文件夹',
   renameFailed: '无法重命名文件夹。',
-
-  /* delete */
   deleteTitle: '删除“{name}”？',
   deleteDescription: '仅可删除空文件夹，以避免其中的内容意外暴露给更多人。',
   deleteConfirm: '删除文件夹',
   deleteFailed: '无法删除文件夹。',
   deleted: '文件夹已删除',
-
-  /* move a canvas */
   moveToFolder: '移至文件夹…',
   moveTitle: '移动“{name}”',
   moveLede: '画布的可见范围跟随其所在的文件夹。',
@@ -42,8 +35,6 @@ export const folders: Catalog['folders'] = {
   moveFailed: '无法移动画布。',
   movedTo: '已移至 {name}',
   movedToTop: '已移至顶层目录',
-
-  /* who sees a folder */
   shareTitle: '共享“{name}”',
   everyoneIn: '{name} 中的所有人',
   everyoneDetail: { one: '{count} 位成员', other: '{count} 位成员' },
@@ -70,8 +61,6 @@ export const folders: Catalog['folders'] = {
   summaryView: '{workspace} 中的所有人均可查看',
   summaryComment: '{workspace} 中的所有人均可评论',
   summaryEdit: '{workspace} 中的所有人均可编辑',
-
-  /* Workspace → Groups */
   groupsTitle: '用户组',
   groupsDescription:
     '向用户组共享文件夹，而无需逐一添加成员。成员加入或离开用户组时，会自动获得或失去该组拥有的访问权限。',
@@ -97,8 +86,6 @@ export const folders: Catalog['folders'] = {
   deleteGroupDescription: '组内成员将失去该用户组获得的访问权限，但不会被移出工作区。',
   groupFailed: '无法更改用户组。',
   groupsAdminsOnly: '只有工作区管理员可以管理用户组。',
-
-  /* Workspace → Settings */
   approvals: '画框批准权限',
   approvalsAria: '谁可以批准画框',
   approvalsEditors: '所有可编辑的成员',

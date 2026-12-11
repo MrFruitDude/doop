@@ -5,12 +5,10 @@ export const auth: Catalog['auth'] = {
   unreachable: '暂时无法访问 Doop——服务可能正在重启，请稍后再试。',
   somethingWentWrong: '出了点问题',
   somethingWentWrongTitle: '出了点问题。',
-
   titleSignin: '欢迎回来。',
   titleSignup: '创建你的账号。',
   titleForgot: '重置密码。',
   titleReset: '设置新密码。',
-
   forgotBlurb: '输入你的账号邮箱，我们将发送密码重置链接。',
   resetBlurb: '为你的账号设置一个新密码。',
   taglineBefore: '属于人类',
@@ -18,11 +16,9 @@ export const auth: Catalog['auth'] = {
   taglineAfter: ' 的共享画布。',
   taglineSignin: '登录以访问你的画布。',
   taglineSignup: '注册账号，立即开始设计。',
-
   signInWith: '使用 {provider} 登录',
   signUpWith: '使用 {provider} 注册',
   or: '或',
-
   nameLabel: '名称',
   emailLabel: '邮箱',
   emailPlaceholder: 'you@example.com',
@@ -30,7 +26,6 @@ export const auth: Catalog['auth'] = {
   newPasswordLabel: '新密码',
   passwordPlaceholder: '至少 8 个字符',
   forgotPassword: '忘记密码？',
-
   signIn: '登录',
   signUp: '注册',
   sendResetLink: '发送重置链接',
@@ -40,7 +35,6 @@ export const auth: Catalog['auth'] = {
   createAccountInstead: '改为注册账号',
   signInInstead: '改为登录',
   resendVerification: '重新发送验证邮件',
-
   ssoAccountNotLinked: '该邮箱已注册 Doop 账号且无法自动关联——请改用邮箱和密码登录。',
   ssoEmailMismatch: '当前登录的邮箱与发起流程的账号不一致，请重试。',
   ssoEmailMissing: '你的身份提供商未返回邮箱地址，Doop 需要邮箱才能为你登录。',
@@ -48,6 +42,8 @@ export const auth: Catalog['auth'] = {
   ssoFailed: '登录失败——请重试或改用邮箱和密码登录。',
   startFailed: '无法启动登录——请重试或改用邮箱和密码登录。',
   redirectingTo: '正在跳转至 {provider}…',
+  touchIdSignIn: '使用 Touch ID 继续',
+  touchIdFailed: 'Touch ID 登录失败，请使用密码登录。',
   signInAnotherWay: '使用其他方式登录',
   signupDisabled: '此实例已关闭邮箱密码注册。',
   browserSignInNotice: '请在浏览器中完成登录——返回后 Doop 会自动为你登录。',
@@ -59,7 +55,6 @@ export const auth: Catalog['auth'] = {
   noAccountFound: '未找到使用此邮箱的账号。',
   accountExists: '该邮箱已被注册。',
   verifyEmailSent: '就差一步——我们已向 {email} 发送验证链接，打开即可激活账号。',
-
   consentTitle: '连接 {name}？',
   consentTitleGeneric: '连接你的 Agent',
   consentSignedInAs: '当前登录：{email}',
@@ -71,7 +66,6 @@ export const auth: Catalog['auth'] = {
   consentFinishFailed: '无法完成连接。',
   connecting: '连接中…',
   connect: '连接',
-
   desktopLinkIncomplete: '此登录链接不完整——请返回 Doop 应用重试。',
   desktopStartFailed: '无法启动登录——请返回 Doop 应用重试。',
   desktopSigningIn: '正在登录…',
@@ -81,38 +75,31 @@ export const auth: Catalog['auth'] = {
   desktopSendingBack: '正在返回 Doop 应用… 之后你可以关闭此标签页。',
   openDoop: '打开 Doop',
   desktopConnectTitle: '返回 Doop 应用。',
-  desktopConnectBody: 'Doop 将在应用中为已登录的账号完成连接，之后你可以关闭此标签页。',
+  desktopConnectBody: 'Zoop 将在应用中为已登录的账号完成连接。之后你可以关闭此标签页。',
   desktopConnectFailed: '无法将连接传回 Doop 应用，请返回应用重试。',
-
-  /* the desktop app's server settings, behind the sign-in screen's cog */
   serverSettings: '服务器设置',
-  serverTitle: 'Doop 服务器',
-  serverLede: '此应用当前连接到 {host}。如需使用自托管的 Doop 服务器，请输入其他地址。',
-  serverLedeLoading: '输入此应用要连接的 Doop 服务器地址。',
+  serverTitle: 'Zoop 服务器',
+  serverLede: '此应用当前连接到 {host}。如需使用自托管的 Zoop 服务器，请输入其他地址。',
+  serverLedeLoading: '输入此应用要使用的 Zoop 服务器地址。',
   serverAddress: '服务器地址',
-  serverHint: '应用会先检测服务器并请你确认，随后自动重启。',
+  serverHint: '应用会先检测服务器，新服务器需你确认，随后将其打开。',
   serverConnect: '连接',
   serverConnecting: '检测中…',
   serverUseDefault: '使用 {host}',
   serverFailed: '无法更改服务器，请重试。',
-
-  /* "Viewing as <name> — read only, expires after 15 minutes." */
   viewingAsBefore: '正在以',
   viewingAsAfter: '的视角查看——仅限只读，15 分钟后过期。',
   stopViewing: '退出查看',
   leaving: '正在退出…',
-
-  /* connecting a code editor (src/pages/EditorConnect.tsx) */
-  editorConnectTitle: '将 {editor} 连接到 Doop',
+  editorConnectTitle: '将 {editor} 连接到 Zoop',
   editorConnectBody:
-    '{editor} 中的 Doop 扩展将以 {email} 的身份打开你的画布，并允许其中的 Agent 在画布上设计。你可以随时在“设置 → 连接 AI”中断开连接。',
+    '{editor} 中的 Zoop 扩展将以 {email} 的身份打开你的画布，并允许其中的 Agent 在画布上设计。你可以随时在“设置 → 连接 AI”中断开连接。',
   editorConnectAllow: '连接 {editor}',
   editorConnectSentTitle: '返回你的编辑器。',
   editorConnectSentBody: '{editor} 正在完成登录，之后你可以关闭此标签页。',
   editorConnectOpen: '打开 {editor}',
   editorConnectFailed: '无法连接编辑器，请返回编辑器重试。',
-  editorConnectBadLink: '此链接不完整或并非来自 Doop 编辑器扩展，请从编辑器重新发起。',
-  /* signing the doop CLI in (src/pages/CliConnect.tsx) */
+  editorConnectBadLink: '此链接不完整或并非来自 Zoop 编辑器扩展。请从编辑器重新开始。',
   cliConnectTitle: '连接 doop CLI',
   cliConnectBody:
     '{name} 上的 doop CLI 将以 {email} 的身份打开并在你的画布上设计。仅在你刚运行过 doop login 时继续操作。你可以随时在“设置 → 连接 AI”中断开连接。',
@@ -124,7 +111,6 @@ export const auth: Catalog['auth'] = {
   cliConnectCodeBody: '该验证码仅限一次性使用、有效期两分钟，且仅对发起请求的终端有效。',
   cliConnectFailed: '无法连接 CLI，请重新运行 doop login。',
   cliConnectBadLink: '此链接不完整或并非来自 doop CLI，请重新运行 doop login。',
-  /* `doop login --device` (src/pages/CliDevice.tsx) */
   cliDeviceEnterBody: '输入运行 doop login --device 后终端上显示的验证码。',
   cliDeviceCodeLabel: '验证码',
   cliDeviceContinue: '继续',

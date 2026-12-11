@@ -1,8 +1,8 @@
 import type { Catalog } from '..'
 
 export const stage: Catalog['stage'] = {
-  /* the tool rail */
   canvasTools: '画布工具',
+  framesHost: '画框',
   toolTooltip: '{label}（{key}）',
   canvasMode: '画布模式',
   modeEdit: '编辑模式',
@@ -14,10 +14,7 @@ export const stage: Catalog['stage'] = {
   hintShape: '拖动绘制图形 · 按住 Shift 绘制正方形 · 按 Esc 取消',
   finishPath: '完成路径',
   newFrame: '新建画框',
-  /* a page whose frames are on their way from the room */
   pageLoading: '页面加载中…',
-
-  /* drawing, path editing, moving and resizing */
   textInputLabel: '要添加到画布的文字',
   textPlaceholder: '输入内容…',
   pathHandleIncoming: '节点 {n} 入控制柄',
@@ -42,8 +39,6 @@ export const stage: Catalog['stage'] = {
   rulerHorizontal: '水平标尺：向下拖动添加参考线',
   rulerVertical: '垂直标尺：向右拖动添加参考线',
   guideRemove: '移除',
-
-  /* a frame on the canvas */
   moveElementFailed: '无法移动该元素',
   elementGone: '该元素已不存在，已改为显示其所在画框。',
   lockedTip: '已锁定——可在图层面板或检查器中解锁',
@@ -61,8 +56,6 @@ export const stage: Catalog['stage'] = {
   textNumberedList: '有序列表',
   frameChanged: '画框已更新，请重新右键点击。',
   findingElement: '正在定位元素…',
-
-  /* the frame and element menus */
   paste: '粘贴',
   copyClipboardFailed: '无法复制到剪贴板，请重试。',
   duplicate: '创建副本',
@@ -72,10 +65,18 @@ export const stage: Catalog['stage'] = {
   unlock: '解锁',
   copyHtml: '复制 HTML',
   copySelector: '复制选择器',
+  openInEditor: '在编辑器中打开',
+  copySourceLocation: '复制源码位置',
+  sourceCopied: '已复制 {location}',
+  sourceOpened: '正在编辑器中打开 {location}',
+  sourceNotLocal: '此界面并非截取自本机的开发服务器，因此已改为复制 {location}',
+  sourceUnreachable: '无法连接 {host} 上的开发服务器，因此已改为复制 {location}',
+  sourceNotFound: '{host} 上的开发服务器中没有 {file}，因此已改为复制 {location}',
+  sourceNoRoute: '{host} 上的开发服务器暂时无法打开文件：请更新 @doop-design/cli。已改为复制 {location}',
   copyLink: '复制链接',
   copyLinkToElement: '复制元素链接',
   linkCopied: '链接已复制',
-  copyPasteAs: '复制/粘贴为',
+  copyAs: '复制为…',
   moveToPage: '移至页面',
   deleteElement: '删除元素',
   deleteFrame: '删除画框',
@@ -99,8 +100,6 @@ export const stage: Catalog['stage'] = {
   versionHistory: '版本历史…',
   markReadyForDev: '标记为开发就绪',
   moveToDraft: '移回草稿',
-
-  /* approval */
   readyForDev: '开发就绪',
   needsReview: '待审核',
   approvedByOn: '由 {name} 于 {date} 批准',
@@ -113,8 +112,6 @@ export const stage: Catalog['stage'] = {
   saving: '保存中…',
   approvalWait: '请等待更改保存完成后再批准。',
   approvalApproversOnly: '只有审批人可以在此批准画框。',
-
-  /* comments */
   commentOnElement: '对此元素发表评论…',
   commentOnFrame: '对此画框发表评论…',
   commentHere: '在此发表评论…',

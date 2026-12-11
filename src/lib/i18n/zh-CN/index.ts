@@ -26,6 +26,7 @@ import { components } from './components'
 import { actions } from './actions'
 import { plans } from './plans'
 import { folders } from './folders'
+import { typeExport } from './typeExport'
 
 export const zhCN: Catalog = {
   common,
@@ -55,4 +56,5 @@ export const zhCN: Catalog = {
   actions,
   plans,
   folders,
+  typeExport,
 }

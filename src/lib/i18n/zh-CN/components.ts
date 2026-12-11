@@ -2,7 +2,6 @@ import type { Catalog } from '..'
 
 export const components: Catalog['components'] = {
   title: '组件',
-  /* the library */
   search: '搜索组件',
   noMatch: '没有匹配项。',
   empty: '暂无组件。右键点击任意元素并选择“创建组件”，或让 Agent 帮你创建。',
@@ -35,7 +34,6 @@ export const components: Catalog['components'] = {
   noLibraries: '其他可访问的画布中暂无组件。',
   imported: '已导入“{name}”',
   importFailed: '无法导入该组件。',
-  /* importing: the canvas list in the panel, then the picker for one canvas */
   importBack: '组件',
   importSearchCanvases: '搜索画布',
   importNoCanvasMatch: '没有匹配的画布。',
@@ -52,7 +50,6 @@ export const components: Catalog['components'] = {
   importNone: '导入',
   importing: '导入中…',
   importedMany: { one: '已导入 {count} 个组件', other: '已导入 {count} 个组件' },
-  /* the workspace library */
   libraryHeading: '组件库 · {name}',
   libraryLinked: '来自工作区组件库',
   libraryOpen: '打开所属组件库',
@@ -61,24 +58,15 @@ export const components: Catalog['components'] = {
   libraryUpdateReach: { one: '影响 {count} 个实例', other: '影响 {count} 个实例' },
   libraryUpdateAll: '全部更新',
   libraryUpdating: '更新中…',
-  libraryUpdated: {
-    one: '已从组件库更新 {count} 个组件',
-    other: '已从组件库更新 {count} 个组件',
-  },
+  libraryUpdated: { one: '已从组件库更新 {count} 个组件', other: '已从组件库更新 {count} 个组件' },
   libraryUpdateFailed: '无法拉取组件库更新。',
   libraryBehind: { one: '{count} 个画布仍在使用旧版本', other: '{count} 个画布仍在使用旧版本' },
   libraryEverywhere: '同步更新全部画布',
-  libraryEverywhereTitle: {
-    one: '将 {count} 个画布更新至最新版本？',
-    other: '将 {count} 个画布更新至最新版本？',
-  },
+  libraryEverywhereTitle: { one: '将 {count} 个画布更新至最新版本？', other: '将 {count} 个画布更新至最新版本？' },
   libraryEverywhereBody:
     '使用此组件库的每个画布都将获取最新发布的内容。已批准的画框将保持已批准状态，你无权编辑的画布会被跳过。',
   libraryEverywhereDone: { one: '已更新 {count} 个画布', other: '已更新 {count} 个画布' },
-  libraryEverywhereReview: {
-    one: '{count} 个已批准的画框已退回待审核',
-    other: '{count} 个已批准的画框已退回待审核',
-  },
+  libraryEverywhereReview: { one: '{count} 个已批准的画框已退回待审核', other: '{count} 个已批准的画框已退回待审核' },
   libraryEverywhereSkipped: { one: '已跳过 {count} 个画布', other: '已跳过 {count} 个画布' },
   libraryEverywhereNone: '所有画布都已是最新版本。',
   libraryEverywhereFailed: '无法更新画布，请重试。',
@@ -114,7 +102,6 @@ export const components: Catalog['components'] = {
   libraryUpsellUpgrade: '升级到 Pro',
   libraryUpsellMove: '移至工作区',
   libraryUpsellDismiss: '关闭',
-  /* the Design panel */
   main: '主组件',
   instance: '实例',
   selectInstance: '选择整个实例',
@@ -132,12 +119,10 @@ export const components: Catalog['components'] = {
   propsLabel: '属性：',
   makeProp: '设为属性',
   makeSlot: '设为插槽',
-  /* the element menu */
   create: '创建组件',
   goToMainComponent: '定位到主组件',
   resetOverrides: '重置覆盖',
   detachInstance: '分离实例',
-  /* notices */
   created: '已创建“{name}”',
   createFailed: '无法创建组件，请重试。',
   changeFailed: '无法修改该实例，请重试。',

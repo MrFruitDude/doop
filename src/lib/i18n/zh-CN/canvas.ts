@@ -1,7 +1,6 @@
 import type { Catalog } from '..'
 
 export const canvas: Catalog['canvas'] = {
-  /* tools (src/lib/tools.ts) */
   toolSelect: '选择',
   toolHand: '抓手',
   toolFrame: '画框',
@@ -11,8 +10,6 @@ export const canvas: Catalog['canvas'] = {
   toolText: '文字',
   toolComment: '评论',
   toolZoom: '缩放',
-
-  /* top bar */
   untitled: '未命名',
   allCanvases: '全部画布',
   readOnlyBadgeTitle: '你的分享链接仅允许查看，无法修改设计',
@@ -43,8 +40,6 @@ export const canvas: Catalog['canvas'] = {
   connectAi: '连接 AI',
   connectAiShort: 'AI',
   canvasActions: '画布操作',
-
-  /* page toasts and notices */
   pasteImageFailed: '无法粘贴图片——{error}',
   dropImageFailed: '无法添加拖入的图片——{error}',
   uiHidden: '界面已隐藏 · 按 {key}. 显示',
@@ -55,11 +50,8 @@ export const canvas: Catalog['canvas'] = {
   linkCopied: '画布链接已复制',
   itemsImported: { one: '已导入 {count} 项', other: '已导入 {count} 项' },
   importedWithFailures: '{imported} · {failed} 项失败',
-  framesImporting: {
-    one: '正在导入 {count} 个画框——Doop 正在处理',
-    other: '正在导入 {count} 个画框——Doop 正在处理',
-  },
-  cardsQueued: { one: '已排入 {count} 张任务卡——Doop 正在处理', other: '已排入 {count} 张任务卡——Doop 正在处理' },
+  framesImporting: { one: '正在导入 {count} 个画框——Zoop 正在处理', other: '正在导入 {count} 个画框——Zoop 正在处理' },
+  cardsQueued: { one: '已排入 {count} 张任务卡——Zoop 正在处理', other: '已排入 {count} 张任务卡——Zoop 正在处理' },
   cardsQueuedPlan: {
     one: '已排入 {count} 张任务卡——桌面端应用正在处理',
     other: '已排入 {count} 张任务卡——桌面端应用正在处理',
@@ -72,13 +64,9 @@ export const canvas: Catalog['canvas'] = {
   cardsFailed: '{count} 张任务卡执行失败：{reason}',
   appUpdated: 'Doop 已更新',
   reload: '刷新',
-
-  /* canvas not found */
-  notFoundTitle: '未找到画布',
+  notFoundTitle: 'Zoop 找不到这个画布了',
   notFoundBody: '未找到 ID 为“{id}”的画布。它可能已被删除，或链接有误。',
   backToCanvases: '返回你的画布列表',
-
-  /* panels */
   resizeLayers: '调整图层面板宽度',
   resizeAgents: '调整 Agent 面板宽度',
   canvasActionsDescription: '图层、导入、导出、分享、原型模式或账号设置。',
@@ -89,8 +77,6 @@ export const canvas: Catalog['canvas'] = {
   leavePrototypeMode: '退出原型模式',
   frameInspector: '画框检查器',
   canvasActivity: '画布动态',
-
-  /* side rail */
   canvasPanels: '画布面板',
   inspectFrame: '检查画框',
   inspectElement: '元素属性',
@@ -99,15 +85,13 @@ export const canvas: Catalog['canvas'] = {
   docs: '文档',
   contactSupport: '联系支持',
   youAre: '当前名称为“{name}”——点击修改',
-  agents: 'Agent · 按 ⌘/ 询问 Doop Agent',
-  agentsWorking: 'Agent · {working} 个运行中 · 按 ⌘/ 询问 Doop Agent',
+  agents: 'Agent · 按 ⌘/ 询问 Zoop Agent',
+  agentsWorking: 'Agent · {working} 个运行中 · 按 ⌘/ 询问 Zoop Agent',
   comments: '评论',
   commentsOpen: '评论 · {open} 条未解决',
   activity: '动态',
   memory: '记忆',
   memorySuggestion: '记忆 · 有待审阅的建议',
-
-  /* desktop tab strip */
   openCanvases: '已打开的画布',
   closeTab: '关闭标签页',
   newCanvas: '新建画布',
@@ -115,8 +99,10 @@ export const canvas: Catalog['canvas'] = {
   openInBrowser: '在浏览器中打开',
   closeOtherTabs: '关闭其他标签页',
   closeAllTabs: '关闭全部标签页',
-
-  /* zoom */
+  tabGroupPersonal: '个人',
+  tabGroupOtherTeam: '其他团队',
+  tabGroupCollapse: '折叠 {name}',
+  tabGroupExpand: '展开 {name}',
   zoomIn: '放大',
   zoomOut: '缩小',
   zoomLevel: '缩放比例',
@@ -131,8 +117,6 @@ export const canvas: Catalog['canvas'] = {
   hideCursors: '隐藏多人光标',
   showComments: '显示评论',
   hideComments: '隐藏评论',
-
-  /* onboarding */
   gettingStarted: '快速上手',
   gettingStartedDescription: '只需两步，把你的 Agent 带到画布上。',
   stepConnect: '连接你自己的 Agent',
@@ -146,8 +130,6 @@ export const canvas: Catalog['canvas'] = {
   gotIt: '知道了',
   dismiss: '关闭',
   dismissChecklist: '关闭引导清单',
-
-  /* presence */
   agentOf: '{owner} 的 Agent',
   agent: 'Agent',
   followAround: '在画布上跟随 {name}',
@@ -157,25 +139,19 @@ export const canvas: Catalog['canvas'] = {
   online: '{online} 人在线',
   following: '正在跟随',
   followIdle: '正在等待下一个画框',
-
-  /* rename yourself */
   displayNameTitle: '你的显示名称',
   displayNameLede: '会显示在你的光标、动态记录以及你留给 Agent 的所有内容中。',
   name: '名称',
   saving: '保存中…',
   saveName: '保存名称',
-
-  /* import: shared */
   selectAll: '全选',
   clear: '清空',
   importing: '导入中…',
   optional: '可选',
-
-  /* import: repository review */
   repoTitle: '导入设计系统',
   repoFramework: '一个 {framework} 应用。',
   repoLede:
-    'Doop 会将仓库的设计系统提炼为固定在此画布上的样式指南，之后每个 Agent 都会遵循它。你选择的每个组件或页面都会成为看板上的一张任务卡：Doop 会根据源码绘制草图并生成画框。整页导入为可选项。',
+    'Zoop 会将仓库的设计系统提炼为固定在此画布上的样式指南——此后每个 Agent 都会遵循它。你选择的每个组件或页面都会成为看板上的一张任务卡：Zoop 根据源码绘制草图，并将其生成为画框。整页导入为可选项。',
   extractTitle: '将设计系统提取为样式指南',
   extractDescription: '从仓库主题中提取配色、字体与间距——固定在画布上供所有 Agent 遵循。',
   screensToImport: '要导入的界面',
@@ -186,7 +162,7 @@ export const canvas: Catalog['canvas'] = {
   hidePages: '隐藏页面',
   showPages: { one: '显示 {count} 个页面（可选）', other: '显示 {count} 个页面（可选）' },
   repoTruncated: '仓库列表已截断——超大型仓库仅展示部分内容。',
-  repoImporting: 'Doop 正在导入——样式指南与界面草图将陆续呈现在画布上…',
+  repoImporting: 'Zoop 正在导入——样式指南与草图将陆续呈现在画布上…',
   repoImport: '导入 {items}',
   repoPieceSystem: '设计系统',
   repoPieceComponents: { one: '{count} 个组件', other: '{count} 个组件' },
@@ -196,27 +172,34 @@ export const canvas: Catalog['canvas'] = {
   errRepoImportFailed: '仓库导入失败',
   repoGuideConnectTitle: '由谁来构建这些界面？',
   repoGuideConnectLede: '根据源代码重建界面需要借助 AI。选择一种方式后，导入将从此处继续。',
-  repoGuidePlanTitle: '连接套餐，让 Doop 自动构建',
+  repoGuidePlanTitle: '连接套餐，由 Zoop 来构建',
   repoGuidePlanDescription: '使用你的 ChatGPT 订阅、API 密钥，或在桌面端应用中使用 Claude，然后重新导入。',
   repoGuideAgentTitle: '使用你自己的 Agent',
   repoGuideAgentDescription: 'Claude Code、Codex、Cursor 或 Claude：向它发送提示词，由它在此构建界面。',
   repoForAgentTitle: '已为 {agent} 排入队列',
-  repoForAgentLede: '{agent} 将负责构建这些任务卡：它会通过 Doop 读取仓库并将每个界面生成到此画布上。',
+  repoForAgentLede: '{agent} 负责构建这些任务卡：它会通过 Zoop 读取仓库，并将每个界面生成到此画布上。',
   repoForAgentStepOpenLink: '打开已预填提示词的 {agent} 并发送。',
-  repoForAgentStepPaste: '将其粘贴到你已连接到 Doop 的 Agent 中。',
+  repoForAgentStepPaste: '将其粘贴到你已连接到 Zoop 的 Agent 中。',
   repoForAgentStepRun: '在终端中运行此命令，启动 {agent} 处理这些任务卡。',
   repoForAgentStepWatch: '随着它不断工作，界面将逐一呈现在此画布上。',
   repoForAgentOpen: '在 {agent} 中打开',
   repoProgressWaiting: '正在等待你的 Agent 接手任务卡…',
   repoProgress: '{agent} 已接手 {taken} / {total} 张任务卡 · 已完成 {landed} · 失败 {failed}',
-
-  /* import: website */
   websiteTitle: '导入网站',
   websiteLede: '导入单个网页，或扫描整个站点并在添加前挑选所需页面。',
   websiteUrl: '网站 URL',
   wholeSiteTitle: '导入整个网站',
   wholeSiteDescription: '发现同一站点下的公开页面，再审阅并挑选列表。',
   websiteNote: '导入的快照仍可编辑和评论，脚本会被自动移除。',
+  tasteTitle: '提取网站风格',
+  tasteLede:
+    'Zoop Agent 会测量该网站，并将其风格整理到单独的页面上：设计令牌、风格指南以及构成风格的元素，均以画框重建。',
+  tasteNote: '运行品牌工具包中的 /extract-taste；如尚未添加，会自动添加到此处。',
+  tasteStart: '提取风格',
+  tasteStarting: '正在启动…',
+  tasteFailed: '无法开始提取。',
+  tasteNoToolkit: '此功能需要品牌工具包。请团队成员在“Agent → 技能”中添加。',
+  tasteQueued: 'Agent 正在提取风格，结果将放在单独的页面上。',
   findingPages: '正在发现页面…',
   discoverPages: '发现页面',
   importPage: '导入页面',
@@ -235,8 +218,6 @@ export const canvas: Catalog['canvas'] = {
   errNoPages: '没有可导入的页面',
   errNoPagesReason: '没有可导入的页面——{reason}',
   errWebsiteImportFailed: '网站导入失败',
-
-  /* import: live-app sync */
   syncTitle: '同步实时应用',
   syncForbidden: '同步密钥仅限画布成员使用——请向所有者申请长期访问权限。',
   syncLede:
@@ -255,12 +236,10 @@ export const canvas: Catalog['canvas'] = {
   syncStep2Detail: '将一段 script 标签放入应用布局中，无需安装其他依赖。',
   syncStep3Title: '浏览你的应用',
   syncStep3Detail: '访问到的每个新界面都会自动生成画框。删除画框后再次访问即可重新导入。',
-  syncNote: '可见页面内容会以静态 HTML 上传至 Doop。输入框的值会被丢弃；敏感内容可使用 data-doop-mask 标记脱敏。',
-
-  /* import: GitHub */
+  syncNote: '可见页面内容会以静态 HTML 上传至 Zoop。输入框的值会被丢弃；敏感内容请使用 data-doop-mask 标记。',
   githubTitle: '连接 GitHub 仓库',
   githubForbidden: '仓库连接仅限画布成员使用——请向所有者申请长期访问权限。',
-  githubLede: 'Doop 会解析仓库的路由约定并列出可供审阅的界面，在你选中之前不会导入任何内容。',
+  githubLede: 'Zoop 会读取仓库的路由约定并列出界面供你审阅。在你选择之前不会导入任何内容。',
   connectedRepos: '已连接的仓库',
   pickScreens: '选择要导入的界面',
   analyzing: '分析中…',

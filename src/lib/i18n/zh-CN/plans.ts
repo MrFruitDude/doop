@@ -8,8 +8,6 @@ export const plans: Catalog['plans'] = {
   proTagline: '适合协作设计的团队。',
   enterpriseTagline: '适合大型组织。',
   everythingInFree: '包含免费版全部功能，并新增',
-
-  /* the short lists on the cards */
   freeCanvases: '无限画布',
   freeMcp: '无限 MCP 调用',
   freeAgents: '自带 Agent 或模型',
@@ -27,8 +25,6 @@ export const plans: Catalog['plans'] = {
   enterpriseHosting: '自托管或托管部署',
   enterpriseTerms: '定制条款、发票与专属支持',
   soon: '即将推出',
-
-  /* the full comparison */
   compareAll: '对比全部功能',
   feature: '功能',
   included: '包含',
@@ -50,7 +46,7 @@ export const plans: Catalog['plans'] = {
   rowFonts: '自定义字体',
   rowMcp: '无限 MCP 调用',
   rowByoAgent: '自带 Agent（Claude Code、Codex、Cursor 等）',
-  rowDoopAgent: '使用自有模型账号运行 Doop Agent',
+  rowDoopAgent: '使用你自己的模型账号运行 Zoop Agent',
   rowAutomations: '自动化',
   rowApiKeys: '用于 CLI 与 CI 流水线的团队 API 密钥',
   rowImportWeb: '从 GitHub、网站、PDF 和 SVG 导入',
@@ -67,8 +63,6 @@ export const plans: Catalog['plans'] = {
   rowPriority: '优先技术支持',
   rowSso: '对接企业身份提供商的 SSO',
   rowHosting: '自托管或托管部署',
-
-  /* the modal, opened without a workspace */
   upgradeTitle: '升级到 Pro',
   upgradeLede: 'Pro 为团队提供共享工作区，取消自定义字体的数量上限，并提高单个文件的上传大小上限。',
   workspaceName: '工作区名称',
@@ -89,17 +83,13 @@ export const plans: Catalog['plans'] = {
   nameSkip: '保留当前名称',
   onProThrough: '你正通过 {name} 享有 Pro 权益。',
   manageBilling: '管理账单',
-
-  /* the ways in */
   upgrade: '升级',
   upgradeToPro: '升级到 Pro',
+  selfHostedMenu: '自托管',
   freePlan: '免费套餐',
   proPlan: 'Pro 套餐',
   prioritySupport: '优先支持',
-
-  /* Settings → Plan */
   settingsTitle: '套餐',
-  settingsBlurb: '你当前的套餐，以及 Pro 新增的权益。',
   currentPlan: '当前套餐',
   freeSummary: '无限画布与 Agent。单次上传最大 {size}，字体库可容纳 {fonts}。',
   proSummary: '通过 {name} 生效。单次上传最大 {size}，支持无限字体。',
@@ -109,6 +99,5 @@ export const plans: Catalog['plans'] = {
   comparePlans: '对比套餐',
   supportLine: '给我们发邮件，将由专人优先处理并第一时间回复。',
   emailSupport: '邮件支持',
-  billingIncluded: '此服务器未启用计费，因此包含全部功能。',
   fontLimitAction: '升级解锁无限字体',
 }

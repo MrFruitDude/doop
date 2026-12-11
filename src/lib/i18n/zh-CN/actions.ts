@@ -1,7 +1,6 @@
 import type { Catalog } from '..'
 
 export const actions: Catalog['actions'] = {
-  /* menus */
   menuFile: '文件',
   menuEdit: '编辑',
   menuView: '视图',
@@ -10,16 +9,13 @@ export const actions: Catalog['actions'] = {
   menuArrange: '排列',
   menuHelp: '帮助',
   mainMenu: '主菜单',
-
-  /* the palette */
   palette: '操作…',
   palettePlaceholder: '搜索操作…',
   paletteEmpty: '没有匹配的操作',
   paletteAsk: '询问 Agent：“{query}”',
   askAgent: '询问 Agent',
   goToFiles: '返回文件列表',
-
-  /* File */
+  openSettings: '设置',
   newCanvas: '新建画布',
   duplicateCanvas: '创建画布副本',
   placeImage: '置入图片…',
@@ -27,8 +23,6 @@ export const actions: Catalog['actions'] = {
   versionHistory: '查看版本历史',
   export: '导出…',
   exportPdf: '将画框导出为 PDF…',
-
-  /* Edit */
   undo: '撤销',
   redo: '重做',
   pasteOver: '粘贴到所选内容上方',
@@ -52,8 +46,6 @@ export const actions: Catalog['actions'] = {
   selectParent: '选择父图层',
   selectInverse: '反选',
   selectMatching: '选择匹配图层',
-
-  /* View */
   rulers: '标尺',
   pixelGrid: '像素网格',
   comments: '评论',
@@ -74,8 +66,6 @@ export const actions: Catalog['actions'] = {
   findPreviousFrame: '定位上一个画框',
   findNextFrame: '定位下一个画框',
   present: '演示',
-
-  /* Object */
   frameSelection: '添加画框',
   createComponent: '创建组件',
   group: '编组',
@@ -102,8 +92,6 @@ export const actions: Catalog['actions'] = {
   hideOthers: '隐藏其他图层',
   collapseLayers: '折叠全部图层',
   removeFill: '移除填充',
-
-  /* Text */
   bold: '粗体',
   italic: '斜体',
   underline: '下划线',
@@ -121,8 +109,6 @@ export const actions: Catalog['actions'] = {
   caseLower: '全部小写',
   caseTitle: '首字母大写',
   caseNone: '原始大小写',
-
-  /* Arrange */
   roundToPixel: '对齐到像素',
   alignLeft: '左对齐',
   alignHorizontalCenters: '水平居中对齐',
@@ -141,8 +127,7 @@ export const actions: Catalog['actions'] = {
   distributeTop: '按顶边缘分布',
   distributeVerticalCenters: '按垂直中心分布',
   distributeBottom: '按底边缘分布',
-
-  /* Help */
+  welcomeGuide: '欢迎使用 Zoop',
   keyboardShortcuts: '键盘快捷键',
   docs: '文档',
   customerSupport: '客户支持',
@@ -150,8 +135,6 @@ export const actions: Catalog['actions'] = {
   upgradeToPro: '升级到 Pro…',
   shortcutsSearch: '搜索快捷键',
   shortcutsEmpty: '没有与“{query}”匹配的快捷键',
-
-  /* the find bar */
   findLabel: '在画框中查找',
   findPlaceholder: '查找',
   replacePlaceholder: '替换为',
@@ -165,11 +148,64 @@ export const actions: Catalog['actions'] = {
   showReplace: '显示替换',
   closeFind: '关闭查找',
   replaced: { one: '已替换 {count} 处匹配项', other: '已替换 {count} 处匹配项' },
-
-  /* the link dialog */
   linkTitle: '创建链接',
   linkLede: '设置点击所选图层后要跳转的目标地址。',
   linkUrl: 'URL',
   linkApply: '应用',
   linkRemove: '移除链接',
+  imageMenu: 'AI 图片',
+  imageEdit: '用 AI 编辑…',
+  imageRemoveBackground: '移除背景',
+  imageExtractObject: '提取对象…',
+  imageLayers: '拆分为图层',
+  imageMakeEditable: '转为可编辑',
+  imageUpscale2k: '放大至 2K',
+  imageUpscale4k: '放大至 4K',
+  imageUpscale8k: '放大至 8K',
+  imageNameEdit: '用 AI 编辑',
+  imageNameCutout: '移除背景',
+  imageNameLayers: '拆分为图层',
+  imageNameDesign: '转为可编辑',
+  imageNameUpscale: '放大',
+  imageNameUpscaleTo: '放大至 {size}',
+  imageNeeds: '{action}需要 {models}：请在“设置 → Zoop Agent → 图片模型”中选择',
+  imageUnavailable: '此服务器上没有任何图片模型支持{action}',
+  imageNotPicture: '请选择一张图片：图片、图片填充或内联 SVG',
+  imageWorkingEdit: '正在编辑图片…',
+  imageWorkingCutout: '正在移除背景…',
+  imageWorkingExtract: '正在提取{subject}…',
+  imageWorkingLayers: '正在拆分为图层……需要一两分钟',
+  imageWorkingDesign: '正在转为可编辑……需要一两分钟',
+  imageWorkingUpscale: '正在放大至 {size}…',
+  imageDoneEdit: '图片已编辑',
+  imageDoneCutout: '背景已移除',
+  imageDoneExtract: '对象已提取',
+  imageDoneLayers: '已拆分为图层',
+  imageDoneDesign: '已转为可编辑',
+  imageDoneUpscale: '已放大至 {size}',
+  imageFailed: '无法修改图片，请重试。',
+  imageNotLandable: '无法替换此类图片，请使用图片图层',
+  imageNotPlaced: '已完成，但无法放置：{reason}。新图片已保存在画布的素材中。',
+  imageCancelled: '图片任务已取消',
+  imageEditTitle: '用 AI 编辑',
+  imageEditLede: '说明要修改的内容，图片的其余部分保持不变。',
+  imageEditPrompt: '要修改的内容',
+  imageEditPlaceholder: '把天空改成温暖的黄昏',
+  imageEditPresets: '从预设开始',
+  imagePresetTranslate: '翻译文字',
+  imagePresetTranslatePrompt: '将文字翻译成英文',
+  imagePresetHeadline: '替换标题',
+  imagePresetHeadlinePrompt: '将标题替换为“…”',
+  imagePresetRecolour: '改为 Token 颜色',
+  imagePresetRecolourPrompt: '将其颜色改为 ',
+  imagePresetRestyle: '更换风格',
+  imagePresetRestylePrompt: '改为扁平插画风格',
+  imageEditTokens: '画布颜色',
+  imageEditTokenInsert: '插入 {name}（{value}）',
+  imageEditRun: '运行',
+  imageExtractTitle: '提取对象',
+  imageExtractLede: '说明要保留的内容，其余部分将变为透明。',
+  imageExtractSubject: '要提取的内容',
+  imageExtractPlaceholder: '红色运动鞋',
+  imageExtractRun: '提取',
 }
