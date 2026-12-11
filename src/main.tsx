@@ -8,6 +8,7 @@ import { TooltipProvider } from './components/ui/tooltip'
 import { ErrorBoundary } from './components/ui/error-boundary'
 import { watchForUpdates } from './lib/desktopUpdate'
 import { initTheme } from './lib/theme'
+import { initSharedAppearance } from './lib/sharedAppearance'
 import { initColorScheme } from './lib/colorScheme'
 import { initLocale } from './lib/i18n'
 import { installTranslateGuard } from './lib/translateGuard'
@@ -19,6 +20,8 @@ reloadOnStaleBundle()
 initDesktopShell()
 initDesktopSessions()
 watchForUpdates()
+/* the desktop window's shared look first, so the theme paints from it */
+initSharedAppearance()
 initTheme()
 initColorScheme()
 

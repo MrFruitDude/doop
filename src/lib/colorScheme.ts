@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { reportAppearance } from './appearanceReport'
 
 /** Which palette the chrome is drawn in. Light and dark (src/lib/theme.ts)
  *  are a separate choice: every scheme has both. */
@@ -48,7 +49,15 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** A person's pick: applied here and shared with the window's other
+ *  servers when they share one appearance. */
 export function setColorScheme(scheme: ColorScheme): void {
+  applyColorScheme(scheme)
+  reportAppearance({ scheme })
+}
+
+/** Applies a scheme without telling anyone: one that came from elsewhere. */
+export function applyColorScheme(scheme: ColorScheme): void {
   active = scheme
   try {
     localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, scheme)

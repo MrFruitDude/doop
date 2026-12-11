@@ -100,6 +100,15 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   browser. `index.html` paints it before the bundle loads; `src/lib/theme.ts` owns it after that
   (`initTheme()` in `main.tsx`, `useTheme()` in components). Controls: Settings -> Appearance and
   the account menu.
+- In the desktop app the theme, colour scheme and panel layout are the window's, not a server's
+  (`src/lib/sharedAppearance.ts`): browser storage belongs to a server, so a shell with sessions keeps
+  one copy in `sessions.json`, hands it to each page before its first paint as `__DOOP_APPEARANCE__`
+  (read by `index.html`) and sends each change to every page with the session list. Settings ->
+  Appearance -> Applies to picks Every team (the default) or Only here, which keeps this server's own
+  look. A person's pick is shared (`reportAppearance`); a look applied from the shell never goes
+  back, and a value a page does not know is left alone. `rev` counts the shell's changes, so a reload
+  never paints the older look its webview was built with. Tests: `sharedAppearance.test.ts`, the
+  appearance cases in `sessions.rs`.
 - Color scheme (`src/lib/colorScheme.ts`, Settings -> Appearance -> Color scheme): a second
   choice beside light / dark, kept per browser under `doop-color-scheme` and painted by
   `index.html` as `data-scheme` on `<html>`. `doop` (no attribute) is the palette above; `papyrus`
