@@ -350,11 +350,13 @@ fn chromium_profile_dir() -> Option<PathBuf> {
 /// framing it lives under.
 pub(crate) fn desktop_marker(app: &AppHandle) -> String {
     format!(
-        "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_SERVERS__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {}; window.__DOOP_TOUCH_ID__ = {};",
+        "window.__DOOP_DESKTOP__ = '{}'; window.__DOOP_DESKTOP_PLATFORM__ = '{}'; window.__DOOP_CLAUDE_CLI__ = true; window.__DOOP_CLAUDE_INSTALL__ = true; window.__DOOP_CLAUDE_CHOOSE__ = true; window.__DOOP_CLAUDE_LOGIN__ = true; window.__DOOP_CLAUDE_EXTENSION__ = {}; window.__DOOP_CODEX_SETUP__ = true; window.__DOOP_VIBE_SETUP__ = true; window.__DOOP_VIEW_MENU__ = true; window.__DOOP_APP_MENU__ = {}; window.__DOOP_MENU_KEYS__ = {}; window.__DOOP_LOCAL_FONTS__ = true; window.__DOOP_UPDATE_CARD__ = true; window.__DOOP_SERVER_CHOOSE__ = true; window.__DOOP_SERVERS__ = true; window.__DOOP_OPEN_EXTERNAL__ = true; window.__DOOP_CLI_AGENTS__ = {}; window.__DOOP_TOUCH_ID__ = {};",
         app.package_info().version,
         std::env::consts::OS,
         cfg!(any(target_os = "macos", target_os = "windows")),
         // only macOS has a menu bar for the page to build (app_menu.rs)
+        cfg!(target_os = "macos"),
+        // a menu pick says reliably that a key fired it (app_menu::hear_keys)
         cfg!(target_os = "macos"),
         // the CLIs this shell can run tasks on over ACP (cli_agents.rs)
         serde_json::json!(cli_agents::ids()),
@@ -610,6 +612,9 @@ fn main() {
             app.deep_link().on_open_url(move |_event| focus_main_window(&focus_handle));
             updates::start(app.handle());
             server::remember_active(app.handle());
+            // before the page builds its menu bar: a pick says whether a key fired it
+            #[cfg(target_os = "macos")]
+            app_menu::hear_keys();
 
             // The first Chromium launch after the WebKit app opens hidden on
             // the app's origin and brings the WebKit storage over before the
