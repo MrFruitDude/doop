@@ -78,6 +78,7 @@ import { snapFrame } from '../lib/snap'
 import { boundsOf } from '../lib/rulers'
 import { visibleGuides } from '../lib/guides'
 import { dragStarted, gesture } from '../lib/gesture'
+import { setOpenTextEdit, setTextEditor } from '../lib/textToolTarget'
 import { resolvePointerAction } from '../lib/tools'
 import { FrameContextMenu } from './FrameContextMenu'
 import { FrameApprovalBadge } from './FrameApproval'
@@ -138,7 +139,7 @@ function deepLinkedThread(): string | null {
 
 /** Where a pointer event landed relative to an element, in design px (screen
  *  px over the camera zoom: the frame lives inside the zoomed stage). */
-function designPoint(e: React.MouseEvent, el: Element, rotation = 0): { x: number; y: number } {
+function designPoint(e: { clientX: number; clientY: number }, el: Element, rotation = 0): { x: number; y: number } {
   const box = el.getBoundingClientRect()
   const zoom = useStore.getState().viewport.zoom
   if (!rotation) return { x: (e.clientX - box.left) / zoom, y: (e.clientY - box.top) / zoom }
@@ -1630,7 +1631,9 @@ export const FrameView = memo(function FrameView({
   /* While its text is edited the document takes the pointer: the shield is off (below). Hosted, the document
      lies under the whole stage, so this frame opens its own box, lays a floor around itself that is still
      the canvas, and the frames stacked under it open where it covers them (frameHost.ts). */
-  const documentTakesPointer = FRAMES_HOSTED && editing && !panMode && !fileDragging && tool === 'select'
+  /* the Text tool keeps its edit open too (`editsText` below) */
+  const documentTakesPointer =
+    FRAMES_HOSTED && editing && !panMode && !fileDragging && (tool === 'select' || tool === 'text')
   const frameRotation = frame.rotation ?? 0
   useLayoutEffect(() => {
     if (!documentTakesPointer) return
@@ -1694,6 +1697,8 @@ export const FrameView = memo(function FrameView({
   /* the probe the frame has not answered yet, when it was sent, and whether the pointer has moved since */
   const hoverPending = useRef<{ request: number; at: number } | null>(null)
   const hoverMoved = useRef(false)
+  /* whether a text edit can open here (`canEdit` below), for the Text tool's hover */
+  const canEditRef = useRef(false)
   /* where the pointer last was over this frame, in design px, while it is
      still over it: the document under it can change without it moving */
   const hoverAt = useRef<{ x: number; y: number } | null>(null)
@@ -1715,25 +1720,31 @@ export const FrameView = memo(function FrameView({
     hoverAsked.current = { x, y }
     const win = frameWin()
     if (!win) return
+    /* the Text tool outlines only the text layers it would edit, and none
+       where a text edit cannot open */
+    const text = useStore.getState().tool === 'text'
+    if (text && !canEditRef.current) return clearHover()
     hoverPending.current = { request, at: now }
-    void askFrameWindow(win, 'doop:hover', { x, y, selected: pickedHere(), deep: linkChord.held() }).then((reply) => {
-      if (hoverPending.current?.request === request) {
-        hoverPending.current = null
-        /* the pointer moved on while the frame answered: ask about where it is now */
-        const at = hoverAt.current
-        if (hoverMoved.current && at) sendHover(at.x, at.y)
-      }
-      /* a newer hover, or a clear, has asked since */
-      if (!reply || request !== hoverReq.current) return
-      const hit = reply.hit
-      hoverAnswered.current = hoverAsked.current
-      /* only re-render when the outlined element actually changes */
-      const key = hit ? JSON.stringify([hit.selector, hit.rect, hit.href, hit.linkRect, hit.children]) : null
-      if (key !== hoverKey.current) {
-        hoverKey.current = key
-        setHover(hit)
-      }
-    })
+    void askFrameWindow(win, 'doop:hover', { x, y, selected: pickedHere(), deep: linkChord.held(), text }).then(
+      (reply) => {
+        if (hoverPending.current?.request === request) {
+          hoverPending.current = null
+          /* the pointer moved on while the frame answered: ask about where it is now */
+          const at = hoverAt.current
+          if (hoverMoved.current && at) sendHover(at.x, at.y)
+        }
+        /* a newer hover, or a clear, has asked since */
+        if (!reply || request !== hoverReq.current) return
+        const hit = reply.hit
+        hoverAnswered.current = hoverAsked.current
+        /* only re-render when the outlined element actually changes */
+        const key = hit ? JSON.stringify([hit.selector, hit.rect, hit.href, hit.linkRect, hit.children]) : null
+        if (key !== hoverKey.current) {
+          hoverKey.current = key
+          setHover(hit)
+        }
+      },
+    )
   }
 
   function clearHover() {
@@ -1743,6 +1754,18 @@ export const FrameView = memo(function FrameView({
     hoverKey.current = null
     setHover(null)
   }
+
+  /* the Text tool hovers text layers alone, every other tool any element:
+     a tool switch under a still pointer asks again in the new tool's terms */
+  const textTool = tool === 'text'
+  /* the tools a text edit stays open under */
+  const editsText = tool === 'select' || textTool
+  useEffect(() => {
+    const at = hoverAt.current
+    clearHover()
+    if (at && !editing && !frame.locked && runtimeReady && tool !== 'hand' && tool !== 'zoom')
+      sendHover(at.x, at.y, true)
+  }, [textTool]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   function leaveHover() {
     hoverAt.current = null
@@ -2261,6 +2284,20 @@ export const FrameView = memo(function FrameView({
   const canEdit =
     !!frame.html && !stream && !frame.locked && !readOnly && !/<script/i.test(withoutShaderScript(composed))
 
+  /* a Text tool press on a text layer here edits it (textToolTarget.ts) */
+  const enterEditRef = useRef(enterEdit)
+  useEffect(() => {
+    enterEditRef.current = enterEdit
+    canEditRef.current = canEdit
+  })
+  useEffect(() => {
+    if (!textTool || !canEdit) return
+    setTextEditor(frame.id, (at) => {
+      if (canEditRef.current) enterEditRef.current(at, true)
+    })
+    return () => setTextEditor(frame.id, null)
+  }, [textTool, canEdit, frame.id])
+
   /* `selected`: the picked layers to go in from, the ones picked now unless given */
   async function enterGroup(at: { x: number; y: number }, selected = pickedHere()): Promise<boolean> {
     /* the double-click's own second press; a press started while the frame answers is another */
@@ -2378,7 +2415,8 @@ export const FrameView = memo(function FrameView({
     } else if (canEdit) enterEdit('x' in where ? where : undefined)
   }
 
-  function enterEdit(at?: { x: number; y: number }) {
+  /** `caret`: the caret goes to the point (the Text tool's click), else the whole text is selected */
+  function enterEdit(at?: { x: number; y: number }, caret = false) {
     select(frame.id)
     closeElementPopovers()
     clearHover()
@@ -2399,7 +2437,7 @@ export const FrameView = memo(function FrameView({
     else iframeRef.current?.focus({ preventScroll: true })
     /* the point goes along so the runtime edits the text under it straight
        away, all of it selected, as a double-click does in Figma */
-    postToFrame(frameWin(), { type: 'doop:edit', on: true, x: at?.x, y: at?.y })
+    postToFrame(frameWin(), { type: 'doop:edit', on: true, x: at?.x, y: at?.y, caret })
   }
   /* focus held by the frame's document (a text edit) comes back to the page,
      so the canvas's keyboard shortcuts hear the next key */
@@ -2412,6 +2450,7 @@ export const FrameView = memo(function FrameView({
     postToFrame(frameWin(), { type: 'doop:edit', on: false })
     reclaimFocus()
     setEditing(false)
+    leaveTextTool()
     setActiveHit(null)
     setComposing(false)
     activeSelRef.current = null
@@ -2424,7 +2463,7 @@ export const FrameView = memo(function FrameView({
      frame, which an open edit blocks. The iframe is told to leave edit mode
      too, so this is a sync with it rather than a state reset. */
   useEffect(() => {
-    if (editing && tool !== 'select') exitEdit()
+    if (editing && !editsText) exitEdit()
   }, [tool]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   /* its page went to the background (another page opened): what was open
@@ -2441,6 +2480,21 @@ export const FrameView = memo(function FrameView({
     closeCropEdit()
     /* oxlint-enable react/set-state-in-effect */
   }, [parked]) // oxlint-disable-line react-hooks/exhaustive-deps
+
+  /* the Text tool stays Text while its text is edited, and the edit's end
+     is Select's again */
+  function leaveTextTool() {
+    if (useStore.getState().tool === 'text') useStore.getState().setTool('select')
+  }
+  const exitEditRef = useRef(exitEdit)
+  useEffect(() => {
+    exitEditRef.current = exitEdit
+  })
+  useEffect(() => {
+    if (!editing) return
+    setOpenTextEdit(frame.id, () => exitEditRef.current())
+    return () => setOpenTextEdit(frame.id, null)
+  }, [editing, frame.id])
 
   /* serialized edits stream out of the iframe; save through the human path */
   useEffect(() => {
@@ -2477,6 +2531,7 @@ export const FrameView = memo(function FrameView({
       (message) => {
         if (message.type === 'doop:edit-esc') {
           setEditing(false)
+          leaveTextTool()
           /* the keyboard was in the frame's document while the text was being
            edited; it stays there after Escape unless the frame lets go, and
            the canvas's own shortcuts (⌫ on the still-selected element, a
@@ -3075,7 +3130,7 @@ export const FrameView = memo(function FrameView({
             {/* shield keeps pointer events on the canvas, not the iframe;
             lifted while editing so clicks land in the editable document,
             but not under a file drag, whose drop belongs to the canvas */}
-            {(!editing || panMode || fileDragging || tool !== 'select') && <div className="absolute inset-0" />}
+            {(!editing || panMode || fileDragging || !editsText) && <div className="absolute inset-0" />}
           </div>
           {/* everything drawn over the frame rather than in it: selection ring,
               element outlines, grips, comments and the text formatting bar. While

@@ -437,6 +437,22 @@ export function hoverProbe(x: number, y: number, selected: Selected, deep = fals
   }
 }
 
+/* the Text tool's hover: the text layer under the point (the one a text
+   edit there would open), or null where a press would draw a new text */
+export function textHoverProbe(x: number, y: number): HoverHit | null {
+  const el = candidate(document.elementFromPoint(viewX(x), viewX(y)))
+  if (!el || el === document.body || el === document.documentElement) return null
+  return {
+    tag: el.tagName.toLowerCase(),
+    selector: cssPath(el),
+    rect: designRect(el),
+    href: null,
+    linkRect: null,
+    /* a text layer's own layers are its runs: nothing to dash under it */
+    children: [],
+  }
+}
+
 /* ⌥ measuring: where the picked elements are, the box around the primary
    one, and what the pointer is over when that is none of them */
 export function measure(selector: unknown, x: number, y: number, selected: Selected): ElementMeasure | null {
