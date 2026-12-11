@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.43.0](https://github.com/MrFruitDude/doop/compare/v0.42.0...v0.43.0) (2026-12-11)
+
+
+### Features
+
+* **skills:** the Brand toolkit with /extract-taste and /brand, added with one click ([#120](https://github.com/MrFruitDude/doop/issues/120)) ([80114b0](https://github.com/MrFruitDude/doop/commit/80114b0ae171f659bdd023c7d9784f84bf36b85b))
+
+
+### Bug Fixes
+
+* **export:** wait for an image's load event, not just its complete flag (`doop-design/doop#863`) ([8b8e6ac](https://github.com/MrFruitDude/doop/commit/8b8e6acf97ca4ec37b3a4dda95fdaf034b1201a3))
+* **inspector:** call the frame's HTML download Save HTML (`doop-design/doop#861`) ([8b8e6ac](https://github.com/MrFruitDude/doop/commit/8b8e6acf97ca4ec37b3a4dda95fdaf034b1201a3))
+
 ## [0.42.0](https://github.com/MrFruitDude/doop/compare/v0.41.1...v0.42.0) (2026-12-11)
 
 
