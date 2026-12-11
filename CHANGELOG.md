@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.44.0](https://github.com/MrFruitDude/doop/compare/v0.43.0...v0.44.0) (2026-12-11)
+
+
+### Features
+
+* **i18n:** add Simplified Chinese support (doop-design/doop[#815](https://github.com/MrFruitDude/doop/issues/815)) ([7d1c060](https://github.com/MrFruitDude/doop/commit/7d1c06065192ad4d962e499426e2a063eac60f83))
+* **ios:** with a side rail, put the canvas actions in a capsule by the camera (doop-design/doop[#865](https://github.com/MrFruitDude/doop/issues/865)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
+
+
+### Bug Fixes
+
+* **prototype:** keep open overlays attached to their triggers (doop-design/doop[#858](https://github.com/MrFruitDude/doop/issues/858)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
+* **sync:** bring the zh-CN catalog level with the fork's English ([7015a68](https://github.com/MrFruitDude/doop/commit/7015a685604b2001610d7d32ac0acbd12b98b640))
+* **sync:** take back the fork's 0086 in the OAuth migration test ([64951a1](https://github.com/MrFruitDude/doop/commit/64951a1d7abd8c532040a26e05bb9944621f4e4e))
+
 ## [0.43.0](https://github.com/MrFruitDude/doop/compare/v0.42.0...v0.43.0) (2026-12-11)
 
 
