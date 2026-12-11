@@ -80,7 +80,7 @@ function initialPane(fallback: Pane): Pane {
  * It wears the same shell as the home dashboard: same rail, same top bar, same
  * account menu. Only the rail's middle changes, to a settings sub-nav.
  */
-export function Settings({ pane: opening = 'agent' }: { pane?: Pane } = {}) {
+export function Settings({ pane: opening = 'general' }: { pane?: Pane } = {}) {
   /* the sub-nav switches panes rather than scrolling to an anchor — on a page
      this short an anchor jump looks like nothing happened */
   const [pane, setPane] = useState<Pane>(() => initialPane(opening))

@@ -41,8 +41,10 @@ const LATER_TABLES = [
   'image_generations',
   /* the fork's 0081 */
   'launches',
-  /* the fork's 0082: code round trip baselines */
+  /* the fork's 0082: code round trip baselines (0083's column goes with it) */
   'code_baselines',
+  /* the fork's 0085: accounts linked on other Doop servers */
+  'linked_accounts',
 ]
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */
@@ -70,6 +72,8 @@ const LATER_UNDO = [
   'ALTER TABLE "linear_installations" DROP COLUMN "workspace_id"',
   'ALTER TABLE "slack_installations" DROP COLUMN "workspace_id"',
   'ALTER TABLE "frames" DROP COLUMN "layout_guides"',
+  /* the fork's 0084: a Linear-compatible server's API */
+  'ALTER TABLE "integrations" DROP COLUMN "api_url"',
 ]
 
 const HOUR = 60 * 60 * 1000
