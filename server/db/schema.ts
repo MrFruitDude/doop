@@ -751,6 +751,21 @@ export const skills = pgTable(
   (t) => [uniqueIndex('skills_scope_handle_idx').on(t.scope, t.handle)],
 )
 
+/** The built-in skill toolkits (shared/skillToolkits.ts) a workspace or a
+ *  person has added: a row turns the toolkit's skills on for that scope's
+ *  canvases. The skills' text ships with the server (server/builtinSkills.ts),
+ *  so nothing but the choice is stored. `scope` as in `skills`. */
+export const skillToolkits = pgTable(
+  'skill_toolkits',
+  {
+    scope: text('scope').notNull(),
+    toolkit: text('toolkit').notNull(),
+    addedBy: text('added_by').notNull(),
+    addedAt: bigint('added_at', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.scope, t.toolkit] })],
+)
+
 /** A workspace's or a person's changes to one built-in agent
  *  (shared/agents.ts): switched off, or its colour, one-liner, instructions or
  *  reviewer flag replaced. A null field keeps the built-in value; no row is

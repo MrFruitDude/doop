@@ -354,6 +354,8 @@ export const panels = {
   importSoon: 'Soon',
   importWebsite: 'Website',
   importWebsiteBlurb: 'One page, or discover a whole site.',
+  importTaste: 'Style from a site',
+  importTasteBlurb: 'Measure a site’s taste: tokens, rules and pieces.',
   importLiveApp: 'Live app',
   importLiveAppBlurb: 'Behind a login, a VPN or localhost.',
   importGithub: 'GitHub repo',

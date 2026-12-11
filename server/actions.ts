@@ -1190,6 +1190,8 @@ export async function addElementComment(
   input: FrameAnchorInput & { text: string; mentions?: ResolvedMentions },
   from: string,
   fromUserId?: string,
+  /** an agent's own note on a frame (blind_review) is filed as the agent's */
+  kind: ActorKind = 'user',
 ): Promise<ElementComment | undefined> {
   const frame = store.getFrame(frameId)
   if (!frame || !input.text.trim()) return undefined
@@ -1197,7 +1199,7 @@ export async function addElementComment(
   const anchor = await frameAnchor(frame, input, from)
   /* a frame deleted while its element was being stamped takes no comment */
   if (!store.getFrame(frameId)) return undefined
-  return postComment(frame.canvasId, anchor, input.text, from, fromUserId, 'user', undefined, input.mentions)
+  return postComment(frame.canvasId, anchor, input.text, from, fromUserId, kind, undefined, input.mentions)
 }
 
 /** The anchor as it is written onto a comment; what the anchor does not

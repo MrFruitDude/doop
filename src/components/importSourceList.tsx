@@ -13,6 +13,12 @@ export function importSources(t: Translate = translate): ImportSource[] {
       blurb: t('panels.importWebsiteBlurb'),
       icon: <AppIcon brand="website" />,
     },
+    {
+      id: 'taste',
+      title: t('panels.importTaste'),
+      blurb: t('panels.importTasteBlurb'),
+      icon: <AppIcon brand="website" />,
+    },
     ...clientIntegrations
       .filter((i) => i.ImportSection && i.importSource)
       .map((i) => ({ id: i.id, ...i.importSource! })),

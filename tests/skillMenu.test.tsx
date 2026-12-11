@@ -2,8 +2,15 @@
 import { act, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const mocks = vi.hoisted(() => ({ canvasSkills: vi.fn(), listSkills: vi.fn(), navigate: vi.fn() }))
-vi.mock('../src/lib/api', () => ({ api: { canvasSkills: mocks.canvasSkills, listSkills: mocks.listSkills } }))
+const mocks = vi.hoisted(() => ({
+  canvasSkills: vi.fn(),
+  listSkills: vi.fn(),
+  listSkillToolkits: vi.fn(async () => []),
+  navigate: vi.fn(),
+}))
+vi.mock('../src/lib/api', () => ({
+  api: { canvasSkills: mocks.canvasSkills, listSkills: mocks.listSkills, listSkillToolkits: mocks.listSkillToolkits },
+}))
 vi.mock('../src/lib/navigate', () => ({ navigate: mocks.navigate }))
 import { useSkillMenu, type SkillSource } from '../src/components/SkillMenu'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -168,6 +175,33 @@ it('lists the picked scope’s skills before the canvas exists (Home)', async ()
   await type('a landing page /x /')
   expect(mocks.listSkills).toHaveBeenLastCalledWith(undefined)
   expect(host.textContent).toContain('No skills here yet')
+})
+
+it('adds the built-in skills of the toolkits the picked scope added, the scope’s own first (Home)', async () => {
+  const builtIn = (handle: string) => ({
+    handle,
+    description: `Built-in ${handle}`,
+    body: 'x'.repeat(20),
+    createdAt: 1,
+    updatedAt: 1,
+    builtin: true,
+  })
+  mocks.listSkills.mockResolvedValue([
+    { handle: 'brand', description: 'Our own brand', body: 'x'.repeat(20), createdAt: 1, updatedAt: 1 },
+  ])
+  mocks.listSkillToolkits.mockResolvedValueOnce([
+    {
+      id: 'brand',
+      name: 'Brand toolkit',
+      description: '',
+      added: true,
+      skills: [builtIn('extract-taste'), builtIn('brand')],
+    },
+    { id: 'other', name: 'Other', description: '', added: false, skills: [builtIn('unadded')] },
+  ] as never)
+  act(() => root.render(<Field from={{ scope: { workspaceId: 'ws1' } }} />))
+  await type('/')
+  expect(options()).toEqual(['/brandOur own brand', '/extract-tasteBuilt inBuilt-in extract-taste'])
 })
 
 it('shows nothing where the list is refused, and drops an answer for a canvas it left', async () => {

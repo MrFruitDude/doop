@@ -1,4 +1,5 @@
 import { openIsolatedPage } from './screenshot.ts'
+import type { Page } from 'puppeteer-core'
 import {
   contextDevConfigured,
   prepareContextHtmlForRendering,
@@ -505,7 +506,14 @@ export function importedPageSource(html: string): string | undefined {
   }
 }
 
-export async function importPage(rawUrl: string, options: { includePreview?: boolean } = {}): Promise<ImportedPage> {
+export async function importPage<Inspected = never>(
+  rawUrl: string,
+  options: {
+    includePreview?: boolean
+    /** read the preview page itself once it is laid out (measure_style, server/styleMeasure.ts) */
+    inspectPreview?: (page: Page) => Promise<Inspected>
+  } = {},
+): Promise<ImportedPage & { inspected?: Inspected }> {
   const requestedUrl = normalizeImportUrl(rawUrl)
   let contextCapture: ContextWebsiteHtml | undefined
   if (contextDevConfigured()) contextCapture = await scrapeContextWebsiteHtml(requestedUrl.href)
@@ -666,6 +674,7 @@ export async function importPage(rawUrl: string, options: { includePreview?: boo
     await releaseCapture()
 
     let preview: ImportedPage['preview']
+    let inspected: Inspected | undefined
     let renderedHeight = snap.height
     if (options.includePreview) {
       const previewIsolated = await openIsolatedPage()
@@ -722,6 +731,7 @@ export async function importPage(rawUrl: string, options: { includePreview?: boo
             clip: { x: 0, y: 0, width: VIEWPORT_WIDTH, height: shotHeight },
           }),
         )
+        if (options.inspectPreview) inspected = await options.inspectPreview(previewPage)
         preview = {
           screenshot,
           finalUrl,
@@ -745,6 +755,7 @@ export async function importPage(rawUrl: string, options: { includePreview?: boo
       height: Math.round(renderedHeight),
       html,
       ...(preview ? { preview } : {}),
+      ...(inspected === undefined ? {} : { inspected }),
     }
   } catch (error) {
     if (error instanceof WebsiteCaptureUnavailableError) throw error

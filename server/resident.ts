@@ -16,6 +16,7 @@ import { inlineDataRefusal, storedHtmlOf } from './inlineData.ts'
 import { webFontsBrief } from '../shared/webFonts.ts'
 import { tokensBrief, NO_TOKENS_BRIEF } from '../shared/designTokens.ts'
 import {
+  type AgentModel,
   type AgentTurnRequest,
   ModelAuthError,
   ModelConfigurationError,
@@ -41,6 +42,8 @@ import type { FrameImage } from '../shared/imageDescriptions.ts'
 import * as backgrounds from './backgrounds.ts'
 import * as ingest from './ingest.ts'
 import { viewWebsite, referencedUrls } from './website.ts'
+import { MEASURE_STYLE_DESCRIPTION, measureFrame, measureUrl } from './styleMeasure.ts'
+import { BLIND_REVIEW_DESCRIPTION, BLIND_REVIEW_UNAVAILABLE, blindReview } from './blindReview.ts'
 import { createImportedWebpageFrame, findImportedWebpageFrame } from './webpageImport.ts'
 import {
   COMPONENTS,
@@ -366,6 +369,8 @@ interface RunState extends CheckState {
   /** some of the run's work was queued by an automation: such a run never sets approval,
    *  which would sign off its own output and could start the automation again */
   automated?: boolean
+  /** the model blind_review asks: the run's own, when it is called directly and sees images */
+  reviewer?: AgentModel
 }
 
 /** A run's state before its first turn: nothing written, checked or answered yet. A
@@ -802,6 +807,8 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
     const messages: Anthropic.MessageParam[] = [{ role: 'user', content: kickoff }]
     const runState = newRunState({
       vision: model.vision !== false,
+      /* a desktop connection runs whole turns itself and cannot be asked one question */
+      ...(!model.runHarness && model.vision !== false ? { reviewer: model } : {}),
       ...(model.userId ? { payerId: model.userId } : {}),
       ...(payer ? { requesterId: payer } : {}),
       /* a run about a comment delivers on that comment's page */
@@ -1441,6 +1448,7 @@ const SHARED_PARAMETERS = {
   search_icons: residentParameters(TOOL_SHAPES.search_icons),
   search_logos: residentParameters(TOOL_SHAPES.search_logos),
   view_website: residentParameters(TOOL_SHAPES.view_website),
+  measure_style: residentParameters(TOOL_SHAPES.measure_style),
   import_webpage: residentParameters(TOOL_SHAPES.import_webpage, {
     extend: {
       as_reference: z
@@ -1646,6 +1654,20 @@ const TOOLS: Anthropic.Tool[] = [
     description:
       'Read-only inspection of a public web page: acquires its current HTML and returns a locally rendered desktop screenshot plus visible text without changing the canvas. Use import_webpage instead when the page needs to land on the canvas as an editable HTML snapshot.',
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.view_website),
+  },
+  {
+    name: 'blind_review',
+    description: BLIND_REVIEW_DESCRIPTION,
+    input_schema: {
+      type: 'object',
+      properties: { frame_id: { type: 'string', description: 'The frame to show the reviewer, on this canvas' } },
+      required: ['frame_id'],
+    },
+  },
+  {
+    name: 'measure_style',
+    description: MEASURE_STYLE_DESCRIPTION,
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.measure_style),
   },
   {
     name: 'import_webpage',
@@ -1904,6 +1926,7 @@ const READS_ELSEWHERE = new Set([
   'screenshot_frame',
   'inspect_frame',
   'get_frame_html',
+  'measure_style',
 ])
 
 /** What a read answers for a frame it may not look at, the same whether the frame is missing or out of reach. A frame
@@ -2537,6 +2560,33 @@ async function runResidentTool(
           },
         ]
         return ok(blocks)
+      }
+      case 'blind_review': {
+        const f = store.getFrame(String(input.frame_id ?? ''))
+        if (!f || f.canvasId !== canvasId) return fail('frame not found on this canvas')
+        if (!runState.reviewer) return fail(BLIND_REVIEW_UNAVAILABLE)
+        const answers = await blindReview(runState.reviewer, await renderFrame(f, 1), runState.signal)
+        /* the answers are another model's words: no agent @mention in them may queue work */
+        const note = withoutAgentMentions(answers, actions.canvasRoster(canvasId), [])
+        await actions.addElementComment(
+          f.id,
+          { x: 16, y: 16, text: `Blind review (a model that saw only this frame):\n\n${note}` },
+          actor.name,
+          undefined,
+          'agent',
+        )
+        return ok(`Blind review of "${f.name}", also posted as your comment on the frame:\n\n${answers}`)
+      }
+      case 'measure_style': {
+        const raw = block.input as { url?: string; frame_id?: string }
+        const url = String(raw.url ?? '').trim()
+        if (raw.frame_id) {
+          const f = readableFrame(raw.frame_id)
+          if (!f) return fail(FRAME_NOT_READABLE)
+          return ok(await measureFrame(f))
+        }
+        if (!url) return fail('give url (a public page) or frame_id (a frame to measure)')
+        return ok(await measureUrl(url))
       }
       case 'import_webpage': {
         const raw = block.input as { url?: string; as_reference?: boolean }

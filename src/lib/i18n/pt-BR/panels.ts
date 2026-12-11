@@ -358,6 +358,8 @@ export const panels: Catalog['panels'] = {
   importSoon: 'Em breve',
   importWebsite: 'Site',
   importWebsiteBlurb: 'Uma página, ou descubra um site inteiro.',
+  importTaste: 'Estilo de um site',
+  importTasteBlurb: 'Meça o estilo de um site: tokens, regras e peças.',
   importLiveApp: 'App ao vivo',
   importLiveAppBlurb: 'Atrás de um login, de uma VPN ou em localhost.',
   importGithub: 'Repositório do GitHub',

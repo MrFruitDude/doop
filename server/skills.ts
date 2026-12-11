@@ -1,9 +1,10 @@
 import { nanoid } from 'nanoid'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from './db/index.ts'
 import * as t from './db/schema.ts'
 import type { AgentScope } from '../shared/customAgents.ts'
-import { MAX_SKILLS, type Skill, type SkillInput, type SkillPatch } from '../shared/skills.ts'
+import { MAX_SKILLS, type Skill, type SkillInput, type SkillPatch, type SkillToolkitView } from '../shared/skills.ts'
+import { SKILL_TOOLKITS, toolkitById } from './builtinSkills.ts'
 
 /**
  * Skills (shared/skills.ts), stored per scope the way custom agents are
@@ -14,18 +15,32 @@ import { MAX_SKILLS, type Skill, type SkillInput, type SkillPatch } from '../sha
  * Who may change a scope is the caller's question (server/skillRoutes.ts asks
  * workspace membership). Writes take it as `allowed` and ask again once their
  * turn in the scope's queue comes, since membership can end meanwhile.
+ *
+ * Toolkits (server/builtinSkills.ts) are added per scope the same way, in
+ * `skill_toolkits`: an added toolkit's skills join the scope's own wherever a
+ * canvas's skills are read, and a team skill with the same handle wins.
  */
 
 type SkillRow = typeof t.skills.$inferSelect
 
 const rows = new Map<string, SkillRow>()
+/** the toolkits each scope has added, by scope key */
+const toolkits = new Map<string, Set<string>>()
 
 export class SkillInputError extends Error {}
 
 export async function hydrateSkills(): Promise<void> {
-  const all = await db.select().from(t.skills)
+  const [all, added] = await Promise.all([db.select().from(t.skills), db.select().from(t.skillToolkits)])
   rows.clear()
   for (const row of all) rows.set(row.id, row)
+  toolkits.clear()
+  for (const row of added) toolkitsIn(row.scope).add(row.toolkit)
+}
+
+function toolkitsIn(key: string): Set<string> {
+  let set = toolkits.get(key)
+  if (!set) toolkits.set(key, (set = new Set()))
+  return set
 }
 
 function scopeKey(scope: AgentScope, userId: string): string {
@@ -55,10 +70,55 @@ export function listSkills(scope: AgentScope, userId: string): Skill[] {
   return rowsIn(scopeKey(scope, userId)).map(toSkill)
 }
 
-/** The skills a canvas's work may ask for: its workspace's, or its owner's. */
+/** A scope's own skills, then the built-in skills of the toolkits it added
+ *  that no own skill shadows by handle. */
+function skillsIn(key: string): Skill[] {
+  const own = rowsIn(key).map(toSkill)
+  const taken = new Set(own.map((skill) => skill.handle))
+  const shipped = SKILL_TOOLKITS.filter((toolkit) => toolkits.get(key)?.has(toolkit.id))
+    .flatMap((toolkit) => toolkit.skills)
+    .filter((skill) => !taken.has(skill.handle) && taken.add(skill.handle))
+  return [...own, ...shipped]
+}
+
+/** The skills a canvas's work may ask for: its workspace's, or its owner's,
+ *  with the toolkits that scope added. */
 export function skillsForCanvas(canvas: { workspaceId?: string | null; ownerId?: string | null }): Skill[] {
   const key = canvas.workspaceId ? `ws:${canvas.workspaceId}` : canvas.ownerId ? `user:${canvas.ownerId}` : undefined
-  return key ? rowsIn(key).map(toSkill) : []
+  return key ? skillsIn(key) : []
+}
+
+/** Every toolkit that ships, and whether this scope added it. */
+export function listToolkits(scope: AgentScope, userId: string): SkillToolkitView[] {
+  const added = toolkits.get(scopeKey(scope, userId))
+  return SKILL_TOOLKITS.map((toolkit) => ({ ...toolkit, skills: [...toolkit.skills], added: !!added?.has(toolkit.id) }))
+}
+
+/** Add a toolkit to a scope or take it away; false when no toolkit has that
+ *  id or the person may no longer change the scope. Adding twice is fine. */
+export async function setToolkitAdded(
+  scope: AgentScope,
+  userId: string,
+  id: string,
+  added: boolean,
+  allowed: () => boolean,
+): Promise<boolean> {
+  if (!toolkitById(id)) return false
+  const key = scopeKey(scope, userId)
+  return inScopeOrder(key, async () => {
+    if (!allowed()) return false
+    if (added) {
+      await db
+        .insert(t.skillToolkits)
+        .values({ scope: key, toolkit: id, addedBy: userId, addedAt: Date.now() })
+        .onConflictDoNothing()
+      toolkitsIn(key).add(id)
+    } else {
+      await db.delete(t.skillToolkits).where(and(eq(t.skillToolkits.scope, key), eq(t.skillToolkits.toolkit, id)))
+      toolkits.get(key)?.delete(id)
+    }
+    return true
+  })
 }
 
 const scopeChains = new Map<string, Promise<unknown>>()
@@ -148,6 +208,8 @@ export async function dropPersonalSkills(userId: string): Promise<void> {
 async function dropScope(key: string): Promise<void> {
   await inScopeOrder(key, async () => {
     await db.delete(t.skills).where(eq(t.skills.scope, key))
+    await db.delete(t.skillToolkits).where(eq(t.skillToolkits.scope, key))
     for (const [id, row] of rows) if (row.scope === key) rows.delete(id)
+    toolkits.delete(key)
   })
 }

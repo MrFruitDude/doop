@@ -420,6 +420,16 @@ export const TOOL_SHAPES = {
   import_webpage: {
     url: z.string().describe('The page URL — a bare domain like "acme.io" is loaded over https'),
   },
+  measure_style: {
+    url: z
+      .string()
+      .optional()
+      .describe('A public page to measure — a bare domain like "acme.io" is loaded over https. Give this or frame_id'),
+    frame_id: z
+      .string()
+      .optional()
+      .describe('A frame to measure as it renders (an import, a pasted image). Give this or url'),
+  },
   inspect_frame: {
     frame_id: z.string(),
     selectors: z

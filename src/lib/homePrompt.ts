@@ -28,7 +28,13 @@ export function parseDraftCount(text: string): DraftCount | null {
 /** The canvas takes its name from the prompt's first line, cut at a word
  *  boundary so a long brief does not become a long tab title. */
 export function canvasNameFromPrompt(text: string): string {
-  const line = text.trim().split(/\r?\n/)[0]?.replace(/\s+/g, ' ').trim()
+  /* a leading /handle asks for a skill; the canvas is named after what follows */
+  const line = text
+    .trim()
+    .split(/\r?\n/)[0]
+    ?.replace(/\s+/g, ' ')
+    .replace(/^\/[a-z][a-z0-9-]{1,31} (?=\S)/, '')
+    .trim()
   if (!line) return 'Untitled canvas'
   if (line.length <= MAX_CANVAS_NAME) return line
   const cut = line.slice(0, MAX_CANVAS_NAME)

@@ -1,13 +1,21 @@
 import { useEffect, useId, useState } from 'react'
 import { api, errorMessage } from '../lib/api'
 import { useT } from '../lib/i18n'
-import { MAX_SKILL_BODY, MAX_SKILL_DESCRIPTION, MAX_SKILLS, type Skill } from '../../shared/skills'
+import {
+  MAX_SKILL_BODY,
+  MAX_SKILL_DESCRIPTION,
+  MAX_SKILLS,
+  type Skill,
+  type SkillInput,
+  type SkillToolkitView,
+} from '../../shared/skills'
 import { ConfirmDialog } from './ui/alert-dialog'
+import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { CardHeader, CardRow, CardTitle, SettingsCard } from './ui/card'
 import { EmptyState } from './ui/empty-state'
 import { Field } from './ui/field'
-import { EditIcon, PlusIcon, TrashIcon } from './ui/icons'
+import { CopyIcon, EditIcon, PlusIcon, TrashIcon } from './ui/icons'
 import { Input } from './ui/input'
 import { Modal, ModalActions, ModalLede, ModalTitle } from './ui/modal'
 import { Note } from './ui/note'
@@ -16,7 +24,8 @@ import { Textarea } from './ui/textarea'
 /**
  * A team's skills as a settings card: instructions written once and asked
  * for with `/handle` in a request. `workspaceId` picks a workspace's (on its
- * canvases); without it the card manages the person's own.
+ * canvases); without it the card manages the person's own. It ends with the
+ * toolkits that ship with Zoop (server/builtinSkills.ts), added with one click.
  */
 export function Skills({ workspaceId }: { workspaceId?: string }) {
   const t = useT()
@@ -25,7 +34,7 @@ export function Skills({ workspaceId }: { workspaceId?: string }) {
   /* null: closed; 'new': the create form; a skill: its edit form. The
      composer's "New skill" arrives with ?skill=new, which opens the form once
      the list shows there is room. */
-  const [editing, setEditing] = useState<Skill | 'new' | null>(() =>
+  const [editing, setEditing] = useState<Skill | 'new' | { draft: SkillInput } | null>(() =>
     new URLSearchParams(location.search).get('skill') === 'new' ? 'new' : null,
   )
   const [removing, setRemoving] = useState<Skill | null>(null)
@@ -70,7 +79,7 @@ export function Skills({ workspaceId }: { workspaceId?: string }) {
 
   function saved(skill: Skill) {
     setSkills((list) =>
-      editing === 'new'
+      editing === 'new' || (editing && 'draft' in editing)
         ? [...(list ?? []), skill]
         : (list?.map((s) => (s.handle === skill.handle ? skill : s)) ?? null),
     )
@@ -136,9 +145,16 @@ export function Skills({ workspaceId }: { workspaceId?: string }) {
         </CardRow>
       ))}
 
+      <Toolkits
+        workspaceId={workspaceId}
+        ownHandles={skills?.map((skill) => skill.handle) ?? []}
+        onDuplicate={full ? undefined : (draft) => setEditing({ draft })}
+      />
+
       {editing && skills !== null && (
         <SkillForm
-          skill={editing === 'new' ? undefined : editing}
+          skill={editing === 'new' || 'draft' in editing ? undefined : editing}
+          draft={editing !== 'new' && 'draft' in editing ? editing.draft : undefined}
           workspaceId={workspaceId}
           onClose={() => setEditing(null)}
           onSaved={saved}
@@ -161,15 +177,130 @@ export function Skills({ workspaceId }: { workspaceId?: string }) {
   )
 }
 
+/**
+ * The toolkits that ship with Zoop: each a row with its skills and Add or
+ * Remove. An added toolkit's skills are listed with a Built in badge and
+ * "Duplicate to edit", which opens the create form holding the skill's text
+ * under the same handle: once saved, the team's copy is the one requests get.
+ */
+function Toolkits({
+  workspaceId,
+  ownHandles,
+  onDuplicate,
+}: {
+  workspaceId?: string
+  ownHandles: string[]
+  onDuplicate?: (draft: SkillInput) => void
+}) {
+  const t = useT()
+  const [toolkits, setToolkits] = useState<SkillToolkitView[] | null>(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let live = true
+    api.listSkillToolkits(workspaceId).then(
+      (list) => live && setToolkits(list),
+      (e: unknown) => live && setError(errorMessage(e, t('skills.toolkitLoadFailed'))),
+    )
+    return () => {
+      live = false
+    }
+  }, [workspaceId, t])
+
+  async function toggle(toolkit: SkillToolkitView) {
+    setBusy(toolkit.id)
+    setError('')
+    try {
+      setToolkits(await api.setSkillToolkit(toolkit.id, !toolkit.added, workspaceId))
+    } catch (e) {
+      setError(errorMessage(e, t('skills.toolkitSaveFailed')))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  if (!toolkits?.length && !error) return null
+  return (
+    <>
+      {error && (
+        <CardRow label={t('skills.builtIn')}>
+          <Note tone="error">{error}</Note>
+        </CardRow>
+      )}
+      {toolkits?.map((toolkit) => (
+        <div key={toolkit.id} data-toolkit={toolkit.id}>
+          <CardRow
+            label={t('skills.builtIn')}
+            action={
+              <Button
+                size="sm"
+                variant={toolkit.added ? 'bare' : 'primary'}
+                disabled={busy === toolkit.id}
+                onClick={() => void toggle(toolkit)}
+              >
+                {toolkit.added ? (
+                  <>
+                    <TrashIcon size="rail" /> {t('skills.toolkitRemove')}
+                  </>
+                ) : (
+                  <>
+                    <PlusIcon /> {t('skills.toolkitAdd')}
+                  </>
+                )}
+              </Button>
+            }
+          >
+            <div className="flex min-w-0 basis-full flex-col gap-0.5">
+              <p className="text-body font-medium text-ink">{toolkit.name}</p>
+              <p className="text-caption text-ink-soft">{toolkit.description}</p>
+              <p className="truncate font-mono text-caption text-ink-faint">
+                {toolkit.skills.map((skill) => `/${skill.handle}`).join('  ')}
+              </p>
+            </div>
+          </CardRow>
+          {toolkit.added &&
+            toolkit.skills.map((skill) => (
+              <CardRow
+                key={skill.handle}
+                label={<span className="truncate font-mono">/{skill.handle}</span>}
+                action={
+                  onDuplicate && (
+                    <Button
+                      size="sm"
+                      variant="bare"
+                      onClick={() =>
+                        onDuplicate({ handle: skill.handle, description: skill.description, body: skill.body })
+                      }
+                    >
+                      <CopyIcon size="rail" /> {t('skills.duplicate')}
+                    </Button>
+                  )
+                }
+              >
+                <p className="min-w-0 flex-1 truncate text-body text-ink">{skill.description}</p>
+                <Badge tone={ownHandles.includes(skill.handle) ? 'outline' : 'default'}>
+                  {ownHandles.includes(skill.handle) ? t('skills.shadowed') : t('skills.builtInBadge')}
+                </Badge>
+              </CardRow>
+            ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
 /** Add a skill, or edit one. An existing skill's handle stays: queued work
- *  may name it. */
+ *  may name it. `draft` fills a new one (a built-in skill duplicated). */
 function SkillForm({
   skill,
+  draft,
   workspaceId,
   onClose,
   onSaved,
 }: {
   skill?: Skill
+  draft?: SkillInput
   workspaceId?: string
   onClose: () => void
   onSaved: (skill: Skill) => void
@@ -177,10 +308,11 @@ function SkillForm({
   const t = useT()
   const ids = useId()
   /* the field's text: empty, or "/" and the handle, so a typed "/" stays and a missing one is added */
-  const [handleText, setHandleText] = useState(skill ? `/${skill.handle}` : '')
+  const start = skill ?? draft
+  const [handleText, setHandleText] = useState(start ? `/${start.handle}` : '')
   const handle = handleText.slice(1)
-  const [description, setDescription] = useState(skill?.description ?? '')
-  const [body, setBody] = useState(skill?.body ?? '')
+  const [description, setDescription] = useState(start?.description ?? '')
+  const [body, setBody] = useState(start?.body ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 

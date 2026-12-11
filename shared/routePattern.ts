@@ -207,6 +207,8 @@ const ROUTES = [
   '/api/product-feedback',
   '/api/skills',
   '/api/skills/:id',
+  '/api/skills/toolkits',
+  '/api/skills/toolkits/:id',
   '/api/tasks/:id',
   '/api/tasks/:id/feedback',
   '/api/touch-id/devices',

@@ -435,6 +435,14 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `/api/skills` for the scope it will make the canvas in. The composer also has a Skills button that
   writes the `/`, and its menu ends with "New skill", the skills card's form via `?skill=new`. Tests: `skills.test.ts`, `skillsHttp.test.ts`, `residentSkills.test.ts`,
   `skillMenu.test.tsx`, `skillsCard.test.tsx`, `agentInstructionsSkills.test.tsx`.
+  Built-in toolkits (`.context/specs/brand-toolkit.md`, `server/builtinSkills.ts`): skills that ship with Zoop,
+  added per scope with one click (`skill_toolkits`, migration 0086; `/api/skills/toolkits`, `PUT`/`DELETE
+/api/skills/toolkits/:id`), merged after the scope's own in `skillsForCanvas` (a team skill of the same handle
+  wins) and marked `builtin`. The Brand toolkit is `/extract-taste` (adapted from ibelick's MIT skill) and `/brand`;
+  Home has a chip for each and the import picker "Style from a site". Their tools: `measure_style` (MCP and the
+  resident, `server/styleMeasure.ts`: a page's or frame's rendered style as a digest, with hover changes) and the
+  resident's `blind_review` (`server/blindReview.ts`: the frame shown to its model with nothing else, the answers
+  posted as the agent's comment). Tests: `builtinSkills.test.ts`, `styleMeasure.test.ts`, `blindReview.test.ts`.
 - GitHub import runners (`server/index.ts` import route, `server/githubRecon.ts`, `shared/agentLaunch.ts`,
   `src/components/RepoAgentGuide.tsx`): the route answers who builds the cards (`runner`): the Doop Agent on a
   model account; the Claude Plan, whose desktop session gets the cards with `read_repo_files` / `finish_repo_card`

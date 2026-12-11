@@ -361,6 +361,15 @@ export function inspectFrame(frame: Frame, options: InspectOptions = {}): Promis
   return renderer.withPage('inspecting the frame', RENDER_TIMEOUT_MS, (page) => inspectOn(page, frame, options))
 }
 
+/** Load a frame in a render page and run `work` on it, for a reader that
+ *  measures the rendered document itself (server/styleMeasure.ts). */
+export function onRenderedFrame<T>(label: string, frame: Frame, work: (page: Page) => Promise<T>): Promise<T> {
+  return renderer.withPage(label, RENDER_TIMEOUT_MS, async (page) => {
+    await loadFrameInto(page, frame)
+    return work(page)
+  })
+}
+
 const MAX_PROBLEMS = 30
 
 async function inspectOn(page: Page, frame: Frame, options: InspectOptions): Promise<FrameInspection> {

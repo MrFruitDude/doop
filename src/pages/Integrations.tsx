@@ -6,6 +6,7 @@ import { connectIntegration } from '../lib/integrationConnect'
 import { MetaTile } from '../components/AutomateShell'
 import { clientIntegrations } from '../integrations'
 import { DisconnectButton, IntegrationCard } from '../integrations/ui'
+import { BrandToolkitCard } from '../integrations/BrandToolkitCard'
 import { Button } from '../components/ui/button'
 import { Callout } from '../components/ui/callout'
 import { Skeleton } from '../components/ui/skeleton'
@@ -137,6 +138,8 @@ export function IntegrationsPane() {
                 }
               />
             ))}
+
+            <BrandToolkitCard showToast={showToast} />
 
             <IntegrationCard
               tile={<MetaTile size={36} />}

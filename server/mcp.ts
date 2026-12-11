@@ -77,6 +77,7 @@ import * as imageGen from './imageGen.ts'
 import * as imageTools from './imageTools.ts'
 import * as backgrounds from './backgrounds.ts'
 import { viewWebsite } from './website.ts'
+import { MEASURE_STYLE_DESCRIPTION, measureFrame, measureUrl } from './styleMeasure.ts'
 import { createImportedWebpageFrame } from './webpageImport.ts'
 import { normalizeImportUrl } from './importer.ts'
 import { extensions, type McpToolHelpers } from './extensions.ts'
@@ -2214,6 +2215,36 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       } catch (e) {
         return err(
           websiteAccessErrorMessage(e, 'connected-agent') ?? (e instanceof Error ? e.message : 'website view failed'),
+        )
+      }
+    },
+  )
+
+  server.registerTool(
+    'measure_style',
+    {
+      title: 'Measure a style',
+      description: MEASURE_STYLE_DESCRIPTION,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      inputSchema: {
+        ...TOOL_SHAPES.measure_style,
+        agent_name: agentName.optional(),
+      },
+    },
+    async ({ url, frame_id, agent_name }) => {
+      try {
+        if (frame_id) {
+          const f = await frameFor(frame_id, 'view')
+          if (!f) return noFrame(frame_id)
+          arrive(f.canvasId, agent_name)
+          return text(await measureFrame({ ...f }))
+        }
+        if (!url?.trim()) return err('give url (a public page) or frame_id (a frame to measure)')
+        if (!searches.take(ownerId ?? agent_name ?? 'anonymous')) return err('rate limit — wait a minute')
+        return text(await measureUrl(url))
+      } catch (e) {
+        return err(
+          websiteAccessErrorMessage(e, 'connected-agent') ?? (e instanceof Error ? e.message : 'measuring failed'),
         )
       }
     },

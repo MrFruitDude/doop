@@ -37,6 +37,7 @@ const FRAME_TOOLS: ReadonlySet<string> = new Set([
   'get_code_changes',
   'get_frame_screenshot',
   'inspect_frame',
+  'measure_style',
   'export_layer',
   /* the agent API's frame-as-file routes (server/agentApi.ts), get_frame and set_frame_html over HTTP */
   'api frame.read',
