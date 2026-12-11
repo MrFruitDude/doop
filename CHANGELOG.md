@@ -6,7 +6,6 @@
 ### Features
 
 * **canvas:** agents write their own shaders with create_shader ([#119](https://github.com/MrFruitDude/doop/issues/119)) ([cf47a59](https://github.com/MrFruitDude/doop/commit/cf47a599b5d0b96e3ac7d9f6a2e4f0840253a67b))
-* **canvas:** text tool edits the text layer under it ([#857](https://github.com/MrFruitDude/doop/issues/857)) ([4be1c9e](https://github.com/MrFruitDude/doop/commit/4be1c9e5d9b64535236c8d205c5f7bc8376bf85b))
 * **canvas:** text tool edits the text layer under it (doop-design/doop[#857](https://github.com/MrFruitDude/doop/issues/857)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
 * **settings:** show every integration that works, as polished cards in three groups ([#114](https://github.com/MrFruitDude/doop/issues/114)) ([a8ad7e8](https://github.com/MrFruitDude/doop/commit/a8ad7e8bb2d5346400cd1ffb2414b0f7f57a0114))
 
