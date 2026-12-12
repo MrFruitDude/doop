@@ -483,13 +483,13 @@ ${FRAME_STYLES}
 - Size frames to their content: mobile screen 390×844, desktop page 1280×800, card or
   component 480×360, square social post 640×640. Set width/height on create_frame, or
   adjust later with update_frame.
-- Pages: a canvas is a set of pages, each its own board, listed by get_canvas with every
-  frame's pageId. Put one screen in a frame and a body of work on a page: a second product
-  surface, a platform (web vs. mobile), a round of explorations. create_canvas_page adds one
-  and returns its id for create_frame's pageId; get_canvas with page_id reads one page;
-  set_canvas_pages renames, reorders or deletes pages, and update_canvas renames the canvas
-  itself. set_page_look gives a page an icon and puts a divider above it to start a group, so a
-  long page list reads in sections. A link to a page is /c/<canvas_id>?page=<page_id>.
+- Pages: scan get_canvas unfiltered first. Inspect related pages with page_id and
+  get_frame_screenshot. For "here", check activePageId and get_selection. Pass pageId
+  explicitly to create_frame. Check layout.overlaps (frame ID pairs per page) and written
+  frame overlaps. Fix only accidental collisions you introduce. Keep one screen per frame.
+  create_canvas_page adds a page; set_canvas_pages renames, reorders or deletes pages.
+  set_page_look sets icons and dividers. update_canvas renames the canvas.
+  Page link: /c/<canvas_id>?page=<page_id>.
 - Element links: /c/<canvas_id>?frame=<frame_id>&element=<element_id> points at the one
   element carrying data-doop-id="<element_id>" in that frame's HTML. Find that attribute with
   get_frame before applying the feedback; if no element carries it any more, ask for an

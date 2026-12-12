@@ -211,6 +211,7 @@ function announceSelection() {
   const state = useStore.getState()
   const selectors = pickedSelectors(state).slice(-MAX_SELECTED_ELEMENTS)
   const selection: RoomSelection = {
+    activePageId: state.activePageId ?? undefined,
     frameIds: state.selectedIds.slice(0, MAX_SELECTED_FRAMES),
     element: state.selectedElement && selectors.length ? { frameId: state.selectedElement.frameId, selectors } : null,
   }
@@ -222,6 +223,7 @@ function announceSelection() {
 
 useStore.subscribe((state, previous) => {
   if (
+    state.activePageId === previous.activePageId &&
     state.selectedIds === previous.selectedIds &&
     state.selectedElement === previous.selectedElement &&
     state.selectedElements === previous.selectedElements

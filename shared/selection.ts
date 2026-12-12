@@ -13,6 +13,7 @@ export const MAX_SELECTED_ELEMENTS = 50
 export const MAX_SELECTOR_LENGTH = 2000
 
 export interface RoomSelection {
+  activePageId?: string
   frameIds: string[]
   /** the elements picked inside one frame, the primary last; null when no element is picked */
   element: { frameId: string; selectors: string[] } | null

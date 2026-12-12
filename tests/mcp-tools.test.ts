@@ -346,6 +346,10 @@ it('get_canvas lists the pages and narrows the frames to page_id', async () => {
       { id: 'first', name: 'Main' },
       { id: 'second', name: 'Mobile' },
     ])
+    expect(all.layout).toMatchObject([
+      { pageId: 'first', visibleFrames: 1, overlaps: [] },
+      { pageId: 'second', visibleFrames: 2, overlaps: [['b', 'c']] },
+    ])
     expect((all.frames as { id: string }[]).map((f) => f.id)).toEqual(['a', 'b', 'c'])
 
     const second = await client.callTool({
@@ -589,6 +593,64 @@ it('update_frame normalizes and clears rotation while retaining page validation'
     expect(body(straight).frame).not.toHaveProperty('rotation')
     expect(frame).toHaveProperty('rotation', undefined)
   } finally {
+    await close()
+  }
+})
+
+it('reports only the caller’s unambiguous page and checks overlap after each move', async () => {
+  const { noteSelection, forgetSelection, NOTHING_SELECTED } = await import('../server/roomSelections.ts')
+  const canvas_id = 'mcp-layout-focus'
+  const { client, close, body } = await pagesClient({
+    id: canvas_id,
+    ownerId: 'test-owner-id',
+    name: 'Board',
+    pages: [
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'B' },
+    ],
+    frames: [],
+  })
+  const tabs = [{}, {}, {}]
+  const open = (index: number, activePageId: string, userId = 'test-owner-id') =>
+    noteSelection(
+      tabs[index]!,
+      { canvasId: canvas_id, userId, clientId: String(index) },
+      { ...NOTHING_SELECTED, activePageId },
+    )
+  const read = async () => body(await client.callTool({ name: 'get_canvas', arguments: { canvas_id } }))
+  const create = async (name: string) =>
+    body(
+      await client.callTool({
+        name: 'create_frame',
+        arguments: {
+          canvas_id,
+          name,
+          html: '',
+          pageId: 'b',
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 100,
+          agent_name: 'Designer',
+        },
+      }),
+    ).frame as { id: string; overlaps: string[] }
+  try {
+    open(0, 'a', 'someone-else')
+    expect((await read()).activePageId).toBeUndefined()
+    open(1, 'b')
+    expect((await read()).activePageId).toBe('b')
+    open(2, 'a')
+    expect((await read()).activePageId).toBeUndefined()
+    const first = await create('First')
+    const next = await create('Second')
+    expect(next.overlaps).toEqual([first.id])
+    const moved = body(
+      await client.callTool({ name: 'update_frame', arguments: { frame_id: next.id, x: 200, agent_name: 'Designer' } }),
+    )
+    expect(moved.frame).toMatchObject({ pageId: 'b', overlaps: [] })
+  } finally {
+    tabs.forEach(forgetSelection)
     await close()
   }
 })

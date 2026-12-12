@@ -708,7 +708,7 @@ export type ClientMessage =
   | { type: 'page:load'; pageId: string }
   /** what this person has selected (shared/selection.ts): kept for this connection, relayed to nobody, read by
    *  their own agent through MCP get_selection */
-  | { type: 'selection'; frameIds: RoomSelection['frameIds']; element: RoomSelection['element'] }
+  | { type: 'selection'; activePageId?: string; frameIds: RoomSelection['frameIds']; element: RoomSelection['element'] }
   /** the pages the browser shows (the editor's page, a prototype's screens):
    *  their HTML stays in memory while it does. A page read with `page:load`
    *  and not shown (an export, an undo) is left to go idle */

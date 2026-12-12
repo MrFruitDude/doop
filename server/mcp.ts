@@ -97,6 +97,8 @@ import {
   findComponent,
   instancesIn,
 } from './componentActions.ts'
+import { placement } from './boardLayout.ts'
+import { selectionsOf } from './roomSelections.ts'
 import { canvasOverview, frameSummary, FULL_LISTING_MAX } from './canvasOverview.ts'
 import {
   COMPONENT_TOOLS,
@@ -115,9 +117,9 @@ import { componentSignature } from '../shared/components.ts'
    get_guide (tests/mcpInstructions.test.ts holds the budget). */
 export const INSTRUCTIONS = `Doop is a shared multiplayer design canvas: humans and AI agents design together in real time. Canvases hold frames, artboards that render complete HTML documents live for everyone viewing.
 
-You MUST call get_guide({ topic: "doop-instructions" }) before using other Doop tools, and again if a long conversation may have dropped it. It lists further topics (images, components, accounts…) to load when a task needs one.
+You MUST call get_guide({ topic: "doop-instructions" }) before using other Doop tools, and again if a long conversation may have dropped it. Scan all pages with get_canvas, then inspect related pages and get_selection.
 
-- Call get_canvas before adding or editing frames. Pick one agent_name and pass it on every call; set_status says what you are working on.
+- Check layout.overlaps and pass the intended pageId. Pick one agent_name and pass it on every call; set_status says what you are working on.
 - HUMAN FEEDBACK blocks in tool results are requests from people on the canvas: handle them before your own plan.
 - Tokens: colors, fonts and sizes are var(--name) from the canvas's design tokens. No tokens yet: create_tokens before the first frame. Never a palette on a frame's :root.
 - Components: before the first screen, set up the canvas's component system with create_components (primitives like Button and Input, patterns like nav and card), then compose screens from it. Anything get_canvas lists goes in as <doop-use component="Name" …>, never redrawn.
@@ -344,6 +346,11 @@ const agentName = z.string().describe(
   /* short: it is repeated on some 70 tools in every tools/list, and the server's instructions say the rest */
   'Your name on the canvas, e.g. "Claude"; the same on every call',
 )
+
+function writtenFrame(frame: Frame) {
+  const canvas = store.getCanvas(frame.canvasId)
+  return { ...frameSummary(frame), ...(canvas ? placement(canvas, frame) : {}) }
+}
 
 /** owner is the connecting user's display name (for attribution); ownerId is
  *  their user id — canvases the agent creates or lists are scoped to it, the
@@ -708,7 +715,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     {
       title: 'Get a canvas and its frames',
       _meta: previewMeta('Reading the canvas…', 'Canvas loaded'),
-      description: `Get a canvas: its name, its pages (id, name, prototype start frame) and its frames with pageId, position, size, approvalStatus and human approval attribution (not the HTML — use get_frame for that). Pass page_id to see one page's frames only; on a canvas of more than ${FULL_LISTING_MAX} frames, frames without page_id are listed by id, page and name only. Filter approval_status to ready_for_dev to find screens approved for implementation. Use this to see the current layout before adding or editing frames. Pass your agent_name so the result can tell you when human feedback is waiting (claim it with get_feedback).`,
+      description: `Get a canvas: its name, its pages (id, name, prototype start frame) and its frames with pageId, position, size, approvalStatus and human approval attribution (not the HTML — use get_frame for that). Pass page_id to see one page's frames only; on a canvas of more than ${FULL_LISTING_MAX} frames, frames without page_id are listed with compact geometry. Filter approval_status to ready_for_dev to find screens approved for implementation. Read first. layout covers all visible frames by page, with bounds and overlapping ID pairs. activePageId is your account’s viewed page when unambiguous. Pass your agent_name so the result can tell you when human feedback is waiting (claim it with get_feedback).`,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),
@@ -721,6 +728,10 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       if (!c) return noCanvas(canvas_id)
       const overview = await canvasOverview(c, { page_id, approval_status }, 'mcp')
       if (!overview.ok) return err(overview.error)
+      const tabs = ownerId ? selectionsOf(c.id, ownerId) : []
+      const active = tabs[0]?.activePageId
+      if (active && tabs.every((tab) => tab.activePageId === active) && canvasPages(c).some((p) => p.id === active))
+        overview.data = { activePageId: active, ...overview.data }
       arrive(canvas_id, agent_name)
       return withPreview(
         await withFeedbackNotice(text(overview.data), canvas_id, agent_name ? actorFrom(agent_name) : undefined),
@@ -1559,10 +1570,10 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
         withComponentNotes(
           withEscapeNote(
             frame.html.length > 0
-              ? textWithNudge({ ok: true, frame: frameSummary(frame) }, REVIEW_NUDGE)
+              ? textWithNudge({ ok: true, frame: writtenFrame(frame) }, REVIEW_NUDGE)
               : canvas
-                ? textWithNudge({ ok: true, frame: frameSummary(frame) }, componentSystemPlan(canvas))
-                : text({ ok: true, frame: frameSummary(frame) }),
+                ? textWithNudge({ ok: true, frame: writtenFrame(frame) }, componentSystemPlan(canvas))
+                : text({ ok: true, frame: writtenFrame(frame) }),
             html,
           ),
           frame,
@@ -1656,7 +1667,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
             await withFeedback(
               withFitNote(
                 withComponentNotes(
-                  withEscapeNote(textWithNudge({ ok: true, frame: frameSummary(frame) }, REVIEW_NUDGE), html),
+                  withEscapeNote(textWithNudge({ ok: true, frame: writtenFrame(frame) }, REVIEW_NUDGE), html),
                   frame,
                   { review: true },
                 ),
@@ -2310,7 +2321,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
             JSON.stringify(
               {
                 ok: true,
-                frame: frameSummary(frame),
+                frame: writtenFrame(frame),
                 source_url: preview?.finalUrl ?? normalizedUrl,
                 snapshot: 'editable HTML; scripts, iframes and noscript content removed; linked stylesheets inlined',
               },
@@ -2612,7 +2623,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       return withPreview(
         await withStatusNudge(
           await withFeedback(
-            withComponentNotes(textWithNudge({ ok: true, frame: frameSummary(frame) }, REVIEW_NUDGE), frame),
+            withComponentNotes(textWithNudge({ ok: true, frame: writtenFrame(frame) }, REVIEW_NUDGE), frame),
             frame.canvasId,
             actorFrom(agent_name),
           ),
@@ -2645,7 +2656,7 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
       const updated = await updateFrameMetaWithFit(canvas, frame_id, patch, fit_to_content, actorFrom(agent_name))
       if (!updated.ok) return err(updated.error)
       const { frame } = updated.value
-      const result = withFitNote(text({ ok: true, frame: frameSummary(frame) }), updated.value)
+      const result = withFitNote(text({ ok: true, frame: writtenFrame(frame) }), updated.value)
       return withPreview(await withFeedback(result, frame.canvasId, actorFrom(agent_name)), frame.canvasId, [frame])
     },
   )
