@@ -122,6 +122,24 @@ describe('get_selection', () => {
     await closeTab(tab)
   })
 
+  it('reports a viewed page without a selection only to that account', async () => {
+    const read = async (agent: McpClient) => {
+      const result = await agent.callTool({ name: 'get_canvas', arguments: { canvas_id: canvasId } })
+      expect(result.isError).toBeFalsy()
+      return JSON.parse((result.content as { text: string }[])[0]!.text) as {
+        pages: { id: string }[]
+        activePageId?: string
+      }
+    }
+    const tab = await openTab(ana)
+    const activePageId = (await read(anaAgent)).pages[0]!.id
+    await select(tab, { activePageId, frameIds: [], element: null })
+    expect((await read(anaAgent)).activePageId).toBe(activePageId)
+    expect((await read(benAgent)).activePageId).toBeUndefined()
+    await closeTab(tab)
+    expect((await read(anaAgent)).activePageId).toBeUndefined()
+  })
+
   it('reads the frames and elements the person picked, with where each lives in the code', async () => {
     const tab = await openTab(ana)
     await select(tab, { frameIds: [frameId], element: { frameId, selectors: [LABEL, BUTTON] } })

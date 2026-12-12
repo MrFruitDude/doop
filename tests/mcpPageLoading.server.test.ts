@@ -5,7 +5,7 @@ import type { Canvas, CanvasPageInfo, Frame } from '../shared/types.ts'
 import { Client, startServer, type Server } from './harness.ts'
 
 /* What an agent's calls cost a large canvas: a frame tool reads its own page, not the canvas; get_canvas lists a
-   large canvas's frames by name until a page is asked for; and the server built for one request answers the next.
+   large canvas's frames with geometry until a page is asked for; and the server built for one request answers the next.
    Started after a restart so no frame HTML is in memory. */
 
 let server: Server
@@ -84,7 +84,7 @@ it("reads and edits a frame with only that frame's page in memory", async () => 
   expect(await pagesInMemory()).toBe(1)
 })
 
-it('lists a large canvas by name, and a page in full', async () => {
+it('lists a large canvas with geometry, and a page in full', async () => {
   const whole = await agent.callTool({ name: 'get_canvas', arguments: { canvas_id: canvas.id, agent_name: 'Pager' } })
   expect(whole.isError, textOf(whole)).toBeFalsy()
   const listed = dataOf<{ frames: Record<string, unknown>[]; note: string }>(whole)
@@ -93,6 +93,10 @@ it('lists a large canvas by name, and a page in full', async () => {
     id: onOther.id,
     pageId: other.id,
     name: 'Other card',
+    x: onOther.x,
+    y: onOther.y,
+    width: onOther.width,
+    height: onOther.height,
   })
   expect(listed.note).toContain('Pass page_id')
 

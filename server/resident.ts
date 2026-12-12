@@ -5,6 +5,7 @@ import { isAgentsTask } from '../shared/agentIdentity.ts'
 import type Anthropic from '@anthropic-ai/sdk'
 import { store } from './store.ts'
 import { wholeDocument } from './frameCompose.ts'
+import { BOARD_GUIDANCE, boardLayout, placement } from './boardLayout.ts'
 import { FULL_LISTING_MAX } from './canvasOverview.ts'
 import { layerExport } from './layerExport.ts'
 import { fontsForCanvas } from './fonts.ts'
@@ -787,6 +788,7 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
     const kickoff =
       sections.join('\n\n') +
       `\n\nPages, in order (pass this exact list as expectedPages to set_canvas_pages; a link to a page is /c/${canvasId}?page=<id>):\n${JSON.stringify(pages)}` +
+      `\n\nVisible layout by page (overlaps are frame ID pairs): ${JSON.stringify(canvas ? boardLayout(canvas) : [])}\n${BOARD_GUIDANCE}` +
       `\n\nFrames currently on the canvas:\n${frameList}` +
       referenceList +
       `\n\nExecution strategy selected by the harness:\n${strategyFor(workText, visibleFrames, unscopedRedesign)}` +
@@ -1529,7 +1531,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: 'get_canvas',
-    description: `Get a canvas: its name, its pages and its frames with page, position, size and approval (not the HTML), and what it designs with: tokens, components, fonts, style guide summaries and pinned references. On a canvas of more than ${FULL_LISTING_MAX} frames, pass page_id to see a page's frames in full; without it they are listed by id, page and name only. Your request already lists this canvas's pages and frames; call it to see them again, or pass canvas_id to read another canvas the person you work for can view, such as one they point you at as the style to follow. Another canvas is read-only: look at its frames with screenshot_frame and inspect_frame, and read its tokens and references with get_tokens and get_reference given its canvas_id. Its tokens and components belong to it, so match its look with this canvas's own rather than naming them in a frame here.`,
+    description: `Get a canvas: its name, its pages and its frames with page, position, size and approval (not the HTML), and what it designs with: tokens, components, fonts, style guide summaries and pinned references. On a canvas of more than ${FULL_LISTING_MAX} frames, pass page_id to see a page's frames in full; without it they are listed with compact geometry. Your request already lists this canvas's pages and frames; call it to see them again, or pass canvas_id to read another canvas the person you work for can view, such as one they point you at as the style to follow. Another canvas is read-only: look at its frames with screenshot_frame and inspect_frame, and read its tokens and references with get_tokens and get_reference given its canvas_id. Its tokens and components belong to it, so match its look with this canvas's own rather than naming them in a frame here.`,
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_canvas),
   },
   {
@@ -2181,6 +2183,7 @@ async function runResidentTool(
         return ok(
           [
             `created frame ${f.id} ("${f.name}", ${Math.round(f.width)}x${Math.round(f.height)}) — it is revealing to viewers now`,
+            JSON.stringify({ x: f.x, y: f.y, ...placement(canvas, f) }),
             ...fitNotes(fit),
             ...componentWriteNotes(f, { review: true }),
           ].join('\n'),
@@ -2820,7 +2823,7 @@ async function runResidentTool(
         /* a save that changed nothing has not delivered anything */
         if (arrangement(frame) !== before.arrangement) runState.arrangeWrites += 1
         return ok(
-          `frame ${frame.id} is now "${frame.name}" on page ${framePageId(canvas, frame)} at (${Math.round(frame.x)}, ${Math.round(frame.y)}), ${Math.round(frame.width)}x${Math.round(frame.height)}${frame.rotation ? `, turned ${frame.rotation}°` : ''}${frame.locked ? ', locked' : ''}${note ? `\n${note}` : ''}`,
+          `frame ${frame.id} is now "${frame.name}" on page ${framePageId(canvas, frame)} at (${Math.round(frame.x)}, ${Math.round(frame.y)}), ${Math.round(frame.width)}x${Math.round(frame.height)}${frame.rotation ? `, turned ${frame.rotation}°` : ''}${frame.locked ? ', locked' : ''} ${JSON.stringify(placement(canvas, frame))}${note ? `\n${note}` : ''}`,
         )
       }
       case 'export_layer': {

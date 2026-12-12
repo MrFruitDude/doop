@@ -43,6 +43,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('page:load'), pageId: id }),
   z.object({
     type: z.literal('selection'),
+    activePageId: id.optional(),
     frameIds: z.array(id).max(MAX_SELECTED_FRAMES),
     element: z
       .object({

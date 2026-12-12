@@ -4818,7 +4818,7 @@ wss.on('connection', (ws, upgradeReq) => {
           noteSelection(
             ws,
             { canvasId, userId: conn.userId, clientId: presence.clientId },
-            { frameIds: msg.frameIds, element: msg.element },
+            { activePageId: msg.activePageId, frameIds: msg.frameIds, element: msg.element },
           )
         break
       case 'cursor':

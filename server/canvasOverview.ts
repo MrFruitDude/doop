@@ -1,3 +1,4 @@
+import { boardLayout, BOARD_GUIDANCE } from './boardLayout.ts'
 import type { z } from 'zod'
 import * as actions from './actions.ts'
 import type { TOOL_SHAPES } from './agentToolShapes.ts'
@@ -44,11 +45,11 @@ const imagesNote = (surface: Surface) =>
   `Frames with \`images\` reference pictures people uploaded or pasted; each carries a \`description\` of what it shows (null while it is being written). Read them, and call ${SCREENSHOT_TOOL[surface]} on the relevant ones before designing. A frame that is nothing but one image is a reference pasted for you: leave it as it is and deliver in a separate frame. A design that uses images is an ordinary frame.`
 
 /** A frame as tool results list it: where it is and what state it is in, never its HTML. */
-/** Past this many frames, get_canvas without page_id lists each frame by id, page and name only. */
+/** Past this many frames, get_canvas without page_id lists each frame with compact geometry. */
 export const FULL_LISTING_MAX = 80
 
 const compactNote = (frames: number) =>
-  `This canvas has ${frames} frames, so they are listed by id, page and name only. Pass page_id to see one page's frames in full (position, size, approval, images) before placing or editing frames there; get_frame reads one frame.`
+  `This canvas has ${frames} frames, so they are listed with compact geometry. Pass page_id to see one page's frames in full (approval, images) before placing or editing frames there; get_frame reads one frame.`
 
 export function frameSummary(
   f: {
@@ -140,7 +141,7 @@ export async function canvasOverview(
   /* design-synced canvases carry a flow map: real user navigation between
      the synced screens — context a redesign must respect */
   const flow = describeSyncFlow(await getSyncFlow(c), c.frames)
-  /* a large canvas read whole lists its frames by name only: the full entries (position, size, approval,
+  /* a large canvas read whole lists its frames with geometry: the full entries (position, size, approval,
      image descriptions) of every page were 300 KB on a 400-frame canvas, which the agent reads before it
      does anything. One page is read in full with page_id. */
   const compact = !page_id && shown.length > FULL_LISTING_MAX
@@ -196,10 +197,22 @@ export async function canvasOverview(
       id: c.id,
       name: c.name,
       pages: canvasPages(c),
+      layout: boardLayout(c),
+      ...(!reference ? { boardGuidance: BOARD_GUIDANCE } : {}),
       ...(c.thumbnailFrameId ? { thumbnailFrameId: c.thumbnailFrameId } : {}),
       frames: compact
-        ? shown.map((f) => ({ id: f.id, pageId: framePageId(c, f), name: f.name }))
-        : shown.map((f) => frameSummary(f, images.get(f.id))),
+        ? shown.map((f) => ({
+            id: f.id,
+            pageId: framePageId(c, f),
+            name: f.name,
+            x: f.x,
+            y: f.y,
+            width: f.width,
+            height: f.height,
+            rotation: f.rotation,
+            hidden: f.hidden,
+          }))
+        : shown.map((f) => ({ ...frameSummary(f, images.get(f.id)), pageId: framePageId(c, f) })),
       guidelines: docs.map((d) => ({
         name: d.name,
         title: actions.guidelineTitle(d),
