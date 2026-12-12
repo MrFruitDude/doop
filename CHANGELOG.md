@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.0](https://github.com/MrFruitDude/doop/compare/v0.45.0...v0.46.0) (2026-12-12)
+
+
+### Features
+
+* **agents:** surface board geometry, viewed page and frame overlaps ([#131](https://github.com/MrFruitDude/doop/issues/131)) ([ddccbc5](https://github.com/MrFruitDude/doop/commit/ddccbc5765baebf3fc5eacc4d54cf6dac3ac2594))
+
 ## [0.45.0](https://github.com/MrFruitDude/doop/compare/v0.44.0...v0.45.0) (2026-12-11)
 
 
