@@ -522,4 +522,5 @@ export const inspector: Catalog['inspector'] = {
   shaderImagePlaceholder: '图片 URL（/a/… 或 /photos/…）',
   copyShaderCode: '复制 React 代码',
   shaderCodeCopied: '已复制着色器代码',
+  deleteFailed: '部分画框未能删除。请重试。',
 }

@@ -40,7 +40,8 @@ interface AuthorizedUser {
 export type GoogleCredentials = ServiceAccount | AuthorizedUser
 
 export type GeminiTarget =
-  { kind: 'developer'; apiKey: string } | { kind: 'vertex'; project: string; credentials: GoogleCredentials }
+  | { kind: 'developer'; apiKey: string }
+  | { kind: 'vertex'; project: string; credentials: GoogleCredentials }
 
 export interface GeminiImagePart {
   bytes: Buffer

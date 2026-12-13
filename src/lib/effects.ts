@@ -71,7 +71,14 @@ export function formatShadows(shadows: readonly Shadow[]): string {
 export const NEW_SHADOW: Omit<Shadow, 'inset'> = { x: 0, y: 2, blur: 3, spread: 0, color: 'rgba(0, 0, 0, 0.2)' }
 
 export type FilterKind =
-  'blur' | 'brightness' | 'contrast' | 'grayscale' | 'hue-rotate' | 'invert' | 'saturate' | 'sepia'
+  | 'blur'
+  | 'brightness'
+  | 'contrast'
+  | 'grayscale'
+  | 'hue-rotate'
+  | 'invert'
+  | 'saturate'
+  | 'sepia'
 
 export interface FilterSpec {
   kind: FilterKind

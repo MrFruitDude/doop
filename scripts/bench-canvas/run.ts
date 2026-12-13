@@ -87,7 +87,7 @@ async function chromeMask(page: Page): Promise<Mask> {
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < cols; i++) {
         const el = document.elementFromPoint(r.left + i * step + step / 2, r.top + j * step + step / 2)
-        if (!el || !(el === stage || world.contains(el) || el.closest('[data-page-stack]'))) covered.push(j * cols + i)
+        if (!el || !(el === stage || world.contains(el) || el.closest('[data-doop-frame]'))) covered.push(j * cols + i)
       }
     return { left: r.left, top: r.top, width: r.width, height: r.height, step, cols, covered }
   })
@@ -102,22 +102,9 @@ async function waitDocs(page: Page, since: number, capMs: number): Promise<numbe
   while (Date.now() < deadline) {
     const s = await page.evaluate(() => {
       const probe = (window as unknown as { __bench: { updated: Map<unknown, number> } }).__bench
-      /* a frame's box in the page: its iframe, or, where frames are hosted in one document under the stage
-         (src/lib/frameHost.ts), a stand-in naming the host's child that is its document */
-      const frames = [
-        ...document.querySelectorAll<HTMLElement>('[data-page-stack]:not([data-parked]) [data-doop-frame]'),
-      ]
-      const host = document.querySelector<HTMLIFrameElement>('iframe[data-frame-host]')?.contentWindow
-      const windowOf = (frame: HTMLElement): unknown => {
-        if (frame instanceof HTMLIFrameElement) return frame.contentWindow
-        const name = frame.dataset.hosted
-        if (!host || !name) return null
-        try {
-          return (host as unknown as Record<string, unknown>)[name] ?? null
-        } catch {
-          return null
-        }
-      }
+      /* a frame's box in the page: its iframe; a parked one keeps its document (src/hooks/use-parked-frames.ts) */
+      const frames = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-doop-frame]')]
+      const windowOf = (frame: HTMLIFrameElement): unknown => frame.contentWindow
       const times = frames.map((frame) => {
         const win = windowOf(frame)
         return win ? probe.updated.get(win) : undefined
@@ -217,7 +204,7 @@ export async function run(
     const first = canvas.frames.filter((f) => f.pageId === canvas.pages[0]).sort((a, b) => a.y - b.y || a.x - b.x)[0]!
     const opened = epochNow()
     await page.goto(`${base}/c/${canvas.id}?frame=${first.id}`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('[data-page-stack] [data-doop-frame]')
+    await page.waitForSelector('iframe[data-doop-frame]')
     data.viewportWidth = await page.evaluate(() => window.innerWidth)
     data.docsMs = await waitDocs(page, opened, OPEN_CAP_MS)
     /* settled: a second with no long task */

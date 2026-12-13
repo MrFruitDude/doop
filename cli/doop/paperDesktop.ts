@@ -260,7 +260,8 @@ interface ListAnswer {
 interface ReadAnswer {
   title: string
   artboards: (
-    { id: string; missing: true } | { id: string; page: string; root: string; nodes: Record<string, PaperNode> }
+    | { id: string; missing: true }
+    | { id: string; page: string; root: string; nodes: Record<string, PaperNode> }
   )[]
   tokens: (PaperToken & { id: string })[]
 }

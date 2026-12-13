@@ -160,6 +160,8 @@ export interface FrameRequests {
   }
   /** the live document with what an image export needs captured in; null when it could not be read */
   'doop:snapshot': { send: NoFields; reply: { html: string | null } }
+  /** two current animation frames after the editor stopped moving the camera */
+  'doop:zoom-ready': { send: { since: number; timeout: number }; reply: NoFields }
   /** the prototype player's switch; answered once it has taken */
   'doop:proto': { send: { on: boolean; hints?: boolean }; reply: { on: boolean } }
   /** a key offered to the screen's own key interactions */
@@ -174,6 +176,8 @@ interface FrameCommands {
   'doop:outlines': { on: boolean }
   /** the frame's page went to the background (or came back): its moving shaders stop */
   'doop:parked': { on: boolean }
+  /** the canvas zooms: hold the design's animations still (hold.ts) */
+  'doop:hold': { on: boolean }
   /** the margin the iframe grew by, which the body is inset by */
   'doop:bleed': { px: number }
   /** the canvas tool's cursor, worn over the document */
@@ -191,11 +195,12 @@ interface FrameCommands {
 }
 
 interface FrameEvents {
-  /** the runtime runs; the editor answers with the private port. `name` is its iframe's, where the frame is
-   *  mounted in the host document (src/lib/frameHost.ts) */
+  /** the runtime runs; the editor answers with the private port */
   'doop:frame-ready': { name?: string }
   /** the document's look changed outside a render: what was measured is stale */
   'doop:frame-updated': NoFields
+  /** the document animates: a zoom holds it still (hold.ts) */
+  'doop:animates': NoFields
   /** the selected run inside an edited element changed */
   'doop:text-selection': NoFields
   /** which formats the edited text's selection wears */
@@ -230,7 +235,8 @@ export type FrameRequestType = keyof FrameRequests
 
 /** what the editor posts to a frame's window */
 export type EditorMessage =
-  MessagesOf<FrameRequests, Sends, { reqId?: ReqId }> | MessagesOf<FrameCommands, FrameCommands>
+  | MessagesOf<FrameRequests, Sends, { reqId?: ReqId }>
+  | MessagesOf<FrameCommands, FrameCommands>
 
 /** what a frame's runtime posts to the editor's window */
 export type FrameMessage = MessagesOf<Replies, Replies, { reqId?: ReqId }> | MessagesOf<FrameEvents, FrameEvents>
@@ -274,6 +280,7 @@ export type RuntimePortMessage =
   /** the edited document; `edit` counts the runtime's edits, `discrete` keeps it out of a typing run */
   | { event: 'edited'; html: string; discrete?: boolean; edit?: number }
   /** a mouse's Back or Forward button let go over a playing screen: the player's step, not the browser's */
+  | { event: 'prototype-fullscreen' }
   | { event: 'side-button'; direction: SideButtonStep }
   /** `doop:settle` answered, after the saves it waited for */
   | { event: 'settled'; reqId: ReqId | undefined }

@@ -52,7 +52,7 @@ const BY_CONTEXT = [
   'import_board',
   /* outbound webhooks are set up only when the person asks their own agent;
      the resident is started by comments, the very text a hook must not be
-     talked into by (server/mcpWebhooks.ts) */
+     talked into by (server/mcp/tools/webhooks.ts) */
   'create_webhook',
   'list_webhooks',
   'test_webhook',

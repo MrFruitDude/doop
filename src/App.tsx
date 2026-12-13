@@ -1,5 +1,4 @@
 import { startLocalAgent } from './lib/localAgent'
-import { navigate } from './lib/navigate'
 import { useEffect, useRef, useState } from 'react'
 import { Home } from './pages/Home'
 import { Community } from './pages/Community'
@@ -31,6 +30,7 @@ import { UpgradeHost } from './components/UpgradeHost'
 import { FeedbackHost } from './components/FeedbackModal'
 import { authClient } from './lib/auth'
 import { useStore } from './lib/store'
+import { navigate } from './lib/navigate'
 import { setName } from './lib/identity'
 import { posthog, setSupportWidgetVisible, syncReplayForUser, suspendAnalyticsWhileImpersonating } from './lib/posthog'
 import { useMe } from './lib/me'
@@ -48,8 +48,6 @@ import { isDesktopShell } from './lib/shell'
 import { takeResumeNote } from './lib/updateResume'
 import { SIGNUP_PARAM, parseSignupMethod } from '../shared/firstCanvas'
 import { useT } from './lib/i18n'
-
-export { navigate }
 
 /* A provider sign-in that created the account lands here carrying
    ?signup=<method> (shared/firstCanvas.ts); the email form reports its own

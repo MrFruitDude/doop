@@ -1,7 +1,8 @@
 import type { Bounds, LayoutBox } from '../lib/layoutHandles'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 import { isLocked, styleTarget } from './dom'
-import { designRect, ownRotation, renderScale } from './geometry'
+import { ownRotation, renderScale } from './geometry'
+import { designRect } from './bleed'
 
 /* A picked container's layout box, for the stage's spacing handles
    (src/lib/layoutHandles.ts): its padding, its gap, and where its in-flow

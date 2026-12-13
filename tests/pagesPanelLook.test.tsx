@@ -30,6 +30,7 @@ vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 
 const { useStore } = await import('../src/lib/store')
 const { PagesPanel } = await import('../src/components/PagesPanel')
+const { TooltipProvider } = await import('../src/components/ui/tooltip')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -58,7 +59,13 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  act(() => root.render(<PagesPanel canvasId="c" />))
+  act(() =>
+    root.render(
+      <TooltipProvider>
+        <PagesPanel canvasId="c" onFind={() => {}} />
+      </TooltipProvider>,
+    ),
+  )
 })
 
 afterEach(() => {

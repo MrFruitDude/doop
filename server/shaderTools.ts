@@ -327,7 +327,8 @@ export interface ShaderDefInput {
 }
 
 export type CheckedDef =
-  { ok: true; id: string; meta: ShaderMeta; source: string; tag: string } | { ok: false; error: string }
+  | { ok: true; id: string; meta: ShaderMeta; source: string; tag: string }
+  | { ok: false; error: string }
 
 const DEF_ID = /^[a-z][a-z0-9-]{1,39}$/
 const PARAM_NAME = /^[a-zA-Z][a-zA-Z0-9]{0,31}$/

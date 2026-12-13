@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest'
 
-vi.mock('../src/App', () => ({ navigate: vi.fn() }))
+vi.mock('../src/lib/navigate', () => ({ navigate: vi.fn() }))
 vi.mock('../src/lib/auth', () => ({ authClient: {} }))
 vi.mock('../src/lib/shell', async (load) => ({ ...(await load<object>()), isDesktopShell: () => true }))
 import { moveTab, setTabsUser, tabShortcutTarget, useTabs } from '../src/lib/desktop'
@@ -64,7 +64,7 @@ it('persists the new order under the signed-in account', () => {
 
 it('returns to each board’s last page after switching tabs and restoring the session', async () => {
   const { ensureTab, openCanvasTab } = await import('../src/lib/desktop')
-  const { navigate } = await import('../src/App')
+  const { navigate } = await import('../src/lib/navigate')
   setTabsUser('u1')
   ensureTab('a', 'A', null, 'first')
   ensureTab('b', 'B', null, 'second')

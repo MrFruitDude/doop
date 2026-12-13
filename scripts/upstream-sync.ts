@@ -35,7 +35,6 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { format, resolveConfig } from 'prettier'
 
 const MIGRATIONS = 'server/db/migrations'
 const JOURNAL = `${MIGRATIONS}/meta/_journal.json`
@@ -290,10 +289,13 @@ function snapshotFile(idx: number): string {
   return `${MIGRATIONS}/meta/${String(idx).padStart(4, '0')}_snapshot.json`
 }
 
-/** Written as the repository formats it, so the file matches what drizzle-kit and prettier leave. */
+/** Written as the repository formats it (oxfmt, `.oxfmtrc.jsonc`), so the file matches what `bun run format` leaves. */
 async function writeJson(file: string, value: unknown): Promise<void> {
-  const options = await resolveConfig(file)
-  writeFileSync(file, await format(JSON.stringify(value), { ...options, filepath: file }))
+  const formatted = execFileSync(path.join('node_modules', '.bin', 'oxfmt'), [`--stdin-filepath=${file}`], {
+    input: JSON.stringify(value),
+    encoding: 'utf8',
+  })
+  writeFileSync(file, formatted)
 }
 
 function hasMarkers(text: string): boolean {
@@ -339,7 +341,7 @@ async function resolveMigrations(base: string): Promise<string[]> {
     if (idx !== undefined && Number(idx) > (journal.entries.at(-1)?.idx ?? -1)) rmSync(path.join(meta, name))
   }
   /* With nothing added the journal is the fork's as it was: keep its bytes, since drizzle-kit's
-     layout is not prettier's and a reformatted journal is churn in the sync. */
+     layout is not oxfmt's and a reformatted journal is churn in the sync. */
   if (added.length) await writeJson(JOURNAL, journal)
   else writeFileSync(JOURNAL, git('show', `HEAD:${JOURNAL}`))
   git('add', '--all', '--', meta)

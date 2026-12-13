@@ -190,8 +190,10 @@ only run in the player):
   event.preventDefault(): the player then leaves that key press alone.
 - Use real frame ids from the canvas, never invented ones. Size overlay frames to the modal itself, not the page.
 - set_prototype_start picks the frame the flow starts on; get_prototype lists every interaction
-  and flags targets that do not exist — call it after wiring and fix what it flags. The player
-  lives at /c/<canvasId>/proto (append ?frame=<id> to open on a specific screen).`
+  and flags missing targets. After wiring, fix any problems and share the prototype_url returned
+  by set_prototype_start or listed on the chosen page in get_prototype. A ?page=<id> link follows
+  that page's flow start. Bare /c/<canvasId>/proto opens the first page. Use ?frame=<id> to link
+  directly to a screen.`
 
 /** How to use components — shared by the MCP guide and the resident agents' system prompt. */
 /** Where a frame's CSS goes. People edit a frame element by element, and the
@@ -441,10 +443,9 @@ Viewers watch designs assemble live. Stream with append_frame_html:
 - For small tweaks (copy, a color, one element's spacing) use edit_frame_html — an exact
   find/replace that morphs into the rendered frame in place, with no re-render. Resending
   a whole document via set_frame_html is for genuine redesigns.
-- A change across many frames (a colour retired, a word renamed): find_in_frames lists every
-  frame holding a text or a colour (mode "colour" matches every spelling of it), and
-  replace_in_frames changes them all: run it with dry_run first, then again with the expect
-  it answers. A colour that should follow a token is replaced with var(--name).
+- A change across many frames: find_in_frames lists every frame holding a text or a colour
+  (mode "colour" matches every spelling), and replace_in_frames changes them: dry_run first,
+  then again with the expect it answers. Move a colour onto a token with var(--name).
 - Every replace and stream files the design it overwrote in the frame's version history.
   list_frame_versions shows the earlier states; restore_frame_version brings one back (HTML
   and size). Reach for it when a human asks for the previous version, or when your own
@@ -452,16 +453,19 @@ Viewers watch designs assemble live. Stream with append_frame_html:
 
 ## Frames and HTML
 
-- Human sign-off: get_canvas and get_frame expose approvalStatus (draft, ready_for_dev,
-  needs_review) and approval attribution. Filter get_canvas with approval_status="ready_for_dev"
-  to find approved screens, then re-read get_frame before implementing. HTML and size edits
-  move a ready_for_dev frame to needs_review, which requires another human approval. Renames,
+- Frame statuses and sign-off: every frame is in one of the statuses its workspace defines
+  (get_canvas lists them as frameStatuses), each in a fixed category: draft, review, approved
+  (signed off, OK to build) and done (implemented). get_canvas and get_frame give each frame's
+  status, statusCategory and who set it. Only approved and done are human sign-off: filter
+  get_canvas with status="approved" to find screens approved for implementation, then re-read
+  get_frame before implementing. HTML and size edits move a signed-off frame to the first
+  review status, which needs another human sign-off. Renames,
   moves (on its page or to another page), rotation, hiding and locking keep sign-off, and so
   do Doop's own rewrites: a token change restyling the frame, a component it uses changing,
   an element id stamped for a comment or link. Approval alone does not assign an
-  implementation job — follow the human's request. When a human asks you to mark a frame
-  ready for dev (or move it back to draft), set_frame_approval does it in their name; never
-  approve your own work unasked.
+  implementation job — follow the human's request. When a human asks you to move a frame to
+  a status (ready for review, approved, implemented, back to draft), set_frame_approval does
+  it in their name; never change a status, above all never approve your own work, unasked.
 - A frame renders a complete HTML document in a sandboxed iframe. <style> and <script>
   work. Hosted fonts: name a family get_canvas lists under \`webFonts\` in CSS and nothing
   more — Doop adds one <link data-doop-webfonts> for the families the frame uses (keep it,
@@ -483,12 +487,11 @@ ${FRAME_STYLES}
 - Size frames to their content: mobile screen 390×844, desktop page 1280×800, card or
   component 480×360, square social post 640×640. Set width/height on create_frame, or
   adjust later with update_frame.
-- Pages: scan get_canvas unfiltered first. Inspect related pages with page_id and
-  get_frame_screenshot. For "here", check activePageId and get_selection. Pass pageId
-  explicitly to create_frame. Check layout.overlaps (frame ID pairs per page) and written
-  frame overlaps. Fix only accidental collisions you introduce. Keep one screen per frame.
-  create_canvas_page adds a page; set_canvas_pages renames, reorders or deletes pages.
-  set_page_look sets icons and dividers. update_canvas renames the canvas.
+- Pages: read get_canvas unfiltered first, then related pages with page_id and
+  get_frame_screenshot. For "here", check activePageId and get_selection. Pass pageId to
+  create_frame; check layout.overlaps, fix collisions you cause. One screen per frame.
+  create_canvas_page adds a page, set_canvas_pages renames, reorders or deletes pages,
+  set_page_look sets icons and dividers, update_canvas renames the canvas.
   Page link: /c/<canvas_id>?page=<page_id>.
 - Element links: /c/<canvas_id>?frame=<frame_id>&element=<element_id> points at the one
   element carrying data-doop-id="<element_id>" in that frame's HTML. Find that attribute with
@@ -547,9 +550,8 @@ properties every frame uses, each with a value per theme (light, dark, …) wher
   save_decision; values never do.
 - set_tokens changes, renames or deletes; set_token_themes declares the themes, and a frame
   switches with data-doop-theme="dark" on its <html>. A token change restyles every frame
-  naming it at once and files no frame version: get_tokens with usage says what each token
-  reaches, set_tokens with dry_run shows what a call would change, and every set_tokens
-  answer carries the undo calls that put it back.
+  naming it at once, with no frame version: get_tokens with usage shows what a token reaches,
+  set_tokens dry_run what a call would change, and each answer carries its undo calls.
 - get_tokens exports them as json, css, a Tailwind @theme block or markdown. People and
   build scripts read the same over HTTP: /api/canvases/<id>/tokens?format=css|tailwind|md
   and /api/canvases/<id>/styleguide.md (tokens plus style guides as one markdown file).

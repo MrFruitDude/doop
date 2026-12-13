@@ -76,6 +76,8 @@ const LATER_UNDO = [
   'ALTER TABLE "frames" DROP COLUMN "layout_guides"',
   /* the fork's 0084: a Linear-compatible server's API */
   'ALTER TABLE "integrations" DROP COLUMN "api_url"',
+  /* 0074: workspace-defined frame statuses */
+  'ALTER TABLE "workspaces" DROP COLUMN "frame_statuses"',
 ]
 
 const HOUR = 60 * 60 * 1000

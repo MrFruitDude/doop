@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { navigate } from '../App'
+import { navigate } from '../lib/navigate'
+import { useWorkingTabs } from '../hooks/use-working-tabs'
+import { DotMatrix } from './ui/dot-matrix'
 import { Logo } from './Logo'
 import { XIcon } from './ui/icons'
 import { Pressable } from './ui/pressable'
@@ -66,6 +68,7 @@ export function DesktopTabs({ path }: { path: string }) {
   /* one session: the strip as it always was */
   const multi = own !== null && sessions.length > 1
   const activeId = path.match(/^\/c\/([^/]+)/)?.[1] ?? null
+  const isWorking = useWorkingTabs(tabs, activeId)
   const listRef = useRef<HTMLDivElement>(null)
   const cancelDrag = useRef<(() => void) | null>(null)
   /* tabs of two teams open: each team's run wears a chip, as Chrome's tab groups do */
@@ -275,6 +278,8 @@ export function DesktopTabs({ path }: { path: string }) {
   function localTab(tab: CanvasTab, dragGroup: string, line: string | undefined) {
     const index = tabs.indexOf(tab)
     const on = tab.id === activeId
+    const working = isWorking(tab.id)
+    const label = working ? `${tab.name} · ${t('models.working')}` : tab.name
     return (
       <ContextMenu key={tab.id}>
         <ContextMenuTrigger asChild>
@@ -283,7 +288,8 @@ export function DesktopTabs({ path }: { path: string }) {
             data-group={dragGroup}
             aria-selected={on}
             tabIndex={0}
-            title={withShortcut(tab.name, index + 1)}
+            aria-label={label}
+            title={withShortcut(label, index + 1)}
             className={cn(TAB_CLASS, on ? 'border-line bg-surface text-ink' : 'transition-colors hover:bg-ink/[0.04]')}
             style={line ? { boxShadow: `inset 0 -2px 0 ${line}` } : undefined}
             onPointerDown={(e) => onTabPointerDown(e, tab, index)}
@@ -291,6 +297,7 @@ export function DesktopTabs({ path }: { path: string }) {
             onKeyDown={(e) => e.key === 'Enter' && navigate(tabPath(tab))}
             onAuxClick={(e) => e.button === 1 && closeTab(tab.id, path)}
           >
+            {working && <DotMatrix className="mr-1 [&>i]:bg-brand" />}
             <span className="min-w-0 flex-1 truncate">{tab.name}</span>
             <Pressable
               layout="inline"

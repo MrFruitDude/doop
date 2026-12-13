@@ -2,16 +2,13 @@ import recorderUrl from 'posthog-js/dist/recorder.js?url'
 import type record from 'posthog-js/dist/recorder'
 import type { serializedNodeWithId } from 'posthog-js/dist/rrweb-types'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
-import { FRAME_HOST_ATTR, HOST_READY_MESSAGE } from '../frame-runtime/hostProtocol'
 import { postToFrame } from './frameBridge'
 
 type Recorder = typeof record
 type Options = NonNullable<Parameters<Recorder>[0]>
 
-/** Every sandboxed design document: canvas frames and prototype player screens, and the document canvas
- *  frames are hosted in (frameHost.ts), which records itself and passes its frames' recordings on. */
-const FRAME_ATTRIBUTES = [DOOP_ATTR.frame, DOOP_ATTR.protoFrame, FRAME_HOST_ATTR] as const
-const READY_MESSAGES: readonly unknown[] = ['doop:frame-ready', HOST_READY_MESSAGE]
+/** Every sandboxed design document: canvas frames and prototype player screens. */
+const FRAME_ATTRIBUTES = [DOOP_ATTR.frame, DOOP_ATTR.protoFrame] as const
 const FRAME_SELECTOR = FRAME_ATTRIBUTES.map((name) => `iframe[${name}]`).join(', ')
 const isFrameElement = (element: unknown): element is HTMLIFrameElement =>
   element instanceof HTMLIFrameElement && element.matches(FRAME_SELECTOR)
@@ -43,7 +40,9 @@ export function installFrameReplay(
   function send(frame: HTMLIFrameElement, snapshot = false) {
     postToFrame(frame.contentWindow, {
       type: 'doop:replay',
-      options,
+      /* a parked frame (useParkedFrames) is out of sight in the replay as on the canvas: it records nothing, so its
+         live changes cost nothing, and records itself afresh once it is back */
+      options: frame.closest(`[${DOOP_ATTR.park}]`) ? null : options,
       generation,
       snapshot,
       url: new URL(recorderUrl, location.href).href,
@@ -55,7 +54,7 @@ export function installFrameReplay(
   /* every frame's ready signal, canvas and player alike: its own listener,
      where frameBridge's subscriptions each hear one window */
   window.addEventListener('message', (event) => {
-    if (!READY_MESSAGES.includes(event.data?.type)) return
+    if (event.data?.type !== 'doop:frame-ready') return
     const frame = Array.from(frames()).find((frame) => frame.contentWindow === event.source)
     if (frame) send(frame)
   })
@@ -104,6 +103,15 @@ export function installFrameReplay(
             }
           }
           config.emit?.(event, checkout)
+          /* a frame moved in the page (into the park or back, useParkedFrames) is recorded as a new node with no
+             document, and its document, never reloaded, does not record itself again unasked: one parked stops
+             recording, one back starts again with a full snapshot */
+          if (event.type === 3 && event.data.source === 0) {
+            for (const { node } of event.data.adds) {
+              const element = original.mirror.getNode(node.id)
+              if (isFrameElement(element)) queueMicrotask(() => generation === current && send(element, true))
+            }
+          }
           if (event.type === 2) {
             // Run after rrweb has registered every iframe in its node mirror.
             queueMicrotask(() => {

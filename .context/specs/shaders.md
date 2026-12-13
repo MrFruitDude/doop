@@ -200,7 +200,7 @@ Doop Agent, shared handler). `shared/customShaders.ts` reads one; `server/shader
 - **In the frame.** The definition lives in the head of each frame that uses it, so a frame stays
   self-contained (exports, the server's renders, copies, the CLI's files):
   `<script type="x-shader/x-fragment" data-doop-shader-def="aurora-bands"
-data-doop-shader-meta='{"name","description","moves","params":[…]}'>GLSL</script>`. No browser runs
+  data-doop-shader-meta='{"name","description","moves","params":[…]}'>GLSL</script>`. No browser runs
   that type. An element names it as it names a catalog shader (`data-doop-shader="aurora-bands"`), with
   the same parameter attribute. `shaderDefTags` reads definitions with the HTML tokenizer (a comment or
   a script of another type is not one), `withShaderDef` writes one in place or at the end of the head,

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { authClient } from '../lib/auth'
-import { navigate } from '../App'
+import { navigate } from '../lib/navigate'
 import { posthog } from '../lib/posthog'
 import { useMe } from '../lib/me'
 import { isDesktopShell } from '../lib/shell'

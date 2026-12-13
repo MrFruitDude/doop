@@ -59,7 +59,7 @@ agent writes the change back.
 4. **Write back.** The person's coding agent applies the changes in the codebase's own idiom: Tailwind classes where
    the code uses Tailwind, its CSS modules or styled components elsewhere, tokens as the codebase names them. From
    the shell, `doop apply <frame>` prints the changes as a brief for the agent beside it, and `doop apply <frame>
---done` moves the baseline once the agent is done (item 3 below).
+   --done` moves the baseline once the agent is done (item 3 below).
 5. **PR.** The agent commits and opens the PR with the tools it already has, its description carrying Doop's block:
    a link back to the frame, the design beside the built frame, and the change list (item 5 below).
 6. **Visual check.** On a PR, the shipped page is captured again (the sync snippet on a preview deploy, or the

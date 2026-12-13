@@ -540,4 +540,5 @@ export const inspector = {
   shaderImagePlaceholder: 'Image URL (/a/… or /photos/…)',
   copyShaderCode: 'Copy React code',
   shaderCodeCopied: 'Shader code copied',
+  deleteFailed: 'Couldn’t delete one or more frames. Please try again.',
 } as const
