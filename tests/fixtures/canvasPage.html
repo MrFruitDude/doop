@@ -32,6 +32,8 @@
         setTasks: (tasks) => useStore.getState().setTasks(tasks),
         /* the canvas's comments as the room's init would carry them */
         setComments: (comments) => useStore.getState().setComments(comments),
+        /* a frame changed as a peer's drag step or an agent's streamed chunk changes it */
+        patchFrame: (id, patch) => useStore.getState().patchFrameLocal(id, patch),
         frameHtml: (id) => useStore.getState().canvas.frames.find((frame) => frame.id === id).html,
         tool: () => useStore.getState().tool,
         /* what is selected and where the camera and frames are */

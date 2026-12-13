@@ -19,13 +19,7 @@ export function getter(proto: object, name: string): Getter | undefined {
 }
 
 export const hasOwn = Object.hasOwn
-/* Where frames run out of the editor's process they are mounted in one document that hosts them all
-   (host.ts), and the editor is that document's parent. The boot script says which, in an attribute read
-   while it runs: before any design script, and from the script element only this runtime can be. */
-const hosted = document.currentScript?.hasAttribute('data-v-hosted') === true
-export const editorWindow = hosted ? parent.parent : parent
-/** the name the host gave this frame's iframe, by which the editor finds this window; null when not hosted */
-export const hostedName = hosted ? window.name : null
+export const editorWindow = parent
 export const apply = Reflect.apply
 const portSend = MessagePort.prototype.postMessage as (this: MessagePort, message: unknown) => void
 export const readMessageSource = getter(MessageEvent.prototype, 'source')!
@@ -62,7 +56,7 @@ export function sendToEditor(message: RuntimePortMessage): void {
 /** a reply or an event to the editor's window, where a design's own script
  *  can post as well: so keys and saves never travel this way */
 export function postToEditor(message: FrameMessage): void {
-  editorWindow.postMessage(message, '*')
+  parent.postMessage(message, '*')
 }
 
 export function isTrusted(ev: Event): boolean {

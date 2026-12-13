@@ -11,7 +11,7 @@ import { reportPersonal } from '../lib/desktopSessions'
 import { ownSessionId, useSessions } from '../lib/sessionState'
 import { mergePersonal, otherPersonalCanvases, type PersonalItem } from '../lib/personalEverywhere'
 import { OtherCanvasRow, OtherCanvasTile } from '../components/OtherCanvases'
-import { navigate } from '../App'
+import { navigate } from '../lib/navigate'
 import { timeAgo } from '../lib/time'
 import { useStore } from '../lib/store'
 import { isResidentLimit } from '../components/TeamAllowance'
@@ -531,7 +531,7 @@ export function Home() {
           </span>
         </TileBody>
         <TileCover aspect="5/3" variant="inset">
-          <FramePreview frameId={c.previewFrameId} empty={null} />
+          <FramePreview frameId={c.previewFrameId} fit={c.fitPreview} empty={null} />
         </TileCover>
       </Pressable>
       <CanvasActions
@@ -555,7 +555,7 @@ export function Home() {
         className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 md:gap-[13px] md:px-3.5 md:py-[9px]"
         onClick={() => open(c.id, c.name)}
       >
-        <FrameThumb frameId={c.previewFrameId} />
+        <FrameThumb frameId={c.previewFrameId} fit={c.fitPreview} />
         <span className="min-w-0 flex-1 truncate text-body font-medium">{c.name}</span>
         <span className="hidden w-[82px] flex-none text-caption text-ink-faint sm:block">
           {t('home.frames', { count: c.frameCount })}

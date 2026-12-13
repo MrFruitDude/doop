@@ -14,7 +14,8 @@
 
 export interface PaperColor {
   value?:
-    { mode?: string; l?: number; c?: number; h?: number; r?: number; g?: number; b?: number; alpha?: number } | string
+    | { mode?: string; l?: number; c?: number; h?: number; r?: number; g?: number; b?: number; alpha?: number }
+    | string
   mode?: string
   /** a colour that is a token of the file */
   tokenId?: string

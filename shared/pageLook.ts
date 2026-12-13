@@ -163,7 +163,8 @@ export function sameSlots(a: readonly number[], b: readonly number[]): boolean {
 
 /** One row of the Pages panel, in order: a page, or a divider in slot `slot`. */
 export type PageListRow =
-  { kind: 'page'; page: CanvasPageInfo; index: number } | { kind: 'divider'; slot: number; nth: number }
+  | { kind: 'page'; page: CanvasPageInfo; index: number }
+  | { kind: 'divider'; slot: number; nth: number }
 
 /** The Pages panel's rows: each page with the dividers right above it, then
  *  the dividers after the last page. */

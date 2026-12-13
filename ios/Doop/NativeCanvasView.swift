@@ -89,16 +89,17 @@ struct NativeCanvasView: View {
                 CommentPopover(model: model, anchor: model.commentAnchor,
                                trailingInset: sideRailWidth == 0 && canvasToolsVisible ? toolsWidth + 12 : 0)
             }
+            .padding(.top, headerInset)
             .background(GeometryReader { proxy in
                 Color.clear
                     .onAppear { contentFrame = proxy.frame(in: .global) }
                     .onChange(of: proxy.frame(in: .global)) { contentFrame = $0 }
             })
             .background {
-                // The renderer fills the home-indicator area (and a side rail, below);
-                // controls retain the safe area. CanvasView clips its layers below the header.
+                // Extend only the artwork behind the status bar and camera cutout.
+                // Controls and the keyboard keep their normal safe areas.
                 BlitzCanvasSurface(model: model)
-                    .ignoresSafeArea(.container, edges: sideRailWidth > 0 ? [.top, .bottom, .trailing] : .bottom)
+                    .ignoresSafeArea(.container, edges: edgeToEdgeCanvas ? .all : .bottom)
                     .background {
                         GeometryReader { proxy in
                             Color.clear
@@ -106,6 +107,9 @@ struct NativeCanvasView: View {
                                 .onChange(of: proxy.frame(in: .global)) { screenFrame = $0 }
                         }.ignoresSafeArea()
                     }
+            }
+            .overlay(alignment: .top) {
+                if usesFloatingHeader { canvasHeader }
             }
             .overlay(alignment: .bottomTrailing) {
                 if sideRailWidth > 0 && canvasToolsVisible {
@@ -127,6 +131,7 @@ struct NativeCanvasView: View {
                                 .onChange(of: proxy.size.width) { toolsWidth = $0 }
                         })
                         .padding(12)
+                        .padding(.top, headerInset)
                 }
             }
             .overlay(alignment: .trailing) {
@@ -170,7 +175,7 @@ struct NativeCanvasView: View {
                 }
                 .frame(maxWidth: 420)
                 .padding(.horizontal, 64)
-                .padding(.top, 12)
+                .padding(.top, 12 + headerInset)
                 .animation(.snappy(duration: 0.25), value: model.workingAgents)
             }
             .overlay(alignment: .topLeading) {
@@ -222,16 +227,14 @@ struct NativeCanvasView: View {
             }
         }
         .background(CanvasBackSwipeGuard())
-        // With a side rail the name and the actions are glass over the canvas and only the back
-        // button lives in the rail, so the bar holds nothing else: let the canvas show through
-        // it, as through the rail.
         .navigationTitle(sideRailWidth > 0 ? "" : model.canvas?.name ?? initialName).navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(sideRailWidth > 0 ? .hidden : .automatic, for: .navigationBar)
+        .toolbar(usesFloatingHeader ? .hidden : .automatic, for: .navigationBar)
+        .toolbarBackground(edgeToEdgeCanvas ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // The bar's own title, with the lock in front while editing is disabled;
                 // a tap opens Pages, where editing is switched back on.
-                if sideRailWidth == 0 {
+                if !edgeToEdgeCanvas {
                     // Not .disabled: that would draw the title grey while the canvas loads.
                     Button { if model.canvas != nil { openPagePicker() } } label: { canvasTitle.font(.headline) }
                         .buttonStyle(.plain)
@@ -241,7 +244,7 @@ struct NativeCanvasView: View {
             }
             // With a side rail these sit in a capsule of our own by the camera (`railActions`):
             // in the bar the system stacks them in the rail, under the back button.
-            if sideRailWidth == 0 {
+            if !edgeToEdgeCanvas {
                 ToolbarItem(placement: .primaryAction) {
                     if !model.presences.isEmpty {
                         Button { openPeoplePicker() } label: { Image(systemName: "person.2") }
@@ -802,8 +805,7 @@ struct NativeCanvasView: View {
         }
     }
 
-    /// With a side rail, the bar's buttons as one glass capsule beside the rail, as the name pill
-    /// is a glass pill of our own on the other side.
+    /// Shared actions for the floating phone header and the side rail.
     private var railActions: some View {
         HStack(spacing: 0) {
             if !model.presences.isEmpty {
@@ -864,6 +866,45 @@ struct NativeCanvasView: View {
 
     private var canvasToolsVisible: Bool {
         !showContextPicker && !modelPickerOpen && !pagePickerOpen && !peoplePickerOpen
+    }
+
+    private var usesFloatingHeader: Bool { UIDevice.current.userInterfaceIdiom == .phone && sideRailWidth == 0 }
+    private var edgeToEdgeCanvas: Bool { usesFloatingHeader || sideRailWidth > 0 }
+    private var headerInset: CGFloat { usesFloatingHeader ? 60 : 0 }
+
+    // A transparent navigation bar still intercepts touches across its entire width.
+    // Give only the controls a hit area so drags in the gaps start on the canvas.
+    private var canvasHeader: some View {
+        ZStack {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 20, weight: .semibold))
+                        .frame(width: 48, height: 48)
+                        .modifier(FloatingGlass())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+                Spacer()
+                railActions
+            }
+            Button { if model.canvas != nil { openPagePicker() } } label: {
+                canvasTitle.font(.headline)
+                    .padding(.horizontal, 14).frame(height: 44)
+                    .modifier(FloatingGlass())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(canvasTitleAccessibilityLabel)
+            .accessibilityIdentifier("canvas.title")
+            // Keep the title centered when possible, allowing it to shift left on
+            // narrow phones when the people button joins the menu.
+            .padding(.leading, model.presences.isEmpty ? 60 : min(116, max(60, contentFrame.width - 310)))
+            .padding(.trailing, model.presences.isEmpty ? 60 : 116)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 12)
     }
 
     /// The width of a system side rail on the trailing edge (iPhone Duo unfolded keeps the

@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { groupTabs, groupedOrder, showsTabGroups, tabGroupKey } from '../src/lib/tabGroups'
 
-vi.mock('../src/App', () => ({ navigate: vi.fn() }))
+vi.mock('../src/lib/navigate', () => ({ navigate: vi.fn() }))
 vi.mock('../src/lib/auth', () => ({ authClient: { useSession: () => ({ data: { user: { id: 'u', name: 'Uma' } } }) } }))
 vi.mock('../src/lib/shell', async (load) => ({ ...(await load<object>()), isDesktopShell: () => true }))
 const listWorkspaces = vi.hoisted(() =>
@@ -18,7 +18,7 @@ const listWorkspaces = vi.hoisted(() =>
 vi.mock('../src/lib/api', () => ({ api: { createCanvas: () => new Promise(() => {}), listWorkspaces } }))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 
-const { navigate } = await import('../src/App')
+const { navigate } = await import('../src/lib/navigate')
 const { DesktopTabs } = await import('../src/components/DesktopTabs')
 const { useTabs, ensureTab } = await import('../src/lib/desktop')
 const { useTeams } = await import('../src/lib/teams')

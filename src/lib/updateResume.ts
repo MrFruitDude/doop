@@ -6,7 +6,7 @@
    that relaunches the app takes a while on Windows), and a failed restart
    takes it back, so an ordinary launch later never jumps to an old place. */
 
-import type { Viewport } from './store'
+import type { Viewport } from './camera'
 
 const KEY = 'doop:update-resume'
 /** How long a note stays good: past this the restart did not happen. */

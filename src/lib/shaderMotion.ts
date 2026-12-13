@@ -36,7 +36,7 @@ export function wantShaderMotion(id: string, wants: boolean, inDisplay = true): 
   allot()
 }
 
-/** The frame came into display or went out of it (frameCulling.ts). */
+/** The frame came into display or went out of it (parked far off screen, src/hooks/use-parked-frames.ts). */
 export function noteShaderFrameDisplay(id: string, inDisplay: boolean): void {
   if (!wanting.has(id) || wanting.get(id) === inDisplay) return
   /* back in line at the end: a frame panned past and back never takes the turn of one that kept moving */

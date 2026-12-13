@@ -10,7 +10,7 @@ import {
   runtimePort,
   sendToEditor,
 } from './channel'
-import { editing } from './edit'
+import { editing } from './textSelection'
 import { protoOn } from './proto'
 
 /* ⌘/Ctrl+wheel (a trackpad pinch, or a held modifier and a mouse wheel)

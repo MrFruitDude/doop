@@ -1,4 +1,4 @@
-import { useStore } from '../lib/store'
+import { useCamera } from '../lib/camera'
 
 /* Hover and layout outlines, drawn in frame px over the frame:
    the hovered layer in a 2px line on its edge, its own layers in 1px
@@ -63,7 +63,7 @@ export function DashedOutlines({
   color = FLOW_OUTLINE,
   ...data
 }: { rects: Rect[]; color?: string } & Record<`data-${string}`, string>) {
-  const zoom = useStore((s) => s.viewport.zoom)
+  const zoom = useCamera((s) => s.viewport.zoom)
   const segments = dashSegments(rects, zoom)
   if (!segments.length) return null
   return (

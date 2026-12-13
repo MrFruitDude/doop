@@ -1,3 +1,4 @@
+import { prepareCaptureStyles, captureLoadFailed } from '../lib/captureStyleAssets'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { composeFrame, showFrameHtml } from '../lib/frameCompose'
 import { frameDesignPoint, frameWorldPoint, rotateVector, turnedDropRect } from '../../shared/frameRotation'
@@ -28,7 +29,7 @@ import {
 } from '../lib/frameBridge'
 import { dragStarted, gesture } from '../lib/gesture'
 import { iframeBleed } from '../lib/frameBleed'
-import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom } from '../lib/layoutZoom'
+import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom, layoutZoomFor, MAX_ZOOM } from '../lib/layoutZoom'
 import { visibleGuides } from '../lib/guides'
 import { snapFrame } from '../lib/snap'
 import { MOD_KEY, replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
@@ -46,6 +47,7 @@ import {
 } from '../lib/layerEdits'
 import { currentPageCanvas } from '../lib/pages'
 import { pickedSelectors, useStore } from '../lib/store'
+import { useCamera } from '../lib/camera'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 import { guideTrackRects } from '../../shared/layoutGuides'
 
@@ -162,15 +164,14 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     if (!stage || !world) return false
     const toWorld = (clientX: number, clientY: number) => {
       const box = stage.getBoundingClientRect()
-      const vp = useStore.getState().viewport
+      const vp = useCamera.getState().viewport
       return { x: (clientX - box.left - vp.x) / vp.zoom, y: (clientY - box.top - vp.y) / vp.zoom }
     }
     const origin = toWorld(e.clientX, e.clientY)
     /* where the document sits inside the frame, in design px: the frame's
        border. Read off the iframe's centre, which a turned frame's bounds
        still share, rather than its top-left, which a turn moves */
-    /* the frame's iframe, or the box that stands for it where frames are hosted */
-    const iframe = surface.querySelector<HTMLElement>(`[${DOOP_ATTR.frame}]`)
+    const iframe = surface.querySelector('iframe')
     const contentOffset = (() => {
       if (!iframe) return { x: 0, y: 0 }
       const b = iframe.getBoundingClientRect()
@@ -208,8 +209,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     let layer: ElementMoveHit | null = null
     /* a drawn shape at the frame's top level moves as a layer, in place and in
        its stacking, while it is over its frame, and floats over the canvas
-       only once it leaves, to land in another frame or on the canvas, as
-       Figma lifts a layer out of its parent only then. Its drawing hit holds
+       only once it leaves, to land in another frame or on the canvas: a layer
+       is lifted out of its parent only then. Its drawing hit holds
        the geometry that landing needs */
     let leaving: DrawingHit | null = null
     /* the rest of a multi-pick that holds the layer pressed: they travel with
@@ -625,13 +626,13 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       rect = { ...start, x: start.x + point.x - origin.x, y: start.y + point.y - origin.y }
       /* off its frame, the copy lines up with the frames on the page */
       const targets = outside ? (currentPageCanvas()?.frames.filter((f) => !f.hidden) ?? []) : snapTargets
-      /* edges and center pull onto the ruler guides (Ctrl — on a Mac too, as
-         in Figma — held mid-drag moves freely; ⌥ is the duplicate chord now,
+      /* edges and center pull onto the ruler guides (Ctrl — on a Mac too —
+         held mid-drag moves freely; ⌥ is the duplicate chord now,
          so the bypass is no longer its); an axis Shift holds still stays
          held */
       const snapped = snapBypassHeld(ev)
         ? null
-        : snapFrame('move', rect, targets, useStore.getState().viewport.zoom, visibleGuides())
+        : snapFrame('move', rect, targets, useCamera.getState().viewport.zoom, visibleGuides())
       if (snapped) {
         rect = { ...rect, x: locked === 'x' ? rect.x : snapped.x, y: locked === 'y' ? rect.y : snapped.y }
         useStore.getState().setSnapGuides(snapped.guides.filter((g) => (g.axis === 'v' ? 'x' : 'y') !== locked))
@@ -898,7 +899,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     }
     function onKey(ev: KeyboardEvent) {
       /* Ctrl pressed or let go mid-drag frees or snaps the layer at once,
-         its guide going or coming back with it, as in Figma */
+         its guide going or coming back with it */
       if (ev.key === 'Control') {
         if (!ev.repeat && moved && lastMove && !released) onMove(replayWithKeys(lastMove, ev))
         return
@@ -945,6 +946,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
         selected = pickedFrom.selectedElement?.frameId === frame.id ? pickedFrom.selectedElement.selector : undefined
         pickedHere = selected ? pickedSelectors(pickedFrom) : []
       }
+      const ready = prepareCaptureStyles(frame.html)
+      if (ready && !(await ready.then(() => true).catch(captureLoadFailed))) return undefined
       if (!(await frameShows(frame.id, frame.html))) return undefined
       /* a copy is made of a layer, a drawing included, by the layer move */
       return frame.html.includes(DOOP_ATTR.drawing) && !duplicating
@@ -1015,6 +1018,15 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     return true
   }
 
+  // Drag copies are short-lived iframes outside the frame's surface.
+  // Match the visible frames' density from their first paint.
+  function copyZoom() {
+    if (!FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY)
+      return { zoom: counterZoom(layoutZoom), transform: `scale(${layoutZoom})` }
+    const zoom = layoutZoomFor(useCamera.getState().viewport.zoom, MAX_ZOOM)
+    return { zoom, transform: `scale(${1 / zoom})` }
+  }
+
   return {
     start,
     /** the press under way, to end later with `cancel` */
@@ -1083,9 +1095,6 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
                   height: preview.rect.height,
                 }}
               >
-                {/* treats the world's layout zoom as FrameView's iframe does (pixel
-                    density in Chromium, undone elsewhere), so the drawing lays out
-                    at the width it has in its frame and stays as sharp */}
                 <iframe
                   title={t('stage.movingDrawing')}
                   sandbox=""
@@ -1095,9 +1104,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
                   style={{
                     width: preview.rect.width,
                     height: preview.rect.height,
-                    ...(FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY
-                      ? null
-                      : { zoom: counterZoom(layoutZoom), transform: `scale(${layoutZoom})` }),
+                    ...copyZoom(),
                     transformOrigin: '0 0',
                   }}
                 />
@@ -1122,9 +1129,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
                     style={{
                       width: item.rect.width,
                       height: item.rect.height,
-                      ...(FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY
-                        ? null
-                        : { zoom: counterZoom(layoutZoom), transform: `scale(${layoutZoom})` }),
+                      ...copyZoom(),
                       transformOrigin: '0 0',
                     }}
                   />

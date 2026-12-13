@@ -16,7 +16,7 @@ import {
   type LayoutBox,
   type SpacingHandle,
 } from '../lib/layoutHandles'
-import { useStore } from '../lib/store'
+import { useCamera } from '../lib/camera'
 
 /* Spacing colours: padding in blue, gaps in purple, each tinted at
    a tenth for the space itself; the pill wears a white hairline */
@@ -62,7 +62,7 @@ export function LayoutHandles({
   onGeometry: (geometry: ElementGeometry) => void
   onDragging: (dragging: boolean) => void
 }) {
-  const zoom = useStore((s) => s.viewport.zoom)
+  const zoom = useCamera((s) => s.viewport.zoom)
   const [box, setBox] = useState<LayoutBox | null>(null)
   const [hot, setHot] = useState<HandleArea | null>(null)
   const [dragging, setDragging] = useState<{ area: HandleArea; value: number } | null>(null)
@@ -120,7 +120,7 @@ export function LayoutHandles({
     onDragging(true)
 
     function patchFor(pos: NonNullable<typeof last>) {
-      const viewZoom = useStore.getState().viewport.zoom
+      const viewZoom = useCamera.getState().viewport.zoom
       const travel = derotateDelta(
         { dx: (pos.x - origin.x) / viewZoom, dy: (pos.y - origin.y) / viewZoom },
         frame.rotation ?? 0,

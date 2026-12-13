@@ -24,6 +24,7 @@ import type {
   LaunchStep,
   LaunchTarget,
 } from '../../shared/launch.ts'
+import type { FrameStatus } from '../../shared/frameStatuses.ts'
 import type { AutomationRunState, AutomationTrigger, Schedule, Step } from '../../shared/automations.ts'
 import type { StorybookRunResult, StorybookSourceComponent } from '../../shared/storybookSource.ts'
 import type {
@@ -105,7 +106,7 @@ export const canvases = pgTable('canvases', {
   /** the frame a person or agent picked as the canvas's thumbnail ("Set as
    *  thumbnail"); null = none picked */
   thumbnailFrameId: text('thumbnail_frame_id'),
-  /** the frame dashboards preview: the picked thumbnail, else the first frame
+  /** the frame dashboards preview: the picked thumbnail, else the first suitable frame
    *  of the first page in reading order (server/store.ts `refreshPreview`); kept
    *  here so a canvas lists its preview without its frames' HTML. '' = worked
    *  out, nothing to show; null = not worked out yet (the most recently edited
@@ -154,6 +155,8 @@ export const workspaces = pgTable('workspaces', {
   /** the team's picture (an `/a/` asset URL), shown in the team switcher and on
    *  its group of desktop tabs; null shows its initial */
   image: text('image'),
+  /** its frame statuses (shared/frameStatuses.ts); null uses the defaults */
+  frameStatuses: jsonb('frame_statuses').$type<FrameStatus[]>(),
   /** 'approvers': only folder approvers and the owner/admins mark frames
    *  approved; null is everyone who can edit the canvas */
   approvals: text('approvals'),

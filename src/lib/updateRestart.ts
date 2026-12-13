@@ -11,6 +11,7 @@ import { savesSettled } from './history'
 import { useLocalAgent } from './localAgent'
 import { pendingWrites } from './pendingWrites'
 import { useStore } from './store'
+import { useCamera } from './camera'
 import { restartToUpdate } from './desktopUpdate'
 import { clearResumeNote, resumeNote, saveResumeNote } from './updateResume'
 
@@ -78,7 +79,8 @@ async function serverAnswers(): Promise<boolean> {
 }
 
 function leaveNote(userId: string) {
-  const { canvas, activePageId, viewport } = useStore.getState()
+  const { canvas, activePageId } = useStore.getState()
+  const { viewport } = useCamera.getState()
   const onCanvas = canvas && activePageId && location.pathname.startsWith(`/c/${canvas.id}`)
   saveResumeNote(
     resumeNote({

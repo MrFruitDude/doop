@@ -58,7 +58,8 @@ export interface PapercutReport {
 }
 
 type PapercutFiling =
-  { status: 'filed' | 'seen' | 'reopened'; number: number; url: string } | { status: 'skipped'; reason: string }
+  | { status: 'filed' | 'seen' | 'reopened'; number: number; url: string }
+  | { status: 'skipped'; reason: string }
 
 /* What must not reach a public tracker. Each names the kind, so the agent can say it another way. */
 const NOT_PUBLIC: readonly [RegExp, string][] = [

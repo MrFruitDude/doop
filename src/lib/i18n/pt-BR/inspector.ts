@@ -540,4 +540,5 @@ export const inspector: Catalog['inspector'] = {
   shaderImagePlaceholder: 'URL da imagem (/a/… ou /photos/…)',
   copyShaderCode: 'Copiar código React',
   shaderCodeCopied: 'Código do shader copiado',
+  deleteFailed: 'Não foi possível excluir um ou mais quadros. Tente novamente.',
 }

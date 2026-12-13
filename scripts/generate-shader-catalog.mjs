@@ -159,7 +159,7 @@ try {
   ].join('\n')
   const file = fileURLToPath(new URL('shared/shaderCatalog.ts', root))
   await writeFile(file, out)
-  execFileSync(fileURLToPath(new URL('node_modules/.bin/prettier', root)), ['--write', '--log-level', 'warn', file])
+  execFileSync(fileURLToPath(new URL('node_modules/.bin/oxfmt', root)), [file])
   console.log(`Wrote shared/shaderCatalog.ts: ${shaders.length} shaders`)
 } finally {
   await rm(dir, { recursive: true, force: true })

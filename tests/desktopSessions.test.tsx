@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
-vi.mock('../src/App', () => ({ navigate: vi.fn() }))
+vi.mock('../src/lib/navigate', () => ({ navigate: vi.fn() }))
 vi.mock('../src/lib/auth', () => ({ authClient: { useSession: () => ({ data: { user: { id: 'u', name: 'Uma' } } }) } }))
 vi.mock('../src/lib/shell', async (load) => ({ ...(await load<object>()), isDesktopShell: () => true }))
 vi.mock('../src/lib/api', () => ({
@@ -18,7 +18,7 @@ const shell = globalThis as {
   __TAURI__?: unknown
 }
 
-const { navigate } = await import('../src/App')
+const { navigate } = await import('../src/lib/navigate')
 const { DesktopTabs } = await import('../src/components/DesktopTabs')
 const { useTabs, setTabsUser } = await import('../src/lib/desktop')
 const { readSessionsView, isActiveSession, sessionTitle, useSessions, onSessionShown } =

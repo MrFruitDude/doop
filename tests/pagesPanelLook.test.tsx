@@ -58,7 +58,7 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  act(() => root.render(<PagesPanel canvasId="c" />))
+  act(() => root.render(<PagesPanel canvasId="c" onFind={() => {}} />))
 })
 
 afterEach(() => {

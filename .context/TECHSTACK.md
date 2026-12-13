@@ -8,7 +8,7 @@
 - Node.js 26 LTS - runtime, pinned in `.node-version` (and `engines`, the Dockerfiles, CI and the
   self-hosted runner image). Node runs the server's TypeScript itself by stripping types, with no
   build step or loader: `node --watch server/index.ts` in dev, `NODE_ENV=production node
-server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsconfig keep the
+  server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsconfig keep the
   source strippable (no parameter properties or enums; `import type` for types).
 - Bun 1.4.5 - pinned via `packageManager` in `package.json`; used as the package manager and
   script runner, not as the server runtime.
@@ -37,6 +37,23 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   mid-stream) is refused, and a comment falls back to the frame at its point. The frame runtime's
   probe reports an existing id as `elementId`; its positional `cssPath` is now only the editor's
   internal selection language.
+- Frame statuses (`shared/frameStatuses.ts`, `server/workspaces.ts` `frameStatusesOf`, `src/components/FrameApproval.tsx`,
+  `src/components/FrameStatusesCard.tsx`): each workspace names the statuses frames move through
+  (`workspaces.frame_statuses`, migration 0067, null for the defaults Draft, Ready for review, Approved,
+  Implemented; personal canvases always use the defaults). Every status has a fixed category, `draft`, `review`,
+  `approved` or `done`, and every rule reads the category: `approved` and `done` are sign-off (the old
+  `ready_for_dev`), so entering one records who and the version they saw, and a design edit moves the frame to the
+  first review status (`reopened`, `store.updateFrame`). The status rides on the frame's `approval` record
+  (`statusId`, `category`, with the legacy `status` still written for older clients and agents); the first draft
+  status clears it, and a frame whose status was removed reads as the first of its category (`frameStatusOf`), so
+  editing the list rewrites no frame. `PUT /api/workspaces/:id/frame-statuses` (admins; `null` resets) broadcasts
+  `frame-statuses` to the workspace's rooms; the canvas GET and `init` carry `frameStatuses`.
+  `PUT /api/frames/:id/approval` takes `statusId` (or the old `status: ready_for_dev | draft`). Agents:
+  `get_canvas` lists `frameStatuses` and each frame's `status` / `statusCategory` and filters by `status` (a name
+  or category); `set_frame_approval` takes a status name or category, MCP and resident alike. Approval automations
+  fire on entering the approved category, or on the statuses in `trigger.statusIds`. The Inspector's Status
+  dropdown, the frame menu's Set status submenu and the badge show it; Workspace → General edits the list.
+  Tests: `frameStatuses.test.ts` (the rules), `frameStatuses.server.test.ts` (routes, room, MCP), `frameApproval.server.test.ts`, `frameApprovalControl.test.tsx`, `frameStatusesCard.test.tsx`, `frameStatusList.test.ts`.
 - Element links use `/c/<canvasId>?frame=<frameId>&element=<data-doop-id>` (no selector form,
   and no backwards compatibility for the old one). `src/lib/elementLink.ts` owns copying from the
   element menu and Layers menu, stamping first when the element has no id; `Stage.tsx`
@@ -195,7 +212,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   (`actions.canvasRoster` / `rosterFor` on the server, `useRoster` / `useCanvasRoster` in the
   browser): the canvas GET and room `init` carry `team` (every `brief` emptied, so view links never
   read instructions) and a `team` room message updates open canvases, also when a canvas moves
-  between a workspace and its owner's personal space (`actions.announceTeam`). Comments, the composer (an
+  between a workspace and its owner's personal space (`actions.announceScopeChange`, which sends the frame statuses too). Comments, the composer (an
   @mention there picks the card's pipeline), automation steps (the shared parser keeps the
   candidate ids, `narrowStepRoles` picks the canvas's first real one on save, and the step's canvas
   is checked again when it runs) and `get_canvas` (`customAgents`) read it. Work left for an agent
@@ -209,7 +226,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   table, every header spelling found, `vscode-extension/src/toml.ts`), Cursor, Gemini CLI and Windsurf configs.
   Sign-in: `/editor/connect` (signed in, confirm) answers a two-minute code over the editor's deep link
   (`<scheme>://doop.doop/auth`, only known editor schemes and this extension's authority), and `POST
-/editor/exchange` trades it once for an agent key named after the editor, minted then, so an unfinished sign-in
+  /editor/exchange` trades it once for an agent key named after the editor, minted then, so an unfinished sign-in
   leaves no key. `/editor/whoami` checks a pasted key; `/editor/sign-out` deletes the key. The canvas view signs in
   with `POST /editor/embed-ticket` (Bearer key, one minute, single use) and `GET /editor/embed`, which only for an
   iframe (`Sec-Fetch-Dest`) sets the session cookie as `SameSite=None; Secure; Partitioned`, since a webview's iframe
@@ -267,7 +284,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
     the person to confirm; `POST /api/cli/connect` answers a two-minute, single-use code as the loopback
     address to go to (`http://127.0.0.1:<port>/callback`, nothing else) or, with `--no-browser`, as the code
     itself to paste. `POST /cli/exchange` trades the code and the verifier for an agent key named `doop CLI on
-<machine>`, minted then (`answerWithKey` in `server/editorConnect.ts`, shared with the editor flow); a wrong
+    <machine>`, minted then (`answerWithKey` in `server/editorConnect.ts`, shared with the editor flow); a wrong
     verifier spends the code. The flow is the editor extension's with a
     verifier in place of a deep-link allow-list. The CLI trades the code before it
     answers the browser, so the tab says it worked only when it did. With `CI` set it refuses at once, and where
@@ -437,13 +454,13 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `skillMenu.test.tsx`, `skillsCard.test.tsx`, `agentInstructionsSkills.test.tsx`.
   Built-in toolkits (`.context/specs/brand-toolkit.md`, `server/builtinSkills.ts`): skills that ship with Zoop,
   added per scope with one click (`skill_toolkits`, migration 0086; `/api/skills/toolkits`, `PUT`/`DELETE
-/api/skills/toolkits/:id`), merged after the scope's own in `skillsForCanvas` (a team skill of the same handle
+  /api/skills/toolkits/:id`), merged after the scope's own in `skillsForCanvas` (a team skill of the same handle
   wins) and marked `builtin`. The Brand toolkit is `/extract-taste` (adapted from ibelick's MIT skill) and `/brand`;
   Home has a chip for each and the import picker "Style from a site". Their tools: `measure_style` (MCP and the
   resident, `server/styleMeasure.ts`: a page's or frame's rendered style as a digest, with hover changes) and the
   resident's `blind_review` (`server/blindReview.ts`: the frame shown to its model with nothing else, the answers
   posted as the agent's comment). Tests: `builtinSkills.test.ts`, `styleMeasure.test.ts`, `blindReview.test.ts`.
-- GitHub import runners (`server/index.ts` import route, `server/githubRecon.ts`, `shared/agentLaunch.ts`,
+- GitHub import runners (`server/routes/github.ts` import route, `server/githubRecon.ts`, `shared/agentLaunch.ts`,
   `src/components/RepoAgentGuide.tsx`): the route answers who builds the cards (`runner`): the Doop Agent on a
   model account; the Claude Plan, whose desktop session gets the cards with `read_repo_files` / `finish_repo_card`
   harness tools (`runRepoCardsOnHarness`; it waits while the desktop is offline); or, with no Doop Agent but an MCP
@@ -504,7 +521,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
 - Outbound webhooks (`shared/webhooks.ts`, `server/webhooks.ts`, `server/webhookRoutes.ts`,
   `src/components/Webhooks.tsx`): a person registers URLs in Settings → Webhooks and Doop POSTs
   signed canvas events there, for every canvas they durably reach. Agents make them over MCP too
-  (`server/mcpWebhooks.ts`: `create_webhook`, `list_webhooks`, `test_webhook`, `delete_webhook`),
+  (`server/mcp/tools/webhooks.ts`: `create_webhook`, `list_webhooks`, `test_webhook`, `delete_webhook`),
   with less reach, since an agent reads text other people wrote and a hook it was talked into keeps
   sending: scoped to one canvas (`webhooks.canvas_id`, migration 0066) it edits with durable access,
   `MAX_AGENT_WEBHOOKS_PER_CANVAS` there inside the account's cap, labelled with the agent's name
@@ -641,7 +658,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   minted by the server, at most 10 per person) with its description in `custom` (jsonb) and extra
   headers in `custom_headers` (sealed; migration 0051), so on/off, the default, the composer pick and
   disconnect are the ordinary account routes. `POST /api/custom-providers` adds, `PUT
-/api/custom-providers/:kind` edits (a key or headers left out are kept, empty clears them);
+  /api/custom-providers/:kind` edits (a key or headers left out are kept, empty clears them);
   `/models` lists the endpoint's ids and `/test` runs one turn that must call a tool, both rationed per
   person and able to use an edited provider's stored secrets. Every request goes through
   `customProviderFetch`: https to public addresses only, DNS pinned per request, no redirects, 32 MB
@@ -772,9 +789,9 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   canvas (the handler's `access`), marks the agent present and adds the feedback waiting for it; the Doop Agent
   counts a call that changed how the canvas is organised (`arranged`) as delivered work. The other shared tools still
   have a handler on each surface. Tests: `agentToolParity.test.ts` (names, then each parameter's type, bounds and
-  requiredness, with the exceptions listed), `residentPageTools.test.ts` (the check), `sharedToolHandlers.test.ts`
-  (both surfaces answer alike), `zodWording.test.ts`.
-- Pages over MCP (`server/mcp.ts`): `get_canvas` lists `pages` (id, name, `startFrameId`) and
+  requiredness, with the exceptions listed), `residentPageTools.chrome.test.ts` (the check), `sharedToolHandlers.test.ts`
+  (both surfaces answer alike), `zodWording.fast.test.ts`.
+- Pages over MCP (`server/mcp/tools/pages.ts`): `get_canvas` lists `pages` (id, name, `startFrameId`) and
   every frame's `pageId`, and narrows to one page with `page_id`; `create_canvas_page` adds an
   empty page at the end (`actions.createCanvasPage`, a server-minted id, `MAX_PAGES` enforced)
   and returns it for `create_frame`'s `pageId`; `set_canvas_pages` stays the whole-list call for
@@ -782,7 +799,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   the canvas itself (`actions.renameCanvas`, the app's own rename; a name it already has changes
   nothing). Agents' canvas names are capped at `MAX_CANVAS_NAME` as page names are at
   `MAX_PAGE_NAME`. The guide's "Frames and HTML" section says when a page beats a frame. Tests:
-  the page and `update_canvas` cases in `mcp-tools.test.ts`, `residentPageTools.test.ts` (the
+  the page and `update_canvas` cases in `mcp-tools.test.ts`, `residentPageTools.chrome.test.ts` (the
   resident has the same tool).
 - Fitting a frame to its content (`server/frameFit.ts`, `measureContent` in
   `server/screenshot.ts`): `fit_to_content` (`FIT_AXES`: `"height"`, `"width"`, `"both"`) on
@@ -824,7 +841,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   morphs every design into a standards-mode document (`FRAME_BOOTSTRAP`), and put the asset
   `<base>` in the document's `<head>`, never ahead of its doctype or inside a `<header>`; every
   render sizes its viewport through `frameViewport` / `designPx`. Tests: `frameFit.test.ts`, the
-  fit cases in `residentPageTools.test.ts` (`tests/measureGate.ts` holds a measure so a test can
+  fit cases in `residentPageTools.chrome.test.ts` (`tests/measureGate.ts` holds a measure so a test can
   change the frame mid-fit without a timer).
 - Feature usage events: a feature an agent can reach reports from the server through
   `captureFeature` (`server/featureEvents.ts`) at the REST route, MCP tool and resident tool, on the
@@ -906,11 +923,11 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
 - Shader fills (`.context/specs/shaders.md`, `@paper-design/shaders` and `@paper-design/shaders-react` 0.0.84,
   Apache-2.0, pinned exactly): the library's thirty WebGL2 shaders on an element as `data-doop-shader="mesh-gradient"` and
   `data-doop-shader-params='{…}'` (the library's own parameter names; colours may be `var(--token)`). `bun run
-build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes `public/shaders/`: the loader
+  build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes `public/shaders/`: the loader
   (`src/frame-shaders/loader.ts`, `window.doopShaders`) and one script per shader, the library's React wrapper run
   without React (`scripts/paperShaders.mjs`), served at `/shaders/`. The loader draws in each element's shadow root,
   so nothing reaches the light DOM, keeps at most two shaders of a document moving and the rest as still images,
-  and pauses on kept pages and past six moving frames a canvas (`doop:parked`, `src/lib/shaderMotion.ts`). `withShaderScript` (`shared/shaderMarkup.ts`) keeps the head script on
+  and pauses frames parked off screen and past six moving frames a canvas (`doop:parked`, `src/lib/shaderMotion.ts`). `withShaderScript` (`shared/shaderMarkup.ts`) keeps the head script on
   every write; renders wait on `settleShaders` (`server/renderShaders.ts`) and client exports put each shader's
   picture in the copy (`paintShaders` in the runtime's serializer). The catalog (`shared/shaderCatalog.ts`) is
   generated from the library's definitions by `scripts/generate-shader-catalog.mjs`. Agents: `list_shaders`, `set_shader`
@@ -993,7 +1010,7 @@ build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes `
   frame's stored HTML is its source. What the canvas supplies to every frame is not in it: the
   stylesheet of each component it uses (`<style data-doop-component-css>`), the head tags those
   brought (`data-doop-component-head`) and the token block. `composeFrameHtml(source, { tokens,
-themes, components })` puts them in (component blocks at the end of the head, token block first,
+  themes, components })` puts them in (component blocks at the end of the head, token block first,
   as writes always placed them) and `stripSharedBlocks` / `sourceOf` take them out, both string
   level, idempotent, and the same for a frame stored before this with stale blocks in it, so
   nothing is backfilled: such a frame goes lean on its own next write. Font faces, the hosted-font
@@ -1042,7 +1059,7 @@ themes, components })` puts them in (component blocks at the end of the head, to
   (Georgia, Verdana, Trebuchet, Helvetica, Arial, Times, Courier) were dropped from the menu since
   the server's renderer has none of them and exports disagreed with the editor. Naming a roster
   family in CSS is all it takes: `withWebFontLinks` adds one `<link rel="stylesheet"
-data-doop-webfonts>` for the roster families the frame names and does not load itself (a
+  data-doop-webfonts>` for the roster families the frame names and does not load itself (a
   library family of the same name wins, and leaves the link when uploaded later), run wherever
   `withFontFaces` runs (`actions` on every write, `FrameView`'s save path). The screenshot and
   PDF renderers already admit the two Google Fonts origins. Agents get the roster as `webFonts`
@@ -1311,7 +1328,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   command carries its surface (`inline: 'mcp' | 'resident'`) and the host checks the HTML it adds
   for inline data against the frame as the host holds it, by that surface's rule (`heldForms` for
   MCP, read lazily; stored HTML for the resident; a chunk joined to its stream's tail). Contract for every host: always a promise, a failure only its rejection, awaited
-  inside an operation that awaits (REST through `writeRoute` in `server/index.ts`, which hands a
+  inside an operation that awaits (REST through `writeRoute` in `server/middleware/errors.ts`, which hands a
   rejection to `undoRequest`; MCP and resident tool calls), so a
   rejection undoes the operation. The entry refuses a frame on another canvas than `canvasId`
   (`CanvasMismatchError`) and enforces a command's `ifUpdatedAt` as it writes
@@ -1417,7 +1434,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   a 12 GB heap cap; on 2026-11-16 a canvas of 804 frames on 31 pages (163 MB of HTML, its heaviest page 33
   frames and 19 MB) could not open, since its init carried every page. Tests: `lazyFrameHtml.test.ts`,
   `lazyFrameHtmlHttp.test.ts` (a restart, then REST, the room, MCP and an idle drop), `pageLoadingHttp.test.ts`.
-- Pages over the room (`server/index.ts`, `src/lib/ws.ts`, `src/lib/pages.ts`): a browser's `join` says
+- Pages over the room (`server/realtime/pages.ts`, `src/lib/ws.ts`, `src/lib/pages.ts`): a browser's `join` says
   `pagesOnDemand` and names the page it opens on (`pageId`: the page it shows on a rejoin or the URL names;
   `frameId`: a frame the URL links), which the server resolves with the browser's own rule (`openingPageId`,
   now in `shared/pages.ts`). `init` carries every frame's metadata (`WireCanvas`, `WireFrame`: a frame
@@ -1497,154 +1514,22 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   (`openCentre`), as ⌘0 does. Not done: touch momentum. Tests:
   `wheelCamera.test.ts`, `canvasFeel.browser.test.ts`, `frameEditZoom.browser.test.ts`; browser tests read the
   camera after `cameraAtRest` (`tests/browser.ts`).
-- Page switching (`src/lib/keptPages.ts`, `src/lib/livePages.ts`, `src/lib/pageLayers.ts`, `PageStacks` /
-  `PageStack` in `Stage.tsx`): a page switch used to unmount every frame of the page left and mount every frame
-  of the page opened, and each frame is an iframe document that boots the runtime, takes its HTML, lays it out
-  and paints it (290-400 ms a switch on the test canvases, the screen empty meanwhile). Now the page left last
-  and the pages beside the open one in the page list stay mounted (`keptPages`: the page left, the next, the
-  previous, then older visits and further neighbours, within 2 pages and a weight of 240 between them, 1 page
-  and 80 where `navigator.deviceMemory` is 4 or less, none at 2 or less; an empty page is never kept).
-  `frameWeight` is roughly a frame document's MB, 2 plus one per 230 elements counted off its HTML, so three
-  light pages or one page of sixteen 2,500-element frames fit. They are kept while pages are being switched:
-  five minutes after the last switch, or half a minute after the tab went out of sight, they are let go
-  (`keepingPages` in the store, `usePagesKeptWhileInUse`), and the next switch keeps pages again. Frames no
-  longer sit in `.world` (which keeps the overlays) but in `[data-page-layers]` beside
-  it, one `[data-page-stack]` per page with a camera of its own: the open page's follows the store's viewport,
-  and a page in the background is `invisible`, `inert` and keeps the transform, layout zoom k (`pageZooms`),
-  `--zoom` and culling marks it was left with, so nothing reaches its documents while the open page pans and
-  zooms. Not `display: none`: Chromium drops an out-of-process frame's layout with it, and showing the page
-  again rebuilt it (150 ms on heavy frames). A neighbour never opened is read from the room 900 ms after the
-  open page is here (`prefetchKeptPages` in `ws.ts`; kept pages ride in `pages:shown`, so the room keeps them
-  current), mounts a few frames at a time while the browser is idle, under the camera its first visit fits
-  (`entryCamera`), and is rendered once fully transparent before it goes invisible, since a document that was
-  never visible has never been laid out or painted. A frame going to the background ends its text edit and
-  closes its popovers, path and crop editors (`parked` on `FrameView`). Page stacks are only appended and
-  removed (`stableOrder`), never reordered: moving an iframe in the DOM reloads it. Measured on a page of 24
-  frames and on one of 16 frames of 2,500 elements each, key press to the screen complete through a screencast:
-  about 30 ms either way, first visit or return, which is what the same tool reads for a key that repaints one
-  button; pan and zoom cost the same as with nothing kept. Tests: `keptPages.test.ts`, `livePages.test.tsx`, the
-  `applyCulling` cases in `frameCulling.test.ts`, the kept-page cases in `pageWaits.test.ts` and
-  `pageLoading.browser.test.ts`.
-- Canvas memory (`src/lib/frameCulling.ts`, `frameDensityFor` in `src/lib/layoutZoom.ts`, `src/lib/keptPages.ts`):
-  what a canvas holds in Chromium, measured as the private footprint of every Chrome process
-  (`Tracing.requestMemoryDump`) on test boards of 24 light frames a page, 16 frames of 2,500 elements a page, and
-  200 frames on one page. With the canvas open and every frame unloaded Chrome holds about 475 MB (its window's
-  buffers, the browser process, the editor's page), so that is the floor. Above it: each frame document (2 to 4
-  MB light, 13 MB at 2,500 elements, in the frames' process, plus 0.5 MB in the browser's), the tiles frames are
-  drawn into, and decoded images (full size whatever the zoom, up to Chromium's own 256 MB cache).
-  - A frame that leaves the screen kept the tiles it was last drawn with for as long as it stayed in display, and
-    one that comes into display off screen draws none: zoomed in on the 200-frame page the GPU process held 1.2 GB
-    three seconds after the zoom and about 500 MB ten seconds after it (Chromium lets some go by itself). Once the
-    camera rests (`WARM_AFTER_MS`), the frames that were on screen since they were last out of display and are now
-    more than `FLUSH_MARGIN` past it go out of display for `FLUSH_FOR_MS` and come back with the frames culled
-    earlier, laid out and holding no tiles (`framesToFlush`, the Stage's `drawn` set): about 320 MB there. A page
-    left for another gets the same 1.2 s later, for the camera it was left with.
-  - Chromium draws an out-of-process frame at a quarter of its size at the least, however far out the camera is:
-    at a page's fit (often 8 to 15%) every frame is drawn with three to ten times the pixels shown. On a screen of
-    two or more device px per px, a page whose settled zoom is 20% or less gives its frames `zoom: 0.5` undone by
-    `scale(2)` on the iframe (`density` on `FrameView`; full again from 25%, kept in between): the document keeps
-    its design-px viewport, is laid out as a 1x screen lays it out, and is drawn with a quarter of the pixels.
-    Never below one device px per px, where hairlines thicken. `exactFrameDensity` leaves a frame whose box would
-    come off whole device px at 1. Text metrics are rounded to device px, so a long page is a few px shorter or
-    longer at 1x than at 2x (16 px in 6,700 on the heavy test frames): the runtime says when its pixel density
-    changed (`watchPixelDensity`, `doop:frame-updated`) and `FrameView` reads its pins and pick outlines again.
-  - Pages kept in the background are budgeted by weight and let go when unused (Page switching, above).
-    Totals, two runs each, read ten seconds after the last action, before these changes and the kept pages → with
-    both → with no page kept (a machine of 2 GB, or five minutes after the last switch): the light board opened
-    965 → 1,000 → 900 MB, zoomed to 100% 760 → 920 → 705; the heavy board opened 895 → 895 → 760; the 200-frame
-    page opened 1,670 → 1,600 → 1,595, zoomed to 100% 1,760 → 1,690 → 1,620. The GPU process varies by 100 MB and
-    more between runs. So the changes pay for the pages kept, and save 5 to 15% once those are let go.
-    Not done, and what each would take: frame documents far from the screen stay loaded (unmounting them bounds a
-    huge page, and makes a zoom-out to the whole page load them again); at a page's fit every frame is live (a
-    bitmap in its place would free its document and its decoded images, and needs a way to make that bitmap).
-    Tests: the `framesOnScreen` and `framesToFlush` cases in `frameCulling.test.ts`, `frameDensity.test.ts`, the
-    density and flush cases in `pageLoading.browser.test.ts`.
-- What a camera step costs where frames run out of process (Chrome, Edge, the desktop apps), measured 2026-12-09
-  on a copy of the same pages: a pan shows every step, a zoom shows 18 to 23 of 30. Each frame is
-  a compositor surface of its own, and Chromium gives it a new surface whenever the scale from the frame to the
-  window changes (`RemoteFrameView::UpdateCompositingScaleFactor`, a synchronized visual property): the frames'
-  process redraws its tiles at the new scale, and the screen holds the editor's frame until that lands, four
-  frames at most. So every zoom step waits about a frame on the frames' process. The scale is clamped to 0.25
-  to 5, so only a zoom that stays under a quarter is free. With the frames in the editor's process
-  (`--disable-features=IsolateSandboxedIframes`) 26 to 29 of 30 steps show (30 of 30 with one
-  document). Hosted frames (next) are what came of it.
-- Hosted frames (`src/lib/frameHost.ts`, `src/frame-runtime/host.ts`, `src/frame-runtime/hostProtocol.ts`): where
-  frames run out of the editor's process, they are not mounted in the editor's page. `FRAMES_HOSTED` is decided
-  once per page load: a Chromium user agent (Chrome, Edge, the macOS and Windows desktop apps), or this browser's
-  override, `?frameHost=on|off`, else `localStorage['doop:frame-host']`. Safari, Firefox and the Linux desktop app
-  keep frames in the page. The Stage mounts one sandboxed iframe (`[data-frame-host]`, `allow-scripts`, no same
-  origin, `pointer-events: none`) under everything it draws; it covers the stage and never moves. Its script
-  (`host.ts`, built by `vitePlugin.ts` as `virtual:frame-host` and inlined in `FRAME_HOST_DOCUMENT`) lays out a
-  layer per page, that page's camera as its transform, and in it each frame's box holding the frame's own
-  sandboxed iframe (`HOSTED_FRAME_BOOTSTRAP`, the same runtime). The frames are then iframes of one document,
-  drawn by one compositor, and a camera step is that document's transform: on the measuring page the frames'
-  process shows 29 or 30 of 30 zoom steps where it showed 18 to 23.
-  - The editor's side keeps what the host should show (pages and their look, cameras, frames, which are out of
-    display, who holds the pointer) and sends what changed once per turn of the event loop over a `MessagePort`
-    only the host holds; a host that starts again is sent everything. `FrameView` renders a stand-in `div`
-    (`data-doop-frame`, `data-hosted`) where its iframe was, so whatever measures the frame's box is unchanged,
-    tells the host its box in a layout effect (`hostFrame`), and reaches its document through `hostedWindow`: the
-    host's child of that name, which a browser hands out across origins. The name is random (`newHostKey`), and a
-    `doop:frame-ready` is taken at its word only when the host's child of the name it carries is the window that
-    posted it (`adoptHostedWindow`), so a design's script cannot pass for another frame. A hosted runtime
-    (`channel.ts`) posts to the editor, two windows up, and takes commands only from it; the host does as the
-    editor's port says and reads nothing a frame posts.
-  - Camera: the frames' process and the editor's page draw on their own, so both show a step of a moving camera
-    in the first screen frame that begins after the step was made, by a clock both can read (`frameClock`:
-    `performance.timeOrigin` plus a timestamp; an animation frame callback's is when its screen frame began, the
-    same moment in every process). The host is sent the step with that time (`after`) and applies it in its
-    animation frame callback; the Stage writes its own layers (the world's transform, the page layer, `--zoom`,
-    the labels, the pixel grid) in its (`follow` in `Stage.tsx`). A camera placed outright (`place`: a page
-    opened, the layout zoom settled) is written and sent at once. Measured 2026-12-10 on screen recordings of
-    30 zoom steps at 60 Hz, a selected frame's ring against a block its document draws: written at once the ring
-    was a whole step ahead of its frame, held two frames a whole step behind, held one frame on it in 18 of 21
-    gestures, and by the clock on it in every zoom of six runs (0.8 px median, 1.8 px at worst, as with frames
-    in the page). The two processes read `performance.timeOrigin` off bases taken when each started, so the
-    editor asks the host what its clock reads (`clock`, a few times after the host starts and once a minute,
-    keeping the fastest answer) and sends `after` on the host's clock; until it has an answer, and for a time
-    more than 100 ms ahead, the host shows a step as it hears of it.
-  - Pointer and keyboard: the host takes no pointer, so every gesture is the editor's as before. While a frame's
-    text is edited its document takes the pointer (`hostPointer`): the host iframe and that one nested iframe take
-    pointer events, the frame's wrapper lets them through, and the frame lays a floor of four strips around
-    itself (`data-stage-floor`) that is still the canvas to the Stage. The keyboard goes with `focusHosted` (the
-    page focuses the host element, the host its nested iframe) and comes back when the page blurs the host
-    element; the host never blurs a frame itself, which would hand the page's focus to the host's own document.
-  - Stacking: every document lies under every mark the editor draws, so what a frame draws in the page (its
-    name, pins, outlines) is no longer hidden by a frame in front of it. A comment pin on a point a frame
-    stacked above covers is left out (`coveredAt`; only a frame with a ground of its own covers, not a canvas
-    shape), and comes back when the frame moves away; other marks of a covered frame show through. Cutting the
-    wrapper open with a `clip-path` instead was tried and costs the compositor a mask the size of the frame's
-    box at full resolution (750 MB for nine 1440 x 3000 frames on a 2x screen), so the only clip left is
-    `pointerClip`, on the frames under the one whose text is being edited.
-  - Culling and kept pages are mirrored (`cullHosted`; `hostPage` with a look: `open`, `warming`, `parked`). A
-    hosted frame's density is always 1 and the layout zoom k is only the editor's own layers': the host draws
-    its documents at the camera's scale, so the half-density step under Canvas memory applies only to frames
-    in the page.
-  - Memory, measured 2026-12-10 as under Canvas memory (two runs each, one build, frames in the page → hosted):
-    the light board opened 955 → 1,075 MB and at 100% 970 → 1,120; the heavy board opened 995 → 790; the
-    200-frame page opened 1,650 → 1,570 and at 100% 1,750 → 1,950; ten frames piled on each other 480 → 465. So
-    a page of pictures costs about a tenth more hosted and a page of large documents a fifth less. The extra is
-    in the GPU process; its image textures (`gpu/transfer_cache`) read anywhere from 65 to 255 MB between runs
-    of either mode, so the cause is not pinned down.
-  - Steps shown, measured 2026-12-10 on the measuring page (30 steps a gesture, two runs): a zoom 28 to 30 in
-    the editor's page and every one in the frames' process; a pan at 100% 30; a pan at the page's fit 25 or 26.
-  - Session replay: the page tells the host (`frameReplay.ts` treats `[data-frame-host]` as a frame document),
-    the host records itself and, once it does, tells each frame (`installReplay`'s relay in `replay.ts`); a
-    frame's recorder posts to the host's, and the host's to the page's. The nested iframes carry `data-doop-frame`
-    so a replay rebuilds them from the recording instead of loading the runtime again.
-  - The older browser tests run with frames in the page (`tests/browser.ts` sets the override to `off`; they
-    reach for `iframe[data-doop-frame]`), and the canvas bench reads either. Tests of the hosted path:
-    `frameHost.browser.test.ts` (boxes against the page's, the camera, picking, a text edit and the click that
-    ends it, frames under the edited one, a pin under a frame in front, a dragged frame, page switches, culling,
-    a shape's stroke), `frameHostReplay.browser.test.ts` (fixture `tests/fixtures/frameHostReplay.html`).
-- Hover outlines (`sendHover` in `FrameView.tsx`): one `doop:hover` probe is out at a time, and the spot the
+- The camera (`src/lib/camera.ts`, `useCamera`) lives outside the editor store, so a pan or zoom step re-renders
+  only what draws at the camera; write it through the store's `setViewport` (a move that ends a follow) or
+  `setViewportFollowing`. Frames far off screen are parked (`src/hooks/use-parked-frames.ts`): their iframe moves
+  (`moveBefore`, no reload) into a still holder outside the world, so a camera step tells it nothing, and comes
+  back a stage before the view reaches it; a parked frame gives up its turn at moving shaders. A page switch
+  mounts the page opened and unmounts the page left. The fork's own camera-performance layer (frames hosted in
+  one document, pages kept alive in the background, culling and half density) was dropped for upstream's parking
+  in the 2026-12-13 upstream sync, and would have to be ported onto this architecture again.
+- Hover outlines (`src/components/frame/useFrameHover.ts`): one `doop:hover` probe is out at a time, and the spot the
   pointer has reached when it is answered is asked next (again after `HOVER_PATIENCE_MS` when a frame is slow),
   so the outline follows the pointer as fast as the frame answers and always ends on the layer the pointer
   rests on. A fixed 40 ms throttle before this dropped the last move of a fast pointer and left the outline on
   the layer it had passed. The hover is asked again whenever the frame's pick changes under a still pointer (a
   click, a double-click going in, a Layers row), so it outlines what a click there would pick now. Test: the
   resting-pointer case in `pageCanvas.browser.test.ts`, the hover case in `drillIn.browser.test.ts`.
-- Clicks and double-clicks on a frame's layers (`countPress`, `enterAtPress` in `FrameView.tsx`): a click picks at once, with no wait to see
+- Clicks and double-clicks on a frame's layers (`countPress`, `enterAtPress` in `src/components/frame/useFrameSelection.ts`): a click picks at once, with no wait to see
   whether a second follows. A plain press within `DOUBLE_PRESS_MS` (500) and `DOUBLE_PRESS_PX` (5) of the last one is
   a double-click and goes one level in as it goes down (`doop:enter-group`), not after the release and the browser's
   `dblclick`; the same press then hit-tests at the new level (`ElementMove`'s `entering`), so a double-press-drag moves
@@ -2544,7 +2429,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   (`workspaces.personal_canvases`). Migration 0071. In memory beside workspace membership, written once the
   operation commits; a change refreshes the open rooms' roles. Agents: `list_workspaces` (empty ones too, since `list_canvases` and `list_folders` name only a workspace holding something), `list_folders`, `create_folder`,
   `update_folder`, `delete_folder` (refused while the folder holds canvases or subfolders), `move_canvas`,
-  `delete_canvas` (`server/mcpFolders.ts`); who a folder is shared with and the groups stay in the app. Tests:
+  `delete_canvas` (`server/mcp/tools/folders.ts`); who a folder is shared with and the groups stay in the app. Tests:
   `folders.server.test.ts`, `folderWrites.test.ts`.
 - Canvas access: `canvasRole` in `server/access.ts` gives owners, members and workspace members
   edit, and share-link visitors the link's level (`none` / `view` / `comment` / `edit`). REST,
@@ -2555,7 +2440,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   (`link_sharing_off`).
 
 - Bun 1.4.5 - package manager; lockfile at `bun.lock`, installed with `bun install
---frozen-lockfile` in CI.
+  --frozen-lockfile` in CI.
 - Vite 8 (Rolldown-based) - frontend build tool (`vite build`), with `@vitejs/plugin-react` 6.
 
 ## 7. Testing Stack
@@ -2732,6 +2617,13 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 - React 19.3.1 + Vite 8 - SPA, entry at `index.html`.
 - Tailwind CSS 4.3.5 (`@tailwindcss/vite` 4.3.5) - styling; `tw-animate-css` 1.4.0 for animation
   utilities. Design tokens in `src/styles.css` (see `.context/DESIGN.md`).
+- Interface fonts (`src/fonts.css`, `src/fontPreload.ts`): Inter and Geist Mono from
+  `@fontsource-variable/*` and Hanken Grotesk from `@fontsource/hanken-grotesk`, woff2 files Vite
+  fingerprints into `/assets`, so the shell loads nothing from Google Fonts and the first paint
+  waits on no other origin. The build writes a preload for Inter's latin file into `index.html`;
+  metric-matched fallback faces keep the swap from moving text (#621). Each face's file and
+  `unicode-range` are copied from the package's CSS, checked by `interfaceFonts.test.ts`. Fonts
+  inside frames are a separate system (Hosted fonts, in Core Frameworks and Libraries).
 - Tauri 2.11 (`tauri` crate, `desktop/src-tauri`) with `@tauri-apps/cli` 2.13.0 - desktop app wrapper around the
   web build.
 - Frame runtime (`src/frame-runtime/`): the script every frame iframe runs (morphing posted HTML in,
@@ -2850,8 +2742,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   oxlint itself ([CODESTYLE.md](CODESTYLE.md#linting-oxlint)).
 - knip 6.49 (`bun run knip`, `knip.jsonc`) - fails on an unused file, export or dependency
   ([CODESTYLE.md](CODESTYLE.md#dead-code-knip)).
-- Prettier 3.10.1 - formatting (no semicolons, single quotes, printWidth 120), config in
-  `.prettierrc.json`.
+- Oxfmt 0.82 - formatting (no semicolons, single quotes, printWidth 120), config in
+  `.oxfmtrc.jsonc`.
 - Husky 9.1.7 + lint-staged 17.6.3 - pre-commit hook runs `lint-staged` (`.husky/pre-commit`).
 - commitlint 21.3.0 (`@commitlint/config-conventional`) - conventional commit / PR title linting,
   config in `commitlint.config.js`.

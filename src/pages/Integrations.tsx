@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { agentBrandOf } from '../../shared/agentBrand'
-import { navigate } from '../App'
+import { navigate } from '../lib/navigate'
 import type { WebhookInfo } from '../../shared/webhooks'
 import { api, type IntegrationsStatus, type McpConnectionInfo } from '../lib/api'
 import { posthog } from '../lib/posthog'

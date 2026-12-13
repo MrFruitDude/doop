@@ -8,7 +8,7 @@
  * (`doop-session-close-tab`). In a browser, or a shell without sessions,
  * every call is a no-op.
  */
-import { navigate } from '../App'
+import { navigate } from './navigate'
 import { closeTab, useTabs } from './desktop'
 import { isPersonalCanvas, useTeams } from './teams'
 import { api } from './api'

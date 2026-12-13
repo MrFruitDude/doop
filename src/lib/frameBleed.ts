@@ -4,19 +4,18 @@
  * `doop:bleed-want`). The runtime keeps talking in the frame's own design px,
  * so code that measures the iframe element takes the margin back off here.
  */
-import { useStore } from './store'
+import { useCamera } from './camera'
 
 /** The box of the document a frame's iframe shows, on screen: the iframe
- *  (or the box that stands for it where frames are hosted, frameHost.ts)
  *  less the margin a standalone shape's stroke bleeds into. */
-export function documentRect(iframe: HTMLElement | null): DOMRect | null {
+export function documentRect(iframe: HTMLIFrameElement | null): DOMRect | null {
   if (!iframe) return null
   const rect = iframe.getBoundingClientRect()
-  const margin = iframeBleed(iframe) * useStore.getState().viewport.zoom
+  const margin = iframeBleed(iframe) * useCamera.getState().viewport.zoom
   return new DOMRect(rect.left + margin, rect.top + margin, rect.width - 2 * margin, rect.height - 2 * margin)
 }
 
 /** The margin, in design px, an iframe reaches past its frame's box. */
-export function iframeBleed(iframe: HTMLElement): number {
+export function iframeBleed(iframe: HTMLIFrameElement): number {
   return Number(iframe.dataset.bleed) || 0
 }
