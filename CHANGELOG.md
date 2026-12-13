@@ -7,64 +7,42 @@
 
 * **desktop:** permit the prototype player to enter native fullscreen ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
 * **desktop:** show working agents in canvas tabs ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **desktop:** show working agents in canvas tabs ([98dfb0b](https://github.com/MrFruitDude/doop/commit/98dfb0b5d103a75bad51807f85c801869c1098fc))
-* **editor:** add page search, fullscreen prototypes and desktop activity indicators ([46aad9a](https://github.com/MrFruitDude/doop/commit/46aad9adfc3f0201592cda1de20501d884bca64c))
-* **editor:** add page search, fullscreen prototypes and desktop activity indicators ([#883](https://github.com/MrFruitDude/doop/issues/883)) ([46aad9a](https://github.com/MrFruitDude/doop/commit/46aad9adfc3f0201592cda1de20501d884bca64c))
-* **frames:** workspace-defined frame statuses (doop-design/doop[#713](https://github.com/MrFruitDude/doop/issues/713)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **editor:** add page search, fullscreen prototypes and desktop activity indicators ([doop-design/doop#883](https://github.com/doop-design/doop/pull/883)) ([46aad9a](https://github.com/MrFruitDude/doop/commit/46aad9adfc3f0201592cda1de20501d884bca64c))
+* **frames:** workspace-defined frame statuses ([doop-design/doop#713](https://github.com/doop-design/doop/pull/713)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
 * **pages:** find pages and frames by name across every page ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **pages:** find pages and frames by name across every page ([33556be](https://github.com/MrFruitDude/doop/commit/33556be4af1d3157c1d26bae980babcbb221bd2e))
 * **prototype:** play a prototype full screen ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **prototype:** play a prototype full screen ([a0633e1](https://github.com/MrFruitDude/doop/commit/a0633e1d1de20bf7dc7a2607a0df8687b2607757))
 
 
 ### Bug Fixes
 
-* **db:** drain folder, workspace and webhook writes on shutdown ([#849](https://github.com/MrFruitDude/doop/issues/849)) ([df859a7](https://github.com/MrFruitDude/doop/commit/df859a70cf2ebcdcea6fb309e1982733e0ef7f08))
-* **db:** drain folder, workspace and webhook writes on shutdown (doop-design/doop[#849](https://github.com/MrFruitDude/doop/issues/849)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **db:** drain folder, workspace and webhook writes on shutdown ([doop-design/doop#849](https://github.com/doop-design/doop/pull/849)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
 * **editor:** preserve selection during ungroup and wait for settled hit targets ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **editor:** preserve selection during ungroup and wait for settled hit targets ([ac25d32](https://github.com/MrFruitDude/doop/commit/ac25d3262a5e811fdb16596392b39e30b25170e6))
-* **ios:** extend the iPhone canvas behind floating controls ([#878](https://github.com/MrFruitDude/doop/issues/878)) ([3fd99db](https://github.com/MrFruitDude/doop/commit/3fd99db1b419452d40fc63a6d752be3dc6f40cdf))
-* **ios:** extend the iPhone canvas behind floating controls (doop-design/doop[#878](https://github.com/MrFruitDude/doop/issues/878)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **ios:** remove white seams around standalone canvas artwork ([#877](https://github.com/MrFruitDude/doop/issues/877)) ([5edb928](https://github.com/MrFruitDude/doop/commit/5edb928227ee238f03227a4e12645aa3e869c927))
-* **ios:** remove white seams around standalone canvas artwork (doop-design/doop[#877](https://github.com/MrFruitDude/doop/issues/877)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **mobile:** render uploaded images after storage redirects ([#876](https://github.com/MrFruitDude/doop/issues/876)) ([d286a9f](https://github.com/MrFruitDude/doop/commit/d286a9faa6a8f5caec325bc25494be1753b438b6))
-* **mobile:** render uploaded images after storage redirects (doop-design/doop[#876](https://github.com/MrFruitDude/doop/issues/876)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **ios:** extend the iPhone canvas behind floating controls ([doop-design/doop#878](https://github.com/doop-design/doop/pull/878)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **ios:** remove white seams around standalone canvas artwork ([doop-design/doop#877](https://github.com/doop-design/doop/pull/877)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **mobile:** render uploaded images after storage redirects ([doop-design/doop#876](https://github.com/doop-design/doop/pull/876)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
 * **player:** handle fullscreen after frame focus and register the desktop route ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **player:** handle fullscreen after frame focus and register the desktop route ([a1202c2](https://github.com/MrFruitDude/doop/commit/a1202c26526e66a2c2531c4eb154cd73595671f2))
-* **previews:** prefer screen-sized frames and fit wide banners on dashboard cards ([#884](https://github.com/MrFruitDude/doop/issues/884)) ([6d3b239](https://github.com/MrFruitDude/doop/commit/6d3b23941717fa8a127c8e84430c075dc735a47d))
-* **previews:** prefer screen-sized frames and fit wide banners on dashboard cards (doop-design/doop[#884](https://github.com/MrFruitDude/doop/issues/884)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **previews:** prefer screen-sized frames and fit wide banners on dashboard cards ([doop-design/doop#884](https://github.com/doop-design/doop/pull/884)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
 * **prototype:** make long pages scroll by default and preserve explicit Fit ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **prototype:** make long pages scroll by default and preserve explicit Fit ([d44d0ec](https://github.com/MrFruitDude/doop/commit/d44d0eca3141db429f7a76ac38a6a164a101eecb))
 * **prototype:** report failed comments inside the fullscreen player ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **prototype:** report failed comments inside the fullscreen player ([87f9d22](https://github.com/MrFruitDude/doop/commit/87f9d22507563858c12f83cdb465043a765e5e1e))
 * **prototype:** return a share link for each page and its flow start ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **prototype:** return a share link for each page and its flow start ([975b052](https://github.com/MrFruitDude/doop/commit/975b052a21bafdc199676c637c90cda9063fdf34))
 * **server:** retain action type exports across the module split ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **server:** retain action type exports across the module split ([78526c6](https://github.com/MrFruitDude/doop/commit/78526c69e812250265284d4d7fa9bd9d42968258))
 * **sync:** bring tests and the agent guide level with upstream's editor split ([60c4bc2](https://github.com/MrFruitDude/doop/commit/60c4bc2ffb3b5c521b364713f95ffa28fcfd7b34))
 
 
 ### Performance
 
 * **canvas:** avoid parsing a selection when another frame changes ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **canvas:** avoid parsing a selection when another frame changes ([494c296](https://github.com/MrFruitDude/doop/commit/494c2964503e5aa1d9c19cf72611837cf3cc9a38))
-* **canvas:** parse a frame's HTML once per change for every layer view ([#1004](https://github.com/MrFruitDude/doop/issues/1004)) ([0ce646b](https://github.com/MrFruitDude/doop/commit/0ce646bebda00718776c005d8734e44d34b97af1))
-* **canvas:** parse a frame's HTML once per change for every layer view (doop-design/doop[#1004](https://github.com/MrFruitDude/doop/issues/1004)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **canvas:** reuse layer trees and index connections by canvas ([977f721](https://github.com/MrFruitDude/doop/commit/977f721d31a15d91eed902e0ffb612cc4a0b5d6a))
-* **canvas:** reuse layer trees and index connections by canvas ([#882](https://github.com/MrFruitDude/doop/issues/882)) ([977f721](https://github.com/MrFruitDude/doop/commit/977f721d31a15d91eed902e0ffb612cc4a0b5d6a))
+* **canvas:** parse a frame's HTML once per change for every layer view ([doop-design/doop#1004](https://github.com/doop-design/doop/pull/1004)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **canvas:** reuse layer trees and index connections by canvas ([doop-design/doop#882](https://github.com/doop-design/doop/pull/882)) ([977f721](https://github.com/MrFruitDude/doop/commit/977f721d31a15d91eed902e0ffb612cc4a0b5d6a))
 * **canvas:** share one context menu across the Layers panel ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **canvas:** share one context menu across the Layers panel ([b8417e6](https://github.com/MrFruitDude/doop/commit/b8417e640cbae8d3ee31435757bcc00df9bf7d66))
 * **room:** index connected sockets by canvas ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **room:** index connected sockets by canvas ([3d2bb54](https://github.com/MrFruitDude/doop/commit/3d2bb54490ac125bbc31214c0f9521982ff50f3e))
-* **server:** cache hashed assets as immutable ([#871](https://github.com/MrFruitDude/doop/issues/871)) ([a9f1e46](https://github.com/MrFruitDude/doop/commit/a9f1e46f5893fdfc7562a39486a8c7377a05f401))
-* **server:** cache hashed assets as immutable (doop-design/doop[#871](https://github.com/MrFruitDude/doop/issues/871)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* **web:** self-host the interface fonts (doop-design/doop[#870](https://github.com/MrFruitDude/doop/issues/870)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **server:** cache hashed assets as immutable ([doop-design/doop#871](https://github.com/doop-design/doop/pull/871)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
+* **web:** self-host the interface fonts ([doop-design/doop#870](https://github.com/doop-design/doop/pull/870)) ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
 
 
 ### Documentation
 
 * format updated server module references ([51632a8](https://github.com/MrFruitDude/doop/commit/51632a8bf1d5cce5dc3f153853ab913c0a686680))
-* format updated server module references ([b9ea36c](https://github.com/MrFruitDude/doop/commit/b9ea36c6066d9f58fbe66987d21210a480cac294))
 
 ## [0.46.0](https://github.com/MrFruitDude/doop/compare/v0.45.0...v0.46.0) (2026-12-12)
 
