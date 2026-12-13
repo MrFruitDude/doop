@@ -10,7 +10,7 @@ const doc = (body: string) => `<!doctype html><html><head><style>
   h1 { position: absolute; left: 40px; top: 40px; width: 220px; height: 40px; margin: 0 }
 </style></head><body>${body}</body></html>`
 
-const FIELD = 'textarea[aria-label="Ask the Doop Agent"]'
+const FIELD = 'textarea[aria-label="Ask the Zoop Agent"]'
 const ELEMENT_CHIP = '[aria-label="Remove element scope"]'
 const FRAME_CHIP = '[aria-label="Remove frame scope"]'
 

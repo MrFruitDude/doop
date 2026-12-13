@@ -15,9 +15,9 @@ vi.mock('../src/lib/store', () => ({
   useStore: create(() => ({
     canvas: { id: 'c1' },
     activePageId: 'p2',
-    viewport: { x: 5, y: 6, zoom: 2 },
   })),
 }))
+vi.mock('../src/lib/camera', () => ({ useCamera: create(() => ({ viewport: { x: 5, y: 6, zoom: 2 } })) }))
 
 const { restartHold, restartWhenSafe } = await import('../src/lib/updateRestart')
 const { pendingWrites, resetPendingWrites, trackWrite } = await import('../src/lib/pendingWrites')
