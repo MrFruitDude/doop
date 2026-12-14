@@ -5,7 +5,7 @@
 
 ### Bug Fixes
 
-* **desktop:** give the macOS app its own keychain item (doop-design/doop[#891](https://github.com/MrFruitDude/doop/issues/891)) ([07e0843](https://github.com/MrFruitDude/doop/commit/07e084306a0171f06b7e36453f6b50817e0c511f))
+* **desktop:** give the macOS app its own keychain item ([doop-design/doop#891](https://github.com/doop-design/doop/pull/891)) ([07e0843](https://github.com/MrFruitDude/doop/commit/07e084306a0171f06b7e36453f6b50817e0c511f))
 * **sync:** read the iOS release notes with the fork's Slack changelog parser ([ba77554](https://github.com/MrFruitDude/doop/commit/ba77554b41fdd595b0040a99bc740ebe8ce3cab6))
 
 ## [0.47.0](https://github.com/MrFruitDude/doop/compare/v0.46.0...v0.47.0) (2026-12-13)
@@ -448,7 +448,7 @@
 * **canvas:** stop re-rendering the Stage on every zoom step for the pen badge (doop-design/doop[#945](https://github.com/MrFruitDude/doop/issues/945)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **editor:** move a dragged group and its snap guides in one store update (doop-design/doop[#941](https://github.com/MrFruitDude/doop/issues/941)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **server:** read a canvas's agent tasks when it opens, not at boot (doop-design/doop[#890](https://github.com/MrFruitDude/doop/issues/890)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** read a canvas's comments when it is in use, not at boot (doop-design/doop[#891](https://github.com/MrFruitDude/doop/issues/891)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** read a canvas's comments when it is in use, not at boot ([doop-design/doop#891](https://github.com/doop-design/doop/pull/891)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **server:** read activity lines from the table when shown, not at boot (doop-design/doop[#883](https://github.com/MrFruitDude/doop/issues/883)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **server:** read component revisions per canvas when needed, not at boot (doop-design/doop[#881](https://github.com/MrFruitDude/doop/issues/881)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 
