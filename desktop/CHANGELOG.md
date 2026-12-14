@@ -5,8 +5,7 @@
 
 ### Bug Fixes
 
-* **desktop:** use Chromium for Linux pinch zoom and enable Windows touchpad zoom ([#897](https://github.com/MrFruitDude/doop/issues/897)) ([81a5ce0](https://github.com/MrFruitDude/doop/commit/81a5ce04322e26233f95e9ded10a3c3d5627ae72))
-* **desktop:** use Chromium for Linux pinch zoom and enable Windows touchpad zoom (doop-design/doop[#897](https://github.com/MrFruitDude/doop/issues/897)) ([d7cc1a1](https://github.com/MrFruitDude/doop/commit/d7cc1a15aecf07a9f96b5b46483f598dd6f1e64d))
+* **desktop:** use Chromium for Linux pinch zoom and enable Windows touchpad zoom ([doop-design/doop#897](https://github.com/doop-design/doop/pull/897)) ([d7cc1a1](https://github.com/MrFruitDude/doop/commit/d7cc1a15aecf07a9f96b5b46483f598dd6f1e64d))
 * **sync:** keep the fork's update feed and key in the Chromium Linux build ([8b1fce2](https://github.com/MrFruitDude/doop/commit/8b1fce2a5e441c18df6f70cfd905209ef2a8ab77))
 
 ## [0.25.1](https://github.com/MrFruitDude/doop/compare/desktop-v0.25.0...desktop-v0.25.1) (2026-12-14)
