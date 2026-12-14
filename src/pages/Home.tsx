@@ -1,3 +1,4 @@
+import { useCanvasPins } from '../lib/canvasPins'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ClientCanvas, CanvasMeta, WorkspaceSummary } from '../../shared/types'
 import { folderRoleAllows, type FolderSummary } from '../../shared/folders'
@@ -79,6 +80,7 @@ import {
   ListIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  StarIcon,
   ShareIcon,
   TrashIcon,
   UploadIcon,
@@ -157,6 +159,7 @@ export function Home() {
   /* the rail's "Ask Doop" and ⌘/ hand the keyboard to the composer */
   const [composerFocusAt, setComposerFocusAt] = useState(0)
   const { data: session } = authClient.useSession()
+  const { pins, toggle } = useCanvasPins()
   /* with the prompt box shown, Import and New canvas stay in the top bar, above the fold; without it they join the
      list's title row */
   const promptBoxHidden = usePromptBoxHidden()
@@ -535,6 +538,8 @@ export function Home() {
         </TileCover>
       </Pressable>
       <CanvasActions
+        pinned={pins.includes(c.id)}
+        onPin={() => toggle(c.id)}
         canvas={c}
         duplicating={duplicatingId === c.id}
         onShare={() => share(c)}
@@ -574,6 +579,8 @@ export function Home() {
       </Pressable>
       <div className="mr-3 flex-none md:mr-3.5">
         <CanvasActions
+          pinned={pins.includes(c.id)}
+          onPin={() => toggle(c.id)}
           canvas={c}
           compact
           duplicating={duplicatingId === c.id}
@@ -595,6 +602,8 @@ export function Home() {
         canvases={canvases}
         workspaces={workspacesLoaded ? workspaces : null}
         folders={scopedWorkspace ? folderList : undefined}
+        onNewCanvas={createCanvas}
+        onNewFolder={mayAddFolder && !currentFolder ? () => setNaming({}) : undefined}
         onScope={setScope}
         onCreateWorkspace={() => setCreatingWorkspace(true)}
       />
@@ -1080,6 +1089,8 @@ function Meta({ canvas: c, onClaim, workspace }: { canvas: CanvasMeta; onClaim: 
 }
 
 function CanvasActions({
+  pinned,
+  onPin,
   canvas,
   compact = false,
   duplicating,
@@ -1091,6 +1102,8 @@ function CanvasActions({
   onDelete,
 }: {
   canvas: CanvasMeta
+  pinned: boolean
+  onPin: () => void
   compact?: boolean
   duplicating: boolean
   onShare: () => void
@@ -1102,6 +1115,7 @@ function CanvasActions({
   onDelete?: () => void
 }) {
   const t = useT()
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -1121,6 +1135,9 @@ function CanvasActions({
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent width="md">
+        <DropdownMenuItem onSelect={onPin}>
+          <StarIcon className="size-4" /> {pinned ? t('rail.unpin') : t('rail.pin')}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onShare}>
           <ShareIcon className="size-4" /> {t('home.share')}
         </DropdownMenuItem>

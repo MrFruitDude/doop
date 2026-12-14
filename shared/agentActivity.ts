@@ -58,9 +58,10 @@ function runOf(task: AgentTask, sorted: AgentTask[]): AgentTask[] {
 export function activeAgentTasks(tasks: AgentTask[]) {
   return tasks
     .filter((task) => task.endedAt == null && task.failedAt == null)
-    .map(({ id, agentName, status, startedAt, pipeline, stage }) => ({
+    .map(({ id, agentName, agentKey, status, startedAt, pipeline, stage }) => ({
       id,
       agentName,
+      ...(agentKey ? { agentKey } : {}),
       status,
       startedAt,
       pipeline,

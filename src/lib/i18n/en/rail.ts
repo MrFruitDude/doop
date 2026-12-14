@@ -1,5 +1,12 @@
 /** The signed-in shell's rail (AppRail) and its ⌘K canvas search palette. */
 export const rail = {
+  pinned: 'Pinned',
+  pin: 'Pin to sidebar',
+  unpin: 'Unpin from sidebar',
+  editing: 'Editing now',
+  activityFor: '{name} · {count} active',
+  more: '+{count} more',
+  less: 'Show less',
   navigation: 'Navigation',
   showSidebar: 'Show sidebar',
   hideSidebar: 'Hide sidebar',

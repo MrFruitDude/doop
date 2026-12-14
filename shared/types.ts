@@ -116,6 +116,7 @@ export interface CanvasMeta {
   previewFrameId?: string
   /** Show the full width of an unusually wide banner instead of cropping it. */
   fitPreview?: boolean
+  activeTasks?: Pick<AgentTask, 'id' | 'agentName' | 'agentKey' | 'startedAt' | 'status'>[]
   /** agents that have worked on this canvas (most recent first) */
   agents?: { name: string; owner?: string; lastAt?: number }[]
   /** the owner first, then everyone invited — the home tile's avatar stack;
