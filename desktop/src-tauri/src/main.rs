@@ -291,19 +291,28 @@ impl MenuEntries {
 /// CDP client), which is how the frames' renderer processes are inspected;
 /// release builds never listen.
 ///
-/// A build made with `DOOP_COOKIE_STORE=mock` never touches the keychain:
-/// Chromium's cookie key lives in a login-keychain item every Chromium app
-/// shares ("Chromium Safe Storage"), so on a machine where another one made
-/// it first (Chrome for Testing, Playwright) every launch asks for the login
-/// password, and cancelling that prompt signs the person out. The mock key is
-/// a constant compiled into Chromium, so the profile's cookies are then no
-/// better protected at rest than Firefox's; it gets a profile of its own,
-/// since cookies under one key cannot be read with the other.
+/// On macOS the cookie key lives in a keychain item of Doop's own. Chromium's
+/// default item, "Chromium Safe Storage", is shared by every unbranded
+/// Chromium build: reading it asks the user for access to other apps' key,
+/// and denying that leaves Doop without a key, signed out on every restart.
+///
+/// A build made with `DOOP_COOKIE_STORE=mock` never touches the keychain: the
+/// mock key is a constant compiled into Chromium, so the profile's cookies are
+/// then no better protected at rest than Firefox's; it gets a profile of its
+/// own, since cookies under one key cannot be read with the other.
 #[cfg(chromium)]
 fn chromium_runtime() -> tauri_runtime_cef::Cef {
     let mut cef = tauri_runtime_cef::Cef::default().persist_session_cookies(true);
     if MOCK_COOKIE_KEY {
         cef = cef.secret_storage(tauri_runtime_cef::SecretStorage::Mock);
+    } else {
+        #[cfg(target_os = "macos")]
+        {
+            cef = cef.with_settings(|settings| {
+                settings.keychain_service_name = "doop Safe Storage".into();
+                settings.keychain_account_name = "doop".into();
+            });
+        }
     }
     if let Some(profile) = chromium_profile_dir() {
         cef = cef.root_cache_path(profile);
