@@ -229,7 +229,9 @@ jobs:
       - uses: ./.github/actions/setup-desktop
         with:
           workspace: desktop/src-tauri-chromium
-      - run: bun run build:chromium --bundles deb,rpm,appimage
+      # the feed and its key (a fork's own, scripts/build-flavour.sh); the
+      # packages are signed in sign-linux, away from the bundle tooling
+      - run: bun run build:chromium --bundles deb,rpm,appimage --config "$(bash scripts/updater-config.sh --no-artifacts)"
         working-directory: desktop
       - run: bash scripts/check-linux-packages.sh
         working-directory: desktop
