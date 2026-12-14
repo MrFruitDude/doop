@@ -70,9 +70,13 @@ jobs:
           test -f "$HOME/.local/share/applications/doop.desktop"
           # built for this server and its feed (the AppImage holds the binary uncompressed in its squashfs: read it out)
           cd "$(mktemp -d)" && "$app" --appimage-extract >/dev/null
-          # the Chromium shell bundles helpers beside it: read the app binary itself
-          bin=squashfs-root/usr/bin/doop-desktop
-          [ -x "$bin" ] || bin=$(find squashfs-root/usr/bin -type f -perm -u+x | head -1)
+          # the Chromium AppImage keeps the app in shared/bin; bin/doop-desktop is the launcher that
+          # loads it (a hard link of the same small file as chrome-sandbox). WebKit builds used usr/bin.
+          bin=
+          for candidate in squashfs-root/shared/bin/doop-desktop squashfs-root/usr/bin/doop-desktop; do
+            if [ -f "$candidate" ]; then bin=$candidate; break; fi
+          done
+          if [ -z "$bin" ]; then echo "::error::no doop-desktop binary in the AppImage"; ls squashfs-root; exit 1; fi
           strings "$bin" | grep -F "$SERVER"
           strings "$bin" | grep -F "$FEED"
 
