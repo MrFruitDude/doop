@@ -5,24 +5,26 @@ import { api } from '../lib/api'
 import { authClient } from '../lib/auth'
 import { navigate } from '../lib/navigate'
 import { useRailDrawer } from '../lib/railDrawer'
-import { timeAgo } from '../lib/time'
+import { useCanvasPins } from '../lib/canvasPins'
+import { CanvasActivity } from './CanvasActivity'
+import { Button } from './ui/button'
+import { DropdownMenuItem } from './ui/dropdown-menu'
 import { openCanvasTab } from '../lib/desktop'
 import { useT } from '../lib/i18n'
 import { cn } from '@/lib/utils'
-import { AgentTile } from './AgentIcon'
 import { AccountMenu } from './DashShell'
 import { offersUpgrade, useMe } from '../lib/me'
 import { openUpgrade } from '../lib/upgrade'
 import { CanvasSearchModal } from './CanvasSearchModal'
 import { ConnectModal } from './ConnectModal'
 import { NativeAppCard } from './NativeAppPromo'
-import { DashNavItem, DashRailRule, DashSearchRow, DashSidebar, DashSidebarBrand } from './ui/dash'
-import { Dot } from './ui/dot'
+import { DashNavItem, DashSidebar, DashSidebarBrand } from './ui/dash'
 import { IconButton } from './ui/icon-button'
 import { Pressable } from './ui/pressable'
 import { Sheet, SheetContent, SheetTitle } from './ui/sheet'
 import { pressedKey } from '../lib/keys'
 import {
+  PlusIcon,
   CirclePlusIcon,
   ClockIcon,
   FolderIcon,
@@ -38,32 +40,7 @@ import {
 } from './ui/icons'
 import { isPersonalScope, scopeParts, type HomeScope, type RailActive } from '../lib/homeScope'
 import { PERSONAL, TeamSwitcher, type TeamPick } from './TeamSwitcher'
-import { readLastTeam, rememberTeam, setTeams } from '../lib/teams'
-
-/**
- * The signed-in shell's rail: the account row
- * on top (the way to this server's other accounts and to other servers in
- * the desktop app), a search row, then what is yours across every team
- * (Recents, Community); under a rule, the team in view, its switcher heading
- * its rows (Canvases with its folders under it, Automations, Settings); under
- * another, the two agents that worked last and Connect an agent; at the foot
- * one card at most (Pro, else the desktop app). Every dashboard page mounts
- * the same one, so the chrome cannot drift between Home, Automations,
- * Community, Workspace and Admin. Its rows are the rail density of the dash
- * primitives (ui/dash.tsx), which Settings draws its own rail from, opening on
- * the same RailTop and ending on the same RailFooter.
- *
- * It owns the search palette, the connect-an-agent modal and its collapsed
- * state (remembered per browser). A page that needs its own group passes it
- * as children, and it lands after the team's rows.
- *
- * The team's Settings row opens the Workspace page's first pane (Personal's
- * opens the account's Settings); on the Workspace page the panes switch in
- * place (onWorkspacePane), anywhere else they go to /w/<id>?pane=….
- *
- * Below md the same rail slides in as a drawer over the page; the header's
- * brand row (DashBrand) opens it, and any row that leads somewhere closes it.
- */
+import { isPersonalCanvas, readLastTeam, rememberTeam, setTeams } from '../lib/teams'
 
 /** the Workspace page's panes, in the order the rail lists them */
 export type WorkspacePane = 'members' | 'groups' | 'fonts' | 'agents' | 'libraries' | 'billing' | 'general'
@@ -86,11 +63,9 @@ export function workspacePanesFor(role: WorkspaceSummary['role'] | undefined): W
 /* the open workspace's folders the last rail drew: a remount starts from them */
 const lastFolders = new Map<string, FolderSummary[]>()
 
-/** an agent that worked this recently is treated as still at the desk */
-const LIVE_WINDOW = 5 * 60 * 1000
 const RAIL_STORAGE_KEY = 'doop-rail'
 
-type RailLists = { canvases: CanvasMeta[]; workspaces: WorkspaceSummary[] }
+type RailLists = { userId?: string; canvases: CanvasMeta[]; workspaces: WorkspaceSummary[] }
 
 /* the lists the last rail showed: moving between pages remounts the rail, and
    starting from these instead of empty keeps its rows from blinking out until
@@ -105,11 +80,14 @@ function readRailOpen(): boolean {
   }
 }
 
+/** The dashboard rail shares its team scope, drawer and search across pages. */
 export function AppRail({
   active,
   canvases,
   workspaces,
   folders,
+  onNewCanvas,
+  onNewFolder,
   onScope,
   onCreateWorkspace,
   workspacePane,
@@ -124,6 +102,8 @@ export function AppRail({
   workspaces?: WorkspaceSummary[] | null
   /** the open workspace's folders, when the page has them (Home); fetched here otherwise */
   folders?: FolderSummary[] | null
+  onNewCanvas?: () => void
+  onNewFolder?: () => void
   /** Home filters in place; any other page goes home with the scope in the URL */
   onScope?: (scope: HomeScope) => void
   onCreateWorkspace?: () => void
@@ -137,21 +117,29 @@ export function AppRail({
 }) {
   const t = useT()
   const { upgrade } = useRailOffers()
-  const [own, setOwn] = useState<RailLists | null>(() => lastLists)
+  const userId = authClient.useSession().data?.user.id
+  const [own, setOwn] = useState<RailLists | null>(() => (lastLists?.userId === userId ? lastLists : null))
   const needsOwn = canvases === undefined || workspaces === undefined
   useEffect(() => {
     if (!needsOwn) return
+    let live = true
     Promise.all([api.listCanvases(), api.listWorkspaces()])
-      .then(([c, w]) => setOwn({ canvases: c, workspaces: w.workspaces }))
+      .then(([c, w]) => {
+        if (live) setOwn({ userId, canvases: c, workspaces: w.workspaces })
+      })
       .catch(console.error)
-  }, [needsOwn])
-  const list = useMemo(() => canvases ?? own?.canvases ?? [], [canvases, own])
-  const spaces = useMemo(() => workspaces ?? own?.workspaces ?? [], [workspaces, own])
+    return () => {
+      live = false
+    }
+  }, [needsOwn, userId])
+  const current = own?.userId === userId ? own : null
+  const list = useMemo(() => canvases ?? current?.canvases ?? [], [canvases, current])
+  const spaces = useMemo(() => workspaces ?? current?.workspaces ?? [], [workspaces, current])
   /* only real lists are kept: a page still loading passes null, never an empty stand-in */
   useEffect(() => {
-    if ((canvases ?? own?.canvases) && (workspaces ?? own?.workspaces))
-      lastLists = { canvases: list, workspaces: spaces }
-  }, [canvases, workspaces, own, list, spaces])
+    if ((canvases ?? current?.canvases) && (workspaces ?? current?.workspaces))
+      lastLists = { userId, canvases: list, workspaces: spaces }
+  }, [canvases, workspaces, current, list, spaces, userId])
 
   const [open, setOpen] = useState(readRailOpen)
   const drawer = useRailDrawer((s) => s.open)
@@ -176,17 +164,33 @@ export function AppRail({
   const [searching, setSearching] = useState(false)
   /* `?connect` opens it on arrival: the Launch page's Ready screen links agents here */
   const [connecting, setConnecting] = useState(() => new URLSearchParams(window.location.search).has('connect'))
-  /* a clock the render can read: an agent that just worked shows as live */
-  const [now, setNow] = useState(0)
+  const { pins } = useCanvasPins()
+  const [refresh, setRefresh] = useState<{ source: CanvasMeta[]; list: CanvasMeta[] } | null>(null)
+  // Only refresh an on-screen rail. Never apply a delayed snapshot to a new list.
   useEffect(() => {
-    const start = window.setTimeout(() => setNow(Date.now()), 0)
-    const tick = window.setInterval(() => setNow(Date.now()), 30_000)
-    return () => {
-      window.clearTimeout(start)
-      window.clearInterval(tick)
+    if ((!open && !drawer) || !userId) return
+    let cancelled = false
+    let pending = false
+    async function update() {
+      if (document.hidden || pending) return
+      pending = true
+      try {
+        const next = await api.listCanvases()
+        if (!cancelled) setRefresh({ source: list, list: next })
+      } catch (error) {
+        console.error(error)
+      } finally {
+        pending = false
+      }
     }
-  }, [])
-
+    const timer = window.setInterval(update, 30000)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [list, userId, open, drawer])
   /* ⌘K opens the search palette from anywhere in the shell */
   useEffect(() => {
     if (!searchShortcut) return
@@ -249,7 +253,7 @@ export function AppRail({
   const teamSpace = team === PERSONAL ? undefined : spaces.find((w) => w.id === team)
   useEffect(() => rememberTeam(team), [team])
   /* the list the switcher draws is the one the tab strip groups by */
-  const spacesLoaded = Boolean(workspaces ?? own?.workspaces)
+  const spacesLoaded = Boolean(workspaces ?? current?.workspaces)
   useEffect(() => {
     if (spacesLoaded) setTeams(spaces)
   }, [spacesLoaded, spaces])
@@ -305,24 +309,14 @@ export function AppRail({
   }
 
   function openCanvas(c: CanvasMeta) {
+    setDrawer(false)
     if (!openCanvasTab(c.id, c.name)) navigate(`/c/${c.id}`)
   }
 
-  /* every agent that has worked on these canvases, aggregated across them */
-  const agents = useMemo(() => {
-    const map = new Map<string, { name: string; lastAt: number; canvases: number }>()
-    for (const c of list) {
-      for (const a of c.agents ?? []) {
-        const e = map.get(a.name)
-        if (e) {
-          e.canvases += 1
-          e.lastAt = Math.max(e.lastAt, a.lastAt ?? 0)
-        } else map.set(a.name, { name: a.name, lastAt: a.lastAt ?? 0, canvases: 1 })
-      }
-    }
-    return [...map.values()].sort((x, y) => y.lastAt - x.lastAt).slice(0, 5)
-  }, [list])
-
+  const teamIds = new Set(spaces.map((w) => w.id))
+  const visibleCanvases = (refresh?.source === list ? refresh.list : list).filter((c) =>
+    team === PERSONAL ? isPersonalCanvas(c, teamIds) : c.workspaceId === team,
+  )
   const modals = (
     <>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
@@ -340,8 +334,6 @@ export function AppRail({
   )
 
   const topFolders = openFolders.filter((f) => !f.parentId)
-  /* the two agents that worked last; the rest are a click away in Connect */
-  const shownAgents = agents.slice(0, 2)
   const teamSettingsOpen = teamSpace ? workspacePane !== undefined && openWorkspace === teamSpace.id : false
 
   function teamCanvases() {
@@ -368,13 +360,6 @@ export function AppRail({
     />
   )
 
-  const agentLast = (a: { lastAt: number }) =>
-    a.lastAt > 0 && now - a.lastAt < LIVE_WINDOW ? (
-      <Dot size="sm" className="bg-success" title={t('rail.workingNow')} />
-    ) : (
-      <span className="text-caption text-ink-faint">{a.lastAt > 0 ? timeAgo(a.lastAt) : ''}</span>
-    )
-
   const narrow = (
     <div
       key="narrow"
@@ -400,7 +385,7 @@ export function AppRail({
       </IconButton>
       <Rule />
       {switcher(true)}
-      <IconButton aria-label={t('rail.teamCanvases')} on={canvasesActive} onClick={teamCanvases}>
+      <IconButton aria-label={t('home.allCanvases')} on={canvasesActive} onClick={teamCanvases}>
         <GridIcon size="rail" />
       </IconButton>
       <IconButton aria-label={t('rail.automations')} on={active === 'automations'} onClick={() => go('/automations')}>
@@ -410,11 +395,6 @@ export function AppRail({
         <GearIcon size="rail" />
       </IconButton>
       <Rule />
-      {shownAgents.map((a) => (
-        <span key={a.name} className="grid size-8 place-items-center" title={a.name}>
-          <AgentTile name={a.name} />
-        </span>
-      ))}
       <IconButton aria-label={t('rail.connectAgent')} onClick={connect}>
         <CirclePlusIcon size="rail" />
       </IconButton>
@@ -437,32 +417,32 @@ export function AppRail({
     </div>
   )
 
-  /* the full rail: you and what is yours above the
-     line, the team in view below it. In the phone drawer the hide control
-     closes the drawer instead of narrowing the rail */
+  /* The phone drawer closes instead of collapsing to the icon strip. */
   const wide = (inDrawer: boolean) => (
     <div
       key="wide"
       data-icon-motion
       className={cn(
-        'flex min-h-full w-full flex-col',
+        'flex min-h-full w-full flex-col [&>*]:shrink-0',
         toggled && 'animate-[fade-in_0.25s_ease] motion-reduce:animate-none',
       )}
     >
-      <RailTop>
-        <IconButton
-          size="sm"
-          className="text-ink-soft"
-          aria-label={t('rail.hideSidebar')}
-          onClick={() => (inDrawer ? setDrawer(false) : setRail(false))}
-        >
-          <PanelCollapseIcon width={15} height={15} />
+      <div className="mb-4 flex items-center gap-1">
+        {switcher(false)}
+        <IconButton aria-label={t('rail.searchCanvasesShortcut')} onClick={openSearch}>
+          <SearchIcon size="rail" />
         </IconButton>
-      </RailTop>
-      <DashSearchRow label={t('rail.search')} shortcut="⌘K" className="mb-2.5" onClick={openSearch} />
-
-      {/* across every team on this server */}
-      <nav aria-label={t('rail.yours')} className="flex flex-col gap-0.5">
+        <IconButton aria-label={t('rail.hideSidebar')} onClick={() => (inDrawer ? setDrawer(false) : setRail(false))}>
+          <PanelCollapseIcon size="rail" />
+        </IconButton>
+      </div>
+      <nav
+        aria-label={t('rail.navigation')}
+        className="flex flex-col gap-0.5 [&_button]:h-10 [&_button[data-active]]:bg-paper [&_button[data-active]]:font-semibold [&_button[data-active]]:shadow-ring"
+      >
+        <DashNavItem density="rail" icon={<GridIcon size="rail" />} active={canvasesActive} onClick={teamCanvases}>
+          {t('home.allCanvases')}
+        </DashNavItem>
         <DashNavItem
           density="rail"
           icon={<ClockIcon size="rail" />}
@@ -473,93 +453,103 @@ export function AppRail({
         </DashNavItem>
         <DashNavItem
           density="rail"
-          icon={<WebIcon size="rail" />}
-          active={active === 'community'}
-          onClick={() => go('/community')}
-        >
-          {t('rail.community')}
-        </DashNavItem>
-      </nav>
-
-      <DashRailRule />
-
-      {/* the team in view: its switcher heads its own rows */}
-      <div className="mb-0.5 flex min-w-0">{switcher(false)}</div>
-      <nav aria-label={teamSpace?.name ?? t('rail.personal')} className="flex flex-col gap-0.5">
-        <DashNavItem density="rail" icon={<GridIcon size="rail" />} active={canvasesActive} onClick={teamCanvases}>
-          {t('rail.teamCanvases')}
-        </DashNavItem>
-        {teamSpace &&
-          topFolders.map((f) => (
-            <DashNavItem
-              key={f.id}
-              density="rail"
-              className="pl-7"
-              icon={<FolderIcon size="rail" />}
-              active={!workspacePane && activeTop === f.id}
-              trailing={
-                f.access === 'none' ? (
-                  <LockIcon width={12} height={12} className="text-ink-faint" aria-hidden />
-                ) : undefined
-              }
-              onClick={() => scope(`ws:${teamSpace.id}/${f.id}`)}
-            >
-              {f.name}
-            </DashNavItem>
-          ))}
-        <DashNavItem
-          density="rail"
           icon={<WorkflowIcon size="rail" />}
           active={active === 'automations'}
           onClick={() => go('/automations')}
         >
           {t('rail.automations')}
         </DashNavItem>
-        <DashNavItem density="rail" icon={<GearIcon size="rail" />} active={teamSettingsOpen} onClick={teamSettings}>
-          {t('rail.settings')}
-        </DashNavItem>
       </nav>
-
-      {/* a page's own group keeps the drawer's contract: a pick puts it away */}
-      <div
-        className="contents"
-        onClick={(e) => {
-          if (e.target instanceof Element && e.target.closest('button, a')) setDrawer(false)
-        }}
-      >
-        {children}
-      </div>
-
-      <DashRailRule />
-
-      {/* the two agents that worked last, then the way to connect another */}
-      <div aria-label={t('rail.agents')} role="group" className="flex flex-col gap-0.5">
-        {shownAgents.map((a) => (
-          <DashNavItem
-            key={a.name}
-            as="div"
-            density="rail"
-            title={t('rail.agentCanvases', { count: a.canvases })}
-            icon={<AgentTile name={a.name} />}
-            trailing={agentLast(a)}
-          >
-            {a.name}
-          </DashNavItem>
-        ))}
-        <DashNavItem
-          density="rail"
-          icon={
-            <span className="grid size-[18px] flex-none place-items-center">
-              <CirclePlusIcon size="rail" />
-            </span>
-          }
-          onClick={connect}
+      <CanvasActivity key={JSON.stringify([userId, team])} canvases={visibleCanvases} pins={pins} open={openCanvas}>
+        {teamSpace && (topFolders.length > 0 || onNewFolder) && (
+          <section className="mt-5">
+            <div className="flex items-center justify-between pl-2.5 text-caption text-ink-soft">
+              {t('folders.folders')}
+              {onNewFolder && (
+                <IconButton
+                  size="sm"
+                  aria-label={t('folders.newFolder')}
+                  onClick={() => {
+                    setDrawer(false)
+                    onNewFolder()
+                  }}
+                >
+                  <PlusIcon size="rail" />
+                </IconButton>
+              )}
+            </div>
+            {topFolders.map((f, i) => (
+              <DashNavItem
+                key={f.id}
+                density="rail"
+                className="h-10"
+                icon={
+                  <FolderIcon
+                    size="rail"
+                    className={['text-blue-500', 'text-amber-500', 'text-violet-500', 'text-emerald-500'][i % 4]}
+                  />
+                }
+                active={!workspacePane && activeTop === f.id}
+                trailing={
+                  f.access === 'none' ? (
+                    <LockIcon width={12} height={12} className="text-ink-faint" aria-hidden />
+                  ) : undefined
+                }
+                onClick={() => scope(`ws:${teamSpace.id}/${f.id}`)}
+              >
+                {f.name}
+              </DashNavItem>
+            ))}
+          </section>
+        )}
+        {/* a page's own group keeps the drawer's contract: a pick puts it away */}
+        <div
+          className="contents"
+          onClick={(e) => {
+            if (e.target instanceof Element && e.target.closest('button, a')) setDrawer(false)
+          }}
         >
-          {t('rail.connectAgent')}
-        </DashNavItem>
+          {children}
+        </div>
+      </CanvasActivity>
+      <div className="flex flex-col gap-3 pt-4">
+        {onNewCanvas && (
+          <Button
+            variant="primary"
+            className="h-10"
+            onClick={() => {
+              setDrawer(false)
+              onNewCanvas()
+            }}
+          >
+            <PlusIcon />
+            {t('home.newCanvas')}
+          </Button>
+        )}
+        <AccountMenu
+          named
+          side="top"
+          align="start"
+          actions={
+            <>
+              {upgrade && (
+                <DropdownMenuItem onSelect={upgrade}>
+                  <RocketIcon size="rail" />
+                  {t('plans.upgradeToPro')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={connect}>
+                <CirclePlusIcon size="rail" />
+                {t('rail.connectAgent')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => go('/community')}>
+                <WebIcon size="rail" />
+                {t('rail.community')}
+              </DropdownMenuItem>
+            </>
+          }
+        />
       </div>
-
-      <RailFooter inDrawer={inDrawer} />
     </div>
   )
 
@@ -571,7 +561,7 @@ export function AppRail({
         variant="rail"
         className={cn(
           'transition-[width] duration-normal ease-out-quad motion-reduce:transition-none',
-          !open && 'px-2 md:w-14',
+          open ? 'md:w-[292px]' : 'px-2 md:w-14',
         )}
       >
         {open ? wide(false) : narrow}
@@ -630,7 +620,7 @@ export function RailTop({ children }: { children?: ReactNode }) {
 /**
  * The foot of a full-width rail: one card at most. On the Free plan it is the
  * way to Pro, a quiet card; otherwise, in a computer's browser,
- * the desktop-app card. The app rail ends on it, and so do Settings and Admin.
+ * the desktop-app card. Used by Settings and Admin.
  */
 export function RailFooter({ inDrawer = false }: { inDrawer?: boolean }) {
   const t = useT()

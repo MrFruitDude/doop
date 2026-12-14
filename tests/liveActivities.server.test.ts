@@ -104,14 +104,14 @@ describe('agent badge state', () => {
 describe('working agents dashboard', () => {
   it('keeps current work and queued cards but removes finished and failed tasks', () => {
     const result = activeAgentTasks([
-      task({ id: 'running', owner: 'private-owner' }),
+      task({ id: 'running', owner: 'private-owner', agentKey: 'distinct' }),
       task({ id: 'queued', agentName: '' }),
       task({ id: 'done', endedAt: 2000 }),
       task({ id: 'failed', failedAt: 2000 }),
     ])
     expect(result.map((item) => item.id)).toEqual(['running', 'queued'])
     expect(result[0]).not.toHaveProperty('owner')
-    expect(result[0]).toMatchObject({ agentName: 'Doop', status: 'Designing' })
+    expect(result[0]).toMatchObject({ agentName: 'Doop', status: 'Designing', agentKey: 'distinct' })
   })
   it('only exposes activity for canvases in the signed-in users library', async () => {
     const privateId = (await (await owner.post('/api/canvases', { name: 'Only mine' })).json()).id

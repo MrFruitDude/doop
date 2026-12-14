@@ -43,12 +43,14 @@ import { DOWNLOAD_URL, WEBSITE_URL } from '../lib/siteLinks'
  *  and in the settings header. It lives here so they cannot drift apart. */
 
 export function AccountMenu({
+  actions,
   face = false,
   named = false,
   side,
   align,
 }: {
   /** the round presence face the editor's rail wears, instead of the ink square */
+  actions?: React.ReactNode
   face?: boolean
   /** the rail's full-width row: face, name and a chevron, all one trigger, so
    *  the name reads as the way into the menu rather than a caption */
@@ -131,6 +133,7 @@ export function AccountMenu({
             />
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {actions}
           <DropdownMenuItem onSelect={() => navigate('/settings')}>
             <GearIcon size="rail" /> {t('shell.settings')}
           </DropdownMenuItem>

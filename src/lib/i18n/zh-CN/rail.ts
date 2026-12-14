@@ -1,6 +1,13 @@
 import type { Catalog } from '..'
 
 export const rail: Catalog['rail'] = {
+  pinned: '已固定',
+  pin: '固定到侧边栏',
+  unpin: '从侧边栏取消固定',
+  editing: '正在编辑',
+  activityFor: '{name} · {count} 个活跃智能体',
+  more: '另有 {count} 个',
+  less: '收起',
   navigation: '导航',
   showSidebar: '显示侧边栏',
   hideSidebar: '隐藏侧边栏',

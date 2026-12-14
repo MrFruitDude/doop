@@ -1,6 +1,13 @@
 import type { Catalog } from '..'
 
 export const rail: Catalog['rail'] = {
+  pinned: 'Fixados',
+  pin: 'Fixar na barra lateral',
+  unpin: 'Desafixar da barra lateral',
+  editing: 'Editando agora',
+  activityFor: '{name} · {count} em atividade',
+  more: '+{count} mais',
+  less: 'Mostrar menos',
   navigation: 'Navegação',
   showSidebar: 'Mostrar barra lateral',
   hideSidebar: 'Ocultar barra lateral',
