@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         # the macOS runner the build uses (DESKTOP_MACOS_RUNNER): GitHub's Apple Silicon pool can go without capacity
-        os: ["${{ vars.DESKTOP_MACOS_RUNNER || 'macos-15' }}", windows-latest, ubuntu-22.04]
+        os: ["${{ vars.DESKTOP_MACOS_RUNNER || 'macos-15' }}", windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     env:
       SERVER: ${{ inputs.server || vars.DESKTOP_APP_URL }}
@@ -70,7 +70,9 @@ jobs:
           test -f "$HOME/.local/share/applications/doop.desktop"
           # built for this server and its feed (the AppImage holds the binary uncompressed in its squashfs: read it out)
           cd "$(mktemp -d)" && "$app" --appimage-extract >/dev/null
-          bin=$(find squashfs-root/usr/bin -type f -perm -u+x | head -1)
+          # the Chromium shell bundles helpers beside it: read the app binary itself
+          bin=squashfs-root/usr/bin/doop-desktop
+          [ -x "$bin" ] || bin=$(find squashfs-root/usr/bin -type f -perm -u+x | head -1)
           strings "$bin" | grep -F "$SERVER"
           strings "$bin" | grep -F "$FEED"
 
