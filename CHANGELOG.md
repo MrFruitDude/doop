@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.48.0](https://github.com/MrFruitDude/doop/compare/v0.47.2...v0.48.0) (2026-12-14)
+
+
+### Features
+
+* **dashboard:** pin canvases and group active agents in the sidebar ([#143](https://github.com/MrFruitDude/doop/issues/143)) ([4cd2c09](https://github.com/MrFruitDude/doop/commit/4cd2c09356baac586f263a3faa7e43ed58b57cbe))
+
 ## [0.47.2](https://github.com/MrFruitDude/doop/compare/v0.47.1...v0.47.2) (2026-12-14)
 
 
