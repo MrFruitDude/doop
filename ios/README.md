@@ -399,13 +399,26 @@ What the project carries for review, and what still happens outside the repo:
 - Settings links to `/privacy` and `/terms` on the configured server (the
   server proxies both from the marketing site) and to support@doop.design as
   the channel for support requests and for reporting a canvas.
-- `.github/workflows/ios-release.yml` archives a Release build with Xcode-managed
-  signing and uploads it to App Store Connect on an `ios-v*` tag (secrets listed
-  in the workflow). `ios/ExportOptions.plist` holds the export settings.
 
-Still manual: the App Store Connect record, screenshots, the review demo account
-on the public server, and a run on physical iPhone and iPad hardware before the
-first TestFlight build goes out.
+### Shipping an update
+
+Release Please opens an iOS PR for changes under `ios/`. Review its version and the
+customer-facing entries in `ios/CHANGELOG.md` before merging. Features, fixes, performance
+changes and reverts become the English (U.S.) What’s New text. Test the update on iPhone
+and iPad and check the reviewer account, screenshots and privacy information in App Store
+Connect. Resolve agreements and compliance questions there.
+
+Merging the release PR tags its commit `ios-vX.Y.Z` and dispatches iOS Release with
+`submit=true`. This requests **automatic public release after Apple approves**. The workflow
+checks the tag against the manifest, `ios/version.txt` and Xcode targets. The upload keeps
+the workflow run number as its build number. The review job waits up to 55 minutes for
+that exact build and uses the App Manager key in the `ios-release` environment.
+
+For TestFlight alone, dispatch iOS Release on main with Submit unchecked. A manually
+pushed version tag also only uploads. If Apple needs more time, re-run just the failed
+review job to reuse the uploaded build. Check App Store Connect before retrying a
+rejected version, an incomplete draft, or a version with additional languages. The job
+stops if the selected build changes or a draft includes other items.
 
 ## Brand typography
 

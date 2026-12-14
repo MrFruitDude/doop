@@ -21,7 +21,7 @@
       "release-type": "node",
       "package-name": "doop",
       "include-component-in-tag": false,
-      "exclude-paths": ["desktop"]
+      "exclude-paths": ["desktop", "ios"]
     },
     "desktop": {
       "release-type": "node",

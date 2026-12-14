@@ -24,8 +24,11 @@ per package, driven by conventional commits (`release-please-config.json`,
   cut the release; a merged PR left `pending` makes every later run abort with "untagged, merged
   release PRs outstanding". Pushing a `desktop-v*` tag by hand still builds a release, for one
   release-please did not prepare.
+- `ios/` updates `ios/version.txt`, the app and activity target versions, and `ios/CHANGELOG.md`.
+  Merging its release PR requests App Review and automatic public release after approval.
+  See [Shipping an update](../ios/README.md#shipping-an-update) for TestFlight and retries.
 
-Both packages are 0.x, so breaking changes bump the minor, not the major. With the default
+All three packages are 0.x, so breaking changes bump the minor, not the major. With the default
 `GITHUB_TOKEN` the release PR gets no CI run; a `RELEASE_PLEASE_TOKEN` PAT secret fixes that.
 
 ### Slack announcements
@@ -77,6 +80,13 @@ The rules (`scripts/upstream-sync.ts`):
   release has had yet (`node scripts/upstream-sync.ts notes`; `(#n)` becomes `(doop-design/doop#n)`).
   release-please reads each as a change of its own. Without them it never releases a sync: it walks
   history newest first and stops at the last release, and upstream's commits are older than that.
+- iOS. The fork ships no iOS app, so `release-please-config.json` leaves out upstream's `ios` package
+  (keep it out when a sync brings it back): with it, release-please would open "release ios" PRs whose
+  merge asks `ios-release.yml` for an App Review submission the fork has no Apple secrets for. The
+  workflow's iOS step stays as upstream wrote it and finds no iOS release PR to act on.
+- The macOS cookie key. Upstream's Chromium shell keeps it in a keychain item of its own ("doop Safe
+  Storage"); a fork build made with `DOOP_COOKIE_STORE=mock` (`DESKTOP_COOKIE_STORE`) keeps the mock key
+  and its `cef-mock` profile, so its users stay signed in.
 
 - Words kept out. Some words stay out of this repository's files. The words are a regular expression in
   the repository variable `SYNC_KEPT_OUT`, and the paths where they may stay are a comma-separated list of
