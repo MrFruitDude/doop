@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.47.1](https://github.com/MrFruitDude/doop/compare/v0.47.0...v0.47.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **desktop:** give the macOS app its own keychain item (doop-design/doop[#891](https://github.com/MrFruitDude/doop/issues/891)) ([07e0843](https://github.com/MrFruitDude/doop/commit/07e084306a0171f06b7e36453f6b50817e0c511f))
+* **sync:** read the iOS release notes with the fork's Slack changelog parser ([ba77554](https://github.com/MrFruitDude/doop/commit/ba77554b41fdd595b0040a99bc740ebe8ce3cab6))
+
 ## [0.47.0](https://github.com/MrFruitDude/doop/compare/v0.46.0...v0.47.0) (2026-12-13)
 
 
