@@ -2,7 +2,7 @@
 import { sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { changelogSection } from './discord-release.ts'
+import { changelogSection } from './slack-release.ts'
 
 const appId = '6820090720' // Doop Design, design.doop.ios
 type Resource = {
