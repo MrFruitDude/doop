@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/MrFruitDude/doop/compare/desktop-v0.25.0...desktop-v0.25.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **desktop:** give the macOS app its own keychain item ([doop-design/doop#891](https://github.com/doop-design/doop/pull/891)) ([07e0843](https://github.com/MrFruitDude/doop/commit/07e084306a0171f06b7e36453f6b50817e0c511f))
+
 ## [0.25.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.24.0...desktop-v0.25.0) (2026-12-13)
 
 
