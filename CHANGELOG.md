@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.49.0](https://github.com/MrFruitDude/doop/compare/v0.48.0...v0.49.0) (2026-12-15)
+
+
+### Features
+
+* **canvas:** use #2e2e2e for the canvas background in dark theme ([doop-design/doop#901](https://github.com/doop-design/doop/pull/901)) ([9f35fff](https://github.com/MrFruitDude/doop/commit/9f35fffe5ad43de9afceaccf93de1e74eed4891b))
+
+
+### Bug Fixes
+
+* **ios:** make HTML read-only in Frame properties ([doop-design/doop#900](https://github.com/doop-design/doop/pull/900)) ([9f35fff](https://github.com/MrFruitDude/doop/commit/9f35fffe5ad43de9afceaccf93de1e74eed4891b))
+
 ## [0.48.0](https://github.com/MrFruitDude/doop/compare/v0.47.2...v0.48.0) (2026-12-14)
 
 
