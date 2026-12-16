@@ -4,7 +4,7 @@ export const ui: Catalog['ui'] = {
   confirm: 'Подтвердить',
   copyCode: 'копия',
   showSidebar: 'Показать боковую панель',
-  doopHome: 'Главная Doop',
+  doopHome: 'Главная Zoop',
   setUpManually: 'Настроить вручную',
   selectedOf: 'Выбрано {count} из {total}',
   errorTitle: 'Не удалось отобразить',

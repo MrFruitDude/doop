@@ -25,6 +25,8 @@ export const admin: Catalog['admin'] = {
   },
   canvasCount: { one: '{count} холст', few: '{count} холста', many: '{count} холстов', other: '{count} холста' },
   frameCount: { one: '{count} фрейм', few: '{count} фрейма', many: '{count} фреймов', other: '{count} фрейма' },
+  imageSpendOfLimit: '${spent} из ${limit} бюджета на изображения в этом месяце',
+  imageSpend: '${spent} на изображения в этом месяце',
   canvasesTab: 'Холсты · {count}',
   accountsTab: 'Аккаунты · {count}',
   showingRecent: 'Показаны недавно обновлённые · {shown} из {total}',
@@ -75,7 +77,7 @@ export const admin: Catalog['admin'] = {
   feedbackNav: 'Отзывы агентов',
   feedbackTab: 'Отзывы · {count}',
   feedbackEmpty:
-    'Сообщений пока нет. Агенты сообщают о проблемах Doop через report_issue, а об идеях — через share_feedback.',
+    'Сообщений пока нет. Агенты сообщают о проблемах Zoop через report_issue, а об идеях — через share_feedback.',
   feedbackKind: 'Тип',
   feedbackAll: 'Все · {count}',
   feedbackIssues: 'Проблемы · {count}',
@@ -109,7 +111,7 @@ export const admin: Catalog['admin'] = {
   newAccountsDescription: 'Куда попадают новые пользователи.',
   emailPasswordSignup: 'Разрешить регистрацию',
   emailPasswordSignupHint:
-    'Отключение скрывает форму и блокирует запросы регистрации. Вход в существующие аккаунты, регистрация через SSO и соцсети продолжат работать.',
+    'Отключение делает сервер доступным только по приглашению: форма регистрации скрыта, а новому аккаунту, по почте или через Google, Microsoft, GitHub или Apple, нужно приглашение в пространство. Существующие аккаунты по-прежнему входят; регистрацию через SSO решает провайдер удостоверений.',
   defaultWorkspace: 'Пространство по умолчанию',
   defaultWorkspaceHint: 'Новые пользователи автоматически становятся участниками пространства.',
   defaultWorkspaceNone: 'Нет',

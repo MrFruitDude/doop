@@ -2,6 +2,7 @@ import type { Catalog } from '..'
 
 export const stage: Catalog['stage'] = {
   canvasTools: 'Инструменты холста',
+  framesHost: 'Фреймы',
   toolTooltip: '{label} ({key})',
   canvasMode: 'Режим холста',
   modeEdit: 'Редактирование',
@@ -64,10 +65,20 @@ export const stage: Catalog['stage'] = {
   unlock: 'Разблокировать',
   copyHtml: 'Копировать HTML',
   copySelector: 'Копировать селектор',
+  openInEditor: 'Открыть в редакторе',
+  copySourceLocation: 'Копировать путь к исходнику',
+  sourceCopied: 'Скопировано: {location}',
+  sourceOpened: 'Открываем {location} в редакторе',
+  sourceNotLocal:
+    'Этот экран снят не с dev-сервера на этом компьютере, поэтому вместо этого скопирован путь {location}',
+  sourceUnreachable: 'Не удалось связаться с dev-сервером {host}, поэтому вместо этого скопирован путь {location}',
+  sourceNotFound: 'На dev-сервере {host} нет файла {file}, поэтому вместо этого скопирован путь {location}',
+  sourceNoRoute:
+    'Dev-сервер {host} пока не умеет открывать файлы: обновите @doop-design/cli. Вместо этого скопирован путь {location}',
   copyLink: 'Копировать ссылку',
   copyLinkToElement: 'Копировать ссылку на элемент',
   linkCopied: 'Ссылка скопирована',
-  copyPasteAs: 'Копировать или вставить как',
+  copyAs: 'Копировать как…',
   moveToPage: 'Перенести на страницу',
   deleteElement: 'Удалить элемент',
   deleteFrame: 'Удалить фрейм',

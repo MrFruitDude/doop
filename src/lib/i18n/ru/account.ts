@@ -13,10 +13,7 @@ export const account: Catalog['account'] = {
   photoRemoved: 'Фото удалено. Снова видны инициалы',
   photoTooLarge: 'Выберите фото меньше 2 МБ',
   profileTitle: 'Профиль',
-  profileDescription:
-    'Ваше имя видно у курсора, в ленте событий и в сообщениях агентам. Агенты увидят изменения в течение минуты.',
   photoRow: 'Фото',
-  photoHint: 'Заменяет инициалы в профиле и на холстах. PNG, JPG, WebP или GIF до 2 МБ.',
   uploadPhoto: 'Загрузить фото',
   changePhoto: 'Сменить фото',
   removePhoto: 'Удалить',
@@ -44,8 +41,8 @@ export const account: Catalog['account'] = {
   emailChangeTitle: 'Смена почты для входа',
   emailChangeLede:
     'Сначала мы отправим ссылку для подтверждения на {email}, затем на новый адрес. Почта изменится, когда вы откроете обе ссылки.',
-  emailChangeVerifyFirst: 'Сначала подтвердите текущий адрес',
-  emailChangeNeedsMail: 'На сервере Doop не настроена отправка писем. Сменить адрес нельзя',
+  emailChangeVerifyFirst: 'Подтвердите адрес, чтобы его сменить',
+  emailChangeNeedsMail: 'На этом сервере не настроена почта, поэтому адрес пока нельзя сменить',
   newEmailLabel: 'Новая почта',
   emailChangePasswordLabel: 'Ваш пароль',
   emailChangeSend: 'Отправить ссылку',
@@ -56,27 +53,18 @@ export const account: Catalog['account'] = {
   emailChangeSame: 'Вы уже входите с этой почтой',
   emailChangeDomain: 'Допустимые домены почты — {domains}',
   notificationsTitle: 'Уведомления',
-  notificationsDescription:
-    'Письма о событиях на холстах, пока вы их не просматриваете. Ваши комментарии не вызывают уведомлений.',
   commentEmailsRow: 'Письма о комментариях',
   commentEmailsAria: 'Сообщать о новых комментариях и ответах',
-  commentEmailsLabel:
-    'Раз в пару минут приходит одно письмо на холст с новыми комментариями и ответами. Учитываются ваши холсты и те, куда вас пригласили или где вы писали.',
-  emailNotConfigured: 'На сервере Doop не настроена почта (SMTP_HOST). Письма не отправляются независимо от выбора.',
+  commentEmailsLabel: 'Новые комментарии и ответы на ваших холстах',
+  emailNotConfigured: 'На этом сервере ещё не настроена почта.',
   passwordTitle: 'Пароль',
-  passwordDescription:
-    'После смены пароля все сеансы на других устройствах и в других браузерах завершатся. Этот сеанс останется активным.',
   currentPassword: 'Текущий пароль',
   newPassword: 'Новый пароль',
   updatingPassword: 'Обновление…',
   updatePassword: 'Обновить пароль',
   passwordMinLength: 'Не менее 8 символов',
-  deleteTitle: 'Удалить аккаунт',
-  deleteDescription: 'Аккаунт на этом сервере будет удалён навсегда. Отменить удаление нельзя.',
   deleteRow: 'Удалить аккаунт',
-  deleteHint:
-    'Вместе с ним исчезнут холсты, доступные только вам. Общие холсты и холсты в пространствах останутся у других участников.',
-  deleteButton: 'Удалить аккаунт…',
+  deleteButton: 'Удалить…',
   deleteCheckFailed: 'Не удалось проверить аккаунт. Попробуйте снова',
   deleteDialogTitle: 'Удалить ваш аккаунт?',
   deleteDialogLede:
@@ -86,4 +74,10 @@ export const account: Catalog['account'] = {
   deleting: 'Удаление…',
   deleteFailed: 'Не удалось удалить аккаунт',
   deleteNeedsFreshSession: 'Выйдите, войдите снова и удалите аккаунт.',
+  touchIdTitle: 'Touch ID',
+  touchIdThisMac: 'Вход с Touch ID на этом Mac',
+  touchIdFailed: 'Не удалось изменить Touch ID. Попробуйте ещё раз.',
+  touchIdRemove: 'Удалить',
+  touchIdLastUsed: 'Последний вход {date}',
+  touchIdNeverUsed: 'Включено {date}, ещё не использовалось',
 }
