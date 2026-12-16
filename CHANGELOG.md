@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.50.0](https://github.com/MrFruitDude/doop/compare/v0.49.0...v0.50.0) (2026-12-16)
+
+
+### Features
+
+* **i18n:** add Russian localization ([#906](https://github.com/MrFruitDude/doop/issues/906)) ([cda62c6](https://github.com/MrFruitDude/doop/commit/cda62c6924a7da095fc7d155da226832cafd7902))
+* **i18n:** add Russian localization (doop-design/doop[#906](https://github.com/MrFruitDude/doop/issues/906)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+* **screenshots:** make the frame capture delay configurable ([#907](https://github.com/MrFruitDude/doop/issues/907)) ([3e80b7f](https://github.com/MrFruitDude/doop/commit/3e80b7fd6e2367561409a404aef5dbc33e3df7a9))
+* **screenshots:** make the frame capture delay configurable (doop-design/doop[#907](https://github.com/MrFruitDude/doop/issues/907)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+
+
+### Bug Fixes
+
+* **canvas:** keep text and shapes sharp at maximum zoom ([#908](https://github.com/MrFruitDude/doop/issues/908)) ([1fd076b](https://github.com/MrFruitDude/doop/commit/1fd076b989ef52a8a34c04dfd1a081144f7be986))
+* **canvas:** keep text and shapes sharp at maximum zoom (doop-design/doop[#908](https://github.com/MrFruitDude/doop/issues/908)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+* **canvas:** keep the inspector open when switching frames ([#902](https://github.com/MrFruitDude/doop/issues/902)) ([25c38f2](https://github.com/MrFruitDude/doop/commit/25c38f200625efbfca2ec9a3b7f1ceaf4718a8cf))
+* **canvas:** keep the inspector open when switching frames (doop-design/doop[#902](https://github.com/MrFruitDude/doop/issues/902)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+* **sync:** complete the Russian catalog for the fork's strings ([c1386c4](https://github.com/MrFruitDude/doop/commit/c1386c47adf89b842b904d84005287623a539c13))
+
 ## [0.49.0](https://github.com/MrFruitDude/doop/compare/v0.48.0...v0.49.0) (2026-12-15)
 
 
