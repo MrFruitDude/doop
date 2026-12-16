@@ -97,6 +97,7 @@ export function Inspector({
   if (copyFrame !== frame.id) {
     setCopyFrame(frame.id)
     setHtmlCopy('idle')
+    setCopiedUrl(false)
   }
   /* the frame as it was when a scrub began: the drag previews in the store
      and this is what one undo step and one save are measured against */
@@ -210,12 +211,11 @@ export function Inspector({
         <InspectorGroup title={t('inspector.groupDevelopment')}>
           <FrameApprovalControl key={frame.id} frame={frame} hasUnsavedChanges={saveState === 'dirty'} />
         </InspectorGroup>
-        <PropertyScrubContext.Provider value={boxScrub}>
-          {/* keyed by frame: a value typed for one frame is never committed to the next */}
+        {/* Reset the box drafts together so a typed value never carries over to another frame. */}
+        <PropertyScrubContext.Provider key={frame.id} value={boxScrub}>
           <InspectorGroup title={t('inspector.sectionPosition')}>
             <div className="grid grid-cols-2 gap-1.5">
               <NumberField
-                key={frame.id}
                 label={t('inspector.xPosition')}
                 prefix="X"
                 unit="px"
@@ -225,7 +225,6 @@ export function Inspector({
                 onCommit={(x) => editBox({ x })}
               />
               <NumberField
-                key={frame.id}
                 label={t('inspector.yPosition')}
                 prefix="Y"
                 unit="px"
@@ -242,7 +241,6 @@ export function Inspector({
           >
             <div className="grid grid-cols-2 gap-1.5">
               <NumberField
-                key={frame.id}
                 label={t('inspector.width')}
                 prefix="W"
                 unit="px"
@@ -252,7 +250,6 @@ export function Inspector({
                 onCommit={(width) => editBox({ width })}
               />
               <NumberField
-                key={frame.id}
                 label={t('inspector.height')}
                 prefix="H"
                 unit="px"
@@ -262,7 +259,6 @@ export function Inspector({
                 onCommit={(height) => editBox({ height })}
               />
               <NumberField
-                key={frame.id}
                 label={t('inspector.rotation')}
                 prefix={<RotationIcon size="rail" />}
                 unit="°"
