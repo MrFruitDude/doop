@@ -5,18 +5,14 @@
 
 ### Features
 
-* **i18n:** add Russian localization ([#906](https://github.com/MrFruitDude/doop/issues/906)) ([cda62c6](https://github.com/MrFruitDude/doop/commit/cda62c6924a7da095fc7d155da226832cafd7902))
-* **i18n:** add Russian localization (doop-design/doop[#906](https://github.com/MrFruitDude/doop/issues/906)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
-* **screenshots:** make the frame capture delay configurable ([#907](https://github.com/MrFruitDude/doop/issues/907)) ([3e80b7f](https://github.com/MrFruitDude/doop/commit/3e80b7fd6e2367561409a404aef5dbc33e3df7a9))
-* **screenshots:** make the frame capture delay configurable (doop-design/doop[#907](https://github.com/MrFruitDude/doop/issues/907)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+* **i18n:** add Russian localization ([doop-design/doop#906](https://github.com/doop-design/doop/pull/906)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+* **screenshots:** make the frame capture delay configurable ([doop-design/doop#907](https://github.com/doop-design/doop/pull/907)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
 
 
 ### Bug Fixes
 
-* **canvas:** keep text and shapes sharp at maximum zoom ([#908](https://github.com/MrFruitDude/doop/issues/908)) ([1fd076b](https://github.com/MrFruitDude/doop/commit/1fd076b989ef52a8a34c04dfd1a081144f7be986))
-* **canvas:** keep text and shapes sharp at maximum zoom (doop-design/doop[#908](https://github.com/MrFruitDude/doop/issues/908)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
-* **canvas:** keep the inspector open when switching frames ([#902](https://github.com/MrFruitDude/doop/issues/902)) ([25c38f2](https://github.com/MrFruitDude/doop/commit/25c38f200625efbfca2ec9a3b7f1ceaf4718a8cf))
-* **canvas:** keep the inspector open when switching frames (doop-design/doop[#902](https://github.com/MrFruitDude/doop/issues/902)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+* **canvas:** keep text and shapes sharp at maximum zoom ([doop-design/doop#908](https://github.com/doop-design/doop/pull/908)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
+* **canvas:** keep the inspector open when switching frames ([doop-design/doop#902](https://github.com/doop-design/doop/pull/902)) ([da400ff](https://github.com/MrFruitDude/doop/commit/da400ff19df9cd8a3b792daeb7b238200c3ced8c))
 * **sync:** complete the Russian catalog for the fork's strings ([c1386c4](https://github.com/MrFruitDude/doop/commit/c1386c47adf89b842b904d84005287623a539c13))
 
 ## [0.49.0](https://github.com/MrFruitDude/doop/compare/v0.48.0...v0.49.0) (2026-12-15)
@@ -122,13 +118,13 @@
 
 ### Features
 
-* **i18n:** add Simplified Chinese support (doop-design/doop[#815](https://github.com/MrFruitDude/doop/issues/815)) ([7d1c060](https://github.com/MrFruitDude/doop/commit/7d1c06065192ad4d962e499426e2a063eac60f83))
-* **ios:** with a side rail, put the canvas actions in a capsule by the camera (doop-design/doop[#865](https://github.com/MrFruitDude/doop/issues/865)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
+* **i18n:** add Simplified Chinese support ([doop-design/doop#815](https://github.com/doop-design/doop/pull/815)) ([7d1c060](https://github.com/MrFruitDude/doop/commit/7d1c06065192ad4d962e499426e2a063eac60f83))
+* **ios:** with a side rail, put the canvas actions in a capsule by the camera ([doop-design/doop#865](https://github.com/doop-design/doop/pull/865)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
 
 
 ### Bug Fixes
 
-* **prototype:** keep open overlays attached to their triggers (doop-design/doop[#858](https://github.com/MrFruitDude/doop/issues/858)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
+* **prototype:** keep open overlays attached to their triggers ([doop-design/doop#858](https://github.com/doop-design/doop/pull/858)) ([9d08d92](https://github.com/MrFruitDude/doop/commit/9d08d92f375a7a5bede1558840c57a996e3e88e8))
 * **sync:** bring the zh-CN catalog level with the fork's English ([7015a68](https://github.com/MrFruitDude/doop/commit/7015a685604b2001610d7d32ac0acbd12b98b640))
 * **sync:** take back the fork's 0086 in the OAuth migration test ([64951a1](https://github.com/MrFruitDude/doop/commit/64951a1d7abd8c532040a26e05bb9944621f4e4e))
 
@@ -151,13 +147,13 @@
 ### Features
 
 * **canvas:** agents write their own shaders with create_shader ([#119](https://github.com/MrFruitDude/doop/issues/119)) ([cf47a59](https://github.com/MrFruitDude/doop/commit/cf47a599b5d0b96e3ac7d9f6a2e4f0840253a67b))
-* **canvas:** text tool edits the text layer under it (doop-design/doop[#857](https://github.com/MrFruitDude/doop/issues/857)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+* **canvas:** text tool edits the text layer under it ([doop-design/doop#857](https://github.com/doop-design/doop/pull/857)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
 * **settings:** show every integration that works, as polished cards in three groups ([#114](https://github.com/MrFruitDude/doop/issues/114)) ([a8ad7e8](https://github.com/MrFruitDude/doop/commit/a8ad7e8bb2d5346400cd1ffb2414b0f7f57a0114))
 
 
 ### Bug Fixes
 
-* **desktop:** stop typed keys firing macOS menu items, keep the shortcut hints (doop-design/doop[#859](https://github.com/MrFruitDude/doop/issues/859)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
+* **desktop:** stop typed keys firing macOS menu items, keep the shortcut hints ([doop-design/doop#859](https://github.com/doop-design/doop/pull/859)) ([1668c4d](https://github.com/MrFruitDude/doop/commit/1668c4d8f20611a390e66cf824fc2dfd55dda8eb))
 
 ## [0.41.1](https://github.com/MrFruitDude/doop/compare/v0.41.0...v0.41.1) (2026-12-11)
 
@@ -165,8 +161,7 @@
 ### Bug Fixes
 
 * **canvas:** a modifier-click on a link follows it before its hover answers ([1265e0c](https://github.com/MrFruitDude/doop/commit/1265e0c4fc41d4cd29edb6d26c6d044f6f5096ae))
-* **settings:** open on General when no pane is named ([#856](https://github.com/MrFruitDude/doop/issues/856)) ([671953e](https://github.com/MrFruitDude/doop/commit/671953ed665335b5782f7a735a2de60222779a72))
-* **settings:** open on General when no pane is named (doop-design/doop[#856](https://github.com/MrFruitDude/doop/issues/856)) ([240a9a2](https://github.com/MrFruitDude/doop/commit/240a9a21350d3c0e394969e24a089c7102fb96d3))
+* **settings:** open on General when no pane is named ([doop-design/doop#856](https://github.com/doop-design/doop/pull/856)) ([240a9a2](https://github.com/MrFruitDude/doop/commit/240a9a21350d3c0e394969e24a089c7102fb96d3))
 * **sync:** leave the migration journal's bytes alone when upstream adds no migration ([fdb1037](https://github.com/MrFruitDude/doop/commit/fdb10373ec727742b8070f81d622aaf38d4f73c6))
 * **sync:** take the fork's 0084 and 0085 back in the OAuth migration test ([a96c156](https://github.com/MrFruitDude/doop/commit/a96c15613ca8d6dfc33bf444cc4741b074c109ec))
 
@@ -312,7 +307,7 @@
 
 * **access:** lock a deleted workspace before its canvases; hold the folder a new canvas goes in ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
 * **canvas:** read for a preview whose frame was hidden; roll a thumbnail back on its own canvas ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
-* **describe:** stop re-checking images no model can describe on every boot (doop-design/doop[#955](https://github.com/MrFruitDude/doop/issues/955)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **describe:** stop re-checking images no model can describe on every boot ([doop-design/doop#955](https://github.com/doop-design/doop/pull/955)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
 * **sync:** await the team summary upstream made async ([97f3234](https://github.com/MrFruitDude/doop/commit/97f323422c3a85338ad6183dff26613eb0f2043d))
 * **sync:** list the fork's paper-mono font route and Help's welcome guide ([f83471d](https://github.com/MrFruitDude/doop/commit/f83471de34bed92708041fe3d135be02610ec7a5))
 * **sync:** stop exporting five helpers only their own modules use ([4dffb63](https://github.com/MrFruitDude/doop/commit/4dffb635043aa571bb09b803ebf6f933df033274))
@@ -321,11 +316,11 @@
 
 ### Performance
 
-* **server:** find and write changes to many canvases in Postgres (doop-design/doop[#925](https://github.com/MrFruitDude/doop/issues/925)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
-* **server:** notify open canvases from the open rooms, read counts and lists from Postgres (doop-design/doop[#928](https://github.com/MrFruitDude/doop/issues/928)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
-* **server:** read a person's canvas list from Postgres (doop-design/doop[#917](https://github.com/MrFruitDude/doop/issues/917)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
-* **server:** read other canvases' access and a library's consumers from Postgres (doop-design/doop[#926](https://github.com/MrFruitDude/doop/issues/926)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
-* **server:** remove store.allCanvases and canvasesOfWorkspace (doop-design/doop[#933](https://github.com/MrFruitDude/doop/issues/933)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** find and write changes to many canvases in Postgres ([doop-design/doop#925](https://github.com/doop-design/doop/pull/925)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** notify open canvases from the open rooms, read counts and lists from Postgres ([doop-design/doop#928](https://github.com/doop-design/doop/pull/928)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** read a person's canvas list from Postgres ([doop-design/doop#917](https://github.com/doop-design/doop/pull/917)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** read other canvases' access and a library's consumers from Postgres ([doop-design/doop#926](https://github.com/doop-design/doop/pull/926)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
+* **server:** remove store.allCanvases and canvasesOfWorkspace ([doop-design/doop#933](https://github.com/doop-design/doop/pull/933)) ([59d970c](https://github.com/MrFruitDude/doop/commit/59d970cc2444eb8b445b8198c3d5b1b13285db04))
 
 
 ### Documentation
@@ -445,18 +440,14 @@
 
 ### Features
 
-* **analytics:** report unexpected failures to PostHog error tracking (doop-design/doop[#940](https://github.com/MrFruitDude/doop/issues/940)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **cli:** import Paper designs as frames without a model (doop-design/doop[#832](https://github.com/MrFruitDude/doop/issues/832)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **dev:** bun run local, a seeded, signed-in app per name to try a change in (doop-design/doop[#951](https://github.com/MrFruitDude/doop/issues/951)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **mcp:** organise a workspace over MCP: folders, moving and deleting canvases ([#964](https://github.com/MrFruitDude/doop/issues/964)) ([bd6937c](https://github.com/MrFruitDude/doop/commit/bd6937cba25dc7991ce590b502fe952ad7ebb437))
-* **mcp:** organise a workspace over MCP: folders, moving and deleting canvases (doop-design/doop[#964](https://github.com/MrFruitDude/doop/issues/964)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** re-check open rooms and actor sockets for access every 30 s ([#888](https://github.com/MrFruitDude/doop/issues/888)) ([dae4983](https://github.com/MrFruitDude/doop/commit/dae4983c3be4c3992e2fd1f545fb8393603cdc0d))
-* **server:** re-check open rooms and actor sockets for access every 30 s (doop-design/doop[#888](https://github.com/MrFruitDude/doop/issues/888)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** read canvas access from Postgres ([#884](https://github.com/MrFruitDude/doop/issues/884)) ([f65a6d7](https://github.com/MrFruitDude/doop/commit/f65a6d702e9a566b2727e82d5a83a09265b75d49))
-* **server:** read canvas access from Postgres (doop-design/doop[#884](https://github.com/MrFruitDude/doop/issues/884)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **share:** play a link-shared canvas's prototype for signed-out visitors (doop-design/doop[#939](https://github.com/MrFruitDude/doop/issues/939)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **workspaces:** folders, user groups and approvers for finer-grained access ([#825](https://github.com/MrFruitDude/doop/issues/825)) ([a7edd08](https://github.com/MrFruitDude/doop/commit/a7edd08f584c96613596c0be8a924d7df4047f32))
-* **workspaces:** folders, user groups and approvers for finer-grained access (doop-design/doop[#825](https://github.com/MrFruitDude/doop/issues/825)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **analytics:** report unexpected failures to PostHog error tracking ([doop-design/doop#940](https://github.com/doop-design/doop/pull/940)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **cli:** import Paper designs as frames without a model ([doop-design/doop#832](https://github.com/doop-design/doop/pull/832)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **dev:** bun run local, a seeded, signed-in app per name to try a change in ([doop-design/doop#951](https://github.com/doop-design/doop/pull/951)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **mcp:** organise a workspace over MCP: folders, moving and deleting canvases ([doop-design/doop#964](https://github.com/doop-design/doop/pull/964)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** re-check open rooms and actor sockets for access every 30 s ([doop-design/doop#888](https://github.com/doop-design/doop/pull/888)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** read canvas access from Postgres ([doop-design/doop#884](https://github.com/doop-design/doop/pull/884)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **share:** play a link-shared canvas's prototype for signed-out visitors ([doop-design/doop#939](https://github.com/doop-design/doop/pull/939)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **workspaces:** folders, user groups and approvers for finer-grained access ([doop-design/doop#825](https://github.com/doop-design/doop/pull/825)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 
 
 ### Bug Fixes
@@ -465,38 +456,37 @@
 * **access:** one lock order for access writes; a deleted folder takes nothing; a failed re-check rejoins ([0e27cba](https://github.com/MrFruitDude/doop/commit/0e27cba9b97a19c597c88591bdf6cd6b2a8b365f))
 * **activity:** read the Activity tab again after a rejoin or a failed read ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **bench:** keep the canvas bench's work folder private, and three measuring faults ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **canvas:** keep a double-click inside its group, and a thread still while its pin pops (doop-design/doop[#924](https://github.com/MrFruitDude/doop/issues/924)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **canvas:** match shortcuts by physical key on non-Latin layouts ([#601](https://github.com/MrFruitDude/doop/issues/601)) ([5e3a240](https://github.com/MrFruitDude/doop/commit/5e3a24077c77baca1e3002f91280cd3fd84cfe30))
-* **canvas:** match shortcuts by physical key on non-Latin layouts (doop-design/doop[#601](https://github.com/MrFruitDude/doop/issues/601)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **canvas:** keep a double-click inside its group, and a thread still while its pin pops ([doop-design/doop#924](https://github.com/doop-design/doop/pull/924)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **canvas:** match shortcuts by physical key on non-Latin layouts ([doop-design/doop#601](https://github.com/doop-design/doop/pull/601)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **ci:** carry upstream's changes into the fork's release notes ([#21](https://github.com/MrFruitDude/doop/issues/21)) ([2e1f2a4](https://github.com/MrFruitDude/doop/commit/2e1f2a4ad32c4dcfb0a6a0a165b2c06c3edfba23))
 * **ci:** check the macOS install by reading the binary, and say which check failed ([#25](https://github.com/MrFruitDude/doop/issues/25)) ([a641d3a](https://github.com/MrFruitDude/doop/commit/a641d3a25266ffef4b9c426d34d7e4f95b997e09))
 * **ci:** keep the upstream sync's PRs and issues on this fork ([#20](https://github.com/MrFruitDude/doop/issues/20)) ([b12f49c](https://github.com/MrFruitDude/doop/commit/b12f49c7a7575bb1009d8b8ddc5307a6841a79fd))
-* **desktop:** let files dropped from Explorer reach the page on Windows (doop-design/doop[#839](https://github.com/MrFruitDude/doop/issues/839)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **desktop:** let files dropped from Explorer reach the page on Windows ([doop-design/doop#839](https://github.com/doop-design/doop/pull/839)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **folders:** show excluded viewers out on an MCP move; drop a leaver's grants first ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **folders:** show excluded viewers out on an MCP move; drop a leaver's grants first ([1286eed](https://github.com/MrFruitDude/doop/commit/1286eed8e22ecd6a62e5bc2a966ffb4b37fda15e))
-* **frame-runtime:** export a blob: image that is still loading (doop-design/doop[#927](https://github.com/MrFruitDude/doop/issues/927)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **frame-runtime:** export a blob: image that is still loading ([doop-design/doop#927](https://github.com/doop-design/doop/pull/927)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **local:** stop an app under its lock, and start over a setup that never finished ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** name the requests still open when the shutdown limit runs out (doop-design/doop[#889](https://github.com/MrFruitDude/doop/issues/889)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** retry and count failed background row writes (doop-design/doop[#877](https://github.com/MrFruitDude/doop/issues/877)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** name the requests still open when the shutdown limit runs out ([doop-design/doop#889](https://github.com/doop-design/doop/pull/889)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** retry and count failed background row writes ([doop-design/doop#877](https://github.com/doop-design/doop/pull/877)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **server:** save only the CLI agent settings sent, and fail a PGlite upgrade whose new database did not close ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** stop the canvas save writing access columns from memory (doop-design/doop[#882](https://github.com/MrFruitDude/doop/issues/882)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** stop the canvas save writing access columns from memory ([doop-design/doop#882](https://github.com/doop-design/doop/pull/882)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **sync:** fit upstream's new checks to what the fork adds ([4bb061c](https://github.com/MrFruitDude/doop/commit/4bb061c495514f20b0ceb426f9488828240e5513))
-* **tokens:** skip the frame restyle for token writes that name no font (doop-design/doop[#916](https://github.com/MrFruitDude/doop/issues/916)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **tokens:** skip the frame restyle for token writes that name no font ([doop-design/doop#916](https://github.com/doop-design/doop/pull/916)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 
 
 ### Performance
 
-* **bench:** add bun run bench:canvas, the canvas benchmark in a real browser (doop-design/doop[#931](https://github.com/MrFruitDude/doop/issues/931)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **canvas:** a drag redraws neither the editor page nor the Layers rail (doop-design/doop[#958](https://github.com/MrFruitDude/doop/issues/958)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **canvas:** closed frame menus read nothing from the store (doop-design/doop[#944](https://github.com/MrFruitDude/doop/issues/944)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **canvas:** pan without restyling every frame's chrome (doop-design/doop[#947](https://github.com/MrFruitDude/doop/issues/947)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **canvas:** rules for store reads, with the fixes they led to (doop-design/doop[#949](https://github.com/MrFruitDude/doop/issues/949)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **canvas:** stop re-rendering the Stage on every zoom step for the pen badge (doop-design/doop[#945](https://github.com/MrFruitDude/doop/issues/945)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **editor:** move a dragged group and its snap guides in one store update (doop-design/doop[#941](https://github.com/MrFruitDude/doop/issues/941)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** read a canvas's agent tasks when it opens, not at boot (doop-design/doop[#890](https://github.com/MrFruitDude/doop/issues/890)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **bench:** add bun run bench:canvas, the canvas benchmark in a real browser ([doop-design/doop#931](https://github.com/doop-design/doop/pull/931)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **canvas:** a drag redraws neither the editor page nor the Layers rail ([doop-design/doop#958](https://github.com/doop-design/doop/pull/958)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **canvas:** closed frame menus read nothing from the store ([doop-design/doop#944](https://github.com/doop-design/doop/pull/944)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **canvas:** pan without restyling every frame's chrome ([doop-design/doop#947](https://github.com/doop-design/doop/pull/947)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **canvas:** rules for store reads, with the fixes they led to ([doop-design/doop#949](https://github.com/doop-design/doop/pull/949)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **canvas:** stop re-rendering the Stage on every zoom step for the pen badge ([doop-design/doop#945](https://github.com/doop-design/doop/pull/945)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **editor:** move a dragged group and its snap guides in one store update ([doop-design/doop#941](https://github.com/doop-design/doop/pull/941)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** read a canvas's agent tasks when it opens, not at boot ([doop-design/doop#890](https://github.com/doop-design/doop/pull/890)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 * **server:** read a canvas's comments when it is in use, not at boot ([doop-design/doop#891](https://github.com/doop-design/doop/pull/891)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** read activity lines from the table when shown, not at boot (doop-design/doop[#883](https://github.com/MrFruitDude/doop/issues/883)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
-* **server:** read component revisions per canvas when needed, not at boot (doop-design/doop[#881](https://github.com/MrFruitDude/doop/issues/881)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** read activity lines from the table when shown, not at boot ([doop-design/doop#883](https://github.com/doop-design/doop/pull/883)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
+* **server:** read component revisions per canvas when needed, not at boot ([doop-design/doop#881](https://github.com/doop-design/doop/pull/881)) ([24ae9b6](https://github.com/MrFruitDude/doop/commit/24ae9b69c5d7488a30c1401047372addbce381f8))
 
 
 ### Documentation
