@@ -149,12 +149,14 @@ export function useFrameDrag({
       /* ⇧ adds a frame as it is pressed and drops one only on a click, so a
          ⇧-press on a selected frame still drags the selection, held to an axis */
       if (useStore.getState().selectedIds.includes(frame.id)) dropOnClick = true
-      else useStore.getState().toggleSelect(frame.id)
+      else s.toggleSelect(frame.id, { keepInspector: panelOnClick })
     } else if (!useStore.getState().selectedIds.includes(frame.id)) {
       /* clicking a frame already in a group keeps the group — the drag
          moves all of them */
       const panelShowing = useStore.getState().elementPanelOpen && !!useStore.getState().selectedElement
-      s.select(frame.id)
+      /* Selection changes on press. Keep the Inspector mounted through
+         release, when a title click would otherwise open it again. */
+      s.select(frame.id, { keepInspector: panelOnClick })
       /* a standalone shape is the whole of its shell: with the element panel
          up, the press picks it at once, so the panel swaps to it in place
          instead of closing until the click's probe answers a beat later */
@@ -482,7 +484,7 @@ export function useFrameDrag({
         updates.push({ frameId: f.id, before, after })
       }
       commitFrameGesture(updates)
-      if (!moved && dropOnClick) return void useStore.getState().toggleSelect(frame.id)
+      if (!moved && dropOnClick) return void useStore.getState().toggleSelect(frame.id, { keepInspector: panelOnClick })
       /* a click (no drag) on the frame surface targets the element under
          the cursor: probe it and pick it */
       const entering = enteringAt(e.timeStamp)

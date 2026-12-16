@@ -2654,8 +2654,8 @@
   types go through `ShellRuntime`. Run it with `bun run dev:chromium` or `build:chromium` in
   `desktop/` (Tauri 3 CLI, needs cmake + ninja); see `desktop/README.md`.
 - Interface language (`src/lib/i18n/`, no library): English (`en/`, the source catalog, one
-  `as const` namespace per area), Brazilian Portuguese (`pt-BR/`), and Simplified Chinese (`zh-CN/`,
-  each typed `Catalog`, so a missing key fails typecheck). Components call `useT()` and `t('namespace.key', vars)`; `{name}`
+  `as const` namespace per area), Brazilian Portuguese (`pt-BR/`), Simplified Chinese (`zh-CN/`) and Russian (`ru/`, plurals with
+  `few` and `many` too), each typed `Catalog`, so a missing key fails typecheck). Components call `useT()` and `t('namespace.key', vars)`; `{name}`
   placeholders are type-checked, `{ one, other }` values pick a plural by `{count}`, and a key kept
   in a table is a `PlainMessageKey` translated at render. The active language is this browser's pick
   (`doop-locale` in `localStorage`, Settings -> General), else the server's

@@ -13,6 +13,7 @@ import { BACKGROUND_SLOTS, BACKGROUND_STYLES, BACKGROUND_TONES } from './backgro
 import { FIT_AXES, FIT_ON } from './frameFit.ts'
 import { IMAGE_ASPECTS, IMAGE_QUALITIES } from './imageGen.ts'
 import { GEMINI_IMAGE_ASPECTS, MAX_IMAGE_REFERENCES } from '../shared/modelMenu.ts'
+import { DEFAULT_CAPTURE_DELAY_MS, MAX_CAPTURE_DELAY_MS } from './renderLimits.ts'
 
 /**
  * The parameters of every tool that MCP agents (server/mcp.ts) and the Doop Agent (server/resident.ts) both call,
@@ -25,6 +26,20 @@ import { GEMINI_IMAGE_ASPECTS, MAX_IMAGE_REFERENCES } from '../shared/modelMenu.
 
 /** A tool's parameters by name: what MCP registers and the Doop Agent turns into an object schema. */
 export type ToolShape = Record<string, z.ZodType>
+
+/** MCP calls this get_frame_screenshot and also accepts scale. */
+export const FRAME_SCREENSHOT_SHAPE = {
+  frame_id: z.string(),
+  delay_ms: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_CAPTURE_DELAY_MS)
+    .optional()
+    .describe(
+      `Milliseconds to wait after the frame and fonts load (default ${DEFAULT_CAPTURE_DELAY_MS}, 0 skips the wait). Try 1500 if a screenshot catches an animation mid-transition. Each capture starts the frame from scratch.`,
+    ),
+}
 
 const pageId = (description: string) => z.string().optional().describe(description)
 
