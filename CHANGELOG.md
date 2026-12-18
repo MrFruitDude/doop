@@ -5,29 +5,19 @@
 
 ### Features
 
-* **canvas:** add optional actors and shared component editing ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **canvas:** add optional actors and shared component editing ([0a0ba73](https://github.com/MrFruitDude/doop/commit/0a0ba731178f94cd791ebab5781793b0e53d6b0e))
 
 
 ### Bug Fixes
 
-* **actors:** revoke visitor access across server restarts ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **actors:** revoke visitor access across server restarts ([d1f759a](https://github.com/MrFruitDude/doop/commit/d1f759a89f9d36232f00addb71a56376df626d28))
-* **canvas:** keep peer cursors and name tags the same size while zooming ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **canvas:** keep peer cursors and name tags the same size while zooming ([052c0b9](https://github.com/MrFruitDude/doop/commit/052c0b979a7c1e4f9be4ad66b8e83f6a597fb939))
-* **canvas:** paste copied layers onto the empty canvas ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **canvas:** paste copied layers onto the empty canvas ([c686bf6](https://github.com/MrFruitDude/doop/commit/c686bf67169460f39b794cccd884f75026e66cc4))
-* **canvas:** paste standalone shapes into the selected frame ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **canvas:** paste standalone shapes into the selected frame ([4712f8f](https://github.com/MrFruitDude/doop/commit/4712f8fa3d1833b418cb07cf1e85c6c159a210ea))
-* **desktop:** keep working indicators visible during tab switches ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **desktop:** keep working indicators visible during tab switches ([ec07f9e](https://github.com/MrFruitDude/doop/commit/ec07f9e514297c23fd8bae9965e98a208eceaf63))
-* **fonts:** skip false family names on upload ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **fonts:** skip false family names on upload ([e9f8f5b](https://github.com/MrFruitDude/doop/commit/e9f8f5bc3012e8ac26e465d50ca3f4ad1c46e1cd))
-* **frame-runtime:** let external scripts observe the initial render ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **frame-runtime:** let external scripts observe the initial render ([e4137c2](https://github.com/MrFruitDude/doop/commit/e4137c21c62740aa2d6da40f07e621953dd9ddf3))
-* **frame-runtime:** prevent unstyled first paint while blocking head scripts load ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **frame-runtime:** prevent unstyled first paint while blocking head scripts load ([2967d06](https://github.com/MrFruitDude/doop/commit/2967d06fdb46cb6c708f48ac2c07c43d2c366090))
-* **importer:** keep escaped colons when pruning website styles ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **importer:** keep escaped colons when pruning website styles ([a780a41](https://github.com/MrFruitDude/doop/commit/a780a41df909e70cbc017dd059b260a04f690f50))
 * **ios:** compile the page list in the app target ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **ios:** show GitHub sign-in when enabled by the server ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
@@ -35,13 +25,11 @@
 * **sync:** read a page's kept view after the pan glide lands ([6b0250c](https://github.com/MrFruitDude/doop/commit/6b0250c769fa2696e4eb9fbdbcba8c03f6e47289))
 * **sync:** reword a print-size comment the fork keeps out ([80aa6a6](https://github.com/MrFruitDude/doop/commit/80aa6a6a3065b129ffac28dbf9c17ee2e4be4a5c))
 * **sync:** settle the fork's code with upstream's canvas loading ([1f0d16f](https://github.com/MrFruitDude/doop/commit/1f0d16f05b90df8de424617c6b65a4b633cb80cd))
-* **test:** make the listen and Paper pixel tests pass on macOS ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **test:** make the listen and Paper pixel tests pass on macOS ([a66608e](https://github.com/MrFruitDude/doop/commit/a66608e8f808e10931c1e8a735675805b541b2d7))
 
 
 ### Documentation
 
-* **cli:** explain frame JPEGs and timed screenshot capture ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **cli:** explain frame JPEGs and timed screenshot capture ([6a618e0](https://github.com/MrFruitDude/doop/commit/6a618e08b1663df283a6735d5eca5f761f5c7e37))
 
 ## [0.50.0](https://github.com/MrFruitDude/doop/compare/v0.49.0...v0.50.0) (2026-12-16)
