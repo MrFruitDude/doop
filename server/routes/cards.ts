@@ -1,12 +1,12 @@
-import { loadCanvas } from '../middleware/canvasLoading.ts'
-import express from 'express'
+import type express from 'express'
 import * as actions from '../actions.ts'
 import * as persist from '../db/persist.ts'
 import * as allowance from '../allowance.ts'
 import { exceedsCardTargetLimit, MAX_CARD_TARGETS } from '../../shared/cardScope.ts'
 import { requireCanvas } from '../middleware/canvasAccess.ts'
+import { loadCanvas } from '../middleware/canvasLoading.ts'
 
-export function mountCardsRoutes(app: express.Express) {
+export function mountCardRoutes(app: express.Express): void {
   app.post('/api/canvases/:id/cards', loadCanvas, async (req, res) => {
     if (!(await requireCanvas(req, res, req.params.id, 'edit'))) return
     const title = String(req.body?.title ?? '').trim()
@@ -35,14 +35,14 @@ export function mountCardsRoutes(app: express.Express) {
     res.json(card)
   })
 
-  app.post('/api/canvases/:canvasId/cards/:id/done', async (req, res) => {
+  app.post('/api/canvases/:canvasId/cards/:id/done', loadCanvas, async (req, res) => {
     if (!(await requireCanvas(req, res, req.params.canvasId, 'edit'))) return
     const card = await actions.completeCard(req.params.canvasId, req.params.id)
     if (!card) return res.status(404).json({ error: 'card not found' })
     res.json(card)
   })
 
-  app.post('/api/canvases/:canvasId/cards/:id/retry', async (req, res) => {
+  app.post('/api/canvases/:canvasId/cards/:id/retry', loadCanvas, async (req, res) => {
     if (!(await requireCanvas(req, res, req.params.canvasId, 'edit'))) return
     const gate = await allowance.consumeResidentTask(req.user!.id)
     if (!gate.ok) {
@@ -53,7 +53,7 @@ export function mountCardsRoutes(app: express.Express) {
     res.json(card)
   })
 
-  app.post('/api/canvases/:canvasId/cards/:id/stop', async (req, res) => {
+  app.post('/api/canvases/:canvasId/cards/:id/stop', loadCanvas, async (req, res) => {
     if (!(await requireCanvas(req, res, req.params.canvasId, 'edit'))) return
     const card = await actions.stopCard(req.params.canvasId, req.params.id, req.user!.name)
     if (!card) return res.status(404).json({ error: 'card not found' })

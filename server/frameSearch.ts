@@ -1,7 +1,7 @@
 import * as actions from './actions.ts'
 import { FrameVersionConflict, runCanvasWrite } from './canvasWrites.ts'
 import { compactFrameHtml, unbalancedEdit } from './componentActions.ts'
-import type { Surface } from './inlineData.ts'
+import type { Surface } from '../shared/inlineData.ts'
 import { checkpoint, transaction } from './journal.ts'
 import { store } from './store.ts'
 import { WorkBudgetError } from './workBudget.ts'
@@ -251,7 +251,7 @@ export async function replaceInFrames(canvas: Canvas, request: ReplaceRequest): 
   const skipped: Skip[] = []
   const planned: FrameMatch[] = []
   for (const match of result.matched) {
-    if (actions.streamBase(match.frame.id) !== undefined)
+    if (actions.streamState(match.frame.id) !== undefined)
       skipped.push({ frame_id: match.frame.id, name: match.frame.name, reason: 'an agent is streaming into it' })
     else planned.push(match)
   }

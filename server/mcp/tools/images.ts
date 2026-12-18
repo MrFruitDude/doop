@@ -1,18 +1,18 @@
 import { env } from '../../env.ts'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { TOOL_SHAPES } from '../../agentToolShapes.ts'
 import * as imageSearch from '../../imageSearch.ts'
 import * as imageGen from '../../imageGen.ts'
 import * as imageTools from '../../imageTools.ts'
 import * as backgrounds from '../../backgrounds.ts'
-import { type ToolContext, agentName } from '../context.ts'
-import { generations, searches } from '../rateLimits.ts'
 import { err, imageResult, text } from '../responses.ts'
-export function registerImagesTools(
-  server: McpServer,
-  { actorFrom, roleOn, canvasFor, noCanvas, withFeedback, withFeedbackNotice, ownerId }: ToolContext,
-) {
+import { searches, generations } from '../rateLimits.ts'
+import { agentName, type ToolContext } from '../context.ts'
+
+export function registerImageTools(server: McpServer, ctx: ToolContext): void {
+  const { ownerId, actorFrom, roleOn, canvasFor, noCanvas, withFeedback, withFeedbackNotice } = ctx
+
   server.registerTool(
     'generate_image',
     {

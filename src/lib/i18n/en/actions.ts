@@ -174,6 +174,7 @@ export const actions = {
   linkUrl: 'URL',
   linkApply: 'Apply',
   linkRemove: 'Remove link',
+  printGuides: 'Print guides',
 
   /* AI image editing: the Object menu's picture commands and the dialog two of them open */
   imageMenu: 'AI image',

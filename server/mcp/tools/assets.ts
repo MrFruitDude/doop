@@ -1,5 +1,5 @@
 import { env } from '../../env.ts'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { TOOL_SHAPES } from '../../agentToolShapes.ts'
 import { MAX_FONT_BYTES } from '../../../shared/fonts.ts'
@@ -7,18 +7,19 @@ import { keyed } from '../../../shared/schemaFields.ts'
 import { addCanvasFont, uploadedFontResult } from '../../canvasFontUpload.ts'
 import * as assets from '../../assets.ts'
 import { uploadCap } from '../../entitlements.ts'
-import { type ToolContext, agentName } from '../context.ts'
-import { UPLOADS_PER_MIN, uploads } from '../rateLimits.ts'
+import { IMAGE_UPLOAD_LIMITS } from '../../guide.ts'
 import { CURL_UPLOAD, err, text } from '../responses.ts'
-export function registerAssetsTools(
-  server: McpServer,
-  { actorFrom, canvasFor, noCanvas, withFeedback, ownerId, owner }: ToolContext,
-) {
+import { takeUploadSlot, UPLOADS_PER_MIN } from '../rateLimits.ts'
+import { agentName, type ToolContext } from '../context.ts'
+
+export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
+  const { owner, ownerId, actorFrom, canvasFor, noCanvas, withFeedback } = ctx
+
   server.registerTool(
     'upload_asset',
     {
       title: 'Upload an image asset',
-      description: `Upload an image (png/jpg/webp/gif/svg, max 5 MB on the Free plan, 100 MB on Pro) and get back a permanent public URL to reference in frame HTML (<img src>, CSS background) — use this instead of inlining data: URIs. Pick ONE input by where the file lives: (1) remote — pass source_url and the server fetches it; (2) LOCAL FILE — pass local_file=true to receive a one-time upload URL and a ready-to-run curl command, run it in your shell, and the curl response JSON contains the permanent url. (3) data — base64, LAST RESORT for tiny files (under ~100 KB) when you cannot run shell commands; larger base64 payloads are slow and corrupt easily. At most ${UPLOADS_PER_MIN} uploads a minute per account, so upload one after another rather than in a parallel burst. Icons from search_icons and photos from search_images are already hosted and need no upload.`,
+      description: `Upload an image (png/jpg/webp/avif/gif/svg, ${IMAGE_UPLOAD_LIMITS}) and get back a permanent public URL to reference in frame HTML (<img src>, CSS background) — use this instead of inlining data: URIs. Pick ONE input by where the file lives: (1) remote — pass source_url and the server fetches it; (2) LOCAL FILE — pass local_file=true to receive a one-time upload URL and a ready-to-run curl command, run it in your shell, and the curl response JSON contains the permanent url. (3) data — base64, LAST RESORT for tiny files (under ~100 KB) when you cannot run shell commands; larger base64 payloads are slow and corrupt easily. At most ${UPLOADS_PER_MIN} uploads a minute per account, so upload one after another rather than in a parallel burst. Icons from search_icons and photos from search_images are already hosted and need no upload.`,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       inputSchema: {
         source_url: z.string().optional().describe('Public http(s) URL to fetch the file from (remote files)'),
@@ -83,14 +84,6 @@ export function registerAssetsTools(
       }
     },
   )
-
-  /* one rate window with upload_asset: both write files to storage */
-  function takeUploadSlot(limitKey: string): string | null {
-    const now = Date.now()
-    if (uploads.take(limitKey, now)) return null
-    const retryIn = Math.max(1, Math.ceil(uploads.retryAfter(limitKey, now) / 1000))
-    return `upload rate limit: at most ${UPLOADS_PER_MIN} uploads a minute per account. Retry in ${retryIn}s, one upload at a time.`
-  }
 
   server.registerTool(
     'import_board',

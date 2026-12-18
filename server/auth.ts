@@ -15,11 +15,13 @@ import * as demo from './demo.ts'
 import { mailerConfigured, sendMail } from './mailer.ts'
 import { acceptInvites, hasPendingInvite, joinDefaultWorkspace } from './workspaces.ts'
 import { assertLaunchedSignup, setUpLaunchedTeam } from './launchedTeam.ts'
+import { canvasesFor } from './access.ts'
 import { getInstanceSettings } from './instanceSettings.ts'
 import { purgeUserData } from './accountDeletion.ts'
 import { mcpOAuthPlugins, ssoRedirectUri } from './mcpOAuth.ts'
 import { createHash } from 'node:crypto'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { revokeUserActorAccess } from './actorFrames.ts'
 import {
   announceEmailChange,
   completedEmailChange,
@@ -29,6 +31,10 @@ import {
   verificationMail,
   withLanding,
 } from './emailChange.ts'
+
+/** canvas-actors: canvases an account being deleted could reach, kept from before
+ *  its data is purged until the delete hook revokes their actor sockets */
+const deletingReach = new Map<string, string[]>()
 
 /**
  * better-auth on our own database: email/password + cookie sessions now;
@@ -697,6 +703,12 @@ function buildAuth() {
       deleteUser: {
         enabled: true,
         beforeDelete: async (user) => {
+          /* canvas-actors: what the account can reach, read while it still can, for the
+             delete hook below (a shared canvas it owns outlives it, and owners are not members) */
+          deletingReach.set(
+            user.id,
+            (await canvasesFor(user.id)).map((canvas) => canvas.id),
+          )
           await purgeUserData(user.id)
         },
       },
@@ -705,6 +717,23 @@ function buildAuth() {
        on it the first time they arrive (see server/demo.ts) */
     databaseHooks: {
       user: {
+        /* canvas-actors: actor sockets are checked only when they open, so a
+           banned or deleted account's open ones are closed here */
+        update: {
+          after: async (user) => {
+            if ((user as { banned?: boolean | null }).banned)
+              await revokeUserActorAccess(
+                user.id,
+                (await canvasesFor(user.id)).map((canvas) => canvas.id),
+              )
+          },
+        },
+        delete: {
+          after: async (user) => {
+            await revokeUserActorAccess(user.id, deletingReach.get(user.id) ?? [])
+            deletingReach.delete(user.id)
+          },
+        },
         create: {
           before: async (user, context) => {
             assertSignupDomainAllowed(user.email)

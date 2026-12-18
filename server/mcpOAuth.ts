@@ -35,7 +35,7 @@ export function mcpOAuthPlugins() {
     /* signs id tokens (the old plugin signed them with a key it threw away). The issuer stays
        the public origin, as discovery always named it, not better-auth's /api/auth base. The
        plugin's own session-token header and endpoint are not Doop's: the header is off here and
-       GET /api/auth/token is refused in server/index.ts. */
+       GET /api/auth/token is refused in server/routes/auth.ts. */
     jwt({ jwt: { issuer: env.BETTER_AUTH_URL }, disableSettingJwtHeader: true }),
     oauthProvider({
       loginPage: SIGN_IN_PATH,

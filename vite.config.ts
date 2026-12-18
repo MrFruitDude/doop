@@ -82,7 +82,7 @@ export default defineConfig({
       { test: { name: 'server', include: [serverTests], globalSetup: ['tests/globalSetup.server.ts'] } },
       { test: { name: 'unit', exclude: [...notTests, serverTests, browserTests, fastTests, chromeUnitTests] } },
       { test: { name: 'unit-fast', include: [fastTests], isolate: false } },
-      { test: { name: 'chrome-unit', include: [chromeUnitTests] } },
+      { test: { name: 'chrome-unit', include: [chromeUnitTests], globalSetup: ['tests/globalSetup.chrome.ts'] } },
     ],
     /* seven files drive a real Chromium; closing one under a full parallel
        run can outlast the 10s default */

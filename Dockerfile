@@ -42,7 +42,7 @@ WORKDIR /app
 # as empty boxes and ↗ as an emoji), Noto Color Emoji for emoji.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends chromium \
-    fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
+    fonts-liberation fonts-dejavu-core fonts-noto-color-emoji ghostscript \
   && rm -rf /var/lib/apt/lists/*
 
 # cloudflared, for a launched team server's address (server/tunnel.ts starts it when TUNNEL_TOKEN is set):
@@ -70,6 +70,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY shared ./shared
+COPY generated ./generated
 
 EXPOSE 4400
 HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://localhost:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

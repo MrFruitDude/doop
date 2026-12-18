@@ -797,6 +797,34 @@ This is the short list a self-hoster usually touches:
 | iOS push           | `DOOP_APNS_TEAM_ID`, `DOOP_APNS_KEY_ID`, `DOOP_APNS_PRIVATE_KEY`, `DOOP_APNS_BUNDLE_ID`                                                                              | No Live Activity pushes; the app polls                                             |
 | Gemini cloud pilot | `DOOP_GEMINI_CLOUD_WORKERS` ([pilot guide](docs/gemini-cloud-pilot.md))                                                                                              | Off                                                                                |
 
+### Optional canvas actors
+
+Doop stores canvases in Postgres or the embedded PGlite database by default. An opted-in
+account's new canvases can keep frames, component definitions, revisions and tokens in a
+Durable Actor. Postgres still holds pages, history and permissions. Existing canvases stay where
+they are.
+
+1. Run `bun run dev` and sign up locally. Stop the server before using the flags command with
+   PGlite, which can only be opened by one process at a time.
+2. Run `bun run flags enable canvas-actors editor@example.com` with the account's email.
+3. Run `bun run dev:actors` and create a canvas. The launcher starts a local runtime on port
+   7100 and keeps its state in `data/actors`. Back up this directory along with the database.
+   Set `DOOP_ACTORS_PORT` or `DOOP_ACTORS_DATA_DIR` to change those defaults.
+
+For an existing runtime, set `DURABLE_ACTORS_CONTROL_PLANE_URL`, `DURABLE_ACTORS_PROJECT_ID`
+and `DURABLE_ACTORS_API_KEY` on the server. Use HTTPS for remote connections. The browser
+needs WebSocket access to the runtime. Keep the project key on the server.
+
+`bun run flags disable canvas-actors editor@example.com` stops assigning actors to new
+canvases. To move the account's existing actor canvases back to Postgres too, stop the server,
+keep the same runtime configuration and run `bun run actors:move-back editor@example.com`.
+Wait for the command to finish before restarting the server. Keep the runtime available while
+any account still has actor canvases.
+
+Run `bun run actors:check` to check the generated client, `bun run actors:generate` to refresh
+it, and `bun run test:actors -- tests/canvasActors.server.test.ts` for an isolated end-to-end
+test. The generated client includes the [Durable Actors license](generated/actors/LICENSE.md).
+
 ## Connect an AI agent
 
 The MCP endpoint (streamable HTTP, stateless) is at:
@@ -894,7 +922,7 @@ doop login                             # approve in the browser; in CI set DOOP_
 doop link --create "Onboarding v2"     # or an existing canvas: its id, name or URL
 doop pull                              # frames -> designs/*.html
 doop push                              # changed files -> the canvas, live
-doop screenshot designs/hero.html      # prints the path of a PNG
+doop screenshot designs/hero.html      # prints the path to the frame JPEG
 doop wait                              # blocks until a person leaves feedback
 ```
 
@@ -989,7 +1017,7 @@ read-only / destructive / idempotent annotations; the server registers no MCP pr
 | `delete_frame`           | Remove a frame                                                                                                      |
 | `list_frame_versions`    | Earlier states of a frame, newest first, with author and time                                                       |
 | `restore_frame_version`  | Put a frame back to an earlier state; the replaced design is kept as a version                                      |
-| `get_frame_screenshot`   | Render the frame headlessly and return a PNG — lets agents _see_ and iterate on their design                        |
+| `get_frame_screenshot`   | Render the frame as a JPEG so the agent can inspect it and refine the design                                        |
 | `export_frame`           | PNG/JPG URLs that re-render when the design changes, or a vector PDF                                                |
 | **Prototypes**           |                                                                                                                     |
 | `get_prototype`          | Each page's flow start and every interaction (trigger, action, target), flagging links to missing frames            |

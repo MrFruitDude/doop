@@ -5,7 +5,7 @@ import type { Canvas, Frame } from '../shared/types.ts'
 import type { CanvasRole } from '../shared/canvasRole.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 import { framePageId } from '../shared/pages.ts'
-import { resolveElement } from './elementIds.ts'
+import { resolveElement } from '../shared/elementIds.ts'
 import { selectionsOf } from './roomSelections.ts'
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean }

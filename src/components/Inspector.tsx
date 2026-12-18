@@ -1,4 +1,3 @@
-import { api } from '../lib/api'
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Frame } from '../../shared/types'
 import { useStore } from '../lib/store'
@@ -20,15 +19,41 @@ import { deleteFrameTracked } from '../lib/history'
 import { setFramesLocked } from '../lib/layerEdits'
 import { FrameHistoryModal } from './FrameHistoryModal'
 import { FrameApprovalControl } from './FrameApproval'
+import { PinReferenceControl } from './PinReferenceControl'
 import { cn } from '@/lib/utils'
 import { Panel, PanelClose, PanelHeader, type PanelSurface } from './ui/panel'
-import { CodeIcon, CopyIcon, DownloadIcon, FrameIcon, LockIcon, RotationIcon } from './ui/icons'
+import {
+  CodeIcon,
+  CopyIcon,
+  DownloadIcon,
+  EyeIcon,
+  EyeClosedIcon,
+  FrameIcon,
+  Grid2x2Icon,
+  LockIcon,
+  RotationIcon,
+} from './ui/icons'
+import {
+  DropdownMenu,
+  DropdownMenuCaption,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu'
+import { IconButton } from './ui/icon-button'
 import { Button } from './ui/button'
 import { Spinner } from './ui/toast'
 import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
 import { NumberField, PropertyScrubContext, PropertySection, SectionHeading, StaticField } from './ui/property-field'
 import { useSectionFolded } from '../lib/propertySections'
+import { DEFAULT_BLEED_MM, PAPER_SIZES, trimSizeMm } from '../../shared/printSizes'
+import { screenSizeFor } from '../../shared/frameSizes'
+import { frameTemplateGroups } from '../lib/frameTemplates'
 import { normalizeRotation } from '../../shared/frameRotation'
 import { MIN_FRAME_SIZE } from '../lib/frameResize'
 import { useT } from '../lib/i18n'
@@ -44,9 +69,10 @@ import {
   type StylePatch,
 } from '../lib/frameBridge'
 import { isCanvasElement } from '../lib/drawing'
+import { SlotDraftRecovery } from './ComponentSection'
 import { DesignTab, FillSection } from './ElementPanel'
 import { LayoutGuidesSection } from './FrameLayoutGuides'
-import { FramePresetMenu, FrameTurnButtons } from './FrameSizeControls'
+import { FrameTurnButtons } from './FrameSizeControls'
 
 /* the rail's filled buttons: a grey well, 28px, tall enough to hit on a phone */
 const fillBtn = 'h-7 rounded-row bg-sub px-2 text-label font-normal text-ink hover:bg-paper-deep max-md:min-h-10'
@@ -208,6 +234,7 @@ export function Inspector({
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <SlotDraftRecovery frameId={frame.id} />
         <InspectorGroup title={t('inspector.groupDevelopment')}>
           <FrameApprovalControl key={frame.id} frame={frame} hasUnsavedChanges={saveState === 'dirty'} />
         </InspectorGroup>
@@ -237,7 +264,7 @@ export function Inspector({
           </InspectorGroup>
           <InspectorGroup
             title={t('inspector.sectionLayout')}
-            action={!frame.locked && <FramePresetMenu frame={frame} onChange={commitMeta} />}
+            action={<FrameSizeMenu frame={frame} onPick={(size) => commitMeta(size)} />}
           >
             <div className="grid grid-cols-2 gap-1.5">
               <NumberField
@@ -269,6 +296,7 @@ export function Inspector({
               />
               {!frame.locked && <FrameTurnButtons frame={frame} onChange={commitMeta} />}
             </div>
+            <PrintDimensions frame={frame} />
           </InspectorGroup>
         </PropertyScrubContext.Provider>
         {!frame.locked && !isCanvasElement(frame.html) && <FrameRootDesign frame={frame} />}
@@ -327,14 +355,8 @@ export function Inspector({
           </div>
         </InspectorGroup>
         <InspectorGroup title={t('inspector.groupMemory')}>
-          <Button
-            variant="bare"
-            className={cn(fillBtn, 'w-full')}
-            title={t('inspector.pinReferenceTitle')}
-            onClick={() => api.pinReference(frame.canvasId, frame.id).catch(console.error)}
-          >
-            {t('inspector.pinReference')}
-          </Button>
+          {/* keyed: a pin still answering belongs to the frame that asked, not the next one picked */}
+          <PinReferenceControl key={frame.id} frame={frame} />
         </InspectorGroup>
         {/* the frame's HTML is one click away rather than always on screen:
             Copy and Save HTML take it as is, Edit opens the editor below */}
@@ -491,25 +513,7 @@ function FrameFillSection({ frame }: { frame: Frame }) {
   const { selector } = fill
 
   function apply(styles: StylePatch) {
-    /* gradients and images over the color are fills of their own in the
-       list (FillList.tsx), kept; a token set through the shorthand is unset
-       before the longhand replaces it */
-    const unset = !!fill?.shorthand && 'background-color' in styles
-    const layers = fill?.background
-    const patch: StylePatch = {
-      ...(unset ? { background: null } : {}),
-      /* the shorthand also held the layers: they stay, written out */
-      ...(unset && layers && layers.image !== 'none'
-        ? {
-            'background-image': layers.image,
-            'background-size': layers.size,
-            'background-position': layers.position,
-            'background-repeat': layers.repeat,
-          }
-        : {}),
-      ...styles,
-    }
-    styleElement(frame.id, selector, patch)
+    styleElement(frame.id, selector, styles)
       .then(() => readFillInto(latest, frame.id, setRead))
       .catch(console.error)
   }
@@ -523,19 +527,7 @@ function FrameFillSection({ frame }: { frame: Frame }) {
     <PropertyScrubContext.Provider
       value={{ onStart: () => scrub('begin'), onEnd: (cancel) => scrub(cancel ? 'cancel' : 'commit') }}
     >
-      <FillSection
-        frame={frame}
-        selector={selector}
-        info={{
-          backgroundColor: fill.backgroundColor,
-          inline: fill.inline,
-          vector: null,
-          image: fill.image,
-          background: fill.background,
-        }}
-        apply={apply}
-        alwaysShown
-      />
+      <FillSection frame={frame} selector={selector} info={{ ...fill, vector: null }} apply={apply} />
     </PropertyScrubContext.Provider>
   )
 }
@@ -661,5 +653,98 @@ function NameInput({ value, onCommit }: { value: string; onCommit: (v: string) =
       onBlur={() => draft !== value && onCommit(draft)}
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
     />
+  )
+}
+
+/** The paper or screen size a frame is drawn at, if any: what the size menu checks. */
+function frameSizeValue(frame: Frame): string | null {
+  const trim = trimSizeMm(frame, DEFAULT_BLEED_MM)
+  const paper = PAPER_SIZES.find((size) => trim.paper?.startsWith(size.label))
+  if (paper) return `print:${paper.id}:${trim.paper?.endsWith('landscape') ? 'l' : 'p'}`
+  const screen = screenSizeFor(frame)
+  return screen ? `screen:${screen.id}` : null
+}
+
+/** The template button in the Layout header (as Padding's per-side button): screen and social sizes in px (shared/frameSizes.ts) and paper
+ *  sizes plus the standard bleed (shared/printSizes.ts), one submenu per kind, the frame's own size checked. */
+function FrameSizeMenu({ frame, onPick }: { frame: Frame; onPick: (size: { width: number; height: number }) => void }) {
+  const t = useT()
+  const value = frameSizeValue(frame) ?? ''
+  const pick = (next: string) => {
+    for (const group of frameTemplateGroups) {
+      const template = group.items.find((item) => item.value === next)
+      if (template) {
+        onPick({ width: template.width, height: template.height })
+        return
+      }
+    }
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={frame.locked}>
+        <Button
+          variant="bare"
+          size="icon-sm"
+          className="size-5 rounded-tag text-ink-faint data-[state=open]:bg-paper-deep data-[state=open]:text-ink"
+          aria-label={t('inspector.frameSize')}
+          title={t('inspector.frameSize')}
+        >
+          <Grid2x2Icon size="rail" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent width="md">
+        <DropdownMenuCaption>{t('inspector.frameSize')}</DropdownMenuCaption>
+        <DropdownMenuRadioGroup value={value} onValueChange={pick}>
+          {frameTemplateGroups.map((group) => (
+            <DropdownMenuSub key={group.label}>
+              <DropdownMenuSubTrigger>
+                {t(group.label)}
+                {group.items.some((item) => item.value === value) && (
+                  <span className="ml-auto text-caption text-ink-faint">
+                    {group.items.find((item) => item.value === value)?.label}
+                  </span>
+                )}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent
+                width="md"
+                className="max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto"
+              >
+                {group.items.map((item) => (
+                  <DropdownMenuRadioItem key={item.value} value={item.value} description={item.detail}>
+                    {item.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function PrintDimensions({ frame }: { frame: Frame }) {
+  const t = useT()
+  const shown = useStore((s) => s.viewOptions.printGuides)
+  const toggle = useStore((s) => s.toggleViewOption)
+  const trim = trimSizeMm(frame, DEFAULT_BLEED_MM)
+  if (!trim.paper) return null
+  return (
+    <div className="mt-1.5 flex items-center justify-between gap-1 px-0.5 text-caption text-ink-faint">
+      <p>
+        {t('inspector.paperTrim', {
+          width: Math.round(trim.width * 10) / 10,
+          height: Math.round(trim.height * 10) / 10,
+          bleed: DEFAULT_BLEED_MM,
+        })}
+      </p>
+      <IconButton
+        size="sm"
+        aria-label={shown ? t('canvas.hidePrintGuides') : t('canvas.showPrintGuides')}
+        onClick={() => toggle('printGuides')}
+      >
+        {shown ? <EyeIcon size="rail" /> : <EyeClosedIcon size="rail" />}
+      </IconButton>
+    </div>
   )
 }

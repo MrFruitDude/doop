@@ -1,3 +1,4 @@
+import { Piscina } from 'piscina'
 import { DEFAULT_FRAME_STATUSES } from '../shared/frameStatuses.ts'
 import { activityOf, saveActivity } from './support/activityLog.ts'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
@@ -30,8 +31,10 @@ vi.mock('../server/db/persist.ts', () => ({
   hasOpenAgentComments: async () => false,
   saveDecision: () => {},
   saveProposal: () => {},
+  readCanvas: async () => undefined,
 }))
 vi.mock('../server/fonts.ts', () => ({ fontsForCanvas: () => [] }))
+
 const actions = await import('../server/actions.ts')
 const { store } = await import('../server/store.ts')
 const {
@@ -43,7 +46,7 @@ const {
   settleRetriesPending,
   wireCanvasWrites,
 } = await import('../server/canvasWrites.ts')
-const { newInlineData } = await import('../server/inlineData.ts')
+const { newInlineData } = await import('../shared/inlineData.ts')
 const { blankComponent } = await import('../server/components.ts')
 const { ComponentError, createComponentFromHtml, updateComponent } = await import('../server/componentActions.ts')
 const { openTransaction, transaction } = await import('../server/journal.ts')
@@ -57,7 +60,7 @@ const { DEFAULT_ROLE_ID, roleName } = await import('../shared/agents.ts')
    actions. Its contract: always a promise, a failure only ever its rejection, and every
    kind of operation that awaits it undone by that rejection as by a thrown error. */
 
-/* the take-in hook and the idle settler, as the server wires them at boot */
+/* the idle settler, as the server wires it at boot */
 wireCanvasWrites()
 
 const user: Actor = { name: 'Ada', kind: 'user', color: '#2743ee' }
@@ -67,12 +70,8 @@ let canvasId: string
 
 beforeEach(() => {
   sent = []
-  /* a test hears only the canvases it makes. An earlier test's canvas can still be talking:
-     an agent's frame plays back as a reveal for seconds after it is made (actions.ts ticks
-     every 80 ms), so on a slow run a tick lands inside a later test's window */
-  const earlier = new Set([...store.canvases.values()].map((canvas) => canvas.id))
   actions.wire(
-    (room, message) => void (earlier.has(room) || sent.push(message)),
+    (_room, message) => void sent.push(message),
     () => {},
   )
   canvasId = store.createCanvas('writes', 'ada').id
@@ -88,7 +87,282 @@ const refuseNextWrite = () =>
     throw new Error('storage refused')
   })
 
+describe('browser saves', () => {
+  const large = (body: string) => doc(body + 'plain text '.repeat(3500))
+  const screen = () => actions.createFrame(canvasId, { name: 'Screen', html: doc('before') }, user)!
+  const save = (frame: Frame, patch: Partial<Frame>, ifUpdatedAt?: number) =>
+    runCanvasWrite(canvasId, { type: 'write-frame', browser: true, frameId: frame.id, actor: user, patch, ifUpdatedAt })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('protects the commit round trip from legacy writes and rechecks delayed documents', async () => {
+    const { holdPropertyCommit, PropertyCommitPending } = await import('../server/propertyCommit.ts')
+    const frame = screen()
+    const release = holdPropertyCommit(canvasId)
+    const stale = save(frame, { html: doc('stale') })
+    const move = save(frame, { x: 42 })
+    try {
+      expect(() => store.updateFrame(frame.id, { html: 'late' }, 'Worker')).toThrow(PropertyCommitPending)
+      expect(() => store.deleteFrame(frame.id)).toThrow(PropertyCommitPending)
+      expect(() => store.saveComponent(canvasId, blankComponent({ name: 'Button', by: 'Ada', props: [] }))).toThrow(
+        PropertyCommitPending,
+      )
+    } finally {
+      release()
+    }
+    actions.updateFrame(frame.id, { html: doc('committed') }, user)
+    await expect(stale).rejects.toBeInstanceOf(FrameVersionConflict)
+    await move
+    expect(frame).toMatchObject({ x: 42, html: doc('committed') })
+  })
+
+  it('prepares HTML on the worker and commits metadata, component changes and the room update together', async () => {
+    const def = blankComponent({ name: 'Badge', by: user.name, props: [] })
+    store.saveComponent(canvasId, def)
+    const frame = screen()
+    const patch = { html: large(`<b ${DOOP_ATTR.component}="${def.id}">New badge</b>`), name: 'Edited', width: 960 }
+    const prior = { ...frame }
+    const run = vi.spyOn(Piscina.prototype, 'run')
+    const request = openTransaction()
+    sent = []
+    await request.run(() =>
+      runOperation('save', canvasId, async () => {
+        await save(frame, patch, prior.updatedAt)
+        expect(usage().parsedBytes).toBeGreaterThan(0)
+      }),
+    )
+    expect(run).toHaveBeenCalledOnce()
+    expect(frame).toMatchObject({ name: 'Edited', width: 960, html: expect.stringContaining('New badge') })
+    expect(store.getComponents(canvasId)[0]!.template).toContain('New badge')
+    expect(sent).toEqual([])
+    request.rollback()
+    expect(frame).toEqual(prior)
+    expect(store.getComponents(canvasId)[0]).toEqual(def)
+    await save(frame, patch, prior.updatedAt)
+    expect(sent.filter((message) => message.type === 'frame:updated')).toHaveLength(1)
+  })
+
+  it('rechecks versions after a wait, keeps unversioned saves in order and lets other frames through', async () => {
+    const frame = screen()
+    const other = screen()
+    const first = save(frame, { html: large('first'), x: 1 }, frame.updatedAt)
+    const stale = save(frame, { name: 'stale' }, frame.updatedAt)
+    const last = save(frame, { html: doc('last'), x: 2 })
+    await save(other, { name: 'free' })
+    expect(frame.x).not.toBe(1)
+    expect(other.name).toBe('free')
+    await first
+    await expect(stale).rejects.toBeInstanceOf(FrameVersionConflict)
+    await last
+    expect(frame).toMatchObject({ name: 'Screen', html: doc('last'), x: 2 })
+  })
+
+  it('does not overwrite a stream started during preparation or resurrect a deleted frame', async () => {
+    const frame = screen()
+    const pending = save(frame, { html: large('stale') })
+    const queued = save(frame, { html: doc('also stale') })
+    actions.appendFrameHtml(frame.id, '<html><body>live', agent, { start: true })
+    await Promise.all([pending, queued].map((write) => expect(write).rejects.toBeInstanceOf(FrameVersionConflict)))
+    expect(frame.html).toContain('live')
+    expect(actions.isFrameMidStream(frame.id)).toBe(true)
+    actions.appendFrameHtml(frame.id, '</body></html>', agent, { done: true })
+
+    const gone = save(frame, { html: large('gone') })
+    actions.deleteFrame(frame.id, user)
+    expect(await gone).toBeUndefined()
+    expect(store.getFrame(frame.id)).toBeUndefined()
+  })
+
+  it('reprepares a save against a component changed during the render', async () => {
+    const { component } = createComponentFromHtml(canvasId, { name: 'Chip', html: '<b>Old</b>' }, user)
+    const frame = screen()
+    const pending = save(frame, { html: large(`<doop-use component="${component.id}"></doop-use>`) })
+    updateComponent(canvasId, component.id, { html: '<b>Fresh</b>' }, user)
+    await pending
+    expect(frame.html).toContain('Fresh')
+    expect(frame.html).not.toContain('Old')
+  })
+
+  it('keeps user-attributed imports on their existing path', async () => {
+    const frame = screen()
+    const run = vi.spyOn(Piscina.prototype, 'run')
+    const patch = { html: large('from sync') }
+    await runCanvasWrite(canvasId, { type: 'write-frame', frameId: frame.id, patch, actor: user })
+    expect(run).not.toHaveBeenCalled()
+    expect(frame.html).toContain('from sync')
+  })
+
+  it('leaves no partial save after a worker error and releases the next small edit', async () => {
+    const frame = screen()
+    const run = vi.spyOn(Piscina.prototype, 'run').mockRejectedValueOnce(new Error('worker stopped'))
+    const failed = save(frame, { html: large('fail'), name: 'failed' })
+    const next = save(frame, { html: doc('small') })
+    await expect(failed).rejects.toThrow('worker stopped')
+    await next
+    expect(run).toHaveBeenCalledOnce()
+    expect(frame).toMatchObject({ name: 'Screen', html: doc('small') })
+  })
+})
+
+describe('large direct HTML edits', () => {
+  const large = (extra = '') =>
+    actions.createFrame(
+      canvasId,
+      {
+        name: 'Screen',
+        html: doc(`<p>first</p><span>second</span>${extra}${'plain text '.repeat(3500)}`),
+      },
+      user,
+    )!
+  const edit = (frame: Frame, find = 'first', replace = 'edited') =>
+    runCanvasWrite(canvasId, {
+      type: 'edit-frame-html',
+      frameId: frame.id,
+      find,
+      replace,
+      actor: agent,
+      inline: 'mcp',
+    })
+
+  it('charges worker parses, broadcasts on commit and rolls back with the request', async () => {
+    const { component } = createComponentFromHtml(canvasId, { name: 'Chip', html: '<b>Chip</b>' }, user)
+    const frame = large(`<doop-use component="${component.id}"></doop-use>`)
+    const prior = frame.html
+    const run = vi.spyOn(Piscina.prototype, 'run')
+    try {
+      sent = []
+      const request = openTransaction()
+      await request.run(() =>
+        runOperation('edit', canvasId, async () => {
+          expect(await edit(frame)).toMatchObject({ ok: true })
+          expect(usage().parsedBytes).toBeGreaterThan(0)
+        }),
+      )
+      expect(run).toHaveBeenCalledOnce()
+      expect(frame.html).toContain('edited')
+      expect(sent).toEqual([])
+      request.rollback()
+      expect(frame.html).toBe(prior)
+      expect(await edit(frame)).toMatchObject({ ok: true })
+      expect(frame.html).toContain('edited')
+      expect(types()).toContain('frame:updated')
+    } finally {
+      run.mockRestore()
+    }
+  })
+
+  it('commits a main revision and its frame as a unit, rolling both back on failure', async () => {
+    const def = blankComponent({ name: 'Pill', by: 'Tester', props: [] })
+    store.saveComponent(canvasId, def)
+    const frame = large()
+    actions.updateFrame(
+      frame.id,
+      { html: frame.html.replace('<p>first</p>', `<p ${DOOP_ATTR.component}="${def.id}">first</p>`) },
+      user,
+    )
+    const revision = () => store.getComponents(canvasId).find((item) => item.id === def.id)!
+    const before = revision()
+    const failure = refuseNextWrite()
+    try {
+      await expect(edit(frame)).rejects.toThrow('storage refused')
+      expect(revision()).toEqual(before)
+      expect(frame.html).toContain('first')
+    } finally {
+      failure.mockRestore()
+    }
+    expect(await edit(frame)).toMatchObject({ ok: true })
+    expect(revision().rev).toBe(before.rev + 1)
+    expect(revision().template).toContain('edited')
+  })
+
+  it('rechecks token values from the composed form after an in-place token edit', async () => {
+    actions.createTokens(canvasId, [{ name: '--ink', type: 'color', value: '#010203' }], user)
+    const frame = large('<p style="color:var(--ink)">ink</p>')
+    const pending = edit(frame, '#010203', '#abcdef')
+    actions.setTokens(canvasId, [{ name: '--ink', value: '#030201' }], user)
+    expect(await pending).toEqual({ ok: false, problem: { problem: 'not_found' } })
+  })
+
+  it('rematches concurrent edits and keeps both changes', async () => {
+    const frame = large()
+    const writes = await Promise.all([edit(frame), edit(frame, 'second', 'also')])
+    expect(writes.every((write) => write.ok)).toBe(true)
+    expect(frame.html).toContain('<p>edited</p><span>also</span>')
+  })
+
+  it('rechecks a stale match or refusal even if only the rendered HTML changed', async () => {
+    const frame = large()
+    const pending = edit(frame)
+    transaction(() => store.rerenderFrame(frame.id, frame.html.replace('first', 'newer')))
+    expect(await pending).toEqual({ ok: false, problem: { problem: 'not_found' } })
+    expect(frame.html).toContain('newer')
+    const missing = edit(frame)
+    transaction(() => store.rerenderFrame(frame.id, frame.html.replace('newer', 'first')))
+    expect(await missing).toMatchObject({ ok: true })
+    expect(frame.html).toContain('edited')
+  })
+
+  it('keeps inline data and ambiguous replacements out of the frame', async () => {
+    const frame = large()
+    const prior = frame.html
+    expect(await edit(frame, 'plain', 'new')).toMatchObject({ ok: false, problem: { problem: 'ambiguous' } })
+    expect(await edit(frame, 'first', `<img src="data:image/png;base64,${'A'.repeat(64)}">`)).toMatchObject({
+      ok: false,
+      inline: expect.stringContaining('base64'),
+    })
+    expect(frame.html).toBe(prior)
+  })
+
+  it('respects a different agent starting a stream while the worker runs', async () => {
+    const frame = large()
+    const pending = edit(frame)
+    actions.appendFrameHtml(frame.id, '<html><body><p>first</p>', { ...agent, name: 'Other' }, { start: true })
+    await expect(pending).rejects.toThrow('Other is streaming')
+    expect(frame.html).toContain('first')
+    actions.appendFrameHtml(frame.id, '</body></html>', { ...agent, name: 'Other' }, { done: true })
+  })
+
+  it('refuses a worker result over the operation budget without writing', async () => {
+    const frame = large()
+    const prior = frame.html
+    const run = vi.spyOn(Piscina.prototype, 'run').mockResolvedValueOnce({
+      ok: true,
+      parsedBytes: Number.MAX_SAFE_INTEGER,
+      parseMs: 1,
+      output: undefined,
+    })
+    try {
+      await expect(runOperation('edit', canvasId, () => edit(frame))).rejects.toBeInstanceOf(WorkBudgetError)
+      expect(frame.html).toBe(prior)
+    } finally {
+      run.mockRestore()
+    }
+  })
+})
+
 describe('the canvas write entry, on its local host', () => {
+  it('takes U+0000 out of what a command carries, which Postgres would refuse to store', async () => {
+    const created = await runCanvasWrite(canvasId, {
+      type: 'create-frame',
+      input: { name: 'Na\u0000me', html: doc('<p>one\u0000</p>') },
+      actor: agent,
+    })
+    expect(created).toMatchObject({ name: 'Name' })
+    expect(store.getFrame(created!.id)?.html).toContain('<p>one</p>')
+
+    await runCanvasWrite(canvasId, {
+      type: 'edit-frame-html',
+      frameId: created!.id,
+      find: '<p>one</p>',
+      replace: '<p>t\u0000wo</p>',
+      actor: agent,
+      inline: 'mcp',
+    })
+    const html = store.getFrame(created!.id)?.html ?? ''
+    expect(html).toContain('<p>two</p>')
+    expect(html).not.toContain('\u0000')
+  })
+
   it('answers each command with what its action answers', async () => {
     const created = await runCanvasWrite(canvasId, { type: 'create-frame', input: { name: 'A' }, actor: user })
     expect(created).toMatchObject({ name: 'A', canvasId })
@@ -152,6 +426,8 @@ describe('the canvas write entry, on its local host', () => {
     })
     const moved = await runCanvasWrite(canvasId, { type: 'frame-meta', frameId: id, patch: { x: 40 }, actor: agent })
     expect(moved.ok && moved.value.x).toBe(40)
+    /* opened first, as the entry point does: it has no row */
+    await store.open('no-such-canvas')
     expect(
       await runCanvasWrite('no-such-canvas', { type: 'frame-meta', frameId: 'gone', patch: { x: 1 }, actor: agent }),
     ).toEqual({ ok: false, error: 'canvas not found' })
@@ -712,6 +988,115 @@ describe('design tokens through the canvas write entry', () => {
       throw new Error('storage refused')
     })
 
+  const largeTokenFrame = () =>
+    actions.createFrame(
+      canvasId,
+      {
+        name: 'Large',
+        html: doc(`<p data-doop-theme="dark" style="color:var(--color-ink)">old</p>${'x'.repeat(40_000)}`),
+      },
+      user,
+    )!
+
+  it('prepares a large rename without exposing writes, rechecks edited frames and defers open streams', async () => {
+    const frame = largeTokenFrame()
+    const unchanged = largeTokenFrame()
+    const streaming = largeTokenFrame()
+    const run = vi.spyOn(Piscina.prototype, 'run')
+    try {
+      await runCanvasWrite(canvasId, { type: 'create-tokens', tokens: [ink], actor: user })
+      expect(run).not.toHaveBeenCalled()
+      const rename = runCanvasWrite(canvasId, {
+        type: 'set-tokens',
+        edits: [{ name: ink.name, newName: '--text' }],
+        actor: user,
+      })
+      await Promise.resolve()
+      expect(run).toHaveBeenCalledOnce()
+      expect(names()).toEqual([ink.name])
+      transaction(() => store.rerenderFrame(frame.id, frame.html.replace('old', 'live')))
+      actions.appendFrameHtml(streaming.id, '<html><body><p style="color:var(--color-ink)">partial', agent, {
+        start: true,
+      })
+      await rename
+      expect(frame.html).toContain('live')
+      expect(frame.html).toContain('var(--text)')
+      expect(unchanged.html).toContain('var(--text)')
+      expect(streaming.html).toContain('var(--color-ink)')
+      actions.appendFrameHtml(streaming.id, '</p></body></html>', agent, { done: true })
+      expect(streaming.html).toContain('var(--text)')
+    } finally {
+      run.mockRestore()
+    }
+  })
+
+  it('replans a theme rename after a concurrent token change, and rollback leaves that change intact', async () => {
+    const frame = largeTokenFrame()
+    actions.createTokens(canvasId, [{ ...ink, themes: { dark: '#fff' } }], user)
+    const request = openTransaction()
+    const rename = request.run(() =>
+      runCanvasWrite(canvasId, {
+        type: 'set-token-themes',
+        themes: ['night'],
+        renames: [{ from: 'dark', to: 'night' }],
+        actor: user,
+      }),
+    )
+    actions.setTokens(canvasId, [{ name: ink.name, themes: { dark: '#eee' } }], user)
+    await rename
+    expect(frame.html).toContain('data-doop-theme="night"')
+    expect(store.getTokens(canvasId)[0]?.themes).toEqual({ night: '#eee' })
+    request.rollback()
+    expect(frame.html).toContain('data-doop-theme="dark"')
+    expect(store.getTokens(canvasId)[0]?.themes).toEqual({ dark: '#eee' })
+  })
+
+  it('charges the entire batch before committing any over-budget rename', async () => {
+    const frame = largeTokenFrame()
+    actions.createTokens(canvasId, [ink], user)
+    sent = []
+    const run = vi.spyOn(Piscina.prototype, 'run').mockResolvedValueOnce({
+      restyleMs: Number.MAX_SAFE_INTEGER,
+      changes: [[frame.html.replace('--color-ink', '--text')]],
+    })
+    try {
+      const pending = runOperation('rename', canvasId, () =>
+        runCanvasWrite(canvasId, {
+          type: 'set-tokens',
+          edits: [{ name: ink.name, newName: '--text' }],
+          actor: user,
+        }),
+      )
+      await expect(pending).rejects.toMatchObject({ name: 'WorkBudgetError', reason: 'restyle' })
+      expect(names()).toEqual([ink.name])
+      expect(frame.html).toContain('var(--color-ink)')
+      expect(sent).toEqual([])
+    } finally {
+      run.mockRestore()
+    }
+  })
+
+  it('does not land a token or frame change when the worker fails', async () => {
+    const frame = largeTokenFrame()
+    actions.createTokens(canvasId, [ink], user)
+    sent = []
+    const run = vi.spyOn(Piscina.prototype, 'run').mockRejectedValueOnce(new Error('worker stopped'))
+    try {
+      await expect(
+        runCanvasWrite(canvasId, {
+          type: 'set-tokens',
+          edits: [{ name: ink.name, newName: '--text' }],
+          actor: user,
+        }),
+      ).rejects.toThrow('worker stopped')
+      expect(names()).toEqual([ink.name])
+      expect(frame.html).toContain('var(--color-ink)')
+      expect(sent).toEqual([])
+    } finally {
+      run.mockRestore()
+    }
+  })
+
   it('answers each token command with what its action answers', async () => {
     const created = await runCanvasWrite(canvasId, { type: 'create-tokens', tokens: [ink], actor: user })
     expect(created?.results).toMatchObject([{ name: '--color-ink', result: 'created' }])
@@ -729,6 +1114,7 @@ describe('design tokens through the canvas write entry', () => {
       themes: ['dark'],
       tokens: [{ name: '--color-text' }],
     })
+    await store.open('no-such-canvas')
     expect(await runCanvasWrite('no-such-canvas', { type: 'create-tokens', tokens: [ink], actor: user })).toBe(
       undefined,
     )
@@ -771,7 +1157,7 @@ describe('design tokens through the canvas write entry', () => {
 
   it('a rejected token command inside a request is undone, and tells nobody', async () => {
     const fails = refuseNextTokens()
-    /* what the HTTP middleware and undoRequest do with a request (server/index.ts) */
+    /* what the HTTP middleware and undoRequest do with a request (server/middleware/errors.ts) */
     const request = openTransaction()
     await expect(
       request.run(async () => {

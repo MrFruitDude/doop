@@ -8,6 +8,7 @@ import { usageByComponent } from './componentUsage.ts'
 import { customAgentsForCanvas } from './customAgents.ts'
 import { env } from './env.ts'
 import { existingStyle, existingStyleBrief } from './existingStyle.ts'
+import { residentOverview } from './frameHtml.ts'
 import { fontsForCanvas } from './fonts.ts'
 import { builtFrameDesign, describeSyncFlow, getSyncFlow } from './ingest.ts'
 import { store } from './store.ts'
@@ -15,8 +16,9 @@ import { activeComponents } from '../shared/components.ts'
 import { describeTokens, NO_TOKENS_BRIEF, tokensBrief } from '../shared/designTokens.ts'
 import { describeLibrary, libraryBrief } from '../shared/fonts.ts'
 import type { FrameImage } from '../shared/imageDescriptions.ts'
-import type { Surface } from './inlineData.ts'
+import type { Surface } from '../shared/inlineData.ts'
 import { canvasPages, framePageId } from '../shared/pages.ts'
+import { DECISION_CAPTURE_OFF } from '../shared/designDecisions.ts'
 import type { Canvas, Frame, FrameApproval } from '../shared/types.ts'
 import {
   approvalCategory,
@@ -34,6 +36,10 @@ import { webFontFamilies, webFontsBrief } from '../shared/webFonts.ts'
  */
 
 type CanvasOverviewInput = z.output<z.ZodObject<(typeof TOOL_SHAPES)['get_canvas']>>
+
+export function isCompactCanvasView(view: unknown): view is 'pages' | 'layout' {
+  return view === 'pages' || view === 'layout'
+}
 
 type CanvasOverview =
   | {
@@ -111,7 +117,7 @@ export function frameSummary(
     updatedAt: new Date(f.updatedAt).toISOString(),
     updatedBy: f.updatedBy,
     ...(images?.length ? { images } : {}),
-    htmlBytes: f.html.length,
+    htmlBytes: residentOverview(f)?.length ?? f.html.length,
     /* public render of the CURRENT design — downloadable/hotlinkable
        (append &download, or .jpg?quality=90 for JPEG) */
     image_url: `${env.BETTER_AUTH_URL}/i/${f.id}.png?scale=2`,
@@ -123,16 +129,17 @@ export function frameSummary(
 const REFERENCE_NOTE =
   'You are reading this canvas as a reference, not designing on it. Its tokens, components and fonts are its own and do not exist on the canvas you design on: never write its var(--name) tokens or <doop-use> components there. Match its look with that canvas’s own instead: take its values (`tokens`, `existingStyle`, screenshots of its frames) into tokens there, with create_tokens for what it lacks, and build its components there, or bring one in with import_component when it is published in a shared library.'
 
-/** The canvas as `get_canvas` answers it. The canvas must be loaded: each frame's size is read from its HTML.
+/** Only the full overview needs frame HTML. The pages and layout views use the frame index alone.
  *  `reference`: the agent reads it to follow, while designing on another canvas (a Doop Agent run reading past its
  *  own), so it is told how to match the canvas rather than how to design on it. */
 export async function canvasOverview(
   c: Canvas,
-  { page_id, status, approval_status }: CanvasOverviewInput,
+  { view, query, page_id, status, approval_status }: CanvasOverviewInput,
   surface: Surface,
   { reference = false }: { reference?: boolean } = {},
 ): Promise<CanvasOverview> {
-  if (page_id && !canvasPages(c).some((page) => page.id === page_id))
+  const pages = canvasPages(c)
+  if (page_id && !pages.some((page) => page.id === page_id))
     return {
       ok: false,
       error: `No page ${page_id} on this canvas. Its pages are listed by get_canvas without page_id.`,
@@ -147,15 +154,40 @@ export async function canvasOverview(
   /* demo frames (the Doop welcome show, seeded examples) are product
      content, not user work — hidden so agents never mistake them for
      the canvas's established style */
+  const needle = query?.trim().toLowerCase()
   const shown = c.frames.filter(
     (f) =>
       !f.demo &&
+      (!needle || f.name.toLowerCase().includes(needle)) &&
       (!page_id || framePageId(c, f) === page_id) &&
       (!wanted || wanted(f.approval)) &&
       (!approval_status || actions.frameStatusView(f).approvalStatus === approval_status),
   )
-  const docs = store.getGuidelines(c.id)
+  if (isCompactCanvasView(view)) {
+    const selected = page_id ? pages.filter((page) => page.id === page_id) : pages
+    if (view === 'pages') {
+      const counts = new Map<string, number>()
+      for (const frame of shown) {
+        const id = framePageId(c, frame)
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+      }
+      const summaries = selected.map(({ id, name }) => ({ id, name, frameCount: counts.get(id) ?? 0 }))
+      return { ok: true, shown, data: { pages: summaries } }
+    }
+    const frames = shown.map((f) => ({
+      id: f.id,
+      name: f.name,
+      pageId: framePageId(c, f),
+      x: f.x,
+      y: f.y,
+      width: f.width,
+      height: f.height,
+      ...(f.rotation ? { rotation: f.rotation } : {}),
+    }))
+    return { ok: true, shown, data: { pages: selected, frames } }
+  }
   const refs = store.getReferences(c.id)
+  const docs = store.getGuidelines(c.id)
   const library = fontsForCanvas(c)
   const customAgents = customAgentsForCanvas(c)
   const sharedLibraries = libraryCatalog(c)
@@ -192,8 +224,8 @@ export async function canvasOverview(
               'This canvas is synced from a live app and `flow` shows how its screens connect — including how often real users take each path. Do not bury or weaken elements that carry heavy navigation.',
             ]
           : []),
-        /* a run reads its own canvas's guides in its instructions and has no get_guidelines */
-        ...(docs.length && surface === 'mcp'
+        ...(c.decisionCaptureEnabled === false ? [DECISION_CAPTURE_OFF] : []),
+        ...(docs.length
           ? [
               'This canvas has style guides. Call get_guidelines for each relevant one BEFORE designing — every frame must follow them.',
             ]
@@ -224,7 +256,7 @@ export async function canvasOverview(
     data: {
       id: c.id,
       name: c.name,
-      pages: canvasPages(c),
+      pages,
       layout: boardLayout(c),
       ...(!reference ? { boardGuidance: BOARD_GUIDANCE } : {}),
       frameStatuses: statusesForAgents(frameStatuses),

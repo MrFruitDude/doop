@@ -1,23 +1,30 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { hasGuardedEdit } from './agentPropertyEdits.ts'
+import { isCompactCanvasView } from './canvasOverview.ts'
 import { settleForRead } from './propagation.ts'
 import { warmRenderer } from './screenshot.ts'
+import type { PageScope } from './canvasLifecycle.ts'
 import { store, type HoldScope } from './store.ts'
 import { detached } from './journal.ts'
 import { runOperation } from './workBudget.ts'
 import { WriteRefusedError } from './writeRefusal.ts'
 
 /** The canvases a tool call names: `canvas_id`, and the canvases of
- *  `frame_id` / `frame_ids`. */
-function argsCanvases(args: unknown): string[] {
-  if (!args || typeof args !== 'object') return []
+ *  `frame_id` / `frame_ids`, found in memory. The frames whose canvas is not
+ *  in memory are listed apart, for `withArgsCanvases` to find by their rows. */
+function argsCanvases(args: unknown): { canvasIds: Set<string>; unplaced: string[] } {
+  const canvasIds = new Set<string>()
+  const unplaced: string[] = []
+  if (!args || typeof args !== 'object') return { canvasIds, unplaced }
   const { canvas_id, frame_id, frame_ids } = args as Record<string, unknown>
-  const ids = new Set<string>()
-  if (typeof canvas_id === 'string') ids.add(canvas_id)
+  if (typeof canvas_id === 'string') canvasIds.add(canvas_id)
   for (const id of [frame_id, ...(Array.isArray(frame_ids) ? frame_ids : [])]) {
-    const canvasId = typeof id === 'string' ? store.getFrame(id)?.canvasId : undefined
-    if (canvasId) ids.add(canvasId)
+    if (typeof id !== 'string') continue
+    const canvasId = store.getFrame(id)?.canvasId
+    if (canvasId) canvasIds.add(canvasId)
+    else unplaced.push(id)
   }
-  return [...ids]
+  return { canvasIds, unplaced }
 }
 
 /** Tools that name one frame (`frame_id`, no `canvas_id`) and read or write only it. They load its page and the
@@ -61,22 +68,51 @@ const WARMS_RENDERER: ReadonlySet<string> = new Set([
   'get_component_preview',
 ])
 
-/** What a call loads and holds on one canvas: the frame a frame tool names, else the whole canvas. */
-function loadTarget(tool: string, args: unknown, canvasId: string): { load: () => Promise<unknown>; scope: HoldScope } {
+/** What a call loads and holds on one canvas: the scope the call asks for (an index-only overview, a targeted
+ *  inspection or guarded edit), else the frame a frame tool names, else the whole canvas (opened, not loaded, for a
+ *  token impact preview, which picks its own slice). */
+function loadTarget(
+  tool: string,
+  args: unknown,
+  canvasId: string,
+  asked: PageScope | undefined,
+  preview: boolean,
+): { load: () => Promise<unknown>; scope: HoldScope } {
+  if (asked) return { load: () => store.loadPages(canvasId, asked.pages, asked.frames), scope: asked }
   const { canvas_id, frame_id } = (args ?? {}) as Record<string, unknown>
   if (FRAME_TOOLS.has(tool) && canvas_id === undefined && typeof frame_id === 'string')
     return {
       load: () => store.loadForFrames(canvasId, [frame_id]),
       scope: store.framesScope(canvasId, [frame_id]),
     }
-  return { load: () => store.load(canvasId), scope: 'all' }
+  return { load: () => (preview ? store.open(canvasId) : store.load(canvasId)), scope: 'all' }
 }
 
 /** Load what a tool call names and hold it while `run` works, so tools keep reading the store synchronously and a
  *  slow one (an import waiting on another service) keeps its canvas (store.load, store.hold). */
 export async function withArgsCanvases<T>(args: unknown, run: () => T | Promise<T>, tool = ''): Promise<T> {
-  const canvasIds = argsCanvases(args)
-  const targets = canvasIds.map((id) => ({ canvasId: id, ...loadTarget(tool, args, id) }))
+  const named = argsCanvases(args)
+  /* a frame whose canvas left memory (or no such frame): found by its row, which opens its canvas */
+  for (const frameId of named.unplaced) {
+    const canvasId = (await store.openFrame(frameId))?.canvasId
+    if (canvasId) named.canvasIds.add(canvasId)
+  }
+  const canvasIds = [...named.canvasIds]
+  // A preview chooses one bounded slice after access has been checked.
+  const preview = tool === 'get_tokens' && !!args && typeof args === 'object' && 'impact_of' in args
+  // Inspections and guarded changes only use the target document.
+  // Ordinary instance updates still need the whole canvas.
+  const input = args as Record<string, unknown> | undefined
+  const indexOnly = tool === 'get_canvas' && isCompactCanvasView(input?.view)
+  const targeted =
+    (tool === 'get_frame' && !!input?.inspect_instances) ||
+    (tool === 'update_instances' && hasGuardedEdit(input?.instances))
+  const scope: PageScope | undefined = indexOnly
+    ? { pages: [], frames: [] }
+    : targeted && typeof input?.frame_id === 'string'
+      ? { pages: [], frames: [input.frame_id] }
+      : undefined
+  const targets = canvasIds.map((id) => ({ canvasId: id, ...loadTarget(tool, args, id, scope, preview) }))
   await Promise.all(targets.map((target) => target.load()))
   const releases = targets.map((target) => store.hold(target.canvasId, target.scope))
   if (canvasIds.length && WARMS_RENDERER.has(tool)) warmRenderer()

@@ -75,6 +75,9 @@ export function decodeQuotes(html: string): string {
 export function usesFamily(html: string, family: string): boolean {
   /* CSS treats any run of whitespace inside a bare family name as one space */
   const name = family.trim().split(/\s+/).map(escapeRegExp).join('\\s+')
+  /* both patterns contain the name itself, so a text without it is settled by one quick scan:
+     a restyle asks this of every frame for every hosted family, and most name none of them */
+  if (!new RegExp(name, 'i').test(html)) return false
   const quoted = new RegExp(`(["'])\\s*${name}\\s*\\1`, 'i')
   const bare = new RegExp(`(?<![\\w-])${name}(?![\\w-])\\s*(?=[,;}"'!]|$)`, 'im')
   return quoted.test(html) || bare.test(html)
@@ -119,7 +122,7 @@ export function familyKey(family: string): string {
 export function libraryFamilies(library: readonly CustomFont[]): string[] {
   const seen = new Map<string, string>()
   for (const font of [...library].sort((a, b) => a.createdAt - b.createdAt)) {
-    const key = font.family.toLowerCase()
+    const key = familyKey(font.family)
     if (!seen.has(key)) seen.set(key, font.family)
   }
   return [...seen.values()]

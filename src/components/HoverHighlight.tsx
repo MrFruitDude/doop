@@ -92,12 +92,14 @@ export function DashedOutlines({
 }
 
 /** The hovered layer: a 2px line centred on its edge, and its own layers dashed inside. */
-export function HoverHighlight({ rect, childRects }: { rect: Rect; childRects: Rect[] }) {
+export function HoverHighlight({ rect, childRects, tag }: { rect: Rect; childRects: Rect[]; tag?: string }) {
   return (
     <>
       <DashedOutlines rects={childRects} data-hover-children="" />
       <div
         data-hover-outline=""
+        /* the hovered layer's tag, unseen (the line carries no label), for tests and tools to read */
+        data-hover-tag={tag}
         className="pointer-events-none absolute z-[4]"
         style={{
           left: rect.x,

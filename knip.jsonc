@@ -5,6 +5,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
+    "actors/actor.ts",
+    "actors/actor-db/migrations/migrations.d.ts", // Types for the SQL migration bundle
     // workers started as `new Worker(new URL('./x.mjs', import.meta.url))`
     "server/stallWatcher.mjs",
     // the Gemini cloud worker's own container (workers/gemini/Dockerfile)
@@ -25,6 +27,7 @@
     "tests/fixtures/*.{html,ts}",
   ],
   "project": [
+    "actors/**/*.ts",
     "src/**/*.{ts,tsx,css,mdx}",
     "server/**/*.{ts,mjs}",
     "shared/**/*.ts",
@@ -46,6 +49,7 @@
     "mcp-remote",
   ],
   "ignoreBinaries": [
+    "gs", // optional Ghostscript print preflight
     // system tools the CLI calls when present
     "diff",
     // @puppeteer/browsers' CLI (a puppeteer-core dependency), which CI installs Chrome with

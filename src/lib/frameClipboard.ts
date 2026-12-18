@@ -1,5 +1,6 @@
 import type { LayoutGuide } from '../../shared/layoutGuides'
 import { editorSession } from './editorSession'
+import { trackSave } from './editorMutation'
 import type { Frame } from '../../shared/types'
 import { api } from './api'
 import { useStore } from './store'
@@ -41,9 +42,16 @@ export function copyFrames(frames: Frame[]): boolean {
     useStore.getState().pushNotice(t('stage.pageLoading'))
     return false
   }
+  const clip = relativeFrames(frames)
+  localStorage.setItem(CLIP_KEY, JSON.stringify(clip))
+  localStorage.removeItem(ELEMENT_CLIP_KEY)
+  return true
+}
+
+export function relativeFrames(frames: ClipFrame[]): FrameClip {
   const left = Math.min(...frames.map((f) => f.x))
   const top = Math.min(...frames.map((f) => f.y))
-  const clip: FrameClip = {
+  return {
     frames: frames.map((f) => ({
       name: f.name,
       html: f.html,
@@ -55,12 +63,9 @@ export function copyFrames(frames: Frame[]): boolean {
       ...(f.layoutGuides?.length ? { layoutGuides: f.layoutGuides } : {}),
     })),
   }
-  localStorage.setItem(CLIP_KEY, JSON.stringify(clip))
-  localStorage.removeItem(ELEMENT_CLIP_KEY)
-  return true
 }
 
-function readClip(): ClipFrame[] {
+export function readFrameClip(): ClipFrame[] {
   const raw = localStorage.getItem(CLIP_KEY)
   if (!raw) return []
   const parsed = JSON.parse(raw)
@@ -74,7 +79,7 @@ export function hasFrameClip(): boolean {
 }
 
 /** Overall size of the copied group, for centring it in the view. */
-function clipBounds(frames: ClipFrame[]) {
+export function clipBounds(frames: ClipFrame[]) {
   return {
     width: Math.max(...frames.map((f) => f.x + f.width)),
     height: Math.max(...frames.map((f) => f.y + f.height)),
@@ -91,22 +96,23 @@ async function createFrames(requests: { canvasId: string; frame: Parameters<type
 /** Like `createFrames`, but says which request each frame came from: a
  *  `null` where that request failed. */
 async function settleFrames(requests: { canvasId: string; frame: Parameters<typeof api.createFrame>[1] }[]) {
+  const session = editorSession()
+  const page = useStore.getState().activePageId
   const results = await Promise.allSettled(requests.map((r) => api.createFrame(r.canvasId, r.frame)))
   const created = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
   const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
   if (failed) console.error(`${requests.length - created.length} of ${requests.length} frame(s) failed`, failed.reason)
-  if (created.length) {
+  if (created.length && !session.disposed) {
     recordCreates(created)
-    useStore.getState().selectMany(created.map((f) => f.id))
+    if (useStore.getState().activePageId === page) useStore.getState().selectMany(created.map((f) => f.id))
   }
   return results.map((r) => (r.status === 'fulfilled' ? r.value : null))
 }
 
 /** Create the copied frames with the group's top-left at a world point. */
-function createFromClip(canvasId: string, x: number, y: number) {
-  const frames = readClip()
+function createFromClip(canvasId: string, frames: ClipFrame[], x: number, y: number) {
   if (!frames.length) return
-  void createFrames(
+  const pending = createFrames(
     frames.map((f) => ({
       canvasId,
       frame: {
@@ -123,22 +129,23 @@ function createFromClip(canvasId: string, x: number, y: number) {
   ).then((created) => {
     if (created.length) posthog.capture('frame_pasted', { count: created.length })
   })
+  trackSave(pending)
 }
 
 /** Paste with the group's top-left at a screen point (e.g. a right-click). */
-export function pasteFrameAtScreen(canvasId: string, clientX: number, clientY: number) {
+export function pasteFrameAtScreen(canvasId: string, clientX: number, clientY: number, frames = readFrameClip()) {
   const stage = document.querySelector('.stage')?.getBoundingClientRect()
   const vp = useCamera.getState().viewport
   createFromClip(
     canvasId,
+    frames,
     Math.round((clientX - (stage?.left ?? 0) - vp.x) / vp.zoom),
     Math.round((clientY - (stage?.top ?? 0) - vp.y) / vp.zoom),
   )
 }
 
 /** Paste centered in the current view (keyboard ⌘V). */
-export function pasteFrameCentered(canvasId: string) {
-  const frames = readClip()
+export function pasteFrameCentered(canvasId: string, frames = readFrameClip()) {
   if (!frames.length) return
   const { width, height } = clipBounds(frames)
   const vp = useCamera.getState().viewport
@@ -146,6 +153,7 @@ export function pasteFrameCentered(canvasId: string) {
   const stage = stageViewportSize()
   createFromClip(
     canvasId,
+    frames,
     Math.round((stage.width / 2 - vp.x) / vp.zoom - width / 2),
     Math.round((stage.height / 2 - vp.y) / vp.zoom - height / 2),
   )
@@ -450,14 +458,14 @@ export function duplicateFrames(frames: Frame[]) {
 
 /** ⇧⌘V on frames: the copied frames centred over the selected ones. */
 export function pasteFramesOver(canvasId: string, over: Frame[]): boolean {
-  const frames = readClip()
+  const frames = readFrameClip()
   if (!frames.length || !over.length) return false
   const { width, height } = clipBounds(frames)
   const left = Math.min(...over.map((f) => f.x))
   const top = Math.min(...over.map((f) => f.y))
   const right = Math.max(...over.map((f) => f.x + f.width))
   const bottom = Math.max(...over.map((f) => f.y + f.height))
-  createFromClip(canvasId, (left + right) / 2 - width / 2, (top + bottom) / 2 - height / 2)
+  createFromClip(canvasId, frames, (left + right) / 2 - width / 2, (top + bottom) / 2 - height / 2)
   return true
 }
 
@@ -472,7 +480,7 @@ function liveFrame(id: string): Frame | undefined {
  *  are taken back; any that cannot be taken back stay in the undo step, so
  *  Undo still removes them. */
 export function replaceFramesWithClip(canvasId: string, targets: Frame[]): boolean {
-  const frames = readClip()
+  const frames = readFrameClip()
   const replaceable = targets.filter((f) => !f.locked)
   if (!frames.length || !replaceable.length) return false
   /* the canvas and history this replacement belongs to: left behind, it

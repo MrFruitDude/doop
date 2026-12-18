@@ -1,6 +1,5 @@
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
-import type { drizzle as pgliteDrizzle } from 'drizzle-orm/pglite'
 import { db } from '../server/db/index.ts'
 import {
   automationApprovals,
@@ -33,11 +32,11 @@ import type { Canvas, Frame } from '../shared/types.ts'
 const sqlQueries = vi.hoisted(() => [] as string[])
 
 vi.mock('../server/db/index.ts', async () => {
-  const { PGlite } = await import('@electric-sql/pglite')
+  const { migratedPglite } = await import('./support/pgliteSnapshot.ts')
   const { drizzle } = await import('drizzle-orm/pglite')
   const schema = await import('../server/db/schema.ts')
   return {
-    db: drizzle(new PGlite(), {
+    db: drizzle(await migratedPglite(), {
       schema,
       logger: {
         logQuery: (query: string) => {
@@ -61,11 +60,6 @@ let canvas: Canvas
 let source: Frame
 const owner = { id: 'owner', name: 'Owner' }
 const sent: { url: string; body: Record<string, unknown>; auth: string }[] = []
-
-beforeAll(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator')
-  await migrate(db as unknown as ReturnType<typeof pgliteDrizzle>, { migrationsFolder: 'server/db/migrations' })
-}, 30_000)
 
 beforeEach(async () => {
   vi.clearAllMocks()
@@ -328,11 +322,11 @@ it('stops queued design work when its workflow is deleted after its canvas was l
   /* the card waits (no desktop to run it) while the canvas is opened, then left alone */
   await actions.tasks(canvas.id)
   await persist.flush((id) => store.getFrame(id))
-  actions.tasksKeeper.evict(() => true)
+  actions.logsKeeper.evict(() => true)
   expect(actions.tasksInMemory()).toBe(0)
   /* nothing loads them by hand: a read from outside the module reads them back itself */
   expect((await actions.tasks(canvas.id)).some((t) => t.id === taskId)).toBe(true)
-  actions.tasksKeeper.evict(() => true)
+  actions.logsKeeper.evict(() => true)
   await deleteAutomation(owner.id, a.id)
   expect((await actions.tasks(canvas.id)).find((t) => t.id === taskId)?.failedAt).toBeTruthy()
   await persist.flush((id) => store.getFrame(id))

@@ -37,6 +37,7 @@ vi.stubGlobal(
 )
 
 const { useStore } = await import('../src/lib/store')
+const { openEditorSession } = await import('../src/lib/editorSession')
 const { connect, disconnect, loadFramePages, showFrames } = await import('../src/lib/ws')
 
 const frame = (id: string, pageId: string, html = `<p>${id}</p>`): Frame => ({
@@ -107,6 +108,21 @@ beforeEach(() => {
 afterEach(() => {
   disconnect()
   vi.useRealTimers()
+})
+
+it('requests the remembered page on join and opens it without a second load', async () => {
+  const visit = openEditorSession('c', 'alice')
+  visit.views.save('second', { x: -40, y: 12, zoom: 2 }, { width: 900, height: 600 })
+  visit.dispose()
+  const reopened = openEditorSession('c', 'alice')
+  try {
+    await join([home, card], ['second'])
+    expect(sent('join')[0]?.pageId).toBe('second')
+    expect(useStore.getState().activePageId).toBe('second')
+    expect(sent('page:load')).toEqual([])
+  } finally {
+    reopened.dispose()
+  }
 })
 
 it('takes a full init from a server from before page loading as every page loaded', async () => {

@@ -263,4 +263,6 @@ export const models: Catalog['models'] = {
   customTestPassed: 'Модель {model} вызвала инструмент. Всё готово.',
   customSave: 'Сохранить',
   customAdd: 'Добавить провайдера',
+  cliAgentUnknownVersion:
+    'Zoop нашёл {agent}, но не смог определить версию. Проверьте наличие обновлений приложения Zoop для компьютера и обновите данные.',
 }

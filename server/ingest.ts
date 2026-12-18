@@ -1,3 +1,5 @@
+import { residentOverview } from './frameHtml.ts'
+import { SYNC_PAGE_META, syncMarkerIn } from './syncMarker.ts'
 import { env } from './env.ts'
 import type express from 'express'
 import { nanoid } from 'nanoid'
@@ -94,7 +96,6 @@ const SNAPSHOT_CSP = [
   'media-src data: blob: http: https:',
 ].join('; ')
 
-const SYNC_PAGE_META = 'doop-sync-page'
 /** On a built frame, in place of the page marker: the id of the design frame whose code it renders. A different
  *  meta on purpose, so every page-marker lookup (this app's frames, placement, counts, the flow map) passes it by. */
 const SYNC_BUILT_META = 'doop-sync-built'
@@ -109,11 +110,9 @@ function syncMeta(html: string, name: string): string | undefined {
   }
 }
 
-/** Which key/page a synced frame belongs to: `<keyId>/<page>` or undefined.
- *  The marker carries the key's public id, never its secret — frame HTML is
- *  readable by everyone on the canvas. */
-function syncFrameMarker(html: string): string | undefined {
-  return syncMeta(html, SYNC_PAGE_META)
+function syncFrameMarker(frame: Frame) {
+  const overview = residentOverview(frame)
+  return overview ? overview.syncMarker : syncMarkerIn(frame.html)
 }
 
 /** The built frame of a design frame: the app as its code renders now, captured beside the design (see
@@ -363,8 +362,8 @@ export async function handleIngest(req: express.Request, res: express.Response) 
     .where(eq(syncKeys.id, key.id))
     .catch((err: unknown) => console.error('[ingest] lastUsedAt write failed', err))
 
-  const mine = canvas.frames.filter((f) => syncFrameMarker(f.html)?.startsWith(`${key.id}/`))
-  const existing = mine.find((f) => syncFrameMarker(f.html) === marker)
+  const mine = canvas.frames.filter((f) => syncFrameMarker(f)?.startsWith(`${key.id}/`))
+  const existing = mine.find((f) => syncFrameMarker(f) === marker)
   if (existing) {
     /* the code round trip: once the frame is the design the code is measured against, a capture of the app's dev
        server (stamped by the Vite plugin) is the code as it renders now, and goes beside the design, never over it */
@@ -518,7 +517,7 @@ export function describeSyncFlow(flow: { links: SyncFlowLink[]; edges: SyncFlowE
 
 /** Frames synced by a key, for the share modal's per-key screen count. */
 export function syncedFrameCount(canvas: { frames: Frame[] }, keyId: string): number {
-  return canvas.frames.filter((f) => syncFrameMarker(f.html)?.startsWith(`${keyId}/`)).length
+  return canvas.frames.filter((f) => syncFrameMarker(f)?.startsWith(`${keyId}/`)).length
 }
 
 export interface SyncFlowLink {
@@ -546,7 +545,7 @@ export async function getSyncFlow(canvas: {
 }): Promise<{ links: SyncFlowLink[]; edges: SyncFlowEdge[] }> {
   const frameByMarker = new Map<string, string>()
   for (const f of canvas.frames) {
-    const marker = syncFrameMarker(f.html)
+    const marker = syncFrameMarker(f)
     if (marker) frameByMarker.set(marker, f.id)
   }
   const keyIds = [...new Set([...frameByMarker.keys()].map((m) => m.slice(0, m.indexOf('/'))))].filter(Boolean)

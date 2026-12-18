@@ -1,8 +1,12 @@
-import { INSTANCE_MARK } from './frameRest.ts'
+import { INSTANCE_MARK } from '../shared/frameWake.ts'
 import { store } from './store.ts'
-import { valuesOf } from './tokenRenames.ts'
 import { isDeleted } from '../shared/components.ts'
 import type { DesignToken, TokenEdit, TokenResult } from '../shared/designTokens.ts'
+
+/** A token's values: its base value and each theme's. */
+function valuesOf(token: Pick<DesignToken, 'value' | 'themes'>): string[] {
+  return [token.value, ...Object.values(token.themes ?? {})]
+}
 
 /**
  * Where a canvas's tokens are used, and what a set_tokens call would change or did change: get_tokens `usage`,

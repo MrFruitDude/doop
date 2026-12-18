@@ -41,6 +41,7 @@ const USAGE = [
   'Options',
   '  --file <name, id or link>  the Paper file, needed when none is open (also PAPER_FILE)',
   '  --id <artboard id>         the artboard to import, as `list` shows it; repeat for several. One Paper call each',
+  '  --width <px> --height <px> supply missing Paper dimensions or override the size of a JSX file',
   '  --refresh                  ask Paper for the artboard list again instead of the remembered one',
   "  --from desktop|mcp         read from Paper Desktop or through Paper's MCP server (default: Desktop when it",
   '                             runs with its DevTools port, else MCP). Desktop reads use no Paper calls',
@@ -88,7 +89,7 @@ interface Imported {
 function px(value: unknown): number | undefined {
   if (typeof value === 'number' && value > 0) return value
   const found = typeof value === 'string' ? /^(\d+(?:\.\d+)?)(?:px)?$/.exec(value.trim()) : null
-  return found ? Number(found[1]) : undefined
+  return found ? Number(found[1]) || undefined : undefined
 }
 
 /** A place on Paper's canvas, which may be zero or left of it. */
@@ -375,6 +376,10 @@ interface PaperRead {
  *  artboards it has are remembered (cli/doop/paperCache.ts), so an artboard imported by name from
  *  a file read before costs the one `get_jsx` call. */
 async function paperDesigns(context: Context, peer: Peer, cache: PaperCache, wanted: string[]): Promise<PaperRead> {
+  const width = numberFlag(context.flags.width, 'width')
+  const height = numberFlag(context.flags.height, 'height')
+  if ((width !== undefined && width <= 0) || (height !== undefined && height <= 0))
+    throw usage('--width and --height must be positive')
   const ref = (context.flags.file ?? context.env.PAPER_FILE)?.trim()
   let fileId = ref ? (knownFileId(cache, ref) ?? (await findFileId(peer, cache, ref))) : undefined
   const remembered =
@@ -414,8 +419,7 @@ async function paperDesigns(context: Context, peer: Peer, cache: PaperCache, wan
     try {
       answer = await peer.call('get_jsx', {
         nodeId: artboard.id,
-        format: 'inline-styles',
-        includeNodeIds: false,
+        styles: 'inline',
         ...(fileId ? { fileId } : {}),
       })
     } catch (error) {
@@ -432,31 +436,42 @@ async function paperDesigns(context: Context, peer: Peer, cache: PaperCache, wan
     }
     const read = paperAnswer(answer)
     tokensHash = read.tokensHash ?? tokensHash
-    let { width, height } = artboard
-    if (!width || !height) {
+    /* the size Paper listed, else the one given on the command line, else the size the markup draws, else the
+       node's bounds */
+    let artboardWidth = artboard.width ?? width
+    let artboardHeight = artboard.height ?? height
+    if (!artboardWidth || !artboardHeight) {
       const drawn = rootSize(jsxToHtml(read.body))
-      width ??= drawn.width
-      height ??= drawn.height
-      if (!width || !height) {
-        const answer = paperAnswer(
-          await peer.call('inspect_node', {
+      artboardWidth ??= drawn.width
+      artboardHeight ??= drawn.height
+      if (!artboardWidth || !artboardHeight) {
+        /* best effort: a node Paper cannot inspect leaves the size unknown, and the import asks for --width and
+           --height */
+        const bounds = await peer
+          .call('inspect_node', {
             ...(fileId ? { fileId } : {}),
             nodeId: artboard.id,
             maxDepth: 0,
             includeStyles: false,
-          }),
-        )
-        const { node } = parsed<{ node?: { id: string; bounds?: { w: number; h: number } } }>(
-          'inspect_node',
-          answer.body,
-        )
-        if (node?.id === artboard.id) {
-          width ??= px(node.bounds?.w)
-          height ??= px(node.bounds?.h)
+          })
+          .then(
+            (answer) =>
+              parsed<{ node?: { id: string; bounds?: { w: number; h: number } } }>(
+                'inspect_node',
+                paperAnswer(answer).body,
+              ).node,
+            (error: unknown) => {
+              if (error instanceof CliError) return undefined
+              throw error
+            },
+          )
+        if (bounds?.id === artboard.id) {
+          artboardWidth ??= px(bounds.bounds?.w)
+          artboardHeight ??= px(bounds.bounds?.h)
         }
       }
     }
-    designs.push({ name: artboard.name, jsx: read.body, width, height, paper: true })
+    designs.push({ name: artboard.name, jsx: read.body, width: artboardWidth, height: artboardHeight, paper: true })
   }
   return { designs, asked: picked.length, fileId, tokensHash }
 }

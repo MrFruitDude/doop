@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Frame } from '../../shared/types'
-import { pickedSelectors, useStore } from '../lib/store'
+import { canEditOpenCanvas, pickedSelectors, useStore } from '../lib/store'
 import {
   editElementGeometry,
   editPickedLayers,
@@ -67,11 +67,13 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Pressable } from './ui/pressable'
 import { Textarea } from './ui/textarea'
-import { ImageFill } from './ImageFill'
-import { FillColorPicker, FillList, solidAt } from './FillList'
-import { opaque, parseColor } from '../lib/colorFormats'
 import { InteractionsPanel } from './InteractionsPanel'
-import { ComponentSection } from './ComponentSection'
+import { componentContextOf } from '../lib/components'
+import { useStore as useDraftStore } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
+import { editorSession } from '../lib/editorSession'
+import { partSelection, commitPartStyles, previewParts, localStyleRows, type PartSelection } from '../lib/partStyles'
+import { ComponentSection, DraftNotice, ResetPropertyButton } from './ComponentSection'
 import { ShaderSection } from './ShaderSection'
 import { scriptsBlocked } from '../../shared/shaderMarkup'
 import {
@@ -105,8 +107,8 @@ import {
 } from '../../shared/designTokens'
 import { TOKEN_TYPE_LABEL, TokenSwatch } from './TokensPanel'
 import { api } from '../lib/api'
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
-import { BracesIcon, PlusIcon } from './ui/icons'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from './ui/popover'
+import { BracesIcon, CheckIcon, PlusIcon } from './ui/icons'
 import type { FieldToken } from './ui/property-field'
 import {
   AlignCenterIcon,
@@ -152,6 +154,9 @@ import { LayerExportSection } from './LayerExportSection'
 import { TypeDetails } from './TypeDetails'
 import { SelectionColors } from './SelectionColors'
 import { paintOrderFor, strokeBelowFill } from '../lib/selectionColors'
+import { BackgroundFill } from './fill/BackgroundFill'
+import { StopOpacity } from './fill/GradientEditor'
+import { paint as stopPaint, type Stop } from './fill/gradient'
 
 const TAB_KEY = 'doop:element-panel-tab'
 /* Only refreshes wait for streaming chunks to settle; a new selection is
@@ -165,9 +170,6 @@ const STALE_GRACE_MS = 400
 const HTML_SAVE_DELAY_MS = 700
 /* the corner radius slider's span; a typed value may go past it */
 const RADIUS_SLIDE = [0, 100] as const
-/* One array for "none": a selector must answer the same reference for the same state
- * (zustand 5 reads it through useSyncExternalStore), and a fresh `[]` each call never settles. */
-const NO_TOKENS: DesignToken[] = []
 
 type Tab = 'design' | 'html'
 
@@ -206,6 +208,18 @@ export function ElementPanel({
     return selectors.length > 1 ? selectors : null
   })
   const multiple = picks !== null
+  const designPicks = useMemo(() => picks ?? [selector], [picks, selector])
+  const defs = useStore((s) => s.canvas?.components)
+  const writer = useStore((s) => s.canvas?.propertyWriter)
+  const component = useMemo(() => componentContextOf(frame.html, selector, defs ?? []), [frame.html, selector, defs])
+  // Never apply a whole-selection style change to just the unlinked subset.
+  const linked = useMemo(
+    () =>
+      !!writer &&
+      (component?.kind === 'instance' ||
+        !!picks?.some((pick) => componentContextOf(frame.html, pick, defs ?? [])?.kind === 'instance')),
+    [writer, component, frame.html, picks, defs],
+  )
   const prototypeMode = useStore((s) => s.prototypeMode)
   /* Values belong to their element. A newly selected one keeps the previous
      values on screen, inert, until its own read lands (loading placeholders
@@ -220,10 +234,10 @@ export function ElementPanel({
   if (info && slowFor !== null) setSlowFor(null)
   const standIn = !info && read && slowFor !== target ? read : null
   useEffect(() => {
-    if (info || multiple) return
+    if (info || multiple || linked) return
     const timer = window.setTimeout(() => setSlowFor(target), STALE_GRACE_MS)
     return () => window.clearTimeout(timer)
-  }, [info, target, multiple])
+  }, [info, target, multiple, linked])
   const inspected = useRef<{ frameId: string; selector: string; ready: boolean } | null>(null)
 
   const tree = layerTreeOf(frame)
@@ -244,7 +258,7 @@ export function ElementPanel({
   /* re-read after every html change — remote edits and our own saves alike —
      and when the runtime finishes rendering or loading fonts */
   useEffect(() => {
-    if (multiple) return
+    if (multiple || linked) return
     let live = true
     let timer: number | null = null
     let request = 0
@@ -277,7 +291,7 @@ export function ElementPanel({
       offSelection()
       if (timer) window.clearTimeout(timer)
     }
-  }, [frame.id, frame.html, selector, multiple])
+  }, [frame.id, frame.html, selector, multiple, linked])
 
   function updateRead(request: Promise<ElementInfo | null>) {
     request
@@ -380,8 +394,15 @@ export function ElementPanel({
         </div>
         <PanelTabPanel value="design">
           <PanelBody>
-            {!multiple && <ComponentSection frame={frame} selector={selector} />}
-            {multiple ? (
+            {!multiple && <ComponentSection frame={frame} context={component} />}
+            {linked ? (
+              <PickedDesign
+                key={JSON.stringify([frame.id, picks ?? selector])}
+                frame={frame}
+                picks={designPicks}
+                guarded
+              />
+            ) : multiple ? (
               <PickedDesign key={JSON.stringify([frame.id, picks])} frame={frame} picks={picks} />
             ) : info ? (
               <PropertyScrubContext.Provider
@@ -414,7 +435,12 @@ export function ElementPanel({
           </PanelBody>
         </PanelTabPanel>
         <PanelTabPanel value="html">
-          <HtmlTab key={`${frame.id}:${selector}`} frame={frame} selector={selector} />
+          <HtmlTab
+            key={`${frame.id}:${selector}`}
+            frame={frame}
+            selector={selector}
+            readOnly={!!writer && component?.kind === 'instance'}
+          />
         </PanelTabPanel>
         <PanelTabPanel value="prototype">
           <PanelBody>
@@ -579,34 +605,39 @@ function boundToken(
   return name ? tokens.find((token) => token.name === name) : undefined
 }
 
-/** What a field shows while bound: the token's name, and its color for a swatch. */
+/** The bound token's name and value in the frame's theme. */
 function fieldToken(
   token: DesignToken | undefined,
   tokens: readonly DesignToken[],
   theme: string | undefined,
-  detach: () => void,
+  actions: Pick<FieldToken, 'onDetach' | 'onPick' | 'picking'>,
 ): FieldToken | undefined {
   if (!token) return undefined
+  const value = resolveToken(tokens, token.name, theme)
   return {
     name: tokenLabel(token.name),
-    ...(token.type === 'color'
-      ? { swatch: resolveToken(tokens, token.name, theme) ?? effectiveValue(token, theme) }
-      : {}),
-    onDetach: detach,
+    value,
+    ...(token.type === 'color' ? { swatch: value ?? effectiveValue(token, theme) } : {}),
+    ...actions,
   }
 }
 
 /** The trailing menu of a field: a popover listing the canvas's tokens of
  *  the field's types; its + opens a card beside it that makes a new token
- *  from the field's current value and binds the field to it. */
+ *  from the field's current value and binds the field to it. On a bound
+ *  field the list ticks the bound token and ends with a row that detaches
+ *  it, and the token's name in the field opens it too. */
 function TokenMenu({
   canvasId,
   types,
   tokens,
   theme,
   literal,
+  bound,
+  open,
+  onOpenChange,
   onPick,
-  placement = 'inline',
+  onDetach,
 }: {
   canvasId: string
   types: readonly TokenType[]
@@ -615,12 +646,26 @@ function TokenMenu({
   theme?: string
   /** the field's current value, what a new token is made from; null when there is none */
   literal: string | null
+  /** the token the field is bound to */
+  bound?: DesignToken
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onPick: (name: string) => void
-  /** `inline` sits inside a field and shows on hover; `beside` is a field-height box next to a select */
-  placement?: 'inline' | 'beside'
+  onDetach: () => void
 }) {
   const t = useT()
-  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  /* the list was closed by a press or focus outside it */
+  const closedOutside = useRef(false)
+  /* inside a field, the list lines up with the field's edge rather than the button's; the field
+     is also where the positioning finds the panel's scrolling, to follow the field */
+  const fieldEdge = useRef({
+    getBoundingClientRect: () =>
+      (trigger.current?.closest('[data-field]') ?? trigger.current)?.getBoundingClientRect() ?? new DOMRect(),
+    get contextElement() {
+      return trigger.current?.closest('[data-field]') ?? trigger.current ?? undefined
+    },
+  })
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [value, setValue] = useState('')
@@ -639,7 +684,7 @@ function TokenMenu({
   }
 
   function close() {
-    setOpen(false)
+    onOpenChange(false)
     setCreating(false)
   }
 
@@ -668,27 +713,51 @@ function TokenMenu({
     <Popover
       open={open}
       onOpenChange={(next) => {
-        setOpen(next)
+        onOpenChange(next)
         if (!next) setCreating(false)
       }}
     >
-      <PopoverTrigger asChild>
+      <PopoverTrigger asChild ref={trigger}>
         <Pressable
           layout="inline"
           focus="ring"
           aria-label={t('inspector.tokenPick')}
           title={t('inspector.tokenPick')}
-          className={
-            placement === 'beside'
-              ? 'grid size-[26px] flex-none place-items-center rounded-row bg-sub text-ink-faint hover:bg-paper-deep hover:text-ink data-[state=open]:bg-paper-deep data-[state=open]:text-ink'
-              : 'grid size-5 flex-none place-items-center rounded-tag text-ink-faint opacity-0 transition-opacity hover:bg-paper-deep hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:bg-paper-deep data-[state=open]:text-ink data-[state=open]:opacity-100'
-          }
+          className={cn(
+            'grid size-[18px] flex-none place-items-center rounded-tag text-ink-faint opacity-0 transition-opacity hover:bg-line hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:bg-line data-[state=open]:text-ink data-[state=open]:opacity-100',
+            /* a bound field opens the menu from the token itself */
+            bound && 'invisible',
+          )}
         >
-          <BracesIcon size={placement === 'beside' ? 12 : 11} />
+          <BracesIcon size={11} />
         </Pressable>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[220px] p-1.5">
-        <div className="flex h-6 items-center justify-between pr-0.5 pl-2">
+      {/* mounted with the list: a virtual anchor mounted beside the trigger loses to it when
+          StrictMode attaches the trigger's ref again, leaving the list at the window's corner */}
+      {open && <PopoverAnchor virtualRef={fieldEdge} />}
+      <PopoverContent
+        align="end"
+        className="w-[220px] p-1.5"
+        /* a press on the field's own token name is that name's click, which keeps the list open */
+        onInteractOutside={(e) => {
+          const chip = e.target instanceof Element ? e.target.closest('[data-token-chip]') : null
+          if (chip && trigger.current?.closest('[data-field]')?.contains(chip)) e.preventDefault()
+          else closedOutside.current = true
+        }}
+        /* Esc closes the list only, never also deselecting the layer behind it */
+        onEscapeKeyDown={(e) => e.stopPropagation()}
+        /* bound, the trigger is hidden and takes no focus: closing returns it to the token's button,
+           unless a press elsewhere closed it, whose focus stays where it went */
+        onCloseAutoFocus={(e) => {
+          const outside = closedOutside.current
+          closedOutside.current = false
+          const chip = trigger.current?.closest('[data-field]')?.querySelector<HTMLElement>('[data-token-chip]')
+          if (outside || !chip) return
+          e.preventDefault()
+          chip.focus()
+        }}
+      >
+        <div className="flex h-6 items-center justify-between pr-1 pl-2">
           <span className="text-caption text-ink-faint">{t('inspector.tokenHeading')}</span>
           {literal !== null && (
             <Popover open={creating} onOpenChange={(next) => (next ? startCreating() : setCreating(false))}>
@@ -772,22 +841,44 @@ function TokenMenu({
               <Pressable
                 key={token.name}
                 role="option"
-                aria-selected={false}
-                className="flex h-7 items-center gap-2 rounded-row px-2 hover:bg-sub"
+                aria-selected={token.name === bound?.name}
+                className="flex h-7 items-center gap-2 rounded-row px-2 hover:bg-sub aria-selected:bg-sub"
                 onClick={() => {
                   onPick(token.name)
                   close()
                 }}
               >
-                <TokenSwatch token={token} tokens={tokens} size={12} theme={theme} />
+                {/* only a color has a swatch to show: an empty square reads as a broken one */}
+                {token.type === 'color' && <TokenSwatch token={token} tokens={tokens} size={12} theme={theme} />}
                 <span className="min-w-0 flex-1 truncate font-mono text-caption text-ink">
                   {tokenLabel(token.name)}
                 </span>
                 <span className="max-w-[40%] flex-none truncate font-mono text-micro text-ink-faint">
-                  {effectiveValue(token, theme)}
+                  {/* a font stack by its first family: the fallbacks after it are much the same */}
+                  {token.type === 'fontFamily'
+                    ? effectiveValue(token, theme).split(',')[0]!.trim()
+                    : effectiveValue(token, theme)}
+                </span>
+                {/* every row keeps the tick's room, so the values line up whichever is ticked */}
+                <span className="grid w-3 flex-none place-items-center">
+                  {token.name === bound?.name && <CheckIcon size={12} className="text-ink" />}
                 </span>
               </Pressable>
             ))}
+          </div>
+        )}
+        {bound && (
+          <div className="mt-1 border-t border-line-soft pt-1">
+            <Pressable
+              className="flex h-7 w-full items-center gap-2 rounded-row px-2 text-caption text-ink-soft hover:bg-sub hover:text-ink"
+              onClick={() => {
+                onDetach()
+                close()
+              }}
+            >
+              <UnlinkIcon size={12} className="flex-none" />
+              {t('inspector.tokenDetach', { name: tokenLabel(bound.name) })}
+            </Pressable>
           </div>
         )}
       </PopoverContent>
@@ -797,7 +888,10 @@ function TokenMenu({
 
 /** What the Fill and Stroke sections read: the layer's paint and the inline
  *  values its token bindings sit on. */
-type PaintInfo = Pick<ElementInfo, 'backgroundColor' | 'inline' | 'vector'>
+type PaintInfo = Pick<ElementInfo, 'backgroundColor' | 'backgroundImage' | 'inline' | 'vector'>
+
+/* a stable empty list, so a canvas without tokens does not re-render the panel on every store update */
+const NO_TOKENS: readonly DesignToken[] = []
 
 /** A field bound to a token shows its name (`chip`); the menu beside it
  *  binds one (`menu`). A vector's paint lives on its shapes, so its token
@@ -813,13 +907,20 @@ function useTokenFields<T extends PaintInfo>(
       boundToken(info.vector ? { inline: { ...info.inline, ...info.vector.inline } } : info, property, tokens),
     ) ?? undefined
   const theme = frameTheme(frame.html) ?? undefined
+  /* the property whose token menu is open: its button or the bound token's name opens it */
+  const [picking, setPicking] = useState<string | null>(null)
+  const detach = (property: string, literal: (info: T) => string | null) => () =>
+    apply((el) => ({ [property]: literal(el) }))
   const chip = (property: string, literal: (info: T) => string | null) =>
-    fieldToken(bound(property), tokens, theme, () => apply((el) => ({ [property]: literal(el) })))
+    fieldToken(bound(property), tokens, theme, {
+      onDetach: detach(property, literal),
+      onPick: () => setPicking(property),
+      picking: picking === property,
+    })
   const menu = (
     property: string,
     types: readonly TokenType[],
     literal: (info: T) => string | null,
-    placement: 'inline' | 'beside' = 'inline',
     /** written with the binding: the side effects the literal control has */
     extra: StylePatch = {},
   ) => (
@@ -829,11 +930,14 @@ function useTokenFields<T extends PaintInfo>(
       tokens={tokens}
       theme={theme}
       literal={commonValue(selection, literal)}
-      placement={placement}
+      bound={bound(property)}
+      open={picking === property}
+      onOpenChange={(open) => setPicking(open ? property : null)}
       onPick={(name) => apply(() => ({ [property]: `var(${name})`, ...extra }))}
+      onDetach={detach(property, literal)}
     />
   )
-  return { tokens, bound, chip, menu }
+  return { chip, menu }
 }
 
 /* a color and its number (fill opacity, stroke width): the number's column
@@ -853,6 +957,56 @@ function fillPatch(info: PaintInfo, color: string | null, alpha: number): StyleP
   return { fill: rgbToHex(color) ?? color, 'fill-opacity': String(Math.min(1, Math.max(0, alpha))) }
 }
 
+function StopColor({
+  frame,
+  stop,
+  edit,
+  swatch,
+  commitOnEnd,
+}: {
+  frame: Frame
+  commitOnEnd: boolean
+  swatch?: ReactNode
+  stop: Stop
+  edit: (patch: Partial<Stop>) => void
+}) {
+  const t = useT()
+  const tokens = useStore((state) => state.canvas?.tokens ?? NO_TOKENS)
+  const theme = frameTheme(frame.html) ?? undefined
+  const bound = tokens.find((token) => token.name === stop.token)
+  const [open, setOpen] = useState(false)
+  const detach = () => edit({ token: undefined, overrideAlpha: false })
+  return (
+    <ColorField
+      swatch={swatch}
+      label={swatch ? t('inspector.fillColor') : t('inspector.stopColor')}
+      picker={{ commitOnEnd, sideOffset: 85, opacity: <StopOpacity stop={stop} edit={edit} /> }}
+      value={stop.color}
+      className={
+        bound ? '[&>span:last-child]:pointer-events-none' : '[&>span:last-child]:right-1 [&>input]:group-hover:pr-4'
+      }
+      token={fieldToken(bound, tokens, theme, { onPick: () => setOpen(true), onDetach: detach, picking: open })}
+      trailing={
+        <TokenMenu
+          canvasId={frame.canvasId}
+          types={['color']}
+          tokens={tokens}
+          theme={theme}
+          literal={stopPaint(stop, true)}
+          bound={bound}
+          open={open}
+          onOpenChange={setOpen}
+          onPick={(token) => edit({ token, overrideAlpha: stop.alpha !== 1 })}
+          onDetach={detach}
+        />
+      }
+      onCommit={(color) =>
+        edit(color ? { color, literal: undefined, token: undefined } : { alpha: 0, overrideAlpha: true })
+      }
+    />
+  )
+}
+
 /** The Fill section: the paint's color and opacity, token-bindable, and an
  *  image fill when the layer has one. The frame Inspector shows the same
  *  section for the frame's own fill. */
@@ -863,20 +1017,15 @@ export function FillSection({
   apply,
   selection: picked,
   applyEach,
-  alwaysShown,
 }: {
   frame: Frame
   selector: string
-  info: PaintInfo & { image?: ElementInfo['image']; background?: ElementInfo['background'] }
+  info: PaintInfo & Pick<ElementInfo, 'image' | 'backgroundLayers'>
   selection?: PaintInfo[]
   applyEach?: (patch: (info: PaintInfo) => StylePatch) => void
   apply: (styles: StylePatch) => void
-  /** show the colour row even with nothing painted (a frame's own fill) */
-  alwaysShown?: boolean
 }) {
   const selection = picked ?? [info]
-  /* one box's fills are a list (FillList.tsx); a vector's paint and a multi-pick keep the one colour */
-  const listed = !info.vector && !picked && info.background ? info.background : null
   const t = useT()
   const paint = paintProperties(info)
   const samePaint = selection.every((el) => !!el.vector === !!info.vector)
@@ -895,15 +1044,12 @@ export function FillSection({
     return fill && fillAlpha < 1 ? fillColor : fill
   }
   const { chip, menu } = useTokenFields(frame, selection, editPaint)
-  /* a modern colour (oklch, display-p3) the hex cannot show is shown as written in the list's picker */
-  const modern = listed && !shown ? parseColor(info.backgroundColor) : null
-  const colorRow = (
-    <div className={cn(COLOR_ROW, listed && 'min-w-0 flex-1')}>
+  const solid = (
+    <div className={COLOR_ROW}>
       <ColorField
         label={t('inspector.fillColor')}
-        commitPickerOnChange={!!picked}
-        picker={listed ? FillColorPicker : undefined}
-        value={shown || (modern && modern.alpha > 0 ? opaque(info.backgroundColor) : null) || null}
+        picker={{ commitOnEnd: !!picked }}
+        value={shown || null}
         mixed={shown === null}
         placeholder={shown === null ? t('inspector.mixed') : undefined}
         token={samePaint ? chip(paint.fill, fillLiteral) : undefined}
@@ -913,7 +1059,6 @@ export function FillSection({
             paint.fill,
             ['color'],
             fillLiteral,
-            'inline',
             /* a token carries its own alpha: a vector's earlier fill-opacity goes */
             info.vector ? { 'fill-opacity': '1' } : {},
           )
@@ -921,11 +1066,7 @@ export function FillSection({
         onCommit={(v) =>
           editPaint((item) => {
             const { fill, fillAlpha } = fillOf(item)
-            const a = fillAlpha === 0 && (!fill || fill === '#000000') ? 1 : fillAlpha
-            /* a colour the picker gave in another format keeps it */
-            return v && !v.startsWith('#') && !item.vector
-              ? { 'background-color': solidAt(v, a) }
-              : fillPatch(item, v, a)
+            return fillPatch(item, v, fillAlpha === 0 && (!fill || fill === '#000000') ? 1 : fillAlpha)
           })
         }
       />
@@ -948,35 +1089,100 @@ export function FillSection({
       />
     </div>
   )
-  if (listed)
+  // A single linked part can edit its CSS background via guarded style commands.
+  // Native image replacement and crop use the frame writer and stay unavailable there.
+  if (!info.vector && (!picked || (picked.length === 1 && info.image?.kind !== 'img')))
     return (
-      <FillList
+      <BackgroundFill
+        key={frame.id + ':' + selector}
         frame={frame}
         selector={selector}
-        info={{ backgroundColor: info.backgroundColor, inline: info.inline, image: info.image, background: listed }}
+        info={info}
         apply={apply}
-        base={colorRow}
-        alwaysShown={alwaysShown}
+        guarded={!!picked}
+        renderColor={(stop, edit, swatch) => (
+          <StopColor frame={frame} stop={stop} edit={edit} swatch={swatch} commitOnEnd={!!picked} />
+        )}
       />
     )
-  return (
-    <PropertySection title={t('inspector.sectionFill')}>
-      {!picked && info.image && (
-        <ImageFill key={`${frame.id}:${selector}`} frame={frame} selector={selector} image={info.image} apply={apply} />
-      )}
-      {colorRow}
-    </PropertySection>
-  )
+  return <PropertySection title={t('inspector.sectionFill')}>{solid}</PropertySection>
 }
 
 type LayerStyles = StylePatch | ((info: ElementInfo) => StylePatch)
 
-function PickedDesign({ frame, picks }: { frame: Frame; picks: string[] }) {
+function LocalStyles({ selection }: { selection: PartSelection }) {
+  const t = useT()
+  const { frame, parts } = selection
+  const drafts = useDraftStore(
+    editorSession().propertyDrafts,
+    useShallow((all) => {
+      const failed = new Map<string, string>()
+      for (const [key, { command, state }] of Object.entries(all)) {
+        if (
+          state !== 'saving' &&
+          command.frameId === frame.id &&
+          'field' in command &&
+          command.field !== 'text' &&
+          parts.some(
+            ({ identity, shapes }) =>
+              identity.instanceId === command.instanceId &&
+              ((parts.length > 1 && identity.part === command.part) ||
+                shapes?.some(({ part }) => part === command.part)),
+          )
+        )
+          failed.set(command.requestId, key)
+      }
+      return [...failed.values()]
+    }),
+  )
+  const rows = parts.length === 1 ? localStyleRows(parts[0]!) : []
+  if (!rows.length && !drafts.length) return null
+  return (
+    <PropertySection title={t('components.localStyles')}>
+      {drafts.map((id) => (
+        <DraftNotice key={id} draftId={id} locked={false} />
+      ))}
+      {rows.map(({ name, value, editable }) => (
+        <div key={name} className="flex min-h-6 items-center gap-1.5 text-caption">
+          <span className="size-1.5 shrink-0 rounded-full bg-brand" />
+          <span className="min-w-0 flex-1 truncate text-ink-soft" title={name}>
+            {name}
+          </span>
+          <span className="max-w-20 truncate font-mono text-ink" title={value}>
+            {value}
+          </span>
+          <ResetPropertyButton
+            name={name}
+            disabled={!editable}
+            onReset={() => void commitPartStyles(selection, [{ [name]: null }], true)}
+          />
+        </div>
+      ))}
+    </PropertySection>
+  )
+}
+
+function PickedDesign({ frame, picks, guarded = false }: { frame: Frame; picks: string[]; guarded?: boolean }) {
   const [layers, setLayers] = useState<InspectedLayer[] | null>(null)
   const t = useT()
   const request = useRef(0)
   const scrubbing = useRef(false)
+  const defs = useStore((s) => s.canvas?.components)
+  const editableCanvas = useStore(canEditOpenCanvas)
   const targets = useMemo(() => picks.map((selector) => ({ selector })), [picks])
+  const selected = useMemo(
+    () => (guarded && editableCanvas && defs ? partSelection(frame, picks) : undefined),
+    [guarded, editableCanvas, defs, frame, picks],
+  )
+  const captured = useRef<PartSelection | undefined>(undefined)
+  const preview = useRef<PartSelection | undefined>(undefined)
+  useEffect(
+    () => () => {
+      if (preview.current) void previewParts(preview.current, 'cancel')
+    },
+    [],
+  )
+
   const send = useCallback(
     (edits: PickedLayerEdit[], phase: PanelEditPhase) => {
       const id = ++request.current
@@ -1001,50 +1207,78 @@ function PickedDesign({ frame, picks }: { frame: Frame; picks: string[] }) {
     }
   }, [frame.id, frame.html, targets, send])
 
+  if (guarded && (!selected || (layers && layers.length !== picks.length)))
+    return picks.length > 1 ? (
+      <p className="p-3 text-caption text-ink-soft">{t('components.selectEditableLayer')}</p>
+    ) : null
   if (!layers) return <Waiting hasText={false} />
   const primary = layers.at(-1)
   if (!primary) return <StaticField>{t('inspector.noEditableLayers')}</StaticField>
   const editable = layers.map(({ selector }) => ({ selector }))
-  const phase = () => (scrubbing.current ? 'preview' : 'apply')
+  function change(edits: PickedLayerEdit[]) {
+    if (!guarded) return send(edits, scrubbing.current ? 'preview' : 'apply')
+    const snapshot = preview.current ?? captured.current ?? selected
+    if (!snapshot) return
+    captured.current = undefined
+    if (preview.current) void previewParts(snapshot, 'preview', edits)
+    else if (edits.some((item) => item.geometry)) void previewParts(snapshot, 'apply', edits)
+    else
+      void commitPartStyles(
+        snapshot,
+        edits.map((item) => item.styles ?? {}),
+      )
+  }
+  const capture = () => {
+    captured.current = selected
+  }
   return (
     <PropertyScrubContext.Provider
       value={{
         onStart: () => {
+          if (guarded) {
+            preview.current = captured.current ?? selected
+            if (preview.current) void previewParts(preview.current, 'begin')
+            return
+          }
           scrubbing.current = true
           send(editable, 'begin')
         },
         onEnd: (cancel) => {
+          if (guarded) {
+            const snapshot = preview.current
+            preview.current = captured.current = undefined
+            if (snapshot) void previewParts(snapshot, cancel ? 'cancel' : 'commit')
+            return
+          }
           scrubbing.current = false
           send(editable, cancel ? 'cancel' : 'commit')
         },
       }}
     >
-      {layers.length < picks.length && (
-        <p className="px-3 py-1.5 text-caption text-ink-faint">
-          {t('inspector.editableLayerCount', { editable: layers.length, total: picks.length })}
-        </p>
-      )}
-      <DesignTab
-        frame={frame}
-        selector={primary.selector}
-        info={primary.info}
-        selection={layers.map(({ info }) => info)}
-        apply={(styles) =>
-          send(
-            layers.map(({ selector, info }) => ({
-              selector,
-              styles: typeof styles === 'function' ? styles(info) : styles,
-            })),
-            phase(),
-          )
-        }
-        editGeometry={(geometry) =>
-          send(
-            editable.map(({ selector }) => ({ selector, geometry })),
-            phase(),
-          )
-        }
-      />
+      {selected && <LocalStyles selection={selected} />}
+      <div className="contents" onFocusCapture={capture} onPointerDownCapture={capture}>
+        {layers.length < picks.length && (
+          <p className="px-3 py-1.5 text-caption text-ink-faint">
+            {t('inspector.editableLayerCount', { editable: layers.length, total: picks.length })}
+          </p>
+        )}
+        <DesignTab
+          frame={frame}
+          selector={primary.selector}
+          info={primary.info}
+          layers={layers}
+          editablePaint={selected?.paint}
+          apply={(styles) =>
+            change(
+              layers.map(({ selector, info }) => ({
+                selector,
+                styles: typeof styles === 'function' ? styles(info) : styles,
+              })),
+            )
+          }
+          editGeometry={(geometry) => change(editable.map(({ selector }) => ({ selector, geometry })))}
+        />
+      </div>
     </PropertyScrubContext.Provider>
   )
 }
@@ -1134,14 +1368,16 @@ export function DesignTab({
   info,
   apply,
   editGeometry,
-  selection: picked,
+  layers,
+  editablePaint,
   asFrame = false,
   fill,
 }: {
   frame: Frame
   selector: string
   info: ElementInfo
-  selection?: ElementInfo[]
+  layers?: InspectedLayer[]
+  editablePaint?: PartSelection['paint']
   apply: (styles: LayerStyles) => void
   editGeometry: (edit: GeometryEdit) => void
   /** the frame Inspector's sections for the frame's root (Inspector.tsx): no
@@ -1150,11 +1386,11 @@ export function DesignTab({
   /** a Fill section in place of the layer's (the frame's own root fill) */
   fill?: ReactNode
 }) {
+  const picked = layers?.map((layer) => layer.info)
   const selection = picked ?? [info]
   const library = useCanvasFonts((state) => state.fonts)
   const customFamilies = libraryFamilies(library)
-  const { tokens, bound, chip, menu } = useTokenFields(frame, selection, apply)
-
+  const { chip, menu } = useTokenFields(frame, selection, apply)
   /* a library family offers only the weights it was uploaded with; picking
      one it lacks would just show the browser's faux bold */
   const weights = familyWeights(library, fontName(info.fontFamily)) ?? WEIGHTS
@@ -1162,7 +1398,7 @@ export function DesignTab({
   const textMixed = (key: 'fontSize' | 'fontWeight' | 'fontFamily' | 'color') =>
     selection.some((el) => el.textMixed?.[key] || el[key] !== info[key])
   const t = useT()
-  const multiple = !!picked
+  const multiple = selection.length > 1
   const common = <V,>(read: (el: ElementInfo) => V) => commonValue(selection, read)
   const placeholder = multiple ? t('inspector.mixed') : undefined
   const sizeModes = SIZE_MODES.map(({ value, label }) => ({ value, label: t(label) }))
@@ -1418,7 +1654,7 @@ export function DesignTab({
             value={common(displayValue)}
             placeholder={placeholder}
             options={DISPLAYS}
-            onChange={(v) => apply({ display: v })}
+            onChange={(value) => apply({ display: value })}
           />
         </PropertyRow>
         {!isFlex && (
@@ -1507,102 +1743,114 @@ export function DesignTab({
           />
         </label>
       </PropertySection>
-      {fill ?? (
-        <FillSection frame={frame} selector={selector} info={info} selection={picked} apply={apply} applyEach={apply} />
-      )}
+      {fill ??
+        (editablePaint && !editablePaint.fill ? (
+          <p className="p-3 text-caption text-ink-soft">{t('components.styleUnavailable')}</p>
+        ) : (
+          <FillSection
+            frame={frame}
+            selector={selector}
+            info={info}
+            selection={picked}
+            apply={apply}
+            applyEach={apply}
+          />
+        ))}
       {!picked && !info.vector && !scriptsBlocked(frame.html) && (
         <ShaderSection frame={frame} selector={selector} tag={info.tag} />
       )}
-      <PropertySection
-        title={t('inspector.sectionStroke')}
-        empty={noStroke}
-        action={
-          noStroke && (
-            <Button
-              variant="bare"
-              size="icon-sm"
-              className="size-5 rounded-tag text-ink-faint hover:text-ink"
-              aria-label={t('inspector.addStroke')}
-              title={t('inspector.addStroke')}
-              onClick={() =>
+      {editablePaint?.stroke !== false && (
+        <PropertySection
+          title={t('inspector.sectionStroke')}
+          empty={noStroke}
+          action={
+            noStroke && (
+              <Button
+                variant="bare"
+                size="icon-sm"
+                className="size-5 rounded-tag text-ink-faint hover:text-ink"
+                aria-label={t('inspector.addStroke')}
+                title={t('inspector.addStroke')}
+                onClick={() =>
+                  apply((el): StylePatch =>
+                    el.vector
+                      ? { stroke: '#000000', 'stroke-width': '1px' }
+                      : { 'border-style': 'solid', 'border-width': '1px', 'border-color': '#000000' },
+                  )
+                }
+              >
+                <PlusIcon size="rail" />
+              </Button>
+            )
+          }
+        >
+          <div className={COLOR_ROW}>
+            <ColorField
+              label={t('inspector.borderColor')}
+              picker={{ commitOnEnd: !!picked }}
+              value={sharedStroke || null}
+              mixed={sharedStroke === null}
+              placeholder={sharedStroke === null ? t('inspector.mixed') : undefined}
+              token={sameStroke ? chip(paint.stroke, strokeLiteral) : undefined}
+              trailing={sameStroke && menu(paint.stroke, ['color'], strokeLiteral, strokeOn)}
+              onCommit={(v) =>
                 apply((el): StylePatch =>
                   el.vector
-                    ? { stroke: '#000000', 'stroke-width': '1px' }
-                    : { 'border-style': 'solid', 'border-width': '1px', 'border-color': '#000000' },
+                    ? { stroke: v ?? 'none' }
+                    : { 'border-color': v, ...(v && el.borderStyle === 'none' ? { 'border-style': 'solid' } : {}) },
                 )
               }
-            >
-              <PlusIcon size="rail" />
-            </Button>
-          )
-        }
-      >
-        <div className={COLOR_ROW}>
-          <ColorField
-            label={t('inspector.borderColor')}
-            commitPickerOnChange={multiple}
-            value={sharedStroke || null}
-            mixed={sharedStroke === null}
-            placeholder={sharedStroke === null ? t('inspector.mixed') : undefined}
-            token={sameStroke ? chip(paint.stroke, strokeLiteral) : undefined}
-            trailing={sameStroke && menu(paint.stroke, ['color'], strokeLiteral, 'inline', strokeOn)}
-            onCommit={(v) =>
-              apply((el): StylePatch =>
-                el.vector
-                  ? { stroke: v ?? 'none' }
-                  : { 'border-color': v, ...(v && el.borderStyle === 'none' ? { 'border-style': 'solid' } : {}) },
-              )
-            }
-          />
-          <NumberField
-            label={t('inspector.borderWidth')}
-            prefix={<StrokeWidthIcon size="rail" />}
-            value={common((el) => (el.vector ? el.vector.strokeWidth : borderSummary(el.borderWidths).width))}
-            placeholder={placeholder}
-            unit="px"
-            onCommit={(v) =>
-              apply((el): StylePatch =>
-                el.vector
-                  ? { 'stroke-width': `${Math.max(0, v)}px` }
-                  : {
-                      'border-width': `${Math.max(0, v)}px`,
-                      ...(v > 0 && el.borderStyle === 'none' ? { 'border-style': 'solid' } : {}),
-                    },
-              )
-            }
-          />
-        </div>
-        {selection.every((el) => el.vector) && (
-          <PropertyRow label={t('inspector.rowStrokePosition')}>
-            <SelectField
-              label={t('inspector.strokePosition')}
-              value={common((el) => (strokeBelowFill(el.vector?.paintOrder) ? 'below' : 'above'))}
-              placeholder={placeholder}
-              options={[
-                { value: 'above', label: t('inspector.strokeAboveFill') },
-                { value: 'below', label: t('inspector.strokeBelowFill') },
-              ]}
-              onChange={(v) => apply({ 'paint-order': paintOrderFor(v === 'below') })}
             />
-          </PropertyRow>
-        )}
-        {!info.vector && selection.every((el) => !el.vector && borderSummary(el.borderWidths).width > 0) && (
-          <BorderDetails selection={selection} apply={apply} />
-        )}
-        {!multiple && !info.vector && border.sides && (
-          <p className="mt-1 text-micro text-ink-faint">
-            {t('inspector.sides', {
-              sides: border.sides
-                .split(' ')
-                .map((side) => {
-                  const key = BORDER_SIDES[side]
-                  return key ? t(key) : side
-                })
-                .join(' '),
-            })}
-          </p>
-        )}
-      </PropertySection>
+            <NumberField
+              label={t('inspector.borderWidth')}
+              prefix={<StrokeWidthIcon size="rail" />}
+              value={common((el) => (el.vector ? el.vector.strokeWidth : borderSummary(el.borderWidths).width))}
+              placeholder={placeholder}
+              unit="px"
+              onCommit={(v) =>
+                apply((el): StylePatch =>
+                  el.vector
+                    ? { 'stroke-width': `${Math.max(0, v)}px` }
+                    : {
+                        'border-width': `${Math.max(0, v)}px`,
+                        ...(v > 0 && el.borderStyle === 'none' ? { 'border-style': 'solid' } : {}),
+                      },
+                )
+              }
+            />
+          </div>
+          {selection.every((el) => el.vector) && (
+            <PropertyRow label={t('inspector.rowStrokePosition')}>
+              <SelectField
+                label={t('inspector.strokePosition')}
+                value={common((el) => (strokeBelowFill(el.vector?.paintOrder) ? 'below' : 'above'))}
+                placeholder={placeholder}
+                options={[
+                  { value: 'above', label: t('inspector.strokeAboveFill') },
+                  { value: 'below', label: t('inspector.strokeBelowFill') },
+                ]}
+                onChange={(v) => apply({ 'paint-order': paintOrderFor(v === 'below') })}
+              />
+            </PropertyRow>
+          )}
+          {!info.vector && selection.every((el) => !el.vector && borderSummary(el.borderWidths).width > 0) && (
+            <BorderDetails selection={selection} apply={apply} />
+          )}
+          {!multiple && !info.vector && border.sides && (
+            <p className="mt-1 text-micro text-ink-faint">
+              {t('inspector.sides', {
+                sides: border.sides
+                  .split(' ')
+                  .map((side) => {
+                    const key = BORDER_SIDES[side]
+                    return key ? t(key) : side
+                  })
+                  .join(' '),
+              })}
+            </p>
+          )}
+        </PropertySection>
+      )}
       <OutlineSection info={info} selection={selection} apply={apply} />
       <ShadowSection info={info} apply={apply} inset={false} />
       <ShadowSection info={info} apply={apply} inset />
@@ -1610,35 +1858,25 @@ export function DesignTab({
       {!asFrame && selection.every((el) => el.hasText) && (
         <PropertySection title={t('inspector.sectionText')}>
           <PropertyRow label={t('inspector.rowFont')}>
-            <span className="group flex min-w-0 flex-1 items-center gap-1.5">
-              <SelectField
-                label={t('inspector.fontFamily')}
-                value={
-                  bound('font-family') ? info.inline['font-family']! : textMixed('fontFamily') ? null : info.fontFamily
-                }
-                placeholder={t('inspector.mixed')}
-                options={[
-                  ...sortTokens(tokens.filter((token) => token.type === 'fontFamily')).map((token) => ({
-                    value: `var(${token.name})`,
-                    label: tokenLabel(token.name),
-                    group: t('inspector.fontGroupTokens'),
-                  })),
-                  ...fontOptions(
-                    info,
-                    customFamilies,
-                    {
-                      custom: t('inspector.fontGroupCustom'),
-                      frame: t('inspector.fontGroupFrame'),
-                      web: t('inspector.fontGroupWeb'),
-                      device: t('inspector.fontGroupDevice'),
-                    },
-                    t,
-                  ),
-                ]}
-                onChange={(v) => apply({ 'font-family': v })}
-              />
-              {menu('font-family', ['fontFamily'], (el) => el.fontFamily, 'beside')}
-            </span>
+            <SelectField
+              label={t('inspector.fontFamily')}
+              value={textMixed('fontFamily') ? null : info.fontFamily}
+              placeholder={t('inspector.mixed')}
+              options={fontOptions(
+                info,
+                customFamilies,
+                {
+                  custom: t('inspector.fontGroupCustom'),
+                  frame: t('inspector.fontGroupFrame'),
+                  web: t('inspector.fontGroupWeb'),
+                  device: t('inspector.fontGroupDevice'),
+                },
+                t,
+              )}
+              token={chip('font-family', (el) => el.fontFamily)}
+              trailing={menu('font-family', ['fontFamily'], (el) => el.fontFamily)}
+              onChange={(v) => apply({ 'font-family': v })}
+            />
           </PropertyRow>
           <PropertyRow label={t('inspector.rowSize')}>
             <NumberField
@@ -1653,32 +1891,22 @@ export function DesignTab({
             />
           </PropertyRow>
           <PropertyRow label={t('inspector.rowWeight')}>
-            <span className="group flex min-w-0 flex-1 items-center gap-1.5">
-              <SelectField
-                label={t('inspector.fontWeight')}
-                value={
-                  bound('font-weight') ? info.inline['font-weight']! : textMixed('fontWeight') ? null : info.fontWeight
-                }
-                placeholder={t('inspector.mixed')}
-                options={[
-                  ...sortTokens(tokens.filter((token) => token.type === 'fontWeight')).map((token) => ({
-                    value: `var(${token.name})`,
-                    label: tokenLabel(token.name),
-                    group: t('inspector.fontGroupTokens'),
-                  })),
-                  ...[...new Set([...weights, info.fontWeight])]
-                    .sort((a, b) => Number(a) - Number(b))
-                    .map((w) => ({ value: w, label: w })),
-                ]}
-                onChange={(v) => apply({ 'font-weight': v })}
-              />
-              {menu('font-weight', ['fontWeight'], (el) => el.fontWeight, 'beside')}
-            </span>
+            <SelectField
+              label={t('inspector.fontWeight')}
+              value={textMixed('fontWeight') ? null : info.fontWeight}
+              placeholder={t('inspector.mixed')}
+              options={[...new Set([...weights, info.fontWeight])]
+                .sort((a, b) => Number(a) - Number(b))
+                .map((w) => ({ value: w, label: w }))}
+              token={chip('font-weight', (el) => el.fontWeight)}
+              trailing={menu('font-weight', ['fontWeight'], (el) => el.fontWeight)}
+              onChange={(v) => apply({ 'font-weight': v })}
+            />
           </PropertyRow>
           <PropertyRow label={t('inspector.rowColor')}>
             <ColorField
               value={textMixed('color') ? null : rgbToHex(info.color)}
-              commitPickerOnChange={multiple}
+              picker={{ commitOnEnd: !!picked }}
               mixed={multiple && textMixed('color')}
               placeholder={t('inspector.mixed')}
               token={chip('color', textLiteral)}
@@ -1691,7 +1919,7 @@ export function DesignTab({
               aria-label={t('inspector.textAlignment')}
               className="w-full gap-1 rounded-none bg-transparent p-0"
               value={textAlign}
-              onValueChange={(v) => apply({ 'text-align': v })}
+              onValueChange={(value) => apply({ 'text-align': value })}
             >
               {ALIGNS.map(({ value, label, Icon }) => (
                 <SegmentedItem
@@ -1713,24 +1941,48 @@ export function DesignTab({
       <SelectionColors
         frame={frame}
         selector={selector}
-        tokenMenu={(literal, onPick) => (
-          <TokenMenu
-            canvasId={frame.canvasId}
-            types={['color']}
-            tokens={tokens}
-            theme={frameTheme(frame.html) ?? undefined}
-            literal={literal}
-            onPick={onPick}
-          />
+        tokenMenu={(literal, onPick, open, onOpenChange) => (
+          <ColorTokenMenu frame={frame} literal={literal} onPick={onPick} open={open} onOpenChange={onOpenChange} />
         )}
       />
     </>
   )
 }
 
+/** A color token menu for Selection colors: picking a token rebinds every
+ *  use of the colour to it, and nothing is bound to detach. */
+function ColorTokenMenu({
+  frame,
+  literal,
+  onPick,
+  open,
+  onOpenChange,
+}: {
+  frame: Frame
+  literal: string | null
+  onPick: (name: string) => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const tokens = useStore((state) => state.canvas?.tokens ?? NO_TOKENS)
+  return (
+    <TokenMenu
+      canvasId={frame.canvasId}
+      types={['color']}
+      tokens={tokens}
+      theme={frameTheme(frame.html) ?? undefined}
+      literal={literal}
+      open={open}
+      onOpenChange={onOpenChange}
+      onPick={onPick}
+      onDetach={() => {}}
+    />
+  )
+}
+
 /* ---- HTML tab ---- */
 
-function HtmlTab({ frame, selector }: { frame: Frame; selector: string }) {
+function HtmlTab({ frame, selector, readOnly }: { frame: Frame; selector: string; readOnly: boolean }) {
   const source = useMemo(() => elementHtml(frame.html, selector) ?? '', [frame.html, selector])
   const [draft, setDraft] = useState(source)
   const [typing, setTyping] = useState(false)
@@ -1758,6 +2010,12 @@ function HtmlTab({ frame, selector }: { frame: Frame; selector: string }) {
     const run = () => {
       pendingSave.current = null
       const live = useStore.getState().canvas?.frames.find((f) => f.id === frame.id) ?? frame
+      const canvas = useStore.getState().canvas
+      if (
+        canvas?.propertyWriter &&
+        componentContextOf(live.html, selector, canvas.components ?? [])?.kind === 'instance'
+      )
+        return
       replaceLayerHtml(live, selector, value)
     }
     pendingSave.current = { timer: window.setTimeout(run, HTML_SAVE_DELAY_MS), run }
@@ -1768,6 +2026,7 @@ function HtmlTab({ frame, selector }: { frame: Frame; selector: string }) {
       variant="code"
       className="min-h-[320px] flex-1"
       value={draft}
+      readOnly={readOnly}
       spellCheck={false}
       onFocus={() => setTyping(true)}
       onBlur={() => setTyping(false)}

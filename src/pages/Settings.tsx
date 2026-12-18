@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useUrlParam } from '../hooks/use-url-param'
 import { navigate } from '../lib/navigate'
 import { useT, type PlainMessageKey } from '../lib/i18n'
 import { ModelAccountPanel } from '../components/ModelAccount'
@@ -61,14 +61,7 @@ const panes: Record<Pane, { title: PlainMessageKey }> = {
 }
 
 function isPane(value: string | null): value is Pane {
-  return value !== null && value in panes
-}
-
-/** ?pane= deep-links a section — the connect modal sends people to ?pane=keys;
- *  /integrations (where OAuth round trips land) opens on Integrations. */
-function initialPane(fallback: Pane): Pane {
-  const pane = new URLSearchParams(location.search).get('pane')
-  return isPane(pane) ? pane : fallback
+  return value !== null && Object.hasOwn(panes, value)
 }
 
 /**
@@ -83,7 +76,9 @@ function initialPane(fallback: Pane): Pane {
 export function Settings({ pane: opening = 'general' }: { pane?: Pane } = {}) {
   /* the sub-nav switches panes rather than scrolling to an anchor — on a page
      this short an anchor jump looks like nothing happened */
-  const [pane, setPane] = useState<Pane>(() => initialPane(opening))
+  /* ?pane= deep-links a section (the connect modal sends people to ?pane=keys); /integrations, where
+     OAuth round trips land, opens on Integrations */
+  const [pane, setPane] = useUrlParam('pane', { defaultValue: opening, validate: isPane })
   const t = useT()
   const { allowance, refresh } = useAllowance()
   const left = allowance ? Math.max(0, allowance.limit - allowance.used) : null

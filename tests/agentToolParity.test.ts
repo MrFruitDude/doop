@@ -25,8 +25,6 @@ const EQUIVALENT: Record<string, string[]> = {
 /** Already in every resident run's prompt, or meaningless for an agent that lives on one canvas. */
 const BY_CONTEXT = [
   'get_guide', // the system prompt carries the guide's sections
-  'get_guidelines', // canvas guidelines ride as a system block
-  'list_guidelines',
   'get_feedback', // feedback, cards and comments arrive in the kickoff
   'get_comments',
   'list_canvases', // a resident run is scoped to its canvas
@@ -39,6 +37,7 @@ const BY_CONTEXT = [
   'create_folder',
   'update_folder',
   'delete_folder',
+  'duplicate_canvas',
   'move_canvas',
   'delete_canvas',
   'get_profile',
@@ -71,12 +70,10 @@ const BY_CONTEXT = [
 /** Real gaps: MCP agents can do these and resident agents cannot yet. */
 const MISSING = [
   'delete_frame',
-  'list_frame_versions',
-  'restore_frame_version',
   'set_page_background',
   'export_frame',
   'upload_asset',
-  'list_linear_issues', // integration tools, registered by their connections
+  'list_linear_issues',
   'get_linear_issue',
   /* a Storybook import is a job a person or a connected agent starts (and the CLI, with an agent
      key); the resident composes from the components it brought */
@@ -135,6 +132,17 @@ async function mcpTools() {
 async function mcpToolNames(): Promise<string[]> {
   return (await mcpTools()).map((tool) => tool.name)
 }
+
+it('shows only the resident agent how to create a large frame before it generates the HTML', async () => {
+  const create = RESIDENT_TOOLS.find((tool) => tool.name === 'create_frame')!
+  expect(create.description).toMatch(
+    /12,000.*create_frame.*returned.*begin_frame_rewrite.*append_frame_rewrite.*commit_frame_rewrite/,
+  )
+  expect(create.input_schema.properties).toMatchObject({ html: { description: expect.stringMatching(/80.*12,000/) } })
+
+  const external = (await mcpTools()).find((tool) => tool.name === 'create_frame')!
+  expect(JSON.stringify(external)).not.toMatch(/12,?000|begin_frame_rewrite/)
+})
 
 const paramNames = (schema: { properties?: unknown }) => Object.keys(schema.properties ?? {})
 

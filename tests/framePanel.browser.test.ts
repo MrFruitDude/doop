@@ -43,7 +43,8 @@ describe.skipIf(!findBrowserPath())('frame panel', () => {
     const doc = (await (await page.waitForSelector('iframe'))!.contentFrame())!
     await doc.waitForSelector('#content')
     await page.evaluate(() => (window as unknown as PanelWindow).elementPanelHarness.inspectFrame())
-    await page.waitForSelector('input[aria-label="Fill color"]')
+    /* the frame's Fill section has read the root: its color, or Add fill on an unpainted frame */
+    await page.waitForSelector('input[aria-label="Fill color"], [aria-label="Add fill"], [aria-label="Remove fill"]')
     return doc
   }
 
@@ -89,20 +90,24 @@ describe.skipIf(!findBrowserPath())('frame panel', () => {
 
   it('sizes the frame from a device preset, swaps its orientation and turns it a quarter', async () => {
     await open()
-    await page.click(button('Frame size presets'))
-    const phone = await page.waitForSelector('[data-slot="dropdown-menu-sub-trigger"]::-p-text(Phone)')
+    const phoneGroup = '[data-slot="dropdown-menu-sub-trigger"]::-p-text(Phone)'
+    await page.click(button('Frame templates'))
+    const phone = await page.waitForSelector(phoneGroup)
     await phone!.hover()
     await phone!.press('ArrowRight')
-    /* the submenu opens with its first row focused: iPhone 18 Pro */
-    await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('iPhone 18 Pro'))
+    /* the submenu opens with its first row focused: iPhone 17 */
+    await page.waitForFunction(() => document.activeElement?.textContent?.startsWith('iPhone 17'))
     await page.keyboard.press('Enter')
     await expect.poll(() => [saved.width, saved.height]).toEqual([402, 874])
-    /* the trigger names the preset the frame now is */
-    await page.waitForFunction(
-      (sel) => document.querySelector(sel)?.textContent?.includes('iPhone 18 Pro'),
-      {},
-      button('Frame size presets'),
+    /* the menu names the template the frame now is, beside its group */
+    await page.click(button('Frame templates'))
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('[data-slot="dropdown-menu-sub-trigger"]')].some(
+        (el) => el.textContent?.startsWith('Phone') && el.textContent.includes('iPhone 17'),
+      ),
     )
+    await page.keyboard.press('Escape')
+    await page.waitForSelector(phoneGroup, { hidden: true })
 
     await page.click(button('Swap width and height'))
     await expect.poll(() => [saved.width, saved.height]).toEqual([874, 402])

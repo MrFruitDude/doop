@@ -153,6 +153,7 @@ export const actions: Catalog['actions'] = {
   linkUrl: 'URL',
   linkApply: 'Применить',
   linkRemove: 'Удалить ссылку',
+  printGuides: 'Направляющие для печати',
   imageMenu: 'ИИ-изображение',
   imageEdit: 'Изменить с ИИ…',
   imageRemoveBackground: 'Удалить фон',

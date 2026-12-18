@@ -156,4 +156,11 @@ export const stage: Catalog['stage'] = {
   markResolved: '将此讨论标为已解决',
   resolveFailed: '无法解决评论。请重试。',
   commentFailed: '评论未发送，请重新输入。',
+  canvasLoading: '画布加载中…',
+  editComment: '编辑评论',
+  commentEdited: '已编辑',
+  keepMentions: '请保留原来的提及。如需提及其他人，请发送回复。',
+  commentChanged: '这条评论已更改。请取消后重新编辑以查看最新内容。',
+  editCommentFailed: '无法保存修改。请重试。',
+  framesCount: '{count} 个画框',
 }

@@ -7,9 +7,12 @@
  */
 
 import { AGENT_ROLES } from '../shared/agents.ts'
+import { FREE_UPLOAD_BYTES, PRO_UPLOAD_BYTES } from '../shared/billing.ts'
 import { MAX_DECISION_CHARS } from '../shared/designDecisions.ts'
 import { CODE_COMMIT_META } from '../shared/codeRef.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
+
+export const IMAGE_UPLOAD_LIMITS = `max ${FREE_UPLOAD_BYTES / 1024 / 1024} MB on Free, ${PRO_UPLOAD_BYTES / 1024 / 1024} MB on Pro`
 
 export const GUIDE_TOPICS = [
   'doop-instructions',
@@ -24,6 +27,7 @@ export const GUIDE_TOPICS = [
   'code',
   'shaders',
   'accounts',
+  'print',
 ] as const
 
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
@@ -42,6 +46,7 @@ export const GUIDE_TOPIC_SUMMARIES: Record<GuideTopic, string> = {
   code: "writing a frame's design into the person's codebase and checking the result: baselines, changes, built frames",
   shaders: 'moving gradients, grain and halftone fills',
   accounts: 'linked accounts, servers',
+  print: 'flyers, posters and anything printed: paper sizes, bleed, export ink mappings, the print PDF',
 }
 
 /** The check a frame-writing tool's description asks for, at the moment the HTML is written:
@@ -178,6 +183,7 @@ only run in the player):
   "navigate:abc"},{"on":"key:Escape","action":"back"}]' instead of the single attributes.
 - Wire screens only with these attributes: the player does not follow href links or script click
   handlers between frames.
+- Put shared interactions on the main. Use a named slot for content with its own actions.
 - Menus, dropdowns, popovers and tooltips are overlays, never in-frame scripts that show and hide
   hidden elements. A dropdown recipe: draw the menu as its own small frame, sized to the menu
   itself; on the trigger put data-doop-on="click" data-doop-action="overlay:<menuFrameId>"
@@ -279,9 +285,9 @@ needs a reusable piece the system lacks, add it, then use it.
 - Write a reusable piece as a component the first time, not after the third copy. Adding to a
   canvas whose pages already repeat a block: make the block a component from one existing copy
   (create_component with its frame_id and element) and use it in
-  what you add, rather than writing it out again. Turning the other copies into instances means
-  replacing each with <doop-use> in edit_frame_html; that rewrites the existing pages, so do it
-  when the human asked for that clean-up, and otherwise offer it when you finish.
+  what you add, rather than writing it out again. The other copies stay plain markup: replacing
+  them with <doop-use> (edit_frame_html) rewrites the existing pages, so do it when the human
+  asked for that clean-up, and otherwise offer it when you finish.
 - Components nest, and every rule here applies inside a main too. A main's markup can hold
   <doop-use>, and a change to the inner component reaches every main that uses it and every
   instance of those. A NavItem written out by hand nine times inside a Sidebar is the same mistake
@@ -312,9 +318,50 @@ needs a reusable piece the system lacks, add it, then use it.
 - Vary with props, not copies. An enum prop sets data-<name> on the root, so a variant is plain
   CSS: .btn[data-tone="ghost"] { … }. Hover and focus are ordinary CSS too. You do not need a
   component per state, or per size.
-- For one instance that must differ: use update_instances, or just edit it; edits inside an instance
-  are captured as overrides on that element alone and survive every later change to the main. Do
-  not detach to make a small change.
+- Use declared props for bound content and slots for replaceable regions. Edit unbound text and local
+  styles by stable part key, including the root key from get_component. Edit the main for shared changes.
+  Detach only when the user wants independent structure. Keep unrelated overrides intact.
+- To change one label, link, image, variant or boolean, pass inspect_instances={} to the frame reader to list instance IDs.
+  For a nested instance, use its own instance_id. The parent_instance_id and part locate it in the containing instance.
+  For deeper keyed children, keep the entire binding including parent.through. It identifies each intermediate component.
+  Children placed in a slot also report slot_name. Several children can share a slot, each with its own instance_id.
+  If that child was swapped, the binding edits the replacement. Resetting a property keeps the swap.
+  When property_edits is enabled, read inspect_instances={"instance_id":"abc123","property":"label"}.
+  Pass that binding unchanged to update_instances with one entry
+  {"instance_id":"abc123","property_edit":{"binding":<binding>,"next":"Subscribe"}}.
+  Use a declared option for a variant and "true" or "false" for a boolean. An empty string pins
+  a blank label or URL. Use null to inherit again. Retry a pending save with the
+  same request. On conflict, reread the instance and check the user's intent before continuing.
+- To edit several fields atomically, inspect each field, then pass up to 20 entries to update_instances
+  in the same frame. Use one guarded action per field. Several fields may belong to one instance. Keep ordinary changes and detachments separate.
+  Do not reset an ancestor while editing its descendants. Retry with the exact entries in order.
+  A conflict rejects the whole batch. Read the instances again before making a new decision.
+- For a plain text slot on an outer instance, read inspect_instances={"instance_id":"abc123","slot":"note"}.
+  Send {"instance_id":"abc123","slot_edit":{"binding":<binding>,"next":"New note"}} alone to update_instances.
+  Use the returned fallback as next to restore inheritance. Leave slots containing markup or children intact.
+- For an independent style use inspect_instances={"instance_id":"abc123","part":"hint","field":{"style":"color"}}.
+  For unbound leaf text use "field":"text". Send {"instance_id":"abc123","part_edit":{"binding":<binding>,
+  "next":{"kind":"literal","value":"red"}}}. Use {"kind":"inherit"} to reset just that field.
+  For a nested swap inspect the keyed child's instance_id with swap_to set to a component ID. Check
+  overrides_json before sending the binding as child_swap. The replacement starts with its defaults.
+- To reset one element's custom text and style, pass inspect_instances={"instance_id":"abc123","part":"hint"}
+  using the key from get_component. Send {"instance_id":"abc123","part_reset":<binding>} alone to update_instances.
+  This leaves other parts and declared properties unchanged. Retry using the same binding.
+- For rich content read inspect_instances={"instance_id":"abc123","edit_overrides":true} on the outer instance.
+  Use the returned slot part key, e.g. {"instance_id":"abc123","override_edit":{"binding":<binding>,"parts":{"message":{"slot":"<b>New</b>"}}}}.
+  Send it alone to update_instances. A slot fill replaces its contents including placed children.
+  Use null for that part to restore the default fill. Keep the original request for retries.
+- To detach an outer instance, inspect_instances={"instance_id":"abc123","detach_instance":true}.
+  Send {"instance_id":"abc123","instance_detach":<binding>} alone to update_instances.
+  Its children stay linked. Retry with the same binding after a lost reply. Read the frame again after a change.
+- To reset an outer instance with slots, inspect_instances={"instance_id":"abc123","reset_slot_owner":true}.
+  Check the listed slots and their contents. Reset clears all fills, placed children and other assignments.
+  Send {"instance_id":"abc123","slot_owner_reset":<binding>} alone to update_instances.
+  Retry with the same binding after a lost reply. A changed frame requires a new inspection.
+- To clear an instance and its nested edits, read inspect_instances={"instance_id":"abc123","reset_instance":true}.
+  Check overrides_json, then send {"instance_id":"abc123","instance_reset":<binding>} alone to update_instances.
+  This keeps the instance in its parent, including a swap chosen by the parent. It excludes instances that own slots.
+  Retry with the same binding. If the assignments have changed, read the instance again before resetting it.
 - To change them all, call update_component with find + replace, and read the impact it reports.
   Approved frames keep their sign-off: following a component is not an edit. Never edit each
   instance by hand.
@@ -443,9 +490,8 @@ Viewers watch designs assemble live. Stream with append_frame_html:
 - For small tweaks (copy, a color, one element's spacing) use edit_frame_html — an exact
   find/replace that morphs into the rendered frame in place, with no re-render. Resending
   a whole document via set_frame_html is for genuine redesigns.
-- A change across many frames: find_in_frames lists every frame holding a text or a colour
-  (mode "colour" matches every spelling), and replace_in_frames changes them: dry_run first,
-  then again with the expect it answers. Move a colour onto a token with var(--name).
+- Across many frames: find_in_frames finds a text or colour (mode "colour": every spelling);
+  replace_in_frames changes it, dry_run first, then with the expect it answers.
 - Every replace and stream files the design it overwrote in the frame's version history.
   list_frame_versions shows the earlier states; restore_frame_version brings one back (HTML
   and size). Reach for it when a human asks for the previous version, or when your own
@@ -487,12 +533,11 @@ ${FRAME_STYLES}
 - Size frames to their content: mobile screen 390×844, desktop page 1280×800, card or
   component 480×360, square social post 640×640. Set width/height on create_frame, or
   adjust later with update_frame.
-- Pages: read get_canvas unfiltered first, then related pages with page_id and
-  get_frame_screenshot. For "here", check activePageId and get_selection. Pass pageId to
-  create_frame; check layout.overlaps, fix collisions you cause. One screen per frame.
-  create_canvas_page adds a page, set_canvas_pages renames, reorders or deletes pages,
-  set_page_look sets icons and dividers, update_canvas renames the canvas.
-  Page link: /c/<canvas_id>?page=<page_id>.
+- Pages: read get_canvas unfiltered, then related pages (page_id, get_frame_screenshot).
+  "Here" is activePageId and get_selection. Pass pageId to create_frame; fix overlaps you cause
+  (layout.overlaps). One screen per frame. Large canvas: view="pages", view="layout", or query.
+  create_canvas_page adds a page; set_canvas_pages renames, reorders, deletes; set_page_look
+  sets icons, dividers; update_canvas renames the canvas. Link: /c/<canvas_id>?page=<page_id>.
 - Element links: /c/<canvas_id>?frame=<frame_id>&element=<element_id> points at the one
   element carrying data-doop-id="<element_id>" in that frame's HTML. Find that attribute with
   get_frame before applying the feedback; if no element carries it any more, ask for an
@@ -550,8 +595,8 @@ properties every frame uses, each with a value per theme (light, dark, …) wher
   save_decision; values never do.
 - set_tokens changes, renames or deletes; set_token_themes declares the themes, and a frame
   switches with data-doop-theme="dark" on its <html>. A token change restyles every frame
-  naming it at once, with no frame version: get_tokens with usage shows what a token reaches,
-  set_tokens dry_run what a call would change, and each answer carries its undo calls.
+  naming it at once, with no frame version: get_tokens usage shows its reach, set_tokens
+  dry_run previews, and each answer carries its undo calls.
 - get_tokens exports them as json, css, a Tailwind @theme block or markdown. People and
   build scripts read the same over HTTP: /api/canvases/<id>/tokens?format=css|tailwind|md
   and /api/canvases/<id>/styleguide.md (tokens plus style guides as one markdown file).
@@ -1007,7 +1052,7 @@ any public image URL. Source images in this order:
     wanted as vectors is still drawn as SVG by hand.
   - **upscale**: 2K, 4K or 8K of the same picture, only for an export or a large hero.
   A long mode that is still running answers a job_id; call edit_image with it to wait.
-- **Your own file — upload_asset** (png/jpg/webp/gif/svg, max 5 MB), with the
+- **Your own file — upload_asset** (png/jpg/webp/avif/gif/svg, ${IMAGE_UPLOAD_LIMITS}), with the
   canvas_id it belongs to and ONE input, chosen by where the file lives:
   - Remote (it has a public URL): pass source_url — the server fetches it directly.
   - Local (a file on your machine): pass local_file=true. You get a one-time upload URL
@@ -1249,6 +1294,46 @@ frame beside it and never freeze (get_guide({ topic: "code" })).
 `,
   tango: TANGO,
   code: CODE_GUIDE,
+  print: `# Print — flyers, posters, cards
+
+A design for print is a frame at its paper size plus the bleed, CMYK colors, and a print PDF.
+
+## The frame
+
+- Size it as the paper plus 3 mm bleed on every side, in CSS px: the paper rounded up to whole
+  px (1 mm = 3.7795 px) plus 12 px of bleed each side. A4 818x1147, A5 584x818, A6 421x584,
+  DL 399x818, US Letter 840x1080 (landscape swaps them). People pick these from the template
+  button in the Layout header; the canvas then shows the trim line (magenta) 12 px in from the
+  frame's edge and the safe line (cyan) at 24 px.
+- Backgrounds and full-bleed images run to the frame's edge, past the trim: that is the bleed
+  and it is cut off. Keep text, logos and anything that must survive the cut inside the safe
+  line, at least 24 px from the frame's edge.
+- No viewport units and no layout that depends on a browser window: the page is the frame.
+- Type for print: body 9-11 pt is 12-15 px; nothing under 6 pt (8 px); hairlines at least 0.5 px.
+
+## Color
+
+- Design with screen colors. Set exact process inks in Export → Print PDF (CMYK) → Colors.
+  Leave the ink fields empty to convert through the selected ICC profile. Pure black defaults to K only.
+- For an agent export, pass print_colors to export_frame, for example
+  [{ hex: "#e4002b", cmyk: { c: 0, m: 100, y: 80, k: 0 } }]. The dialog saves mappings
+  on the canvas. An agent can override them for one PDF. Use the printer's supplied ink values.
+- Preflight flags mapped colors above 300% total ink when used in the PDF.
+
+## Images
+
+- An image prints sharp at 300 ppi: its pixels ÷ (its width in px ÷ 96). A full-width A4 photo
+  needs about 2,500 px across. search_images photos are fetched at three times their size for
+  print, which covers most layouts; logos should be vector (SVG).
+
+## The PDF
+
+- export_frame with format "print-pdf" returns a PDF/X-4 in CMYK with TrimBox and BleedBox and
+  crop marks; bleed_mm, crop_marks and pdfx ("x1a" for printers that ask for PDF/X-1a) adjust
+  it, and profile picks the printer's CMYK profile (the result names the one used). Pass frame_ids for
+  front and back as one PDF. Its preflight list names images below
+  print resolution and swatches with too much ink: fix them before your human sends it off.
+`,
 }
 
 /** One topic's text; the main guide takes the integrations this server has as a closing section. */

@@ -67,7 +67,7 @@ export async function ensureSeed(): Promise<Seed> {
   rmSync(building, { recursive: true, force: true })
   mkdirSync(building, { recursive: true })
   console.log('[bench] seeding the canvases, kept for later runs')
-  const server = await boot({ PORT: String(await freePort()), TERSE_ACTOR_URL: '' }, building)
+  const server = await boot({ PORT: String(await freePort()), DURABLE_ACTORS_CONTROL_PLANE_URL: '' }, building)
   try {
     const user = await signedIn(server, 'sign-up', { email: EMAIL, password: PASSWORD, name: 'Bench User' })
     /* the questionnaire a new account is asked first would cover the canvas: skipped, as a person would */

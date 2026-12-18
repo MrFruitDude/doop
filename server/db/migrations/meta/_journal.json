@@ -94,6 +94,14 @@
     { "idx": 84, "version": "7", "when": 1796938959297, "tag": "0084_linear_api_url", "breakpoints": true },
     { "idx": 85, "version": "7", "when": 1796941339460, "tag": "0085_linked_accounts", "breakpoints": true },
     { "idx": 86, "version": "7", "when": 1796950642828, "tag": "0086_skill_toolkits", "breakpoints": true },
-    { "idx": 87, "version": "7", "when": 1797032518843, "tag": "0074_workspace_frame_statuses", "breakpoints": true }
+    { "idx": 87, "version": "7", "when": 1797032518843, "tag": "0074_workspace_frame_statuses", "breakpoints": true },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797577083127,
+      "tag": "0075_canvas_actors_and_shared_edits",
+      "breakpoints": true
+    },
+    { "idx": 89, "version": "7", "when": 1797578052274, "tag": "0076_actor_ticket_holders", "breakpoints": true }
   ]
 }

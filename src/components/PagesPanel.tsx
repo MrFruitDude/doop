@@ -56,9 +56,13 @@ const sectionBtn = 'size-5 rounded-tag text-ink-faint hover:bg-paper-deep hover:
 /** `onFind` opens Find in the page list's and layer tree's place (`PageFind`). */
 export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () => void }) {
   const [pagesPct, setPagesPct] = usePagesPct(canvasId)
-  const canvas = useStore((s) => s.canvas)
+  /* the pages and whether the selection has a frame to move, not the frames:
+     a drag does not draw the list again */
+  const loaded = useStore((s) => s.canvas?.id === canvasId)
+  const storedPages = useStore((s) => s.canvas?.pages)
   const activePageId = useStore((s) => s.activePageId)
   const selectedIds = useStore((s) => s.selectedIds)
+  const canMove = useStore((s) => !!s.canvas?.frames.some((f) => s.selectedIds.includes(f.id) && !f.locked))
   /* view and comment links switch pages; they add, rename and move none */
   const readOnly = useStore((s) => !canEditOpenCanvas(s))
   const [deleting, setDeleting] = useState<{ canvasId: string; page: CanvasPageInfo; ids: string[] } | null>(null)
@@ -77,9 +81,8 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
   const stopDrag = useRef<(() => void) | null>(null)
   useEffect(() => () => stopDrag.current?.(), [])
   const t = useT()
-  if (!canvas) return null
-  const pages = canvasPages(canvas)
-  const movableIds = canvas.frames.filter((f) => selectedIds.includes(f.id) && !f.locked).map((f) => f.id)
+  if (!loaded) return null
+  const pages = canvasPages({ id: canvasId, pages: storedPages })
   /* the picker is there to move the selection somewhere else, so it needs a second page */
   const showMovePicker = !readOnly && selectedIds.length > 0 && pages.length > 1
   const minPx = pagesMinPx(showMovePicker)
@@ -139,6 +142,7 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
   }
 
   async function confirmDelete() {
+    const { canvas } = useStore.getState()
     if (!deleting || !canvas || deleting.canvasId !== canvas.id) return
     setBusy(true)
     try {
@@ -281,8 +285,8 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
   /** A page's icon: not a page-list edit, so it saves on its own
    *  (lib/pageEdits), shown at once and undoable. */
   function changeIcon(pageId: string, icon: PageIconName | null) {
-    if (!canvas) return
-    const canvasId = canvas.id
+    const { canvas } = useStore.getState()
+    if (canvas?.id !== canvasId) return
     setPageIcon(canvas, pageId, icon).catch(() => {
       if (useStore.getState().canvas?.id === canvasId) useStore.getState().pushNotice(t('panels.pagesLookFailed'))
     })
@@ -290,7 +294,6 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
 
   /** Lay the dividers out again, after the page-list edits queued before it. */
   function changeDividers(edit: (slots: number[]) => number[] | null) {
-    const canvasId = canvas?.id
     const task = saveQueue.current.then(async () => {
       const current = useStore.getState().canvas
       if (!current || current.id !== canvasId) return
@@ -460,7 +463,7 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
           }}
         >
           {/* the one entry a viewer has too: a link changes nothing */}
-          <ContextMenuItem onSelect={() => void copyPageLink(canvas.id, page.id)}>
+          <ContextMenuItem onSelect={() => void copyPageLink(canvasId, page.id)}>
             {t('panels.pagesCopyLink')}
           </ContextMenuItem>
           {!readOnly && (
@@ -488,6 +491,8 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
                 tone="danger"
                 disabled={busy || pages.length === 1}
                 onSelect={() => {
+                  const { canvas } = useStore.getState()
+                  if (canvas?.id !== canvasId) return
                   const ids = canvas.frames.filter((f) => framePageId(canvas, f) === page.id).map((f) => f.id)
                   if (ids.length) setDeleting({ canvasId: canvas.id, page, ids })
                   else void save((current) => (current.length > 1 ? current.filter((p) => p.id !== page.id) : null))
@@ -536,7 +541,7 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
            keys stop here; React bubbles the portalled list's keys through this
            div too, before the native event reaches window */
         <div className="flex-none px-2 pb-2" onKeyDown={(e) => e.stopPropagation()}>
-          <Select value="" disabled={busy || !movableIds.length} onValueChange={(id) => void moveSelection(id)}>
+          <Select value="" disabled={busy || !canMove} onValueChange={(id) => void moveSelection(id)}>
             <SelectTrigger size="sm" className="w-full" aria-label={t('panels.pagesMoveSelection')}>
               <SelectValue placeholder={t('panels.pagesMoveSelectionPlaceholder')} />
             </SelectTrigger>
@@ -553,7 +558,7 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
         </div>
       )}
       <ConfirmDialog
-        open={!!deleting && deleting.canvasId === canvas.id}
+        open={!!deleting && deleting.canvasId === canvasId}
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}

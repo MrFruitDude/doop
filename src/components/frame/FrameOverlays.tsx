@@ -1,3 +1,5 @@
+import { partSelection } from '../../lib/partStyles'
+import { linkedLayers } from '../../lib/layerTargets'
 import type { FrameLayerProps } from './frameLayerProps'
 import type { ReactNode } from 'react'
 import { ImageCropEditor } from '../ImageCropEditor'
@@ -8,6 +10,7 @@ import { selectionBox } from '../../lib/elementRotate'
 import { FrameResizeHandles } from '../FrameResizeHandles'
 import { DashedOutlines, HoverHighlight } from '../HoverHighlight'
 import { LayoutHandles } from '../LayoutHandles'
+import { PrintGuides } from './PrintGuides'
 import type { HoverHit } from './frameProbe'
 import type { useFrameEditing } from './useFrameEditing'
 import type { useFrameSelection } from './useFrameSelection'
@@ -88,7 +91,8 @@ export function FrameOverlays({
     !!probe.sizable &&
     !probe.locked &&
     !frame.locked &&
-    !readOnly
+    !readOnly &&
+    (!linkedLayers(frame, [probe.selector]) || !!partSelection(frame, [probe.selector]))
   /* the hover outline is for what the pointer could pick: an element already
      picked wears its selection hairline, and the hover's blue wash on top of
      it would tint a picked root wrapper's whole frame. A standalone element's
@@ -109,6 +113,7 @@ export function FrameOverlays({
       className="pointer-events-none absolute inset-0"
       style={{ zIndex: lifted ? SELECTION_CHROME_Z : undefined }}
     >
+      <PrintGuides width={frame.width} height={frame.height} />
       {/* the frame's selection ring (not over an agent's stream, which has
               its own): two screen pixels straddling its edge, so on the pixel
               grid it runs down the middle of the edge's line */}
@@ -152,8 +157,11 @@ export function FrameOverlays({
         )}
         {hover && hoverRect && !linkHovered && !hoverOnSelected && showElements && !resizing && (
           /* the hover: a 2px line on the layer's edge, no wash, and the layers
-             inside it dashed, so a double-click's target shows */
-          <HoverHighlight rect={hoverRect} childRects={hover.children ?? []} />
+             inside it dashed, so a double-click's target shows; isolated from
+             the floating controls */
+          <div className="absolute inset-0 z-[4] will-change-transform">
+            <HoverHighlight rect={hoverRect} childRects={hover.children ?? []} tag={hover.tag} />
+          </div>
         )}
         {/* the box that lays out the pick, dashed as a selection's parent */}
         {probe?.parentRect &&

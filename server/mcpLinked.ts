@@ -72,9 +72,10 @@ function namedIds(args: Record<string, unknown>): string[] {
   return ids
 }
 
-/** True when this server holds the canvas or frame itself. */
-function isHere(id: string): boolean {
-  return Boolean(store.getCanvas(id) ?? store.getFrame(id))
+/** True when this server holds the canvas or frame itself, in memory or only as a row. */
+async function isHere(id: string): Promise<boolean> {
+  if (store.canvasIfLoaded(id)) return true
+  return Boolean((await store.open(id)) ?? (await store.openFrame(id)))
 }
 
 export function routeLinkedAccounts(server: McpServer, userId: string | undefined, owner: string | undefined): void {
@@ -104,9 +105,9 @@ export function routeLinkedAccounts(server: McpServer, userId: string | undefine
     }
     if (named) return null
     for (const id of namedIds(args)) {
-      if (isHere(id)) continue
+      /* an id no linked listing showed is this server's: nothing to look up */
       const linkId = routeOf(userId, id)
-      if (!linkId) continue
+      if (!linkId || (await isHere(id))) continue
       const link = (await myLinks()).find((l) => l.id === linkId)
       if (link) return link
     }

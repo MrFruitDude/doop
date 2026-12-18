@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { GuidelineDoc, MemoryReference } from '../../shared/types'
 import { canEditOpenCanvas, useStore } from '../lib/store'
-import { api } from '../lib/api'
+import { api, noticeFailure } from '../lib/api'
 import { timeAgo } from '../lib/time'
+import { Switch } from './ui/switch'
+import { TrashIcon } from './ui/icons'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { Input } from './ui/input'
@@ -16,11 +18,6 @@ import { getLocale, t as translate, useT } from '@/lib/i18n'
 
 const MAX_GUIDELINE_CHARS = 24_000
 const MAX_TITLE_CHARS = 80
-/* One array for "none": a selector must answer the same reference for the same state
- * (zustand 5 reads it through useSyncExternalStore), and a fresh `[]` each call never settles. */
-const NO_GUIDELINES: GuidelineDoc[] = []
-const NO_REFERENCES: MemoryReference[] = []
-
 /* Timestamp/author line under a modal heading. */
 const meta = 'mt-1.5 text-caption text-ink-faint'
 const errorText = 'mt-2.5 text-body text-accent-ink'
@@ -47,20 +44,26 @@ function slugify(title: string): string {
     .slice(0, 64)
 }
 
-/** The Memory tab in the side panel: the canvas's design brain. References
- *  (pinned exemplar frames), Rules (the style guides), Decisions (captured
- *  feedback) — plus pending distiller proposals to accept or dismiss. */
+/* stable empty list, so a canvas without memory does not re-render the tab on every store update */
+const NO_REFERENCES: readonly MemoryReference[] = []
+const NO_DOCS: readonly GuidelineDoc[] = []
+
+/** Style guides, captured decisions and suggested rules for the canvas. */
 export function MemoryPanel() {
   const canvasId = useStore((s) => s.canvas?.id)
-  const docs = useStore((s) => s.canvas?.guidelines ?? NO_GUIDELINES)
   const references = useStore((s) => s.canvas?.references ?? NO_REFERENCES)
+  const [openRef, setOpenRef] = useState<string | null>(null)
+  const docs = useStore((s) => s.canvas?.guidelines ?? NO_DOCS)
   const decisions = useStore((s) => s.decisions)
+  const captureEnabled = useStore((s) => s.canvas?.decisionCaptureEnabled !== false)
+  const [savingCapture, setSavingCapture] = useState(false)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const deleting = decisions.find((d) => d.id === deleteId)
   const proposals = useStore((s) => s.proposals)
   /* view and comment links read Memory; they do not curate it */
   const readOnly = useStore((s) => !canEditOpenCanvas(s))
   /** slug of the open guide, '' = create a new one, null = closed */
   const [openGuide, setOpenGuide] = useState<string | null>(null)
-  const [openRef, setOpenRef] = useState<string | null>(null)
   const t = useT()
 
   if (!canvasId) return null
@@ -102,7 +105,9 @@ export function MemoryPanel() {
               variant="ghost"
               size="sm"
               className="text-caption"
-              onClick={() => api.resolveProposal(canvasId, p.id, false).catch(console.error)}
+              onClick={() =>
+                api.resolveProposal(canvasId, p.id, false).catch(noticeFailure(t('panels.memoryProposalFailed')))
+              }
             >
               {t('panels.memoryDismiss')}
             </Button>
@@ -110,7 +115,9 @@ export function MemoryPanel() {
               variant="primary"
               size="sm"
               className="text-caption"
-              onClick={() => api.resolveProposal(canvasId, p.id, true).catch(console.error)}
+              onClick={() =>
+                api.resolveProposal(canvasId, p.id, true).catch(noticeFailure(t('panels.memoryProposalFailed')))
+              }
             >
               {t('panels.memoryAddToRules')}
             </Button>
@@ -159,14 +166,48 @@ export function MemoryPanel() {
         </ListRow>
       ))}
 
-      {decisions.length > 0 && (
+      {(!readOnly || decisions.length > 0) && (
         <>
           <ListSection>
             <span>{t('panels.memoryDecisions')}</span>
           </ListSection>
-          {decisions.slice(0, 20).map((d) => (
+          {!readOnly && (
+            <ListItem className="gap-1">
+              <label className="flex items-center justify-between gap-2 text-body font-medium text-ink">
+                {t('panels.memoryCapture')}
+                <Switch
+                  size="sm"
+                  checked={captureEnabled}
+                  disabled={savingCapture}
+                  onCheckedChange={(enabled) => {
+                    setSavingCapture(true)
+                    void api
+                      .setDecisionCapture(canvasId, enabled)
+                      .catch(noticeFailure(t('panels.memoryCaptureFailed')))
+                      .finally(() => setSavingCapture(false))
+                  }}
+                />
+              </label>
+              <ListMeta>{t('panels.memoryCaptureHint')}</ListMeta>
+            </ListItem>
+          )}
+          {decisions.map((d) => (
             <ListItem key={d.id} title={d.summary ? `${d.from}: “${d.text}”` : undefined}>
-              <span className="text-body text-ink">{d.summary ?? `“${d.text}”`}</span>
+              <div className="flex items-start justify-between gap-2">
+                <span className="min-w-0 text-body wrap-anywhere text-ink">{d.summary ?? `“${d.text}”`}</span>
+                {!readOnly && (
+                  <Button
+                    variant="bare"
+                    size="icon-sm"
+                    className="hover:text-accent-ink"
+                    title={t('panels.memoryDeleteDecision')}
+                    aria-label={t('panels.memoryDeleteDecision')}
+                    onClick={() => setDeleteId(d.id)}
+                  >
+                    <TrashIcon size="rail" />
+                  </Button>
+                )}
+              </div>
               <ListMeta>
                 {d.from}
                 {d.agentName ? ` → ${d.agentName}` : ''} · {timeAgo(d.at)}
@@ -175,6 +216,27 @@ export function MemoryPanel() {
             </ListItem>
           ))}
         </>
+      )}
+
+      {deleting && !readOnly && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeleteId(null)
+          }}
+          title={t('panels.memoryDeleteDecisionTitle')}
+          description={
+            <>
+              <span className="mb-2 line-clamp-3 wrap-anywhere">“{deleting.summary ?? deleting.text}”</span>
+              {t('panels.memoryDeleteDecisionHint')}
+            </>
+          }
+          confirmLabel={t('panels.memoryDeleteDecision')}
+          destructive
+          onConfirm={() => {
+            void api.deleteDecision(canvasId, deleting.id).catch(noticeFailure(t('panels.memoryDeleteDecisionFailed')))
+          }}
+        />
       )}
 
       {openGuide !== null && (
@@ -272,7 +334,7 @@ function RefModal({
             <Button
               variant="ghost"
               onClick={() => {
-                api.unpinReference(canvasId, reference.id).catch(console.error)
+                api.unpinReference(canvasId, reference.id).catch(noticeFailure(t('panels.memoryUnpinFailed')))
                 onClose()
               }}
             >

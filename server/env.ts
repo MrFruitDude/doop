@@ -127,7 +127,24 @@ const schema = {
   DESKTOP_RELEASES_REPO: githubRepo({ default: undefined }),
   /* the interface language for anyone who has not picked one in Settings */
   DEFAULT_LOCALE: str({ choices: LOCALES, default: FALLBACK_LOCALE }),
-  /* unset = embedded Postgres (PGlite) under ./data/pg */
+  /* Optional canvas actors. With no control plane, canvases stay in Postgres. */
+  DURABLE_ACTORS_CONTROL_PLANE_URL: str({ default: undefined }),
+  DURABLE_ACTORS_PROJECT_ID: str({ default: undefined }),
+  DURABLE_ACTORS_API_KEY: str({ default: undefined }),
+  DATABASE_POOL_MAX: positiveInt({ default: 30 }),
+  DOOP_TEST_COMPONENT_CUTOVER: bool({ default: false }),
+  DOOP_WORK_BUDGET_RESTYLE_MS: nonNegativeInt({ default: 20_000 }),
+  STALL_STACK: bool({ default: true }),
+  GC_PAUSE_LOG_MS: nonNegativeInt({ default: 1000 }),
+  HEAP_JUMP_LOG_MB: nonNegativeInt({ default: 1024, devDefault: 0 }),
+  ASSET_REDIRECTS: bool({ default: false }),
+  GHOSTSCRIPT_PATH: str({ default: 'gs' }),
+  PRINT_CMYK_PROFILE: str({ default: undefined }),
+  PRINT_CMYK_PROFILE_NAME: str({ default: undefined }),
+  PRINT_PROFILES_DIR: str({ default: undefined }),
+  RENDER_MAX_BROWSERS: nonNegativeInt({ default: 0 }),
+  RENDER_PAGES_PER_BROWSER: nonNegativeInt({ default: 0 }),
+  RENDER_QUICK_SCREENSHOTS: bool({ default: false }),
   DATABASE_URL: str({ default: undefined }),
   /* PGlite's buffer cache. Postgres zeroes it at start, so all of it is resident from boot: its
      default 128MB was most of a small server's memory, and the rows Doop reads stay in memory

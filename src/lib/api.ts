@@ -1,11 +1,17 @@
+import type { PropertyCommand, ReferenceChange } from '../../shared/componentPropertyCommand'
+import type { InstanceChange as InstanceChangeInput } from '../../shared/componentCommands'
+export type { InstanceChangeInput }
 import { useStore } from './store'
 import { trackWrite } from './pendingWrites'
 import { frameHtmlReady } from './pages'
+import { noteOwnEdit } from './actorReads'
 import { reportFailedResponse, reportNetworkFailure } from './apiFailures'
+import { beginLocalEdit } from './localEdits'
 import type { InstanceSettings, InstanceSettingsPatch } from '../../shared/instanceSettings'
 import { beginFrameSave } from './frameSaves'
 import { COMPOSES_HEADER } from '../../shared/frameCompose'
 import { frameSource } from './frameCompose'
+import { EditConflict, actorTakes, editOnActor } from './actorFrames'
 import type { StackWrite } from '../../shared/frameStack'
 import type { FrameStatus } from '../../shared/frameStatuses'
 import type {
@@ -49,6 +55,7 @@ import type {
   GithubImportRunner,
   LibraryPublishPolicy,
   LinkSharingPolicy,
+  MemoryReference,
   WorkspaceDetail,
   WorkspaceInvite,
   WorkspaceMember,
@@ -59,13 +66,9 @@ import type { Automation, AutomationRun, AutomationTrigger, Schedule, Step } fro
 import type { BillingInterval, Plan } from '../../shared/billing'
 import type { CanvasRole, LinkAccess } from '../../shared/canvasRole'
 import type { CommentAnchorInput } from '../../shared/comments'
-import type {
-  ComponentCode,
-  ComponentProp,
-  ComponentSnapshot,
-  PartOverride,
-  WireComponentDef,
-} from '../../shared/components'
+import type { ComponentCode, ComponentProp, ComponentSnapshot, WireComponentDef } from '../../shared/components'
+
+export type ComponentPreview = { html: string; width: number; height: number; variants: number } | { image: string }
 
 /** What the server says about a component beyond the definition itself. */
 export interface ComponentInfo {
@@ -80,6 +83,16 @@ export interface ComponentInfo {
   library_update_available?: { from_rev: number; to_rev: number; canvas_id: string }
   rev: number
   usage_by_frame: { id: string; name: string; instances: number; approved: boolean }[]
+}
+
+export interface CommunityComponent {
+  id: string
+  name: string
+  signature: string
+  description: string
+  dependencies: string[] | null
+  localName?: string
+  conflict?: string
 }
 
 export interface ComponentLibrary {
@@ -123,7 +136,8 @@ export interface CanvasLibrary {
   changes: LibraryChangeEntry[]
   published_at?: number
   published_by?: string
-  updates: { id: string; name: string; instances: number }[]
+  /** The notification summary omits instance counts. */
+  updates: { id: string; name: string; instances?: number }[]
   /** as a library: the canvases using it that are on an older publication */
   behind?: { id: string; name: string; components: string[] }[]
 }
@@ -156,13 +170,6 @@ export interface ComponentImpact {
   }
 }
 
-export interface InstanceChangeInput {
-  instanceId: string
-  props?: Record<string, string>
-  overrides?: Record<string, PartOverride>
-  reset?: boolean | string[]
-  detach?: boolean
-}
 import type { CustomFont } from '../../shared/fonts'
 import type {
   BuiltInAgent,
@@ -515,7 +522,6 @@ export interface AutomationInput {
 /** The Integrations page: per-provider connection state. A provider the
  *  server has no app credentials for reports `enabled: false`. */
 export interface IntegrationsStatus {
-  [integration: string]: unknown
   meta: {
     enabled: boolean
     connected: boolean
@@ -524,8 +530,12 @@ export interface IntegrationsStatus {
     connectedAt?: number
     expiresAt?: number | null
   }
+  /** one key per extension (see src/integrations) — each integration's
+   *  client module knows its own shape */
+  [integration: string]: unknown
 }
 import { getIdentity } from './identity'
+import { editorSession } from './editorSession'
 
 function agentScope(workspaceId: string | undefined): string {
   return workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ''
@@ -555,9 +565,12 @@ function actor() {
 export class ApiError extends Error {
   status: number
   body: Record<string, unknown>
-  constructor(status: number, text: string) {
+  /** seconds the server asked to wait before trying again (`Retry-After`), when it said */
+  retryAfterS?: number
+  constructor(status: number, text: string, retryAfterS?: number) {
     super(`${status} ${text}`)
     this.status = status
+    if (retryAfterS !== undefined) this.retryAfterS = retryAfterS
     try {
       this.body = JSON.parse(text)
     } catch {
@@ -611,6 +624,8 @@ export async function sendWithRetry(send: () => Promise<Response>, pauses = UPLO
   }
 }
 
+/** A `.catch` for a canvas action whose success shows itself (a broadcast, the list it changes):
+ *  its failure says why in the canvas's toast instead of only in the console. */
 export function noticeFailure(fallback: string): (err: unknown) => void {
   return (err) => useStore.getState().pushNotice(errorMessage(err, fallback))
 }
@@ -621,7 +636,7 @@ export async function req<T>(url: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', [COMPOSES_HEADER]: '1' },
     ...init,
   })
-  if (!res.ok) throw new ApiError(res.status, await res.text())
+  if (!res.ok) throw new ApiError(res.status, await res.text(), retryAfterOf(res))
   return res.json()
 }
 
@@ -638,6 +653,32 @@ async function reportedFetch(url: string, init: RequestInit): Promise<Response> 
   }
   if (!res.ok) reportFailedResponse(init.method, url, res)
   return res
+}
+
+function retryAfterOf(res: Response): number | undefined {
+  const header = res.headers.get('Retry-After')
+  const seconds = header === null || header.trim() === '' ? NaN : Number(header)
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined
+}
+
+/** canvas-actors: how often an edit sent through the app API under its request id is sent while
+ *  the server answers 503 (its canvas's actor busy), and the longest wait between two tries. */
+const throughRetry = { tries: 3, maxWaitS: 10 }
+
+/** An edit sent through the app API under the request id it was sent to the actor with: a 503
+ *  (the actor did not take it in time) is sent again after `Retry-After`, under the same id, at
+ *  most `throughRetry.tries` times in all; an edit the actor committed meanwhile is then answered
+ *  as committed, never written twice, so a caller hears no failure for an edit that landed. */
+async function sendUnderRequestId<T>(send: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await send()
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 503) || attempt >= throughRetry.tries) throw error
+      const waitS = Math.min(throughRetry.maxWaitS, error.retryAfterS ?? 1)
+      await new Promise((resolve) => setTimeout(resolve, waitS * 1000))
+    }
+  }
 }
 
 export const api = {
@@ -776,6 +817,7 @@ export const api = {
     req(`/api/canvases/${id}/folder`, { method: 'PUT', body: JSON.stringify({ folderId }) }),
   duplicateCanvas: (id: string) => req<ClientCanvas>(`/api/canvases/${id}/duplicate`, { method: 'POST' }),
   claimCanvas: (id: string) => req(`/api/canvases/${id}/claim`, { method: 'POST' }),
+  /* "Set as thumbnail": the frame dashboards preview the canvas by; null resets it */
   setCanvasThumbnail: (id: string, frameId: string | null) =>
     req<{ thumbnailFrameId: string | null }>(`/api/canvases/${id}/thumbnail`, {
       method: 'PUT',
@@ -794,6 +836,17 @@ export const api = {
     }),
   unpublishCanvas: (id: string) => req(`/api/canvases/${id}/publish`, { method: 'DELETE' }),
   listCommunity: () => req<CommunityItem[]>('/api/community'),
+  communityComponents: (canvasId: string, listing: string) =>
+    req<{ components: CommunityComponent[]; version: string }>(
+      `/api/canvases/${canvasId}/community-components/${listing}`,
+    ),
+  communityPreview: (listing: string, id: string) =>
+    req<ComponentPreview>(`/api/community/${listing}/components/${id}/preview`),
+  copyCommunityComponents: (canvasId: string, listing: string, selected: string[], version: string) =>
+    req<{ count: number }>(`/api/canvases/${canvasId}/community-components/${listing}`, {
+      method: 'POST',
+      body: JSON.stringify({ selected, version }),
+    }),
   copyCommunityCanvas: (id: string) => req<ClientCanvas>(`/api/community/${id}/copy`, { method: 'POST' }),
   /* collaborators: the owner plus invited members */
   listMembers: (canvasId: string) => req<CanvasMember[]>(`/api/canvases/${canvasId}/members`),
@@ -875,13 +928,17 @@ export const api = {
       method: 'DELETE',
     }),
   /* design memory */
+  setDecisionCapture: (canvasId: string, enabled: boolean) =>
+    req(`/api/canvases/${canvasId}/decision-capture`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  deleteDecision: (canvasId: string, id: string) =>
+    req(`/api/canvases/${canvasId}/decisions/${id}`, { method: 'DELETE' }),
   pinReference: (canvasId: string, frameId: string) =>
-    req(`/api/canvases/${canvasId}/references`, { method: 'POST', body: JSON.stringify({ frameId }) }),
+    req<MemoryReference>(`/api/canvases/${canvasId}/references`, { method: 'POST', body: JSON.stringify({ frameId }) }),
   unpinReference: (canvasId: string, refId: string) =>
     req(`/api/canvases/${canvasId}/references/${refId}`, { method: 'DELETE' }),
   resolveProposal: (canvasId: string, proposalId: string, accept: boolean) =>
     req(`/api/canvases/${canvasId}/proposals/${proposalId}`, { method: 'POST', body: JSON.stringify({ accept }) }),
-  /* raw image bytes -> permanent /a/ URL (5 MB on Free, 100 MB on Pro; type sniffed server-side) */
+  /* raw image bytes -> permanent /a/ URL (plan limit and type checked server-side) */
   uploadAsset: async (canvasId: string, blob: Blob) => {
     const res = await sendWithRetry(() =>
       reportedFetch(`/api/canvases/${canvasId}/assets`, {
@@ -940,6 +997,18 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ pageId: guide.pageId, axis: guide.axis, at: guide.at }),
     }),
+  /* print: the canvas's color map, the colors frames use, the CMYK profiles */
+  printColors: (canvasId: string, frameIds: readonly string[]) =>
+    req<{
+      colors: { hex: string; uses: number }[]
+      printColors: import('../../shared/printColors').PrintColor[]
+    }>(`/api/canvases/${canvasId}/print-colors?frames=${frameIds.map(encodeURIComponent).join(',')}`),
+  setPrintColors: (canvasId: string, colors: import('../../shared/printColors').PrintColor[]) =>
+    req<{ printColors: import('../../shared/printColors').PrintColor[] }>(`/api/canvases/${canvasId}/print-colors`, {
+      method: 'PUT',
+      body: JSON.stringify({ colors }),
+    }),
+  printProfiles: () => req<{ profiles: { id: string; name: string; condition: string }[] }>('/api/print/profiles'),
   deleteGuide: (canvasId: string, guideId: string) =>
     req<{ ok: true }>(`/api/canvases/${canvasId}/guides/${guideId}`, { method: 'DELETE' }),
   deletePage: (canvasId: string, pageId: string, expectedFrameIds: string[]) =>
@@ -973,26 +1042,68 @@ export const api = {
     if (patch.html !== undefined && !frameHtmlReady(useStore.getState(), frameId))
       throw new Error('This page is still loading; try again in a moment.')
     const finish = ['html', 'width', 'height'].some((key) => key in patch) ? beginFrameSave(frameId) : () => {}
+    /* no read from the canvas's actor is laid over this frame until the edit's answer is in */
+    const settled = beginLocalEdit(frameId)
     /* only ever a frame's source leaves this browser: on a canvas on an actor the edit
        is stored as sent, with no server pass to take composed blocks out again */
     const sent = patch.html === undefined ? patch : { ...patch, html: frameSource(patch.html) }
     try {
+      /* canvas-actors: on a canvas on an actor the edit goes straight there;
+         if that fails, the app API below saves it the usual way */
+      /* `requestId`: an edit sent to the actor whose answer was lost; on a canvas the actor
+         writes, the server hands it to the actor under that id, which answers one it already
+         committed as committed rather than writing it twice */
+      const save = (requestId?: string) =>
+        req<Frame>('/api/frames/' + frameId, {
+          method: 'PATCH',
+          body: JSON.stringify({ ...sent, expectedUpdatedAt, actor: actor(), ...(requestId ? { requestId } : {}) }),
+        })
+      /* A queued Inspector edit belongs to the canvas where it was typed.
+         Capture its source and destination before waiting for the prior write. */
+      const canvas = useStore.getState().canvas
       if (after) await after
-      return await req<Frame>('/api/frames/' + frameId, {
-        method: 'PATCH',
-        body: JSON.stringify({ ...sent, expectedUpdatedAt, actor: actor() }),
-      })
+      if (canvas?.frameStore === 'actor' && actorTakes(sent)) {
+        const edited = await editOnActor(
+          canvas.id,
+          frameId,
+          sent,
+          (error, requestId) => {
+            console.warn('[canvas actors] direct edit failed; saving through the app', error)
+            return sendUnderRequestId(() => save(requestId))
+          },
+          expectedUpdatedAt,
+        ).catch((error: unknown) => {
+          /* refused as the app API refuses a save the frame moved past: the same 409, with
+             the frame as it stands (left out when the actor could not read it whole), so every
+             caller handles it as it does that one */
+          if (error instanceof EditConflict) {
+            const frame = error.frame?.html === undefined ? undefined : error.frame
+            throw new ApiError(409, JSON.stringify({ error: error.message, ...(frame ? { frame } : {}) }))
+          }
+          throw error
+        })
+        /* on a canvas whose frames this browser reads from the actor, the HTML it holds is this */
+        noteOwnEdit(edited)
+        if (edited.html !== undefined) return edited as Frame
+        /* the actor could not read the frame back: the HTML this browser sent, else the copy
+           it holds, else none (the frame stays unloaded); never an empty document. The room
+           brings the frame as stored */
+        const html = sent.html ?? useStore.getState().canvas?.frames.find((frame) => frame.id === frameId)?.html
+        return (html === undefined ? edited : { ...edited, html }) as Frame
+      }
+      return await save()
     } finally {
       finish()
+      settled()
     }
   },
   components: (canvasId: string) => req<ComponentInfo[]>(`/api/canvases/${canvasId}/components`),
   componentPreview: (canvasId: string, componentId: string) =>
-    req<{ html: string; width: number; height: number; variants: number }>(
-      `/api/canvases/${canvasId}/components/${componentId}/preview`,
-    ),
-  componentLibraries: (canvasId: string) => req<ComponentLibrary[]>(`/api/canvases/${canvasId}/component-libraries`),
-  canvasLibrary: (canvasId: string) => req<CanvasLibrary>(`/api/canvases/${canvasId}/library`),
+    req<ComponentPreview>(`/api/canvases/${canvasId}/components/${componentId}/preview?thumbnail=1`),
+  componentLibraries: (canvasId: string, publishedOnly = false) =>
+    req<ComponentLibrary[]>(`/api/canvases/${canvasId}/component-libraries${publishedOnly ? '?published=1' : ''}`),
+  canvasLibrary: (canvasId: string, summary = false) =>
+    req<CanvasLibrary>(`/api/canvases/${canvasId}/library${summary ? '?summary=1' : ''}`),
   publishLibrary: (canvasId: string, components?: string[]) =>
     req<{ published: LibraryChangeEntry[]; removed: LibraryChangeEntry[] }>(
       `/api/canvases/${canvasId}/library/publish`,
@@ -1005,8 +1116,8 @@ export const api = {
     }),
   /** a published component as its library last published it, before this canvas uses it */
   libraryPreview: (canvasId: string, libraryCanvasId: string, componentId: string) =>
-    req<{ html: string; width: number; height: number; variants: number }>(
-      `/api/canvases/${canvasId}/components/${componentId}/preview?library=${encodeURIComponent(libraryCanvasId)}`,
+    req<ComponentPreview>(
+      `/api/canvases/${canvasId}/components/${componentId}/preview?thumbnail=1&library=${encodeURIComponent(libraryCanvasId)}`,
     ),
   /** pull the library's latest publication into every canvas of the workspace using it */
   updateLibraryEverywhere: (canvasId: string) =>
@@ -1073,10 +1184,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  editProperty: (command: PropertyCommand, fullFrame = false) =>
+    req<{
+      kind: 'committed' | 'repeated'
+      changed: boolean
+      version: number
+      frame?: Frame
+      patch?: { frame: Omit<Frame, 'html'>; reference: ReferenceChange; digest: string }
+    }>(`/api/frames/${command.frameId}/component-property`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        command,
+        includeFrame: true,
+        framePatch: fullFrame ? undefined : 1,
+        actor: { clientId: editorSession().instanceEditClientId },
+      }),
+    }),
   changeInstances: (frameId: string, changes: InstanceChangeInput[]) =>
     req<{ frame: Frame; missing: string[] }>(`/api/frames/${frameId}/instances`, {
       method: 'PATCH',
-      body: JSON.stringify({ changes }),
+      body: JSON.stringify({ changes, actor: { clientId: editorSession().instanceEditClientId } }),
     }),
   /* several frames' stacking order at once, all or nothing */
   restackFrames: (canvasId: string, frames: StackWrite[]) =>
@@ -1255,6 +1382,11 @@ export const api = {
   /** `mentions`: the people picked from the @ list, for names several share */
   replyComment: (commentId: string, text: string, mentions: string[] = []) =>
     req(`/api/comments/${commentId}/replies`, { method: 'POST', body: JSON.stringify({ text, mentions }) }),
+  editComment: (comment: ElementComment, text: string) =>
+    req<ElementComment>(`/api/comments/${comment.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ text, editedAt: comment.editedAt }),
+    }),
   resolveComment: (commentId: string) => req(`/api/comments/${commentId}/resolve`, { method: 'POST' }),
   /** who a comment on this canvas may @mention: owner, members, workspace members */
   canvasPeople: (canvasId: string) => req<CanvasPerson[]>(`/api/canvases/${canvasId}/people`),

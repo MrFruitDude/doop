@@ -281,4 +281,6 @@ export const models: Catalog['models'] = {
   customTestPassed: '{model} respondeu com uma chamada de ferramenta. Pronto para usar.',
   customSave: 'Salvar',
   customAdd: 'Adicionar provedor',
+  cliAgentUnknownVersion:
+    'O Zoop encontrou o {agent}, mas não conseguiu ler a versão. Verifique se há atualizações do app desktop do Zoop e clique em Atualizar.',
 }

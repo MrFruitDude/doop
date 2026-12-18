@@ -158,7 +158,8 @@ function nameRecords(name: Buffer): Map<number, string> {
     const rank = platform === 3 ? (language === 0x409 ? 0 : 1) : platform === 0 ? 2 : platform === 1 ? 3 : 9
     if (rank === 9) continue
     const value = (platform === 1 ? bytes.toString('latin1') : utf16be(bytes)).replace(/\0/g, '').trim()
-    if (!value) continue
+    /* Some files store "false" in place of a name. Let another language or family record win. */
+    if (!value || /^false$/i.test(value)) continue
     const prior = best.get(id)
     if (!prior || rank < prior.rank) best.set(id, { rank, value })
   }
@@ -219,7 +220,7 @@ export function readFontFile(buf: Buffer): FontFileInfo {
   const names = nameRecords(name)
   /* typographic family (16) groups weights that legacy family (1) splits */
   const family = (names.get(16) ?? names.get(1) ?? '').replace(/\s+/g, ' ').slice(0, 100)
-  if (!family) fail('the font does not name its family')
+  if (!family) fail('the font has no valid family name — try another font file')
   return { format, ...FORMATS[format], family, weight: weightOf(tables), style: italicOf(tables) ? 'italic' : 'normal' }
 }
 
