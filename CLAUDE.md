@@ -34,6 +34,12 @@ in the `local-app` skill.
 
 Always use the `clean-code:typescript` skill when writing or reviewing TypeScript code in this repo.
 
+## Optional add-ons
+
+Core must work without the separate `addons/` checkout. Run `bun run setup` in new worktrees
+and `bun run teardown` before removing them. When `addons/` exists, read `addons/README.md`
+before changing shared interfaces, editing add-ons or deploying the combined app.
+
 ## Project layout
 
 ```
