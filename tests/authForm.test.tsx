@@ -115,7 +115,7 @@ describe('sign-up form error handling', () => {
     await open()
     await clickButton('No account yet? Sign up')
     await type('input[autocomplete="name"]', 'New Person')
-    await type('input[autocomplete="email"]', 'newcomer@example.test')
+    await type('input[autocomplete="username"]', 'newcomer@example.test')
     await type('input[autocomplete="new-password"]', 'password12345')
     await clickButton('Sign up')
     /* settled: the form has something to say, or submitting threw */

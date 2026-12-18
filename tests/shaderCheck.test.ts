@@ -10,8 +10,12 @@ import { checkShaderInChrome } from '../server/shaderCheck.ts'
 import { checkShaderDef } from '../server/shaderTools.ts'
 import { findBrowserPath, renderFrame } from '../server/screenshot.ts'
 import { withShaderDef, withShaderScript } from '../shared/shaderMarkup.ts'
+import { store } from '../server/store.ts'
 import type { Frame } from '../shared/types.ts'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
+
+/* the frames' canvas in memory, as the entry point that renders them opens it */
+store.init([{ id: 'shader-check', name: 'Shaders', createdAt: 0, updatedAt: 0, frames: [] }])
 
 /* An agent's GLSL in the server's own Chrome, as create_shader checks it and as a render draws it: the built loader
    from /shaders/, the library's mount and vertex shader, the compiler's own words when it fails. */

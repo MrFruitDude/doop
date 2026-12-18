@@ -490,9 +490,8 @@ Viewers watch designs assemble live. Stream with append_frame_html:
 - For small tweaks (copy, a color, one element's spacing) use edit_frame_html — an exact
   find/replace that morphs into the rendered frame in place, with no re-render. Resending
   a whole document via set_frame_html is for genuine redesigns.
-- A change across many frames: find_in_frames lists every frame holding a text or a colour
-  (mode "colour" matches every spelling), and replace_in_frames changes them: dry_run first,
-  then again with the expect it answers. Move a colour onto a token with var(--name).
+- Across many frames: find_in_frames finds a text or colour (mode "colour": every spelling);
+  replace_in_frames changes it, dry_run first, then with the expect it answers.
 - Every replace and stream files the design it overwrote in the frame's version history.
   list_frame_versions shows the earlier states; restore_frame_version brings one back (HTML
   and size). Reach for it when a human asks for the previous version, or when your own
@@ -534,14 +533,11 @@ ${FRAME_STYLES}
 - Size frames to their content: mobile screen 390×844, desktop page 1280×800, card or
   component 480×360, square social post 640×640. Set width/height on create_frame, or
   adjust later with update_frame.
-- Pages: read get_canvas unfiltered first, then related pages with page_id and
-  get_frame_screenshot. For "here", check activePageId and get_selection. Pass pageId to
-  create_frame; check layout.overlaps, fix collisions you cause. One screen per frame.
-  On a large canvas, get_canvas with view="pages" lists page IDs and counts, view="layout"
-  positions and sizes, and query finds frames by name across pages.
-  create_canvas_page adds a page, set_canvas_pages renames, reorders or deletes pages,
-  set_page_look sets icons and dividers, update_canvas renames the canvas.
-  Page link: /c/<canvas_id>?page=<page_id>.
+- Pages: read get_canvas unfiltered, then related pages (page_id, get_frame_screenshot).
+  "Here" is activePageId and get_selection. Pass pageId to create_frame; fix overlaps you cause
+  (layout.overlaps). One screen per frame. Large canvas: view="pages", view="layout", or query.
+  create_canvas_page adds a page; set_canvas_pages renames, reorders, deletes; set_page_look
+  sets icons, dividers; update_canvas renames the canvas. Link: /c/<canvas_id>?page=<page_id>.
 - Element links: /c/<canvas_id>?frame=<frame_id>&element=<element_id> points at the one
   element carrying data-doop-id="<element_id>" in that frame's HTML. Find that attribute with
   get_frame before applying the feedback; if no element carries it any more, ask for an
@@ -599,8 +595,8 @@ properties every frame uses, each with a value per theme (light, dark, …) wher
   save_decision; values never do.
 - set_tokens changes, renames or deletes; set_token_themes declares the themes, and a frame
   switches with data-doop-theme="dark" on its <html>. A token change restyles every frame
-  naming it at once, with no frame version: get_tokens with usage shows what a token reaches,
-  set_tokens dry_run what a call would change, and each answer carries its undo calls.
+  naming it at once, with no frame version: get_tokens usage shows its reach, set_tokens
+  dry_run previews, and each answer carries its undo calls.
 - get_tokens exports them as json, css, a Tailwind @theme block or markdown. People and
   build scripts read the same over HTTP: /api/canvases/<id>/tokens?format=css|tailwind|md
   and /api/canvases/<id>/styleguide.md (tokens plus style guides as one markdown file).

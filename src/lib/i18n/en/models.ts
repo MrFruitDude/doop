@@ -279,5 +279,5 @@ export const models = {
   customSave: 'Save',
   customAdd: 'Add provider',
   cliAgentUnknownVersion:
-    'Doop found {agent} but could not read its version. Check for a Doop desktop update, then refresh.',
+    'Zoop found {agent} but could not read its version. Check for a Zoop desktop update, then refresh.',
 } as const

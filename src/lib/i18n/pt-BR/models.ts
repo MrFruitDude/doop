@@ -282,5 +282,5 @@ export const models: Catalog['models'] = {
   customSave: 'Salvar',
   customAdd: 'Adicionar provedor',
   cliAgentUnknownVersion:
-    'O Doop encontrou o {agent}, mas não conseguiu ler a versão. Verifique se há atualizações do app desktop do Doop e clique em Atualizar.',
+    'O Zoop encontrou o {agent}, mas não conseguiu ler a versão. Verifique se há atualizações do app desktop do Zoop e clique em Atualizar.',
 }

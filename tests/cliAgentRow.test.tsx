@@ -100,7 +100,7 @@ it('never asks for an OpenCode upgrade when the desktop could not identify the v
   await mount()
   await act(async () => button('Connect')!.click())
   expect(state.connect).not.toHaveBeenCalled()
-  expect(container.textContent).toContain('Doop found OpenCode but could not read its version')
+  expect(container.textContent).toContain('Zoop found OpenCode but could not read its version')
   expect(container.textContent).not.toContain('older than')
   expect(container.textContent).not.toContain('Update OpenCode')
 
@@ -110,7 +110,7 @@ it('never asks for an OpenCode upgrade when the desktop could not identify the v
   await mount()
   await act(async () => button('Connect')!.click())
   expect(state.connect).not.toHaveBeenCalled()
-  expect(container.textContent).toContain('Update the Doop desktop app')
+  expect(container.textContent).toContain('Update the Zoop desktop app')
   expect(container.textContent).not.toContain('Update OpenCode')
 })
 

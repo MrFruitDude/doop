@@ -445,21 +445,29 @@ async function paperDesigns(context: Context, peer: Peer, cache: PaperCache, wan
       artboardWidth ??= drawn.width
       artboardHeight ??= drawn.height
       if (!artboardWidth || !artboardHeight) {
-        const answer = paperAnswer(
-          await peer.call('inspect_node', {
+        /* best effort: a node Paper cannot inspect leaves the size unknown, and the import asks for --width and
+           --height */
+        const bounds = await peer
+          .call('inspect_node', {
             ...(fileId ? { fileId } : {}),
             nodeId: artboard.id,
             maxDepth: 0,
             includeStyles: false,
-          }),
-        )
-        const { node } = parsed<{ node?: { id: string; bounds?: { w: number; h: number } } }>(
-          'inspect_node',
-          answer.body,
-        )
-        if (node?.id === artboard.id) {
-          artboardWidth ??= px(node.bounds?.w)
-          artboardHeight ??= px(node.bounds?.h)
+          })
+          .then(
+            (answer) =>
+              parsed<{ node?: { id: string; bounds?: { w: number; h: number } } }>(
+                'inspect_node',
+                paperAnswer(answer).body,
+              ).node,
+            (error: unknown) => {
+              if (error instanceof CliError) return undefined
+              throw error
+            },
+          )
+        if (bounds?.id === artboard.id) {
+          artboardWidth ??= px(bounds.bounds?.w)
+          artboardHeight ??= px(bounds.bounds?.h)
         }
       }
     }
