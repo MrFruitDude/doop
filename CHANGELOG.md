@@ -5,8 +5,7 @@
 
 ### Bug Fixes
 
-* **actors:** support Windows paths and cross-drive checkouts ([#966](https://github.com/MrFruitDude/doop/issues/966)) ([e6f0709](https://github.com/MrFruitDude/doop/commit/e6f07090b74c1f19c0153f713833d3d2f527f6de))
-* **actors:** support Windows paths and cross-drive checkouts (doop-design/doop[#966](https://github.com/MrFruitDude/doop/issues/966)) ([b873748](https://github.com/MrFruitDude/doop/commit/b87374875b92eec7a87c8dec422598c962b718f3))
+* **actors:** support Windows paths and cross-drive checkouts ([doop-design/doop#966](https://github.com/doop-design/doop/pull/966)) ([b873748](https://github.com/MrFruitDude/doop/commit/b87374875b92eec7a87c8dec422598c962b718f3))
 
 ## [0.52.0](https://github.com/MrFruitDude/doop/compare/v0.51.0...v0.52.0) (2026-12-18)
 
