@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.26.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.25.2...desktop-v0.26.0) (2026-12-18)
+
+
+### Features
+
+* **canvas:** add optional actors and shared component editing ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **canvas:** add optional actors and shared component editing ([0a0ba73](https://github.com/MrFruitDude/doop/commit/0a0ba731178f94cd791ebab5781793b0e53d6b0e))
+
+
+### Bug Fixes
+
+* **actors:** revoke visitor access across server restarts ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **canvas:** keep peer cursors and name tags the same size while zooming ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **canvas:** paste copied layers onto the empty canvas ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **canvas:** paste standalone shapes into the selected frame ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **desktop:** keep working indicators visible during tab switches ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **fonts:** skip false family names on upload ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **frame-runtime:** let external scripts observe the initial render ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **frame-runtime:** prevent unstyled first paint while blocking head scripts load ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **importer:** keep escaped colons when pruning website styles ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **ios:** compile the page list in the app target ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **ios:** show GitHub sign-in when enabled by the server ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+* **test:** make the listen and Paper pixel tests pass on macOS ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+
+
+### Documentation
+
+* **cli:** explain frame JPEGs and timed screenshot capture ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
+
 ## [0.25.2](https://github.com/MrFruitDude/doop/compare/desktop-v0.25.1...desktop-v0.25.2) (2026-12-14)
 
 
