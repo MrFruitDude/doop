@@ -15,7 +15,9 @@ describe.skipIf(!findBrowserPath())('layer hover', () => {
     }))
     await openCanvasPage(page, frames)
     for (const tag of tags) await frameBarrier(page, `iframe[title="${tag}"]`)
-    const tag = () => page.evaluate(() => document.querySelector('[data-hover-outline]')?.textContent ?? null)
+    /* the hovered layer's tag: the fork's hover line has no label, so it is read from data-hover-tag */
+    const tag = () =>
+      page.evaluate(() => document.querySelector('[data-hover-outline]')?.getAttribute('data-hover-tag') ?? null)
     return { page, tag }
   }
 
@@ -34,13 +36,13 @@ describe.skipIf(!findBrowserPath())('layer hover', () => {
         await new Promise(requestAnimationFrame)
       }
       await pan(step)
-      const same = document.querySelector('[data-hover-outline]')?.textContent
+      const same = document.querySelector('[data-hover-outline]')?.getAttribute('data-hover-tag')
       await pan(2 * step)
       const tags = new Set<string | null>()
       const start = performance.now()
       while (performance.now() - start < 300) {
         await pan(0.1)
-        tags.add(document.querySelector('[data-hover-outline]')?.textContent ?? null)
+        tags.add(document.querySelector('[data-hover-outline]')?.getAttribute('data-hover-tag') ?? null)
       }
       return { same, tags: [...tags] }
     }, step)

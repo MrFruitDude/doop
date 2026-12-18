@@ -74,8 +74,11 @@ describe.skipIf(!findBrowserPath())('desktop canvas tools', () => {
     const tabs = '[role="toolbar"]:has(button[aria-label="Memory"])'
     const closeAgents = 'button[aria-label="Close panel"]'
     const account = '[role="toolbar"][aria-label="Account"]'
+    /* docked, the fork's column carries no account toolbar: the docked top bar has the account */
+    const floating = layout === 'floating'
     const top = (await box(inspector)).top
-    const bottom = (await box(account)).bottom
+    if (!floating) expect(await page.$(account)).toBeNull()
+    const bottom = floating ? (await box(account)).bottom : 0
     await page.click(closeAgents)
     await page.waitForSelector(tabs)
     const upper = await box(inspector)
@@ -85,8 +88,8 @@ describe.skipIf(!findBrowserPath())('desktop canvas tools', () => {
     expect(upper.top).toBe(top)
     expect(upper.left).toBe(lower.left)
     expect(upper.width).toBe(lower.width)
-    expect(lower.top - upper.bottom).toBe(layout === 'floating' ? 10 : 0)
-    expect((await box(account)).bottom).toBe(bottom)
+    expect(lower.top - upper.bottom).toBe(floating ? 10 : 0)
+    if (floating) expect((await box(account)).bottom).toBe(bottom)
 
     await page.click('button[aria-label="Page settings"]')
     await page.waitForSelector('input[aria-label="Background"]')
@@ -95,9 +98,11 @@ describe.skipIf(!findBrowserPath())('desktop canvas tools', () => {
     await page.click('[data-slot="panel"]:has(input[aria-label="Background"]) button[aria-label="Close"]')
     await page.waitForSelector(inspector)
     expect(await box(tabs)).toEqual(lower)
-    await page.setViewport({ width: 1440, height: 310 })
-    await page.focus(account + ' button[aria-label="Account"]')
-    expect((await box(account)).bottom).toBeLessThanOrEqual(310)
+    if (floating) {
+      await page.setViewport({ width: 1440, height: 310 })
+      await page.focus(account + ' button[aria-label="Account"]')
+      expect((await box(account)).bottom).toBeLessThanOrEqual(310)
+    }
     await page.click(tabs + ' button[aria-label="Memory"]')
     await page.waitForSelector(closeAgents)
     expect(await page.$(tabs)).toBeNull()

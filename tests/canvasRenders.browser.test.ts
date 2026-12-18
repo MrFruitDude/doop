@@ -27,26 +27,24 @@ describe.skipIf(!findBrowserPath())('render counts in the canvas editor', () => 
     })
     await client.send('LayerTree.enable')
     await page.mouse.move(700, 450)
+    /* the fork's hover is a line on the layer's edge, with no wash (src/components/HoverHighlight.tsx) */
     const outline = (await page.waitForSelector('[data-hover-outline]'))!
-    const wash = (await page.waitForSelector('[data-hover-wash]'))!
     const label = (await page.$('[aria-label="Zoom level"] span'))!
     const before = await label.evaluate((el) => el.textContent)
 
-    const separate = [await outline.backendNodeId(), await wash.backendNodeId(), await label.backendNodeId()]
+    /* the layer the hover paints on: the box that isolates it from the floating controls */
+    const isolated = (await outline.evaluateHandle((el) => el.parentElement!)).asElement()!
+    const separate = [await isolated.backendNodeId(), await label.backendNodeId()]
     await expect.poll(() => painted).toEqual(expect.arrayContaining(separate))
     await client.detach()
 
     // Check the first zoom frame so a highlight hidden only during the gesture would fail.
-    const during = await page.evaluate(
-      async (outline, wash) => {
-        const wheel = new WheelEvent('wheel', { ctrlKey: true, deltaY: -35, clientX: 700, clientY: 450 })
-        document.querySelector('.stage')!.dispatchEvent(wheel)
-        await new Promise(requestAnimationFrame)
-        return outline.checkVisibility() && wash.checkVisibility()
-      },
-      outline,
-      wash,
-    )
+    const during = await page.evaluate(async (outline) => {
+      const wheel = new WheelEvent('wheel', { ctrlKey: true, deltaY: -35, clientX: 700, clientY: 450 })
+      document.querySelector('.stage')!.dispatchEvent(wheel)
+      await new Promise(requestAnimationFrame)
+      return outline.checkVisibility()
+    }, outline)
     expect(during).toBe(true)
     expect(await label.evaluate((el) => el.textContent)).not.toBe(before)
   })
@@ -239,7 +237,7 @@ describe.skipIf(!findBrowserPath())('render counts in the canvas editor', () => 
   h1 { position: absolute; left: 40px; top: 40px; width: 220px; height: 40px; margin: 0 }
 </style></head><body>${body}</body></html>`
 
-    const FIELD = 'textarea[aria-label="Ask the Doop Agent"]'
+    const FIELD = 'textarea[aria-label="Ask the Zoop Agent"]'
     const ELEMENT_CHIP = '[aria-label="Remove element scope"]'
     const FRAME_CHIP = '[aria-label="Remove frame scope"]'
     const HERO = {

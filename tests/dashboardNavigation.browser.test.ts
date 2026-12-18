@@ -41,26 +41,35 @@ describe.skipIf(!findBrowserPath())('dashboard navigation', () => {
   })
 
   const click = (name: string) => page.locator(`::-p-aria(${name}[role="button"])`).click()
-  const active = (name: string) => page.waitForSelector(`button[aria-current="page"] ::-p-text(${name})`)
+  /* the fork's Workspace page switches its panes with tabs; the other pages light a rail row */
+  const tab = (name: string) => page.locator(`::-p-aria(${name}[role="tab"])`).click()
+  const active = (name: string) =>
+    page.waitForSelector(`:is(button[aria-current="page"], [role="tab"][aria-selected="true"]) ::-p-text(${name})`)
+  /* the rail shows one team at a time: pick another from its switcher */
+  const pickTeam = async (name: string) => {
+    await page.locator('button[aria-label^="Team: "]').click()
+    /* the row reads the team's picture (its initial) before its name */
+    await page.locator(`[role="menuitemradio"] ::-p-text(${name})`).click()
+  }
   const param = (name: string) => new URL(page.url()).searchParams.get(name)
 
   it('returns from a canvas to its folder, including after reload and Forward', async () => {
     await page.goto(web.origin)
-    await click('Studio')
+    await pickTeam('Studio')
     await click('Marketing')
     await page.locator('button ::-p-text(Launch)').click()
     await page.waitForSelector('[data-page-id]')
     expect(new URL(page.url()).pathname).toBe(`/c/${canvasId}`)
     await page.goBack()
-    await page.waitForSelector('nav h2')
+    await page.waitForSelector('nav h1 ::-p-text(Marketing)')
     expect(param('scope')).toBe(`ws:${workspaceId}/${folderId}`)
     await page.reload()
-    await page.waitForSelector('nav h2')
+    await page.waitForSelector('nav h1 ::-p-text(Marketing)')
     await page.goBack()
     await active('All canvases')
     expect(param('scope')).toBe(`ws:${workspaceId}`)
     await page.goForward()
-    await page.waitForSelector('nav h2')
+    await page.waitForSelector('nav h1 ::-p-text(Marketing)')
   })
 
   it('opens a newly created folder and keeps it selected', async () => {
@@ -69,7 +78,7 @@ describe.skipIf(!findBrowserPath())('dashboard navigation', () => {
     await click('New folder')
     await page.locator('input[aria-label="Folder name"]').fill('Design')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('nav h2 ::-p-text(Design)')
+    await page.waitForSelector('nav h1 ::-p-text(Design)')
     expect(param('scope')).toMatch(`ws:${workspaceId}/`)
   })
 
@@ -77,7 +86,8 @@ describe.skipIf(!findBrowserPath())('dashboard navigation', () => {
     await page.goto(web.origin + '/?workspace=new')
     await page.locator('input[aria-label="Workspace name"]').fill('New studio')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('h2 ::-p-text(New studio)')
+    /* the page's title names the workspace */
+    await page.waitForSelector('h1 ::-p-text(New studio)')
     expect(param('scope')).toMatch(/^ws:/)
     await page.goBack()
     expect(new URL(page.url()).search).toBe('')
@@ -85,10 +95,10 @@ describe.skipIf(!findBrowserPath())('dashboard navigation', () => {
 
   it('keeps Billing after checkout without repeating the checkout on reload', async () => {
     await page.goto(web.origin + `/w/${workspaceId}?checkout=canceled&session_id=once&from=rail#top`)
-    await active('Plan & billing')
+    await active('Billing')
     expect(page.url()).toContain('?from=rail&pane=billing#top')
     await page.reload()
-    await active('Plan & billing')
+    await active('Billing')
   })
 
   it('replaces a stale folder link without losing the workspace or trapping Back', async () => {
@@ -106,12 +116,13 @@ describe.skipIf(!findBrowserPath())('dashboard navigation', () => {
     ['/w/', 'People', 'Fonts', 'fonts'],
   ])('keeps the active pane on %s', async (path, first, next, value) => {
     await page.goto(web.origin + (path === '/w/' ? path + workspaceId : path))
+    const pick = path === '/w/' ? tab : click
     await active(first)
-    await click(next)
+    await pick(next)
     await active(next)
     expect(param('pane')).toBe(value)
     if (path.startsWith('/settings')) expect(page.url()).toContain('from=%2Fc%2Fabc#top')
-    await click(next)
+    await pick(next)
     await page.reload()
     await active(next)
     await page.goBack()

@@ -25,6 +25,19 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.click('[aria-label="Circle"]')
     await drag([250, 300], [330, 380])
     const [original] = await waitForFrames(1)
+    /* the new shape's document is drawn at the camera's density first, behind a
+       view transition that takes presses on the stage (src/lib/visibleFrameZoom.ts) */
+    await page.waitForFunction(() => {
+      const density = Math.min(16, Math.max(1, Math.ceil(window.drawingHarness.camera().zoom)))
+      const stage = document.querySelector('.stage')
+      return (
+        !!stage &&
+        !stage.matches(':active-view-transition') &&
+        [...document.querySelectorAll<HTMLIFrameElement>('[data-frame-home] > iframe')].every(
+          (frame) => Number(frame.style.zoom || 1) === density,
+        )
+      )
+    })
     for (const reason of ['escape', 'pointer', 'page']) {
       await page.mouse.move(290, 340)
       await page.mouse.down()

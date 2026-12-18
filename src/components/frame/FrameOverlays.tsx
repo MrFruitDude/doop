@@ -160,7 +160,7 @@ export function FrameOverlays({
              inside it dashed, so a double-click's target shows; isolated from
              the floating controls */
           <div className="absolute inset-0 z-[4] will-change-transform">
-            <HoverHighlight rect={hoverRect} childRects={hover.children ?? []} />
+            <HoverHighlight rect={hoverRect} childRects={hover.children ?? []} tag={hover.tag} />
           </div>
         )}
         {/* the box that lays out the pick, dashed as a selection's parent */}

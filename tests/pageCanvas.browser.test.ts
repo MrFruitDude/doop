@@ -659,6 +659,8 @@ describe.skipIf(!findBrowserPath())('pages in the URL', { timeout: 30_000 }, () 
         {},
         before,
       )
+      /* the wheel glides to its target: the camera this view keeps is where it lands */
+      await cameraAtRest(page)
       return camera()
     }
     const mine = await pan()
@@ -687,6 +689,7 @@ describe.skipIf(!findBrowserPath())('pages in the URL', { timeout: 30_000 }, () 
     else expected = await pan()
     await page.waitForSelector(stop, { hidden: true })
     await showCanvasPage(page, frames, query, board)
+    await cameraAtRest(page)
     expect(await activePage()).toBe('first')
     expect(await camera()).toBe(expected)
   })
