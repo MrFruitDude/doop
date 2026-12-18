@@ -134,13 +134,7 @@ async function joinAsGuest(
     actorReads: false,
     sent,
   })
-  const {
-    guidelines: _guidelines,
-    references: _references,
-    memberIds: _memberIds,
-    memberRoles: _memberRoles,
-    ...shown
-  } = opened.canvas
+  const { guidelines: _guidelines, memberIds: _memberIds, memberRoles: _memberRoles, ...shown } = opened.canvas
   send(ws, {
     type: 'init',
     canvas: {

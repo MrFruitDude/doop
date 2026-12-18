@@ -116,6 +116,8 @@ export const canvases = pgTable(
     frameStore: text('frame_store'),
     /** A fresh token on each access change until the actor confirms it closed its sockets. */
     pendingActorRevoke: text('pending_actor_revoke'),
+    /** Retained for earlier servers. New writes use frame_store. */
+    contentStore: text('content_store'),
     /** the frame a person or agent picked as the canvas's thumbnail ("Set as
      *  thumbnail"); null = none picked */
     thumbnailFrameId: text('thumbnail_frame_id'),
@@ -172,6 +174,21 @@ export const actorCleanups = pgTable('actor_cleanups', {
   canvasId: text('canvas_id').primaryKey(),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 })
+
+/** Pending changes from earlier actor implementations. Kept for rolling upgrades. */
+export const actorContentOutbox = pgTable(
+  'actor_content_outbox',
+  {
+    canvasId: text('canvas_id').notNull(),
+    /** 'component' | 'token' | 'themes' */
+    kind: text('kind').notNull(),
+    /** the component's id, the token's name, 'tokenThemes' */
+    key: text('key').notNull(),
+    value: jsonb('value'),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.canvasId, table.kind, table.key] })],
+)
 
 /** A shared workspace: a team's home for canvases. Membership (below) grants
  *  access to every canvas inside it, so a workspace is the org-level unit
@@ -1019,8 +1036,7 @@ export const designTokens = pgTable(
   (t) => [primaryKey({ columns: [t.canvasId, t.name] })],
 )
 
-/** Frames pinned to Memory as style exemplars: the HTML is a snapshot taken
- *  at pin time, deliberately decoupled from the (mutable, deletable) frame. */
+/* Legacy snapshots kept for existing installations. Only canvas deletion touches them. */
 export const memoryReferences = pgTable(
   'memory_references',
   {
@@ -1182,18 +1198,23 @@ export const integrations = pgTable(
   {
     id: text('id').primaryKey(),
     userId: text('user_id').notNull(),
-    /** 'meta' */
+    /** The connection provider. */
     provider: text('provider').notNull(),
     accessToken: sealedText('access_token').notNull(),
+    /** Some OAuth providers rotate this token on every refresh. */
+    refreshToken: sealedText('refresh_token'),
     /** epoch ms the token expires; null = the provider said it doesn't */
     expiresAt: bigint('expires_at', { mode: 'number' }),
     /** the provider-side identity the token belongs to — display only */
     accountName: text('account_name'),
-    /** what the connection unlocks: Meta ad accounts the user may pull from */
+    /** what the connection unlocks: Meta ad accounts the user may pull from;
+     *  empty for providers without sub-accounts */
     accounts: jsonb('accounts').$type<{ id: string; name: string }[]>().notNull(),
     /** Linear only: the GraphQL address of a Linear-compatible server (Tangent) the key is for;
      *  null = the server's own LINEAR_API_URL */
     apiUrl: text('api_url'),
+    /** A provider-specific API origin, if the connection overrides the default. */
+    apiBase: text('api_base'),
     connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
     updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
   },
@@ -1262,6 +1283,14 @@ export const localAgentPreferences = pgTable('local_agent_preferences', {
   model: text('model').notNull().default('default'),
   /** `claude --effort`; null = the CLI's own setting */
   effort: text('effort'),
+})
+
+/** One row per account after the onboarding survey was answered or skipped. */
+export const onboardingProfiles = pgTable('onboarding_profiles', {
+  userId: text('user_id').primaryKey(),
+  role: text('role'),
+  intent: text('intent'),
+  completedAt: bigint('completed_at', { mode: 'number' }).notNull(),
 })
 
 /** A CLI agent on the person's desktop (OpenCode), driven over ACP: on or

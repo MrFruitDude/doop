@@ -1,3 +1,5 @@
+import { optionalEnv } from './optionalEnv.ts'
+import { origin } from './envOrigin.ts'
 import { bool, cleanEnv, EnvMissingError, makeExactValidator, port, str } from 'envalid'
 import type { ReporterOptions } from 'envalid'
 import { createHash } from 'node:crypto'
@@ -33,21 +35,6 @@ import { FALLBACK_LOCALE, LOCALES } from '../shared/locales.ts'
 /* ------------------------------------------------------------------ */
 /* custom validators                                                   */
 /* ------------------------------------------------------------------ */
-
-/** An absolute http(s) URL with any trailing slash removed, so call sites
- *  can append paths without producing `//`. */
-const origin = makeExactValidator<string>((input) => {
-  let parsed: URL
-  try {
-    parsed = new URL(input)
-  } catch {
-    throw new TypeError(`Invalid URL: "${input}"`)
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new TypeError(`Invalid URL (expected http or https): "${input}"`)
-  }
-  return input.replace(/\/+$/, '')
-})
 
 /** A GitHub repository as `owner/name`. */
 const githubRepo = makeExactValidator<string>((input) => {
@@ -131,6 +118,7 @@ const schema = {
   DURABLE_ACTORS_CONTROL_PLANE_URL: str({ default: undefined }),
   DURABLE_ACTORS_PROJECT_ID: str({ default: undefined }),
   DURABLE_ACTORS_API_KEY: str({ default: undefined }),
+  CANVAS_ACTORS_SIGNUP_CAP: nonNegativeInt({ default: 0 }),
   DATABASE_POOL_MAX: positiveInt({ default: 30 }),
   DOOP_TEST_COMPONENT_CUTOVER: bool({ default: false }),
   DOOP_WORK_BUDGET_RESTYLE_MS: nonNegativeInt({ default: 20_000 }),
@@ -253,6 +241,7 @@ const schema = {
 
   /* ------------------------------------------------------ webhooks */
   WEBHOOK_ALLOW_PRIVATE_URLS: bool({ default: false }),
+  POSTHOG_ALLOW_PRIVATE_HOSTS: bool({ default: false }),
 
   /* ------------------------------------------------ resident agents */
   DOOP_AGENT_PROVIDER: str({ choices: ['anthropic', 'azure', 'mistral'], default: 'anthropic' }),
@@ -478,6 +467,10 @@ const schema = {
   POSTHOG_INGEST_HOST: origin({ default: 'https://us.i.posthog.com' }),
   POSTHOG_ASSETS_HOST: origin({ default: 'https://us-assets.i.posthog.com' }),
 
+  /* Optional agent feedback and tool signals. */
+  GLASSRAY_API_KEY: str({ default: undefined }),
+  GLASSRAY_ENDPOINT: str({ default: undefined }),
+
   /* ---------------------------------------------------- backgrounds */
   BACKGROUNDS_ORIGIN: origin({ default: undefined }),
 
@@ -506,6 +499,8 @@ const schema = {
   DOOP_APNS_KEY_ID: str({ default: undefined }),
   DOOP_APNS_PRIVATE_KEY: str({ default: undefined }),
   DOOP_APNS_BUNDLE_ID: str({ default: 'design.doop.ios' }),
+
+  ...optionalEnv,
 }
 
 /** Every declared variable name, for the .env.example coverage test. */

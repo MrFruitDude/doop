@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/button'
 import { HashIcon } from '../../components/ui/icons'
 import { CardError, CardMenu, DesignsHomeFact, DisconnectItem, Fact, IntegrationCard, NotSetUpFact } from '../ui'
 import type { DesignsStatus } from '../../../shared/designHome'
-import { AppIcon, BrandMark } from '@/components/ui/brand-mark'
+import { AppIcon } from '@/components/ui/brand-mark'
 import { useT } from '@/lib/i18n'
 
 interface SlackStatus {
@@ -22,7 +22,7 @@ function statusOf(status: IntegrationsStatus): SlackStatus {
 }
 
 function SlackTile({ size = 24, className }: { size?: number; className?: string }) {
-  return <BrandMark brand="slack" size={size} className={className} />
+  return <AppIcon brand="slack" size={size} flat className={className} />
 }
 
 function SlackSettingsCard({ status, busy, setBusy, setStatus, requestDisconnect }: SettingsCardProps) {

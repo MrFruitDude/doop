@@ -102,6 +102,10 @@
       "tag": "0075_canvas_actors_and_shared_edits",
       "breakpoints": true
     },
-    { "idx": 89, "version": "7", "when": 1797578052274, "tag": "0076_actor_ticket_holders", "breakpoints": true }
+    { "idx": 89, "version": "7", "when": 1797578052274, "tag": "0076_actor_ticket_holders", "breakpoints": true },
+    { "idx": 90, "version": "7", "when": 1797578052275, "tag": "0019_figma_integration", "breakpoints": true },
+    { "idx": 91, "version": "7", "when": 1797578052276, "tag": "0044_posthog_api_base", "breakpoints": true },
+    { "idx": 92, "version": "7", "when": 1797578052277, "tag": "0045_onboarding_profiles", "breakpoints": true },
+    { "idx": 93, "version": "7", "when": 1797578052278, "tag": "0064_canvas_content_store", "breakpoints": true }
   ]
 }

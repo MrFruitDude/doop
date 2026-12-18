@@ -67,9 +67,51 @@ type Grown = Partial<Record<(typeof SNAPSHOT_PARTS)[number], Record<string, Reco
 
 export type AddedEntry = { entry: JournalEntry; upstreamIdx: number }
 
+/**
+ * Upstream's migration tags whose SQL this fork already ran under tags of its own. Upstream renumbered and
+ * regrouped its journal in doop-design/doop#965 (2026-12-18); every statement in these was already in the
+ * fork's journal (its own `0044_design_tokens` … `0076_actor_ticket_holders`), and some are not idempotent,
+ * so appending them again would fail on a database that has run the fork's. They count as known.
+ */
+export const APPLIED_UNDER_FORK_TAGS: ReadonlySet<string> = new Set([
+  '0046_design_tokens',
+  '0047_agent_runner_and_model_accounts',
+  '0049_components',
+  '0050_image_descriptions',
+  '0051_instance_settings',
+  '0052_custom_providers',
+  '0059_canvas_actor_flag',
+  '0060_workspace_seats_bought',
+  '0061_canvas_preview_frame',
+  '0065_workspace_link_sharing',
+  '0066_storybook_sources',
+  '0067_skills',
+  '0068_agent_key',
+  '0069_folders_and_groups',
+  '0070_activity_canvas_at',
+  '0071_agent_webhooks',
+  '0072_tasks_by_canvas',
+  '0074_oauth_provider',
+  '0075_cli_agent_preferences',
+  '0076_canvases_access_indexes',
+  '0077_print_colors',
+  '0078_agent_reply_ran_on',
+  '0079_workspace_frame_statuses',
+  '0080_property_edits',
+  '0081_property_inverse',
+  '0082_pending_actor_assets',
+  /* upstream drops memory_references and 0088 creates it again; the fork never dropped it */
+  '0083_drop_memory_references',
+  '0084_community_component_origin',
+  '0085_comment_edits',
+  '0086_decision_capture',
+  '0087_pending_actor_revoke',
+  '0088_actor_tickets_and_memory',
+])
+
 /** The fork's journal with upstream's entries it does not have yet appended, in upstream's order. */
 export function planJournal(fork: Journal, upstream: Journal): { journal: Journal; added: AddedEntry[] } {
-  const known = new Set(fork.entries.map((entry) => entry.tag))
+  const known = new Set([...fork.entries.map((entry) => entry.tag), ...APPLIED_UNDER_FORK_TAGS])
   const entries = [...fork.entries]
   const added: AddedEntry[] = []
   for (const entry of upstream.entries) {

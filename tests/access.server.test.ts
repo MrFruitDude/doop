@@ -152,7 +152,6 @@ describe('canvas access model', () => {
         })
       ).status,
     ).toBe(200)
-    expect((await owner.post(`/api/canvases/${canvasId}/references`, { frameId })).status).toBe(200)
   })
 
   it('is private by default: non-owners are blocked everywhere', async () => {
@@ -219,11 +218,6 @@ describe('canvas access model', () => {
     expect(copy.frames.map((frame: { canvasId: string }) => frame.canvasId)).toEqual([copy.id, copy.id])
     expect(copy.frames.map((frame: { id: string }) => frame.id)).not.toContain(frameId)
     expect(copy.guidelines).toMatchObject([{ name: 'brand', markdown: 'Use the brand blue.', title: 'Brand' }])
-    expect(copy.references).toHaveLength(1)
-    expect(copy.references[0].id).not.toBe(
-      (await (await owner.get(`/api/canvases/${canvasId}`)).json()).references[0].id,
-    )
-    expect(copy.references[0].frameId).toBe(copy.frames.find((frame: { name: string }) => frame.name === 'F1').id)
     const copiedImage = copy.frames.find((frame: { name: string }) => frame.name === 'F1')
     expect(copiedImage.html).toMatch(/<img src="http:\/\/localhost:\d+\/a\/[A-Za-z0-9_-]+\.png"/)
     const copiedAsset = await fetch(copiedImage.html.match(/src="([^"]+)"/)![1])

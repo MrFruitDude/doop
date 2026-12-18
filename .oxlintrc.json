@@ -17,6 +17,8 @@
     "desktop/src-tauri/target/",
     "desktop/src-tauri-chromium/target/",
     "public/cli/",
+    "public/optional/",
+    "public/*-plugin/",
     "cli/dist/",
     "vscode-extension/out/",
     "vscode-extension/dist/",
@@ -265,7 +267,7 @@
     {
       // A *.fast.test.ts file runs in the unit-fast project without isolation (vite.config.ts), so it mocks no
       // module, stubs no global or env, fakes no timers and asks for no DOM environment.
-      "files": ["tests/**/*.fast.test.{ts,tsx}"],
+      "files": ["tests/**/*.fast.test.{ts,tsx}", "addons/tests/**/*.fast.test.{ts,tsx}"],
       "jsPlugins": ["./scripts/lint-fast-tests.mjs"],
       "rules": {
         "fast-tests/no-isolated-apis": "error"

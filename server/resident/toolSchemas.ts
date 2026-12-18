@@ -1,3 +1,4 @@
+import { signalsEnabled } from '../glassray.ts'
 import { inspectInstances } from '../agentPropertyEdits.ts'
 import { MAX_DECISION_CHARS } from '../../shared/designDecisions.ts'
 import type Anthropic from '@anthropic-ai/sdk'
@@ -14,6 +15,7 @@ import { z } from 'zod'
 import { plainWording } from '../zodWording.ts'
 import { COMPONENT_TOOLS } from '../componentTools.ts'
 import { previewDescription, previewProps } from '../componentPreview.ts'
+import { LIST_PAGES_DESCRIPTION, PAGE_INSIGHTS_DESCRIPTION } from '../posthog/extension.ts'
 
 interface ResidentSchemaOptions<Key extends string> {
   /** the Doop Agent's own wording, for a parameter its run gives another meaning (a page from its page list) */
@@ -108,12 +110,6 @@ const SHARED_PARAMETERS = {
         ),
     },
   }),
-  get_reference: residentParameters(TOOL_SHAPES.get_reference, {
-    describe: {
-      reference_id: 'Reference id from the pinned references in get_canvas',
-    },
-    extend: { canvas_id: OTHER_CANVAS },
-  }),
   search_inspiration: residentParameters(TOOL_SHAPES.search_inspiration),
   save_decision: residentParameters(TOOL_SHAPES.save_decision, {
     describe: {
@@ -162,6 +158,8 @@ const SHARED_PARAMETERS = {
     describe: { pageId: "The page; defaults to the start frame's page (the first page when clearing)" },
   }),
   set_canvas_thumbnail: residentParameters(TOOL_SHAPES.set_canvas_thumbnail),
+  list_posthog_pages: residentParameters(TOOL_SHAPES.list_posthog_pages),
+  get_page_insights: residentParameters(TOOL_SHAPES.get_page_insights),
   export_layer: residentParameters(TOOL_SHAPES.export_layer),
   list_shaders: residentParameters(TOOL_SHAPES.list_shaders),
   set_shader: residentParameters(TOOL_SHAPES.set_shader),
@@ -204,7 +202,7 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: 'get_canvas',
     description:
-      'Get a canvas: its name, its pages and its frames with page, position, size and approval (not the HTML), and what it designs with: tokens, components, fonts, style guide summaries and pinned references. Use list_frames for lightweight frame discovery, view="pages" for page IDs and counts or view="layout" for frame positions and sizes. Use this full overview for canvas-wide context, or pass canvas_id to read another canvas the person you work for can view, such as one they point you at as the style to follow. Another canvas is read-only: look at its frames with screenshot_frame and inspect_frame, and read its tokens with get_tokens given its canvas_id. Its tokens and components belong to it, so match its look with this canvas\'s own rather than naming them in a frame here.',
+      'Get a canvas: its name, its pages and its frames with page, position, size and approval (not the HTML), and what it designs with: tokens, components, fonts and style guide summaries. Use list_frames for lightweight frame discovery, view="pages" for page IDs and counts or view="layout" for frame positions and sizes. Use this full overview for canvas-wide context, or pass canvas_id to read another canvas the person you work for can view, such as one they point you at as the style to follow. Another canvas is read-only: look at its frames with screenshot_frame and inspect_frame, and read its tokens with get_tokens given its canvas_id. Its tokens and components belong to it, so match its look with this canvas\'s own rather than naming them in a frame here.',
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_canvas),
   },
   {
@@ -350,12 +348,6 @@ const TOOLS: Anthropic.Tool[] = [
     description:
       'Import one public web page onto the current canvas as an editable HTML snapshot. Scripts and iframes are removed and stylesheets are inlined. Set as_reference=true when it is source material for a separate design; matching reference snapshots are reused across pipeline stages. Set false when importing or editing the snapshot itself is the deliverable; this creates a fresh deliverable copy. Call screenshot_frame on the returned frame.',
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.import_webpage),
-  },
-  {
-    name: 'get_reference',
-    description:
-      'Read a pinned style reference — a design a human marked "more like this" — as a rendered screenshot plus its HTML. get_canvas lists reference IDs. Pass canvas_id to read a reference pinned on another canvas. Match the reference\'s palette, typography and spacing in what you design.',
-    input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_reference),
   },
   {
     name: 'search_inspiration',
@@ -536,6 +528,16 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: jsonSchemaOf(SHARED_PARAMETERS.create_shader),
   },
   {
+    name: 'list_posthog_pages',
+    description: LIST_PAGES_DESCRIPTION,
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.list_posthog_pages),
+  },
+  {
+    name: 'get_page_insights',
+    description: PAGE_INSIGHTS_DESCRIPTION,
+    input_schema: jsonSchemaOf(SHARED_PARAMETERS.get_page_insights),
+  },
+  {
     name: 'list_frame_versions',
     description:
       'List the earlier states of a frame on this canvas, newest first: every design a replace, a rewrite or a restore overwrote, with who authored it (savedBy, savedByKind) and when. The frame as it is now is not in the list. HTML is not included — restore_frame_version brings a state back.',
@@ -563,8 +565,27 @@ TOOLS.push({
   input_schema: jsonSchemaOf(SCREENSHOT_COMPONENT_PARAMETERS),
 })
 
-export function toolsForRun(allowNoChange: boolean) {
-  return TOOLS.filter((tool) => allowNoChange || tool.name !== 'finish_without_changes')
+if (signalsEnabled())
+  TOOLS.push({
+    name: 'mark_correction',
+    description:
+      'Say that a piece of the human feedback in your kickoff is a correction: the person says the earlier work is wrong, misses something they had asked for, or is not what they wanted. Pass its number from the list. Do not call it for a request for something new or more ("now add a footer"), and call it before you start on the feedback.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        feedback: { type: 'number', description: 'The number of the feedback in the kickoff list, starting at 1' },
+      },
+      required: ['feedback'],
+    },
+  })
+
+const POSTHOG_TOOLS = new Set(['list_posthog_pages', 'get_page_insights'])
+
+export function toolsForRun(postHogConnected: boolean, allowNoChange: boolean) {
+  return TOOLS.filter(
+    (tool) =>
+      (postHogConnected || !POSTHOG_TOOLS.has(tool.name)) && (allowNoChange || tool.name !== 'finish_without_changes'),
+  )
 }
 
 /** What a call is checked against, by tool, keeping the parameters it does not list (a tool's old spellings, below)

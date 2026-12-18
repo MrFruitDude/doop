@@ -9,6 +9,7 @@ import { getUserName } from '../auth.ts'
 import * as workspaces from '../workspaces.ts'
 import * as billing from '../billing.ts'
 import { reportError } from '../errorReports.ts'
+import { onboardingRouter } from '../onboarding.ts'
 import { productFeedbackEnabled, productFeedbackRouter } from '../productFeedback.ts'
 import * as userEvents from '../userEvents.ts'
 import { refreshPresenceImage } from '../realtime/presence.ts'
@@ -47,6 +48,8 @@ export function mountMeRoutes(app: express.Express): void {
     })
   })
 
+  /* the onboarding questionnaire's answers: asked once on Home, editable in Settings */
+  app.use('/api/me/onboarding', onboardingRouter)
   /* the Feedback button: a person's note, emailed to FEEDBACK_EMAIL */
   app.use('/api/product-feedback', productFeedbackRouter)
 

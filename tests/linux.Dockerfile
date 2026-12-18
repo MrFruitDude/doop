@@ -1,6 +1,7 @@
 # The suite as CI runs it: Linux, two CPUs, a headless Chromium. Built and run
 # by scripts/test-linux.sh, for a browser test that fails on CI and passes on
-# a Mac. The context is the repository, so the image carries the working tree.
+# a Mac. tests/linux.Dockerfile.dockerignore includes a local add-on when present.
+# Builders without Dockerfile-specific ignore support use the standalone context.
 # the Node CI and production run (.node-version), on the Debian of the production image
 FROM node:26.13.1-trixie
 
@@ -33,6 +34,7 @@ COPY package.json bun.lock ./
 # the packages it changed
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 COPY . .
+RUN bun scripts/register-addons.mjs
 
 # root in a container has no user namespaces for Chromium's sandbox
 ENV CI=true CHROME_NO_SANDBOX=1

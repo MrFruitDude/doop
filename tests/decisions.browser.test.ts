@@ -16,6 +16,7 @@ describe.skipIf(!findBrowserPath())('canvas Memory', () => {
     const page = await pages.open()
     try {
       const owner = await new Client(server).signUp('memory@example.test', 'Tester')
+      await owner.put('/api/me/onboarding', { role: null, intent: null })
       const canvas = await (await owner.post('/api/canvases', { name: 'Memory test' })).json()
       const { secret } = await (await owner.post('/api/agent-keys', { name: 'Designer' })).json()
       await page.setViewport({ width: 1440, height: 900 })

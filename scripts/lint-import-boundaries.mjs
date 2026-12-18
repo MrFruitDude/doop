@@ -102,10 +102,24 @@ function resolveImport(filename, specifier) {
   return relative.startsWith('..') ? undefined : relative
 }
 
+// scripts/register-addons.mjs forwards each optional entry to its counterpart.
+const REGISTRATIONS = new Set([
+  'server/optionalExtensions.ts',
+  'server/optionalEnv.ts',
+  'shared/optionalExtensions.ts',
+  'src/integrations/optionalFormats.ts',
+  'src/integrations/optionalIntegrations.tsx',
+  'src/integrations/optionalMessages.ts',
+])
+
 /** What an import from layer `from` of the repo-relative `target` crosses into and what to do
  *  instead, or undefined when it may import it. */
-function crossing(from, target) {
+function crossing(from, target, file) {
   const [top = ''] = target.split('/')
+  if (top === 'addons') {
+    if (target === `addons/${file}` && REGISTRATIONS.has(file)) return undefined
+    return { to: top, message: 'Use the extension list for this layer instead.' }
+  }
   const only = ONLY[from]
   if (only) return only.allowed.includes(top) ? undefined : { to: top, message: only.message }
   const to = layerOf(target)
@@ -130,13 +144,14 @@ const layers = {
   },
   create(context) {
     const filename = real(context.filename)
-    const from = layerOf(path.relative(ROOT, filename).split(path.sep).join('/'))
+    const file = path.relative(ROOT, filename).split(path.sep).join('/')
+    const from = layerOf(file)
     if (!ONLY[from] && !FORBIDDEN[from]) return {}
 
     function check(source, typeOnly) {
       if (source?.type !== 'Literal' || typeof source.value !== 'string') return
       const target = resolveImport(filename, source.value)
-      const crossed = target !== undefined && crossing(from, target)
+      const crossed = target !== undefined && crossing(from, target, file)
       if (!crossed) return
       const { to, types = false, message } = crossed
       if (types && typeOnly) return

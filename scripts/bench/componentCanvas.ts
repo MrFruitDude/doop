@@ -1,15 +1,13 @@
-/* The component-heavy canvas: the shape of the canvas behind the slowdown of 2026-12-10, where every
-   edit to one component made the server rebuild each frame using it, for seconds at a time.
+/* Both benches use this canvas to time changes that affect many component copies.
 
-   Three components, made by an agent over MCP: `Icon`, an icon sprite as that canvas had (ONE <svg>
+   Three components, made by an agent over MCP: `Icon`, an icon sprite (one <svg>
    holding 105 <g class="g-NAME"> glyphs of three paths each, about 85 KB, and a stylesheet that shows
    only the glyph its `name` prop picks, so every copy carries all 105); `Button`; and `Card`, which
    nests a Button and an Icon (copies inside copies). One page holds a frame with 84 Icons (about
    8 MB with its copies written out) and 20 screens of cards, buttons and icons.
 
    The server bench (scripts/bench/seed.ts) builds it once and copies it by SQL, as it does the model
-   canvas. The browser bench (scripts/bench-canvas/) builds it from this module too once its fixture
-   lands, so both benches measure the same canvas: keep the exports stable. */
+   canvas. The browser bench (scripts/bench-canvas/) builds the same canvas from this module. */
 import type { Server } from '../../tests/harness.ts'
 import { mcpCall } from './server.ts'
 

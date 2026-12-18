@@ -598,9 +598,6 @@ function handle(msg: ServerMessage) {
     case 'decision:deleted':
       s.setDecisions(s.decisions.filter((decision) => decision.id !== msg.id))
       break
-    case 'reference':
-      s.setReferenceLocal(msg.id, msg.reference)
-      break
     case 'decision':
       s.pushDecision(msg.decision)
       break

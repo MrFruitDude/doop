@@ -44,6 +44,7 @@ import { useCanvasAppBanner } from '../lib/nativeApp'
 import { noteActiveDay } from '../lib/githubStar'
 import { Onboarding } from '../components/Onboarding'
 import { ErrorBoundary } from '../components/ui/error-boundary'
+import { useOnboardingAsk } from '../hooks/use-onboarding'
 import { AccessBanner } from '../components/AccessBanner'
 import { ShareModal } from '../components/ShareModal'
 import { ExportModal } from '../components/ExportModal'
@@ -87,7 +88,8 @@ import {
 import { Badge } from '../components/ui/badge'
 import { Input } from '../components/ui/input'
 import { Field } from '../components/ui/field'
-import { Toast, ToastAction, ToastSpinner } from '../components/ui/toast'
+import { Toast, ToastAction } from '../components/ui/toast'
+import { NoticeToast } from '../components/NoticeToast'
 import { Tooltip } from '../components/ui/tooltip'
 import { Modal, ModalActions, ModalLede, ModalTitle } from '../components/ui/modal'
 import { createCenteredFrame } from '../lib/framePlacement'
@@ -540,6 +542,7 @@ export function CanvasPage({
      is never in the roster */
   const { data: session } = authClient.useSession()
   /* sign-up lands here, on the first canvas, so the questionnaire asks here too */
+  const onboardingAsk = useOnboardingAsk(session?.user.id)
   const others = useMemo(
     () => Object.values(presences).filter((p) => p.clientId !== me.clientId),
     [presences, me.clientId],
@@ -764,7 +767,7 @@ export function CanvasPage({
                   <BarDivider className="mx-0.5" />
                 </>
               )}
-              <Button variant="bare" className={barPillBtn} onClick={openExport} title={t('canvas.exportTitle')}>
+              <Button variant="bare" className={barPillBtn} onClick={openExport} title={t('tools.exportTitle')}>
                 <ExportIcon className="size-3.5" />
                 {t('canvas.export')}
               </Button>
@@ -912,6 +915,7 @@ export function CanvasPage({
                 <Onboarding canvasId={canvasId} />
               </ErrorBoundary>
             )}
+            {onboardingAsk.survey}
             {!mobileGuest && <AccessBanner guest={guest} onSignUp={onSignUp} onSignIn={onSignIn} />}
             {!isMobile && layersOpen && (
               <LayersPanel
@@ -1232,6 +1236,7 @@ export function CanvasPage({
       )}
       {exporting && (
         <ExportModal
+          readOnly={readOnly}
           frames={exporting.frames}
           initialSelection={exporting.selected}
           onClose={() => setExporting(null)}
@@ -1283,14 +1288,8 @@ export function CanvasPage({
         </Toast>
       ) : toast ? (
         <Toast>{toast}</Toast>
-      ) : (
-        storeNotice && (
-          <Toast>
-            {storeNotice.busy && <ToastSpinner />}
-            {storeNotice.text}
-          </Toast>
-        )
-      )}
+      ) : null}
+      <NoticeToast notice={!updateReady && !toast ? storeNotice : null} />
       <CardFailureNotices />
     </div>
   )

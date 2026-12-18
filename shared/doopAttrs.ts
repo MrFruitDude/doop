@@ -148,3 +148,6 @@ export const DOOP_ATTR = {
 
 /** What every Doop attribute starts with: a prop may not take a name that would read as one. */
 export const DOOP_ATTR_PREFIX = 'data-doop-'
+
+/** Persisted import identity. Community copies strip it even without the original importer. */
+export const FIGMA_COMPONENT_ATTR = 'data-figma-component'

@@ -13,6 +13,7 @@ import { ELEMENT_CLIP_KEY, FRAME_CLIP_KEY as CLIP_KEY } from './clipboardKeys'
 import { stageViewportSize } from './framePlacement'
 import { importSvgInBrowser, looksLikeSvg } from './svgImport'
 import { importPdf, isPdfFile } from './pdfImport'
+import { formats } from '../integrations/formats'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
 
 /** One copied frame, positioned relative to the top-left of the copied group
@@ -292,25 +293,37 @@ export interface IncomingFiles {
   images: File[]
   vectors: File[]
   pdfs: File[]
+  documents?: File[]
   markup?: string | null
 }
 
+function documentReader(file: File) {
+  return formats.find((format) => format.clipboard?.accepts(file))?.clipboard
+}
+
 export function splitIncoming(files: File[], markup: string | null = null): IncomingFiles {
-  const vectors = files.filter(isSvgFile)
+  // Check extensions first. A document's MIME type can be PDF or SVG.
+  const documents: File[] = []
+  const standard: File[] = []
+  for (const file of files) {
+    if (documentReader(file)) documents.push(file)
+    else standard.push(file)
+  }
   return {
-    vectors,
-    pdfs: files.filter(isPdfFile),
-    images: files.filter((f) => f.type.startsWith('image/') && !isSvgFile(f)),
+    vectors: standard.filter(isSvgFile),
+    pdfs: standard.filter(isPdfFile),
+    images: standard.filter((file) => file.type.startsWith('image/') && !isSvgFile(file)),
+    ...(documents.length ? { documents } : {}),
     markup: files.length ? null : markup,
   }
 }
 
-export function hasIncoming({ images, vectors, pdfs, markup }: IncomingFiles): boolean {
-  return images.length > 0 || vectors.length > 0 || pdfs.length > 0 || !!markup
+export function hasIncoming({ images, vectors, pdfs, documents, markup }: IncomingFiles): boolean {
+  return images.length > 0 || vectors.length > 0 || pdfs.length > 0 || !!documents?.length || !!markup
 }
 
 /** One frame to create, sized and named, with its markup ready. */
-type Prepared = { kind: 'image' | 'vector' | 'page'; name: string; size: Slot; html: () => Promise<string> }
+type Prepared = { kind: 'image' | 'vector' | 'pdf' | 'document'; name: string; size: Slot; html: () => Promise<string> }
 
 /** What a paste or drop landed, by kind. */
 interface Landed {
@@ -326,7 +339,7 @@ async function importIncoming(
   canvasId: string,
   incoming: IncomingFiles,
   { fallbackName, at }: { fallbackName: string; at?: { x: number; y: number } },
-): Promise<Landed> {
+): Promise<{ landed: Landed; frameIds: string[]; pdfPages: number }> {
   const images: Prepared[] = await Promise.all(
     incoming.images.map(async (file) => ({
       kind: 'image' as const,
@@ -355,31 +368,54 @@ async function importIncoming(
       },
     ]
   })
-  if (sources.length && !vectors.length && !images.length) throw new Error('The SVG has no shapes to import.')
-  /* a PDF is one frame per page, at the page's printed size */
-  /* a PDF that cannot be read drops out on its own; its siblings still land */
+  /* Each page becomes a frame. Unreadable documents leave the others intact. */
+  const documents = [...incoming.pdfs, ...(incoming.documents ?? [])].map((file) => ({
+    file,
+    reader: documentReader(file),
+  }))
+  if (sources.length && !vectors.length && !images.length && !documents.length)
+    throw new Error('The SVG has no shapes to import.')
   const read = await Promise.allSettled(
-    incoming.pdfs.map(async (file) =>
-      importPdf(new Uint8Array(await file.arrayBuffer()), fileStem(file.name) || 'PDF', {
-        importSvg: importSvgInBrowser,
-        /* pictures become assets, so a photo-heavy page stays under the frame's size cap */
-        storeImage: async (bytes, mime) =>
-          (await api.uploadAsset(canvasId, new Blob([bytes as BlobPart], { type: mime }))).url,
-      }),
-    ),
+    documents.map(async ({ file, reader }) => {
+      reader?.validate(file)
+      return (reader?.read ?? importPdf)(
+        new Uint8Array(await file.arrayBuffer()),
+        fileStem(file.name) || (reader ? 'Document' : 'PDF'),
+        {
+          importSvg: importSvgInBrowser,
+          /* pictures become assets, so a photo-heavy page stays under the frame's size cap */
+          storeImage: async (bytes, mime) =>
+            (await api.uploadAsset(canvasId, new Blob([bytes as BlobPart], { type: mime }))).url,
+        },
+      )
+    }),
   )
-  const unreadable = read.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-  if (unreadable) console.error('PDF import failed', unreadable.reason)
-  const pages: Prepared[] = read
-    .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
-    .map((page) => ({
-      kind: 'page' as const,
+  const errors = new Set<string>()
+  const pages = read.flatMap<Prepared>((result, index) => {
+    const { reader } = documents[index]!
+    if (result.status === 'rejected') {
+      console.error('Document import failed', result.reason)
+      errors.add(
+        reader
+          ? result.reason instanceof Error
+            ? result.reason.message
+            : reader.failure
+          : 'The PDF could not be read.',
+      )
+      return []
+    }
+    if (!result.value.length) {
+      errors.add(reader ? 'The document has no pages to import.' : 'The PDF has no pages to import.')
+    }
+    return result.value.map((page): Prepared => ({
+      kind: reader ? 'document' : 'pdf',
       name: page.name,
       size: { width: page.width, height: page.height, exact: true },
       html: () => Promise.resolve(page.html),
     }))
-  if (incoming.pdfs.length && !pages.length && !vectors.length && !images.length)
-    throw unreadable ? new Error('The PDF could not be read.') : new Error('The PDF has no pages to import.')
+  })
+  const error = [...errors].join(' ')
+  if (error && !pages.length && !vectors.length && !images.length) throw new Error(error)
   const prepared = [...vectors, ...pages, ...images]
   const placed = rowSlots(
     prepared.map((p) => p.size),
@@ -402,35 +438,46 @@ async function importIncoming(
   if (upload) console.error(`${ready.length - requests.length} of ${ready.length} file(s) failed`, upload.reason)
   const frames = await settleFrames(requests)
   const landed: Landed = { images: 0, vectors: 0, pages: 0 }
-  const counted = { image: 'images', vector: 'vectors', page: 'pages' } as const
+  let pdfPages = 0
+  const counted = { image: 'images', vector: 'vectors', pdf: 'pages', document: 'pages' } as const
   frames.forEach((frame, i) => {
-    if (frame) landed[counted[requests[i]!.kind]]++
+    if (!frame) return
+    const kind = requests[i]!.kind
+    landed[counted[kind]]++
+    if (kind === 'pdf') pdfPages++
   })
   if (!landed.images && !landed.vectors && !landed.pages && prepared.length) {
     if (upload) throw upload.reason instanceof Error ? upload.reason : new Error(String(upload.reason))
     throw new Error('Couldn’t add the files.')
   }
-  return landed
+  if (error) useStore.getState().pushNotice(error)
+  return { landed, pdfPages, frameIds: frames.flatMap((frame) => (frame ? [frame.id] : [])) }
 }
 
 export async function pasteFilesCentered(canvasId: string, incoming: IncomingFiles) {
-  const landed = await importIncoming(canvasId, incoming, { fallbackName: 'Pasted image' })
+  const { landed, pdfPages } = await importIncoming(canvasId, incoming, { fallbackName: 'Pasted image' })
   posthog.capture('files_pasted', landed)
-  trackFileImports(landed, 'paste')
+  trackFileImports(landed, pdfPages, 'paste')
+}
+
+/** The source picker uses the same placement, asset storage and undo as a drop. */
+export async function importDocumentFile(canvasId: string, file: File): Promise<string[]> {
+  const { frameIds } = await importIncoming(canvasId, splitIncoming([file]), { fallbackName: 'Document' })
+  return frameIds
 }
 
 /** Files dragged in from the desktop land centered on the drop point. */
 export async function dropFiles(canvasId: string, incoming: IncomingFiles, at: { x: number; y: number }) {
-  const landed = await importIncoming(canvasId, incoming, { fallbackName: 'Dropped image', at })
+  const { landed, pdfPages } = await importIncoming(canvasId, incoming, { fallbackName: 'Dropped image', at })
   posthog.capture('files_dropped', landed)
-  trackFileImports(landed, 'drop')
+  trackFileImports(landed, pdfPages, 'drop')
 }
 
 /** SVG and PDF imports as features of their own, beside the paste or drop
  *  that brought them. */
-function trackFileImports(landed: Landed, via: 'paste' | 'drop') {
+function trackFileImports(landed: Landed, pdfPages: number, via: 'paste' | 'drop') {
   if (landed.vectors) posthog.capture('svg_imported', { count: landed.vectors, via })
-  if (landed.pages) posthog.capture('pdf_imported', { page_count: landed.pages, via })
+  if (pdfPages) posthog.capture('pdf_imported', { page_count: pdfPages, via })
 }
 
 /** Duplicate frames 40px down-right of the originals, keeping their layout;

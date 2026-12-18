@@ -22,6 +22,7 @@ describe.skipIf(!findBrowserPath())('dashboard navigation', () => {
       '/ws': { target: `ws://localhost:${server.port}`, ws: true },
     })
     owner = await new Client(server).signUp(email, 'Tester')
+    await owner.put('/api/me/onboarding', { role: null, intent: null })
     workspaceId = (await (await owner.post('/api/workspaces', { name: 'Studio' })).json()).id
     folderId = (await (await owner.post(`/api/workspaces/${workspaceId}/folders`, { name: 'Marketing' })).json()).id
     canvasId = (await (await owner.post('/api/canvases', { name: 'Launch', workspaceId, folderId })).json()).id

@@ -79,7 +79,7 @@ A component's **stylesheet and head tags are not stored in the frames using it**
 component's `<style data-doop-component-css>` and marked head tags at the end of the head (and the token
 block first) wherever a document is rendered or handed on as self-contained: the browser before it posts a
 frame into its iframe, the server's renderer for every image and export, `get_frame` with
-`expand_components`, the version preview, a pinned reference, and everything sent to a client that does
+`expand_components`, the version preview and everything sent to a client that does
 not compose (the native apps, older bundles). A frame stored before this still carries its blocks; they are
 replaced on compose and dropped on its next write. `DOOP_LEAN_FRAME_STORAGE=false` is the temporary switch
 back to storing them.
@@ -332,7 +332,6 @@ instance; description and make-a-prop / make-a-slot on a main. Right-click and â
   `insert_instance`.
 - A component cannot pass its props on to a component nested in it. The nested one takes fixed
   values, or the spot is a slot each instance fills.
-- Figma import does not map Figma components to these.
 - A restored revision older than the 20 kept cannot be used for merging: its instance keeps its marker
   state and upgrades.
 - `@scope` is not used, so a host frame's own rules for the same class still apply to an instance.

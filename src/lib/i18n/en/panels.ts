@@ -71,28 +71,18 @@ export const panels = {
   pagesFindPlaceholder: 'Find…',
   pagesFindClose: 'Close find',
 
-  memoryIntro: 'Memory is how this canvas remembers your taste — and how every agent designs with it.',
-  memoryReferences: 'References',
+  memoryIntro: 'Keep design rules and decisions together on this canvas.',
   memoryRules: 'Rules',
   memoryDecisions: 'Decisions',
-  memoryIntroReferences:
-    '— pin a frame you love (Pin as reference in its inspector). Agents copy its colors, type and layout when they design something new.',
   memoryIntroRules: '— style guides agents read before designing. Write them, or let them grow.',
-  memoryIntroDecisions:
-    '— feedback you give agents is captured here automatically once it’s addressed. When a preference keeps recurring, Zoop suggests adding it to your rules.',
+  memoryIntroDecisions: '— Zoop can suggest new rules from saved decisions. You choose which suggestions to add.',
   memorySuggestion: 'Memory suggestion',
   memoryFromDecisions: { one: 'from {count} decision', other: 'from {count} decisions' },
   memoryDismiss: 'Dismiss',
   memoryAddToRules: 'Add to rules',
-  memoryNoReferences:
-    'No references yet. Pin a frame you like (Pin as reference in its inspector) and agents will copy its colors, type and layout in new designs.',
   memoryNew: '+ New',
   memoryRulesHint: 'Style guides every agent reads before designing here.',
   memoryDistilled: 'distilled',
-  memoryReference: 'Reference',
-  memoryReferenceGone: 'This reference is no longer pinned.',
-  memoryPinnedBy: 'pinned by {name} · {date} — agents copy this design’s colors, type and layout in new work',
-  memoryUnpin: 'Unpin',
   memorySaveFailed: 'save failed',
   // design tokens (the Tokens section of the Memory tab)
   tokensHint: 'Named colors, spacing, radii and type every frame and agent uses as var(--name).',
@@ -180,7 +170,7 @@ export const panels = {
   activityCommentsTitle: 'Comments — every thread pinned on this page',
   activityActivity: 'Activity',
   activityMemory: 'Memory',
-  activityMemoryTitle: 'Design memory — references, rules and decisions every agent on this canvas designs with',
+  activityMemoryTitle: 'Design memory — style guides and saved decisions',
   activityClosePanel: 'Close panel',
   activityYourAgent: 'Your agent',
   activityAgentOf: '{name}’s agent',
@@ -210,7 +200,7 @@ export const panels = {
   promptRemoveSelectionScope: 'Remove selection scope',
   promptSelectionCount: '{count} items selected',
   promptElement: 'element',
-  promptTooBig: '“{name}” exceeds the 5 MB limit',
+  promptTooBig: '“{name}” exceeds the {size} limit',
   promptTooMany: { one: 'Up to {count} image per request', other: 'Up to {count} images per request' },
   promptRemoveAttachment: 'Remove {name}',
   promptScopedFrame: 'Scoped to the frame “{name}”',
@@ -226,6 +216,7 @@ export const panels = {
   promptSendTooltip: 'Send (Enter)',
   promptSend: 'Send',
   promptSent: 'The Zoop Agent is on it — watch the canvas',
+  promptAlreadyQueued: 'This request is already in the queue or in progress.',
   promptSignedOut: 'Your {name} sign-in expired. Reconnect it to keep the agent working.',
   promptReconnect: 'Reconnect',
 
@@ -285,7 +276,8 @@ export const panels = {
   shareUpgradeReason: 'Moving a canvas into a workspace needs a Pro plan.',
   shareGalleryTitle: 'Anyone on doop can preview and copy a listed canvas. The canvas itself stays private.',
   shareGallery: 'Show in the community gallery',
-  shareGalleryBlurb: 'People can preview it and copy it into their own account. Your canvas stays private.',
+  shareGalleryBlurb:
+    'People can preview and copy the whole canvas or individual components. Your original stays private.',
   shareDescriptionPlaceholder: 'What is this design? One or two lines helps people find it.',
   shareShelf: 'Gallery shelf',
   shareUpdateListing: 'Update listing',
@@ -443,5 +435,4 @@ export const panels = {
   exportPrintPdfx: 'Standard',
   exportPrintX4: 'PDF/X-4 (most printers)',
   exportPrintX1a: 'PDF/X-1a (older workflows)',
-  memoryUnpinFailed: 'Couldn’t unpin the reference. Please try again.',
 } as const

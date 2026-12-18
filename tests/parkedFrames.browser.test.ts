@@ -375,16 +375,23 @@ describe.skipIf(!findBrowserPath())('frames far off screen', { timeout: 30_000 }
     await open(() => {
       delete (Element.prototype as { moveBefore?: unknown }).moveBefore
     })
-    await seed([frame('near', 0), frame('far', 700)])
+    const frames = [frame('near', 0), frame('far', 700)]
+    await seed(frames)
     const camera = { x: 40, y: 40, zoom: 2 }
     await page.evaluate((vp) => window.rulersHarness.viewport(vp), camera)
     const density = async (id: string) => (await doc(id)).evaluate(() => devicePixelRatio)
     await expect.poll(() => density('near')).toBe(2)
     expect(await density('far')).toBe(1)
+    // Arriving while zoomed in must not sharpen a document outside the stage.
+    await seed([...frames, frame('late', 750)])
+    await page.waitForSelector('iframe[title="late"]')
+    await (await doc('late')).waitForSelector('output')
+    expect(await density('late')).toBe(1)
 
-    // The second frame starts at x = 1440. Only the viewport width changes.
+    // The frames start at x = 1440 and 1540. Only the viewport width changes.
     await page.setViewport({ width: 1600, height: 800 })
     await expect.poll(() => density('far')).toBe(2)
+    await expect.poll(() => density('late')).toBe(2)
     expect(await page.evaluate(() => window.rulersHarness.state().viewport)).toEqual(camera)
   })
 

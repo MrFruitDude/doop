@@ -165,7 +165,14 @@ it('deletes the canvases and invites of an account as the database has them, row
      values ('unheld-shared', '${leavingId}', '${ownerId}', 0)`,
   )
 
+  await server.sql(
+    `INSERT INTO memory_references (id, canvas_id, frame_id, title, html, width, height, pinned_by, pinned_at)
+     VALUES ('departing-pin', 'unheld-theirs', 'gone', 'Private', '<p>Draft</p>', 40, 30, 'Leaving', 1)`,
+  )
   expect((await leaving.post('/api/auth/delete-user', { password: 'password12345' })).status).toBe(200)
+
+  await server.settleWrites()
+  expect(await server.sql("SELECT id FROM memory_references WHERE canvas_id = 'unheld-theirs'")).toEqual([])
 
   /* their first canvas (held) and the unheld one are gone; the shared one stays, without them */
   expect(await server.sql(`select id from canvases where owner_id = '${leavingId}'`)).toEqual([])

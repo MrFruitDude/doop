@@ -127,4 +127,23 @@ describe('sealed columns', () => {
     ])
     expect(await resealSecrets(db)).toEqual({ resealed: 0, failed: 0 })
   })
+  it('keeps connected accounts usable when the previous encryption key is retired', async () => {
+    stubEnv('SECRETS_ENCRYPTION_KEYS', KEY_A)
+    await db.insert(schema.integrations).values({
+      id: 'rotating',
+      userId: 'owner',
+      provider: 'example',
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      accounts: [],
+      connectedAt: 1,
+      updatedAt: 1,
+    })
+    stubEnv('SECRETS_ENCRYPTION_KEYS', [KEY_B, KEY_A].join(','))
+    expect((await resealSecrets(db)).failed).toBe(0)
+    stubEnv('SECRETS_ENCRYPTION_KEYS', KEY_B)
+    const [row] = await db.select().from(schema.integrations).where(eq(schema.integrations.id, 'rotating'))
+    expect(row).toMatchObject({ accessToken: 'access', refreshToken: 'refresh' })
+    expect(await resealSecrets(db)).toEqual({ resealed: 0, failed: 0 })
+  })
 })

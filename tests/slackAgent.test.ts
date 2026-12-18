@@ -397,12 +397,13 @@ describe('design jobs', () => {
     expect(await db.select().from(slackSessions)).toHaveLength(0)
   })
 
-  it('queues a follow-up mention in the same thread on the same canvas', async () => {
+  it.each(['open', 'evicted'])('queues a follow-up mention on the same %s canvas', async (state) => {
     await receiveRequest(mention())
     await tickSlack()
     const first = await session()
     await actions.completeCard(first.canvasId!, first.taskId!)
     await tickSlack()
+    if (state === 'evicted') store.canvases.delete(first.canvasId!)
     const followUpId = 'EvFOLLOWUP1'
     await receiveRequest(mention({ id: followUpId, text: `<@${botUserId}> make the button orange` }))
     await tickSlack()

@@ -14,6 +14,7 @@ import * as libraryCommands from '../shared/libraryCommands.ts'
 import {
   ComponentError,
   fail,
+  freeNameIn,
   type CreateFromElement,
   type CreateFromHtml,
   type CreateResult,
@@ -114,6 +115,13 @@ export function findDeletedComponent(canvasId: string, ref: string): ComponentDe
 
 function requireComponent(canvasId: string, ref: string): ComponentDef {
   return commands.requireComponent(writeStoreFor(canvasId), ref)
+}
+
+/** The name itself when no component here has it, else "<name> (library)",
+ *  "<name> (library 2)", … so two imports of a shared name stay apart.
+ *  @public */
+export function freeName(canvasId: string, name: string, label = 'library'): string {
+  return freeNameIn(store.getComponents(canvasId), name, label)
 }
 
 export function facesToCarry(

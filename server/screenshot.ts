@@ -92,9 +92,16 @@ function findBrowser(): string {
  *  for its DevTools endpoint (puppeteer's default, 30s, unless given);
  *  `protocolTimeout` bounds every DevTools command (puppeteer's 180s unless
  *  given). */
-export function launchBrowser(timeout?: number, protocolTimeout?: number): Promise<Browser> {
+export function launchBrowser(
+  timeout?: number,
+  protocolTimeout?: number,
+  { handleSignals = true } = {},
+): Promise<Browser> {
   return puppeteer.launch({
     executablePath: findBrowser(),
+    handleSIGINT: handleSignals,
+    handleSIGTERM: handleSignals,
+    handleSIGHUP: handleSignals,
     headless: true,
     timeout,
     protocolTimeout,

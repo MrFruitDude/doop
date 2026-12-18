@@ -6,7 +6,7 @@ import { IntegrationCard } from '../ui'
 import { StorybookImportSection } from './StorybookImport'
 
 function StorybookTile({ size = 36, className }: { size?: number; className?: string }) {
-  return <AppIcon brand="storybook" size={size} className={className} />
+  return <AppIcon brand="storybook" size={size} flat className={className} />
 }
 
 /* Nothing to connect: a published Storybook is read where it is, a private one through the

@@ -140,6 +140,13 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
           email: 'element-source@test.dev',
           password: 'password12345',
         })
+        /* a fresh account is asked the onboarding questions over its first page, and that modal's overlay
+           would take the clicks meant for the canvas */
+        await fetch('/api/me/onboarding', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: null, intent: null }),
+        })
         const canvas = await post('/api/canvases', { name: 'Shop' })
         const frame = await post(`/api/canvases/${canvas.id}/frames`, { name: 'Home', html, width: 480, height: 300 })
         const key = await post('/api/agent-keys', { name: 'coder' })
@@ -208,6 +215,13 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
         name: 'Remote Tester',
         email: 'element-source-remote@test.dev',
         password: 'password12345',
+      })
+      /* a fresh account is asked the onboarding questions over its first page, and that modal's overlay
+         would take the clicks meant for the canvas */
+      await fetch('/api/me/onboarding', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: null, intent: null }),
       })
       const canvas = await post('/api/canvases', { name: 'Shop' })
       const frame = await post(`/api/canvases/${canvas.id}/frames`, { name: 'Home', html, width: 480, height: 300 })

@@ -90,7 +90,10 @@ export async function prepareCanvasPage(page: Page): Promise<void> {
                 changes: [],
                 updates: [],
               } satisfies CanvasLibrary)
-            : {}
+            : /* answered already: the onboarding questions' overlay would take the canvas's clicks */
+              path === '/api/me/onboarding'
+              ? { profile: { role: null, intent: null } }
+              : {}
     void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   })
 }

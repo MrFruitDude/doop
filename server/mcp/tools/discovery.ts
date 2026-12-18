@@ -38,7 +38,14 @@ export function registerDiscoveryTools(server: McpServer, ctx: ToolContext): voi
         topic: z.enum(GUIDE_TOPICS).describe('Guide topic to load'),
       },
     },
-    async ({ topic }) => text(guideFor(topic, extensionGuideLines())),
+    async ({ topic }) => {
+      const guide = guideFor(topic, extensionGuideLines())
+      if (topic !== 'export') return text(guide)
+      const downloads = extensions.flatMap(({ publicFrameExport: file }) =>
+        file ? [`format "${file.format}": ${file.description}`] : [],
+      )
+      return text([guide, ...downloads].join('\n'))
+    },
   )
 
   server.registerTool(

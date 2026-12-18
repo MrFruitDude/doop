@@ -1,5 +1,3 @@
-import { execFileSync } from 'node:child_process'
-import { resolve } from 'node:path'
 import { afterAll, expect, it, vi } from 'vitest'
 import { api } from '../src/lib/api'
 import { findBrowserPath } from '../server/screenshot'
@@ -13,20 +11,9 @@ it.skipIf(!findBrowserPath())(
   'keeps a private preview across restart and refreshes changed revisions, nested styles and tokens',
   async () => {
     const actor = !!process.env.DURABLE_ACTORS_CONTROL_PLANE_URL
-    server = await startServer()
+    server = await startServer({ CANVAS_ACTORS_SIGNUP_CAP: actor ? '1' : '0' })
     const email = 'component-previews@test.dev'
     let owner = await new Client(server).signUp(email, 'Owner')
-    if (actor) {
-      const { dataDir } = server
-      await server.stop({ keepData: true })
-      execFileSync(process.execPath, [resolve('scripts/feature-flags.ts'), 'enable', 'canvas-actors', email], {
-        cwd: dataDir,
-        env: { ...process.env, DATABASE_URL: '' },
-      })
-      server = await startServer({}, dataDir)
-      owner = new Client(server)
-      expect((await owner.post('/api/auth/sign-in/email', { email, password: 'password12345' })).status).toBe(200)
-    }
     const { id: workspaceId } = await (await owner.post('/api/workspaces', { name: 'Library test' })).json()
     const { id, frameStore } = await (await owner.post('/api/canvases', { name: 'Cards', workspaceId })).json()
     expect(frameStore ?? 'server').toBe(actor ? 'actor' : 'server')

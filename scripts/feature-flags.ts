@@ -25,6 +25,7 @@
 
 import { actorCanvasesOf, moveCanvasToPostgres } from '../server/canvasMoves.ts'
 import { initDb } from '../server/db/index.ts'
+import { env } from '../server/env.ts'
 import {
   CANVAS_ACTORS,
   FEATURE_FLAGS,
@@ -67,6 +68,10 @@ async function main([command, flag, ...emails]: string[]) {
 
 async function moveBack(emails: string[]) {
   if (!emails.length) return usage()
+  if (env.DATABASE_URL && !env.DURABLE_ACTORS_CONTROL_PLANE_URL?.trim())
+    throw new Error(
+      'Set DURABLE_ACTORS_CONTROL_PLANE_URL to the runtime holding these canvases before moving them back.',
+    )
   await initDb()
   /* first, so no canvas of theirs moves to an actor again */
   await featureFlags.disable(CANVAS_ACTORS, emails)

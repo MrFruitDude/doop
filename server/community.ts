@@ -5,6 +5,7 @@ import { getUserName } from './auth.ts'
 import { getWorkspace, isActive, linkSharingAllowed, personalCanvasHome, planRequired } from './workspaces.ts'
 import { isCommunityCategory, type Canvas, type CommunityItem } from '../shared/types.ts'
 import { componentThumbnail } from './componentThumbnails.ts'
+import { withoutImportIdentity } from './communityOrigins.ts'
 import { activeComponents, withWireComponents } from '../shared/components.ts'
 import { readPublishedCanvases, type PublishedRow } from './canvasRows.ts'
 
@@ -102,7 +103,8 @@ communityRouter.get('/:id/components/:componentId/preview', async (req, res) => 
   const def = activeComponents(source?.components).find((item) => item.id === req.params.componentId)
   if (!source || !def) return res.status(404).json({ error: 'component not found' })
   res.set('Cache-Control', 'private, no-store')
-  res.json(await componentThumbnail(source.id, def, req.user!.id))
+  const preview = await componentThumbnail(source.id, def, req.user!.id)
+  res.json('html' in preview ? { ...preview, html: withoutImportIdentity(preview.html) } : preview)
 })
 
 /** Copy a listing into the caller's account. The copy keeps the listing's
@@ -124,7 +126,7 @@ communityRouter.post('/:id/copy', async (req, res) => {
   try {
     const copy = await store.duplicateCanvas(source.id, req.user!.id, req.user!.name, {
       name: source.name,
-      dropDemo: true,
+      community: true,
       ...(homeWorkspace ? { workspaceId: homeWorkspace.id } : {}),
     })
     if (!copy) return res.status(404).json({ error: 'not in the gallery' })

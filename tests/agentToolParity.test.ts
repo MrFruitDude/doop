@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { TOOL_SHAPES, type ToolShape } from '../server/agentToolShapes.ts'
 import { COMPONENT_TOOL_NAMES } from '../server/componentTools.ts'
+import { optionalMcpTools } from '../server/optionalExtensions.ts'
 import { buildMcpServer } from '../server/mcp.ts'
 import { RESIDENT_TOOL_NAMES, RESIDENT_TOOLS } from '../server/resident.ts'
 
@@ -73,6 +74,7 @@ const MISSING = [
   'set_page_background',
   'export_frame',
   'upload_asset',
+  ...optionalMcpTools,
   'list_linear_issues',
   'get_linear_issue',
   /* a Storybook import is a job a person or a connected agent starts (and the CLI, with an agent
@@ -108,7 +110,6 @@ const PARAM_DIFFERENCES: Record<string, { mcp?: string[]; resident?: string[] }>
      server/resident.ts); MCP names its canvas on every call */
   get_canvas: { resident: ['canvas_id'] },
   get_tokens: { resident: ['canvas_id'] },
-  get_reference: { resident: ['canvas_id'] },
 }
 
 /** Parameters optional over MCP that a resident run must pass. */

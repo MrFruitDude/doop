@@ -35,6 +35,13 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
         body: JSON.stringify({ name: 'Pages Tester', email, password: 'password12345' }),
       })
       if (!signup.ok) throw new Error(await signup.text())
+      /* a fresh account is asked the onboarding questions over its first page,
+         and that modal's overlay would take the clicks meant for the canvas */
+      await fetch('/api/me/onboarding', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: null, intent: null }),
+      })
       const canvas = await (
         await fetch('/api/canvases', {
           method: 'POST',

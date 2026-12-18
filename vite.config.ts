@@ -27,10 +27,10 @@ const api = `http://localhost:${apiPort}`
      (server/screenshot.ts), in the test's own process. Their own project, so a run (or a CI shard)
      of the other unit projects needs no browser installed. */
 const notTests = ['**/node_modules/**', '**/.claude/**']
-const serverTests = 'tests/**/*.server.test.{ts,tsx}'
-const browserTests = 'tests/**/*.browser.test.{ts,tsx}'
-const fastTests = 'tests/**/*.fast.test.{ts,tsx}'
-const chromeUnitTests = 'tests/**/*.chrome.test.{ts,tsx}'
+const serverTests = '{tests,addons/tests}/**/*.server.test.{ts,tsx}'
+const browserTests = '{tests,addons/tests}/**/*.browser.test.{ts,tsx}'
+const fastTests = '{tests,addons/tests}/**/*.fast.test.{ts,tsx}'
+const chromeUnitTests = '{tests,addons/tests}/**/*.chrome.test.{ts,tsx}'
 const clipboardTests = [
   'tests/canvasClipboard.browser.test.ts',
   'tests/elementContextMenu.browser.test.ts',

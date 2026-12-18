@@ -1,3 +1,4 @@
+import { extensions } from '../../extensions.ts'
 import { env } from '../../env.ts'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -123,16 +124,26 @@ export function registerExportTools(server: McpServer, ctx: ToolContext): void {
     }
   }
 
+  const downloads = extensions.flatMap(({ publicFrameExport }) => publicFrameExport ?? [])
+  const formats = downloads.map(({ format }) => format)
+  const descriptions = downloads.map(({ description }) => description)
   server.registerTool(
     'export_frame',
     {
-      title: 'Export frame as image or PDF',
+      title: `Export frame as ${['image', ...formats.map((f) => f.toUpperCase())].join(', ')} or PDF`,
       description:
-        "Export the frame's CURRENT design. PNG/JPG return public URLs for publishing it elsewhere (CMS media library, social post, og:image; the URL re-renders when the frame changes) at `scale` (default 2x; 1, 3 or 4 for other sizes). PDF returns the file itself (an embedded application/pdf resource): vector, text selectable, one page per frame sized to the frame; pass frame_ids to put several frames of the same canvas into one multi-page PDF (pages in the order given: frame_id first, then frame_ids as listed). PRINT-PDF is the file for a print shop: PDF/X in CMYK through the print profile, solid colors mapped in print_colors at their exact inks, pure black as black ink only, TrimBox/BleedBox from bleed_mm and crop marks, plus a preflight list (low-resolution images, too much ink).",
+        "Export the frame's CURRENT design. PNG/JPG return public URLs for publishing it elsewhere (CMS media library, social post, og:image; the URL re-renders when the frame changes) at `scale` (default 2x; 1, 3 or 4 for other sizes). " +
+        [
+          ...descriptions,
+          'PDF returns the file itself (an embedded application/pdf resource): vector, text selectable, one page per frame sized to the frame; pass frame_ids to put several frames of the same canvas into one multi-page PDF (pages in the order given: frame_id first, then frame_ids as listed). PRINT-PDF is the file for a print shop: PDF/X in CMYK through the print profile, solid colors mapped in print_colors at their exact inks, pure black as black ink only, TrimBox/BleedBox from bleed_mm and crop marks, plus a preflight list (low-resolution images, too much ink).',
+        ].join(' '),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         frame_id: z.string(),
-        format: z.enum(['png', 'jpg', 'pdf', 'print-pdf']).optional().describe('default png'),
+        format: z
+          .enum(['png', 'jpg', ...formats, 'pdf', 'print-pdf'])
+          .optional()
+          .describe('default png'),
         quality: z.number().min(1).max(100).optional().describe('jpg only, default 90'),
         scale: z
           .number()
@@ -192,6 +203,15 @@ export function registerExportTools(server: McpServer, ctx: ToolContext): void {
           frame_ids ?? [],
           parsePrintOptions({ bleed: bleed_mm, marks: crop_marks, pdfx, profile, printColors: print_colors }),
         )
+      const file = downloads.find((item) => item.format === format)
+      if (file) {
+        return text({
+          [`${file.format}_url`]: `${env.BETTER_AUTH_URL}/i/${frame_id}.${file.format}`,
+          width: f.width,
+          height: f.height,
+          note: file.note,
+        })
+      }
       const ext = format === 'jpg' ? 'jpg' : 'png'
       const q = ext === 'jpg' ? `&quality=${quality ?? 90}` : ''
       const requested = fitExportScale(f, parseExportScale(scale ?? DEFAULT_EXPORT_SCALE) ?? DEFAULT_EXPORT_SCALE)

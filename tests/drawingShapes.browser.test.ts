@@ -54,7 +54,14 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.click('[aria-label="Circle"]')
     await drag([220, 200], [320, 260])
     expect((await waitForFrames(1))[0]).toMatchObject({ width: 50, height: 50 })
-    expect(await page.$eval('iframe', (el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+    // The circle must already be sharp. A delayed stage capture can swallow the next press.
+    expect(
+      await page.$eval('iframe', (el) => ({
+        background: getComputedStyle(el).backgroundColor,
+        density: getComputedStyle(el).zoom,
+        width: el.getBoundingClientRect().width,
+      })),
+    ).toEqual({ background: 'rgba(0, 0, 0, 0)', density: '2', width: 100 })
     await page.keyboard.press('r')
     await page.keyboard.down('Shift')
     await drag([450, 200], [600, 270])
@@ -168,6 +175,13 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.click('[aria-label="Frame"]')
     await drag([200, 200], [500, 500])
     await waitForFrames(1)
+    // Sharpening this frame later can take the next press away from the canvas.
+    expect(
+      await page.$eval('iframe[title="Frame"]', (el) => ({
+        density: getComputedStyle(el).zoom,
+        width: el.getBoundingClientRect().width,
+      })),
+    ).toEqual({ density: '2', width: 300 })
     await page.keyboard.press('f')
     await drag([650, 200], [950, 500])
     await waitForFrames(2)
@@ -434,6 +448,41 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     expect(saved[0]!.html).toBe(before)
     expect(patchRequests).toBe(requests)
   })
+
+  it.each(['plain', 'shift', 'fallback', 'reselect'])(
+    'handles a path double-click between hit tests (%s)',
+    async (mode) => {
+      const path =
+        '<svg id="pen" data-doop-drawing="path" width="140" height="100"><path d="M 10 50 L 120 50" stroke="black" stroke-width="2" /></svg>'
+      // A perspective ancestor rules out a layer move. The frame handles the click instead.
+      const frame = layerFrame(mode === 'fallback' ? `<span style="perspective:500px">${path}</span>` : path)
+      await seedFrames([frame])
+      await waitForFrameZoom(page, 1)
+      const [x, y] = await pathPoint('iframe[title="Layers"]')
+      await holdReplies('doop:move-hit-result')
+      // Send the double-click one event at a time so each release falls
+      // after the drawing hit but before the layer reply reaches the editor.
+      const client = await page.createCDPSession()
+      for (const clickCount of [1, 2]) {
+        const click = { x, y, button: 'left', clickCount, modifiers: mode === 'shift' ? 8 : 0 } as const
+        await client.send('Input.dispatchMouseEvent', { ...click, type: 'mousePressed', buttons: 1 })
+        await page.waitForFunction((n) => window.heldReplies!.events.length === n, {}, clickCount)
+        await client.send('Input.dispatchMouseEvent', { ...click, type: 'mouseReleased', buttons: 0 })
+      }
+      await client.detach()
+      // The path query can finish before the layer reply selects its frame.
+      await frameBarrier(page)
+      if (mode === 'reselect') await page.evaluate(() => window.drawingHarness.selectFrames(['layers']))
+      await page.evaluate(() => window.releaseReplies())
+      if (mode === 'reselect') {
+        await frameBarrier(page)
+        expect(await page.$('[data-path-editor]')).toBeNull()
+      } else {
+        await page.waitForSelector('[data-path-edit-anchor="0"]')
+      }
+      expect(patchRequests).toBe(0)
+    },
+  )
 
   it.each([false, true])(
     'edits transformed paths without moving their other endpoint (standalone: %s)',

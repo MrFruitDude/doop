@@ -24,6 +24,7 @@ import { canvasPages, framePageId } from '../../shared/pages'
 import { FlowOverlay } from './FlowOverlay'
 import { PrototypeOverlay } from './PrototypeOverlay'
 import { PrototypeAnchorPreview } from './PrototypeAnchorPreview'
+import { clientIntegrations } from '../integrations'
 import { GhostFrames } from './GhostFrames'
 import { DoopMark } from './Logo'
 import { Cursors } from './Cursors'
@@ -1190,6 +1191,7 @@ export function Stage({
               <GuideLines stage={ref} />
               <PrototypeOverlay />
               <PrototypeAnchorPreview />
+              {clientIntegrations.map(({ id, StageOverlay }) => StageOverlay && <StageOverlay key={id} />)}
               <SnapGuides />
               <MeasureOverlay />
               <CanvasComments composeAt={composeAt} onComposeDone={dismissCompose} />

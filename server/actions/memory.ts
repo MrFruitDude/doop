@@ -3,12 +3,11 @@ import { afterCommit, atomic, detached } from '../journal.ts'
 import { MAX_DECISION_CHARS } from '../../shared/designDecisions.ts'
 import { store } from '../store.ts'
 import * as persist from '../db/persist.ts'
-import type { Actor, DesignDecision, MemoryProposal, MemoryReference } from '../../shared/types.ts'
+import type { Actor, DesignDecision, MemoryProposal } from '../../shared/types.ts'
 import { broadcast, stored, edit, prepend, setKey, dropKey, logActivity } from './effects.ts'
 import { guidelineTitle, setGuideline } from './guidelines.ts'
 
 /* Design memory captures decisions from feedback and proposes rules for the style guides. */
-const MAX_REFERENCES = 12
 const decisionLog = new Map<string, DesignDecision[]>() // canvasId -> newest first
 const proposalLog = new Map<string, MemoryProposal[]>() // canvasId -> newest first
 
@@ -174,32 +173,6 @@ export function recordChatDecision(
     from: actor.owner ?? actor.name,
     agentName: actor.name,
   })
-}
-
-/** Pin a frame to Memory as a style reference. Throws with a caller-facing
- *  message on limits; returns undefined when canvas/frame are missing. */
-export function pinReference(canvasId: string, frameId: string, actor: Actor): MemoryReference | undefined {
-  const frame = store.getFrame(frameId)
-  if (!frame || frame.canvasId !== canvasId) return undefined
-  const existing = store.getReferences(canvasId)
-  if (existing.some((r) => r.frameId === frameId && r.html === frame.html)) {
-    throw new Error('this frame is already pinned to Memory in its current state')
-  }
-  if (existing.length >= MAX_REFERENCES)
-    throw new Error(`Memory already holds ${MAX_REFERENCES} references — unpin one first`)
-  const ref = store.addReference(canvasId, frame, actor.name)
-  if (!ref) return undefined
-  broadcast(canvasId, { type: 'reference', id: ref.id, reference: ref, actor })
-  logActivity(canvasId, actor, `pinned “${frame.name}” to Memory as a style reference`, frameId)
-  return ref
-}
-
-export function unpinReference(canvasId: string, id: string, actor: Actor): boolean {
-  const ref = store.deleteReference(canvasId, id)
-  if (!ref) return false
-  broadcast(canvasId, { type: 'reference', id, reference: null, actor })
-  logActivity(canvasId, actor, `unpinned the reference “${ref.title}” from Memory`)
-  return true
 }
 
 /** Decisions the distiller has not consumed yet. */

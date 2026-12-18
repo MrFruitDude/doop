@@ -188,27 +188,6 @@ export function mountDesignRoutes(app: express.Express): void {
     res.json({ ok: true })
   })
 
-  /* design memory: pin/unpin reference frames, accept/dismiss rule proposals */
-  app.post('/api/canvases/:id/references', loadCanvas, async (req, res) => {
-    if (!(await requireCanvas(req, res, req.params.id, 'edit'))) return
-    const actor = userActor(req)
-    try {
-      const ref = actions.pinReference(req.params.id, String(req.body?.frameId ?? ''), actor)
-      if (!ref) return res.status(404).json({ error: 'canvas or frame not found' })
-      res.json(ref)
-    } catch (e) {
-      res.status(400).json({ error: e instanceof Error ? e.message : 'pin failed' })
-    }
-  })
-
-  app.delete('/api/canvases/:id/references/:refId', loadCanvas, async (req, res) => {
-    if (!(await requireCanvas(req, res, req.params.id, 'edit'))) return
-    const actor = userActor(req)
-    if (!actions.unpinReference(req.params.id, req.params.refId, actor))
-      return res.status(404).json({ error: 'reference not found' })
-    res.json({ ok: true })
-  })
-
   app.post('/api/canvases/:id/proposals/:pid', loadCanvas, async (req, res) => {
     if (!(await requireCanvas(req, res, req.params.id, 'edit'))) return
     const actor = userActor(req)

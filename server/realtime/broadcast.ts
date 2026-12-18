@@ -24,7 +24,6 @@ const GUEST_HIDDEN: ReadonlySet<ServerMessage['type']> = new Set([
   'decision:deleted',
   'decision:capture',
   'proposal',
-  'reference',
   'guidelines',
   /* an agent's status line is its task's summary (setAgentStatus) */
   'status',

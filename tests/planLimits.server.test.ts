@@ -6,7 +6,7 @@ import { FREE_FONT_FAMILIES, FREE_UPLOAD_BYTES } from '../shared/billing.ts'
 
 /**
  * What Pro lifts, against a server that sells plans: Free uploads stop at
- * 5 MB and a Free font library at two families, each refusal naming Pro;
+ * 25 MB and a Free font library at two families, each refusal naming Pro;
  * a member of a paid workspace gets the bigger limits on their personal
  * canvases too. (Without billing nothing is limited: the font and asset
  * suites run on such a server.)
@@ -118,11 +118,12 @@ describe('the Free plan', () => {
     expect(body.error).toMatch(/Pro/)
   })
 
-  it('takes images up to 5 MB and says what Pro allows past that', async () => {
-    expect((await png(1024)).status).toBe(200)
-    const big = await png(FREE_UPLOAD_BYTES + 1024)
+  it('takes images up to 25 MB and says what Pro allows past that', async () => {
+    expect(FREE_UPLOAD_BYTES).toBe(25 * 1024 * 1024)
+    expect((await png(FREE_UPLOAD_BYTES)).status).toBe(200)
+    const big = await png(FREE_UPLOAD_BYTES + 1)
     expect(big.status).toBe(400)
-    expect((await big.json()).error).toMatch(/Free plan; Pro uploads up to 100 MB/)
+    expect((await big.json()).error).toContain('the limit is 25 MB on the Free plan; Pro uploads up to 100 MB')
   })
 })
 

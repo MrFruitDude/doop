@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import { expect, it } from 'vitest'
 
-it('upgrades an existing OSS database without the deferred Figma migration', async () => {
+it('upgrades an existing OSS database, running the Figma migration it skipped last, after the fork’s own', async () => {
   const migrationsFolder = path.resolve('server/db/migrations')
   const journal = JSON.parse(await readFile(path.join(migrationsFolder, 'meta/_journal.json'), 'utf8')) as {
     entries: { tag: string; idx: number; when: number }[]
@@ -43,10 +43,12 @@ it('upgrades an existing OSS database without the deferred Figma migration', asy
         'fonts',
       ]),
     )
-    const deferred = await client.query(
+    /* 0019 was left out of the journal while Figma was deferred; upstream shipped it, and the fork's journal runs
+       it after its own entries (scripts/upstream-sync.ts), so an older database gets the column too */
+    const figma = await client.query(
       "SELECT column_name FROM information_schema.columns WHERE table_name = 'integrations' AND column_name = 'refresh_token'",
     )
-    expect(deferred.rows).toEqual([])
+    expect(figma.rows).toEqual([{ column_name: 'refresh_token' }])
   } finally {
     await client.close()
     await rm(baseline, { recursive: true, force: true })

@@ -45,7 +45,7 @@ ${LEAN_FRAMES}
 - For questions, critiques, discussion or a request to stop or pause without editing, leave the canvas alone. A typed stop does not cancel other tasks.
 - Keep your final message brief. For edits, say what you changed and where.
 
-Design quality — the bar for anything you originate or restyle (canvas guidelines and pinned style references outrank it; a frame you are only editing keeps its established direction):
+Design quality — the bar for anything you originate or restyle (canvas guidelines outrank it; a frame you are only editing keeps its established direction):
 ${DESIGN_QUALITY}
 
 Design brief — when your card asks you to ORIGINATE new design work:

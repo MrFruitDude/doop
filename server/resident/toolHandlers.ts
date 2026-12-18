@@ -2,7 +2,6 @@ import { inspectFrameInstances } from '../agentPropertyEdits.ts'
 import { env } from '../env.ts'
 import type Anthropic from '@anthropic-ai/sdk'
 import { store } from '../store.ts'
-import { wholeDocument } from '../frameCompose.ts'
 import { layerExport } from '../layerExport.ts'
 import { fontsForCanvas } from '../fonts.ts'
 import { describeLibrary, MAX_FONT_BYTES } from '../../shared/fonts.ts'
@@ -49,13 +48,14 @@ import {
   inspirationSearchEnabled,
   searchInspiration,
 } from '../inspiration.ts'
-import type { Frame } from '../../shared/types.ts'
 import { canvasPages, framePageId } from '../../shared/pages.ts'
 import { frameMetaError } from '../pageTools.ts'
 import { listedFrameVersions, sharedToolHandler } from '../sharedToolHandlers.ts'
 import { runCanvasWrite } from '../canvasWrites.ts'
 import { websiteAccessErrorMessage } from '../websiteAccess.ts'
 import { feedbackNote, recordAgentFeedback } from '../agentFeedback.ts'
+import { pageInsights, topPages } from '../posthog/insights.ts'
+import { withPostHog } from '../posthog/extension.ts'
 import {
   AGENT_IDEA_CATEGORIES,
   AGENT_ISSUE_CATEGORIES,
@@ -227,6 +227,7 @@ export async function runResidentTool(
           if (matches.length === 0) {
             /* the search worked and found nothing: the model reads it as an
                error and looks elsewhere, but it is not a failure to report */
+            runState.signals?.searchMisses.add(block.id)
             return fail(`query not found in frame HTML: ${query}`)
           }
           const perMatch = Math.max(1000, Math.floor(limit / matches.length))
@@ -643,42 +644,6 @@ export async function runResidentTool(
           }`,
         )
       }
-      case 'get_reference': {
-        const refsOn = elsewhere ?? canvasId
-        const refs = store.getReferences(refsOn)
-        const ref = refs.find((r) => r.id === input.reference_id)
-        if (!ref) {
-          const ids = refs.map((r) => `${r.id} ("${r.title}")`)
-          return fail(
-            ids.length
-              ? `no reference with id ${input.reference_id} — this canvas has: ${ids.join(', ')}`
-              : 'no style references pinned on this canvas',
-          )
-        }
-        /* whole as pinned: it keeps the tokens and component styles it had then */
-        const snapshot: Frame = wholeDocument({
-          id: `reference-${ref.id}`,
-          canvasId: refsOn,
-          name: ref.title,
-          x: 0,
-          y: 0,
-          width: ref.width,
-          height: ref.height,
-          html: ref.html,
-          createdAt: ref.pinnedAt,
-          updatedAt: ref.pinnedAt,
-          updatedBy: ref.pinnedBy,
-        })
-        const blocks = await frameImageBlocks(snapshot, {})
-        const truncated = ref.html.length > MAX_HTML_READ_CHARS
-        blocks.push({
-          type: 'text',
-          text:
-            `"${ref.title}" (${Math.round(ref.width)}x${Math.round(ref.height)}, pinned by ${ref.pinnedBy}) — match its palette, typography and spacing.\n\n` +
-            `HTML${truncated ? ` (first ${MAX_HTML_READ_CHARS} of ${ref.html.length} characters — lift the design tokens from the <style> head and the screenshot)` : ''}:\n${ref.html.slice(0, MAX_HTML_READ_CHARS)}`,
-        })
-        return ok(blocks)
-      }
       case 'search_inspiration': {
         const raw = block.input as { query?: string; count?: number }
         const query = String(raw.query || '').trim()
@@ -760,6 +725,14 @@ export async function runResidentTool(
         runState.arrangeWrites += 1
         return ok(`moved to ${result.status.name} for ${name}`)
       }
+      case 'mark_correction': {
+        if (!runState.signals) return fail('Correction reporting is disabled')
+        const n = (block.input as { feedback?: unknown } | null)?.feedback
+        if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > runState.signals.feedbackCount)
+          return fail('feedback must be the number of a feedback in the kickoff list')
+        runState.signals.corrections.add(n)
+        return ok('noted — carry on with the task')
+      }
       case 'report_issue':
       case 'share_feedback': {
         const issue = block.name === 'report_issue'
@@ -784,6 +757,17 @@ export async function runResidentTool(
           userId: runState.payerId ?? store.getCanvas(canvasId)?.ownerId,
         })
         return saved.ok ? ok(feedbackNote(saved)) : fail(saved.error)
+      }
+      case 'list_posthog_pages':
+      case 'get_page_insights': {
+        const raw = block.input as { url?: unknown; days?: unknown; limit?: unknown }
+        const days = typeof raw.days === 'number' ? raw.days : undefined
+        const result = await withPostHog<unknown>(runState.requesterId, (connection) =>
+          block.name === 'get_page_insights'
+            ? pageInsights(connection, { url: String(raw.url ?? ''), days })
+            : topPages(connection, { days, limit: typeof raw.limit === 'number' ? raw.limit : undefined }),
+        )
+        return result.ok ? ok(JSON.stringify(result.data)) : fail(result.error)
       }
       case 'update_frame': {
         const raw = block.input as Record<string, unknown>

@@ -71,29 +71,19 @@ export const panels: Catalog['panels'] = {
   pagesFindPlaceholder: 'Buscar…',
   pagesFindClose: 'Fechar busca',
 
-  memoryIntro: 'A Memória é como este canvas lembra do seu gosto — e como cada agente cria designs com ele.',
-  memoryReferences: 'Referências',
+  memoryIntro: 'Mantenha as regras de design e as decisões juntas neste canvas.',
   memoryRules: 'Regras',
   memoryDecisions: 'Decisões',
-  memoryIntroReferences:
-    '— fixe um frame que você adora (Fixar como referência, no inspetor dele). Os agentes copiam as cores, a tipografia e o layout dele quando criam algo novo.',
   memoryIntroRules: '— guias de estilo que os agentes leem antes de criar. Escreva-os ou deixe-os crescer.',
   memoryIntroDecisions:
-    '— o feedback que você dá aos agentes é registrado aqui automaticamente assim que é atendido. Quando uma preferência se repete, o Zoop sugere adicioná-la às suas regras.',
+    '— o Zoop pode sugerir novas regras com base nas decisões salvas. Você escolhe quais sugestões adicionar.',
   memorySuggestion: 'Sugestão de memória',
   memoryFromDecisions: { one: 'a partir de {count} decisão', other: 'a partir de {count} decisões' },
   memoryDismiss: 'Dispensar',
   memoryAddToRules: 'Adicionar às regras',
-  memoryNoReferences:
-    'Nenhuma referência ainda. Fixe um frame de que você gosta (Fixar como referência, no inspetor dele) e os agentes copiarão as cores, a tipografia e o layout dele em novos designs.',
   memoryNew: '+ Nova',
   memoryRulesHint: 'Guias de estilo que todo agente lê antes de criar aqui.',
   memoryDistilled: 'consolidada',
-  memoryReference: 'Referência',
-  memoryReferenceGone: 'Esta referência não está mais fixada.',
-  memoryPinnedBy:
-    'fixada por {name} · {date} — os agentes copiam as cores, a tipografia e o layout deste design em novos trabalhos',
-  memoryUnpin: 'Desafixar',
   memorySaveFailed: 'falha ao salvar',
   tokensHint: 'Cores, espaçamentos, raios e tipografia nomeados que todo frame e agente usa como var(--nome).',
   tokensNew: 'Novo token',
@@ -179,7 +169,7 @@ export const panels: Catalog['panels'] = {
   activityCommentsTitle: 'Comentários — todas as conversas fixadas nesta página',
   activityActivity: 'Atividade',
   activityMemory: 'Memória',
-  activityMemoryTitle: 'Memória de design — referências, regras e decisões com que cada agente deste canvas cria',
+  activityMemoryTitle: 'Memória de design — guias de estilo e decisões salvas',
   activityClosePanel: 'Fechar painel',
   activityYourAgent: 'Seu agente',
   activityAgentOf: 'Agente de {name}',
@@ -210,7 +200,7 @@ export const panels: Catalog['panels'] = {
   promptRemoveSelectionScope: 'Remover restrição à seleção',
   promptSelectionCount: '{count} itens selecionados',
   promptElement: 'elemento',
-  promptTooBig: '“{name}” excede o limite de 5 MB',
+  promptTooBig: '“{name}” excede o limite de {size}',
   promptTooMany: { one: 'Até {count} imagem por pedido', other: 'Até {count} imagens por pedido' },
   promptRemoveAttachment: 'Remover {name}',
   promptScopedFrame: 'Restrito ao frame “{name}”',
@@ -226,6 +216,7 @@ export const panels: Catalog['panels'] = {
   promptSendTooltip: 'Enviar (Enter)',
   promptSend: 'Enviar',
   promptSent: 'O Zoop Agent já está nisso — acompanhe o canvas',
+  promptAlreadyQueued: 'Este pedido já está na fila ou em andamento.',
   promptSignedOut: 'Seu login no {name} expirou. Reconecte para o agente continuar trabalhando.',
   promptReconnect: 'Reconectar',
 
@@ -286,7 +277,8 @@ export const panels: Catalog['panels'] = {
   shareGalleryTitle:
     'Qualquer pessoa no doop pode visualizar e copiar um canvas listado. O canvas em si continua privado.',
   shareGallery: 'Mostrar na galeria da comunidade',
-  shareGalleryBlurb: 'As pessoas podem visualizá-lo e copiá-lo para a própria conta. Seu canvas continua privado.',
+  shareGalleryBlurb:
+    'As pessoas podem visualizar e copiar o canvas inteiro ou componentes individuais. O original continua privado.',
   shareDescriptionPlaceholder: 'O que é este design? Uma ou duas linhas ajudam as pessoas a encontrá-lo.',
   shareShelf: 'Prateleira da galeria',
   shareUpdateListing: 'Atualizar anúncio',
@@ -448,5 +440,4 @@ export const panels: Catalog['panels'] = {
   exportPrintPdfx: 'Padrão',
   exportPrintX4: 'PDF/X-4 (a maioria das gráficas)',
   exportPrintX1a: 'PDF/X-1a (fluxos mais antigos)',
-  memoryUnpinFailed: 'Não foi possível desafixar a referência. Tente novamente.',
 }

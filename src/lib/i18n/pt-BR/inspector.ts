@@ -8,7 +8,6 @@ export const inspector: Catalog['inspector'] = {
   unlock: 'Desbloquear',
   groupDevelopment: 'Desenvolvimento',
   groupExport: 'Exportar',
-  groupMemory: 'Memória',
   exportImageTitle: 'Baixar o frame na escala e no formato escolhidos acima',
   copyPngTitle: 'Copiar a imagem ({scale}) para colar em qualquer lugar',
   exportLayer: 'Exportar {name}',
@@ -17,8 +16,6 @@ export const inspector: Catalog['inspector'] = {
   copyImageUrlTitle:
     'URL pública da imagem — sempre mostra o design atual; cole como og:image ou imagem de destaque de um blog',
   copyImageUrl: 'Copiar URL da imagem',
-  pinReferenceTitle: 'Adicionar à memória de design — será usado como referência',
-  pinReference: 'Fixar como referência',
   editHtml: 'Editar o HTML',
   editHtmlShort: 'Editar',
   code: 'Código',
@@ -583,7 +580,4 @@ export const inspector: Catalog['inspector'] = {
   hue: 'Matiz',
   saturation: 'Saturação',
   lightness: 'Luminosidade',
-  pinnedReference: 'Fixado {when}. Os agentes seguem a aparência que o quadro tinha naquele momento.',
-  pinReferenceFailed: 'Não foi possível fixar o quadro na memória. Tente novamente.',
-  unpinReferenceFailed: 'Não foi possível desafixar o quadro. Tente novamente.',
 }

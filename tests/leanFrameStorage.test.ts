@@ -260,15 +260,6 @@ describe.each([
     expect(shell).toContain('--ink:#111')
     expect(shell).toMatch(new RegExp(`<style ${DOOP_ATTR.componentCss}=&quot;[^&]+&quot;>`))
   })
-
-  it('a pinned reference is a document of its own', () => {
-    const { canvasId, page } = start()
-    const reference = actions.pinReference(canvasId, page.id, human)!
-    expect(reference.html).toBe(composedHtml(canvasId, html(page.id)))
-    actions.setTokens(canvasId, [{ name: '--ink', value: 'hotpink' }], human)
-    /* it keeps the values it was pinned with */
-    expect(store.getReferences(canvasId)[0]!.html).toContain('--ink:#111')
-  })
 })
 
 describe('a canvas holding frames of both forms', () => {

@@ -7,6 +7,7 @@ import path from 'node:path'
 import { expect, inject } from 'vitest'
 import WebSocket from 'ws'
 import { withDefaultHeaders } from '../server/defaultHeaders.ts'
+import { optionalEnv } from '../server/optionalEnv.ts'
 
 /**
  * Shared rig for the integration tests: a REAL server, spawned as a child
@@ -129,11 +130,19 @@ export function runTemplate(): { templateDir: string; compileCache: string } {
  *  run's compile cache sparing every boot after the first the reparse. Never the tsx CLI: it ran
  *  the server as its child and SIGKILLed it unless it acknowledged a relayed SIGTERM within
  *  30 ms, so a server busy on a loaded runner died mid-flush of its debounced writes */
-export function serverCommand(compileCache?: string): { command: string; args: string[]; env: Record<string, string> } {
+export function serverCommand(
+  compileCache?: string,
+  checkout = ROOT,
+): { command: string; args: string[]; env: Record<string, string> } {
+  // The shared pool and benchmark also boot servers outside Vitest workers.
+  // Clear every optional setting, including credentials the local launcher keeps.
+  // A test can still supply explicit overrides when it boots the server.
+  const env = Object.fromEntries(Object.keys(optionalEnv).map((key) => [key, '']))
+  if (compileCache) env.NODE_COMPILE_CACHE = compileCache
   return {
     command: process.execPath,
-    args: [path.join(ROOT, 'server', 'index.ts')],
-    env: compileCache ? { NODE_COMPILE_CACHE: compileCache } : {},
+    args: [path.join(checkout, 'server', 'index.ts')],
+    env,
   }
 }
 
@@ -180,6 +189,10 @@ export async function boot(
              and the lifecycle-email workflows act on those */
         POSTHOG_KEY: '',
         VITE_POSTHOG_KEY: '',
+        /* and never the live Glassray: a key in a developer's shell or .env
+             would file every test run's tool calls and reactions as real ones */
+        GLASSRAY_API_KEY: '',
+        GLASSRAY_ENDPOINT: '',
         /* a store write outside any write boundary is an error here (server/journal.ts),
              so a path that escapes the all-or-nothing guarantee fails the test that takes it */
         DOOP_WRITE_BOUNDARY: 'throw',

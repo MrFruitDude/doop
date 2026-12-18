@@ -10,7 +10,7 @@ import { Disclosure } from '../../components/ui/collapsible'
 import { CardError, CardMenu, DesignsHomeFact, DisconnectItem, Fact, IntegrationCard } from '../ui'
 import { HashIcon, UserIcon } from '../../components/ui/icons'
 import type { DesignsStatus } from '../../../shared/designHome'
-import { AppIcon, BrandMark } from '@/components/ui/brand-mark'
+import { AppIcon } from '@/components/ui/brand-mark'
 import { useT } from '@/lib/i18n'
 
 interface LinearStatus {
@@ -40,7 +40,7 @@ function hostOf(server: string): string {
 }
 
 function LinearTile({ size = 24, className }: { size?: number; className?: string }) {
-  return <BrandMark brand="linear" size={size} className={className} />
+  return <AppIcon brand="linear" size={size} flat className={className} />
 }
 
 function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnect, showToast }: SettingsCardProps) {
@@ -305,7 +305,7 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
   )
 }
 
-export const linearIntegration: ClientIntegration = {
+export const linearIntegration = {
   id: 'linear',
   name: 'Linear',
   group: 'team',
@@ -314,4 +314,4 @@ export const linearIntegration: ClientIntegration = {
   isConnected: (status) => statusOf(status).connected,
   disconnect: () => req<IntegrationsStatus>('/api/integrations/linear', { method: 'DELETE' }),
   disconnectCopy: 'automations.linearDisconnectCopy',
-}
+} satisfies ClientIntegration

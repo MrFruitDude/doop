@@ -293,13 +293,6 @@ describe.each([
     expect(version.html.match(new RegExp(DOOP_ATTR.tokens, 'g'))).toHaveLength(1)
   })
 
-  it('pins a reference as a document of its own', async () => {
-    const pinned = (await (await owner.post(`/api/canvases/${canvas.id}/references`, { frameId: page.id })).json()) as {
-      html: string
-    }
-    expect(shared(pinned.html)).toEqual({ tokens: true, component: true })
-  })
-
   describe.skipIf(!findBrowserPath())('with a renderer', () => {
     /** the color of the frame's top band (the token) and bottom band (the component's rule) */
     async function bands(): Promise<{ top: string; bottom: string }> {
