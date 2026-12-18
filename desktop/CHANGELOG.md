@@ -5,7 +5,6 @@
 
 ### Features
 
-* **canvas:** add optional actors and shared component editing ([6d897f7](https://github.com/MrFruitDude/doop/commit/6d897f78973c186f0ea9a51d04575d33a5502c30))
 * **canvas:** add optional actors and shared component editing ([0a0ba73](https://github.com/MrFruitDude/doop/commit/0a0ba731178f94cd791ebab5781793b0e53d6b0e))
 
 
