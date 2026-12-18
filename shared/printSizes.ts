@@ -1,5 +1,5 @@
 /**
- * Paper sizes for print frames, and the CSS px <-> mm arithmetic. A CSS px is
+ * Sheet sizes for print frames, and the CSS px <-> mm arithmetic. A CSS px is
  * a physical unit (1in = 96px), and Chrome prints it at 72/96 pt, so a frame
  * of N px prints N × 25.4 / 96 mm wide. A print frame is drawn at its trim
  * size plus the bleed on every side, so backgrounds simply run past the cut.
