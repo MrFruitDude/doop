@@ -174,6 +174,7 @@ export const actions: Catalog['actions'] = {
   linkUrl: 'URL',
   linkApply: 'Aplicar',
   linkRemove: 'Remover link',
+  printGuides: 'Guias de impressão',
 
   /* AI image editing: the Object menu's picture commands and the dialog two of them open */
   imageMenu: 'Imagem com IA',

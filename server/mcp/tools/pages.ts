@@ -1,16 +1,16 @@
 import { canvasPages } from '../../../shared/pages.ts'
 import { normalizePageBackground } from '../../../shared/pageBackground.ts'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { TOOL_SHAPES } from '../../agentToolShapes.ts'
 import * as actions from '../../actions.ts'
 import { captureFeature } from '../../featureEvents.ts'
-import { type ToolContext, agentName } from '../context.ts'
-import { err, text } from '../responses.ts'
-export function registerPagesTools(
-  server: McpServer,
-  { actorFrom, canvasFor, noCanvas, withFeedback, sharedHandler, ownerId }: ToolContext,
-) {
+import { text, err } from '../responses.ts'
+import { agentName, type ToolContext } from '../context.ts'
+
+export function registerPageTools(server: McpServer, ctx: ToolContext): void {
+  const { ownerId, actorFrom, canvasFor, noCanvas, withFeedback, sharedHandler } = ctx
+
   server.registerTool(
     'set_canvas_pages',
     {
@@ -137,18 +137,6 @@ export function registerPagesTools(
   )
 
   server.registerTool(
-    'get_prototype',
-    {
-      title: 'Read a canvas prototype',
-      description:
-        'List the clickable-prototype wiring of a canvas: each page with its prototype_url and flow start frame, and every interaction with its trigger, action and target. Interactions are attributes on the triggering element in frame HTML, written with edit_frame_html: data-doop-on (click | hover | press | delay:<ms> | key:<Key>) and data-doop-action (navigate:<frameId> | back | overlay:<frameId> | swap-overlay:<frameId> | close-overlay | scroll-to:<selector> | url:<https url>), optionally data-doop-transition and data-doop-duration, and for overlays data-doop-overlay-position, -offset, -close-outside and -backdrop; the guide\'s "Prototypes" section has the full syntax. Interactions whose target frame does not exist are flagged with a problem; fix them with edit_frame_html.',
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: { canvas_id: z.string(), agent_name: agentName },
-    },
-    sharedHandler('get_prototype'),
-  )
-
-  server.registerTool(
     'set_canvas_thumbnail',
     {
       title: 'Set the canvas thumbnail',
@@ -162,6 +150,18 @@ export function registerPagesTools(
       },
     },
     sharedHandler('set_canvas_thumbnail'),
+  )
+
+  server.registerTool(
+    'get_prototype',
+    {
+      title: 'Read a canvas prototype',
+      description:
+        'List the clickable-prototype wiring of a canvas: each page with its prototype_url and flow start frame, and every interaction with its trigger, action and target. Interactions are attributes on the triggering element in frame HTML, written with edit_frame_html: data-doop-on (click | hover | press | delay:<ms> | key:<Key>) and data-doop-action (navigate:<frameId> | back | overlay:<frameId> | swap-overlay:<frameId> | close-overlay | scroll-to:<selector> | url:<https url>), optionally data-doop-transition and data-doop-duration, and for overlays data-doop-overlay-position, -offset, -close-outside and -backdrop; the guide\'s "Prototypes" section has the full syntax. Interactions whose target frame does not exist are flagged with a problem; fix them with edit_frame_html.',
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: { canvas_id: z.string(), agent_name: agentName },
+    },
+    sharedHandler('get_prototype'),
   )
 
   server.registerTool(

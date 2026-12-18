@@ -1,7 +1,7 @@
 import * as assets from './assets.ts'
 import { store } from './store.ts'
 import { runCanvasWrite } from './canvasWrites.ts'
-import type { Surface } from './inlineData.ts'
+import type { Surface } from '../shared/inlineData.ts'
 import { captureFeature, type FeatureVia } from './featureEvents.ts'
 import { capture } from './analytics.ts'
 import {

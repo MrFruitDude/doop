@@ -56,7 +56,7 @@ describe('a failed API call', () => {
 
   it('is not reported for a 503 that says when to come back', async () => {
     answer(503, { error: 'the renderer is busy' }, { 'Retry-After': '10' })
-    await expect(req('/api/frames/Ab3_xY-9kQ/screenshot.png')).rejects.toMatchObject({ status: 503 })
+    await expect(req('/api/frames/Ab3_xY-9kQ/screenshot.png')).rejects.toMatchObject({ status: 503, retryAfterS: 10 })
     expect(reported).toEqual([])
   })
 

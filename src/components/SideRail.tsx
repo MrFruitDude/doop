@@ -22,19 +22,12 @@ import { openSupportChat } from '../lib/posthog'
 import { AccountMenu } from './DashShell'
 import { useT } from '../lib/i18n'
 
-const island = 'pointer-events-auto absolute z-[38]'
-/* docked, both islands share one full-height column instead */
-const dockedIsland = 'rounded-none bg-transparent shadow-none'
-
-/** The right-hand icon islands, sitting just left of the open panels. The top
- *  island offers what is hidden: the Inspector for a selected frame, and one
- *  button per tab of the Agents panel (agents, comments, activity, memory),
- *  each opening the panel on that tab, with a live dot while an agent works or
- *  a message waits. Open panels close from their own header. The bottom
- *  island holds Settings, Help (docs, support chat) and your account menu. Docked, only the
- *  first shows, as a column of its own, and only while it has a panel to open
- *  (`sideRailShown`): there the bar holds your face and the main menu holds
- *  Settings and Help, so a column of account buttons would only take room. */
+/** The right-hand column, sitting just left of the open panels: the Inspector
+ *  shortcut above the Agents tabs (agents, comments, activity, memory), each
+ *  disappearing when its panel opens, and Settings, Help and your account menu
+ *  at its foot. Docked, only the first two show, and only while one has a panel
+ *  to open (`sideRailShown`): there the bar holds your face and the main menu
+ *  holds Settings and Help, so a column of account buttons would only take room. */
 export function SideRail({
   style,
   agentsOpen,
@@ -67,91 +60,86 @@ export function SideRail({
     onToggleAgents()
   }
   const showInspector = inspectorAvailable && !inspectorOpen
-  const showPanels = sideRailShown({ inspectorAvailable, inspectorOpen, agentsOpen, guest })
+  const showTabs = !agentsOpen && !guest
+  const island = cn('pointer-events-auto shrink-0', docked && 'rounded-none bg-transparent shadow-none')
+  if (docked && !sideRailShown({ inspectorAvailable, inspectorOpen, agentsOpen, guest })) return null
 
-  const islandStyle = docked ? undefined : style
-  const panelIsland = showPanels && (
-    <Toolbar
-      aria-label={t('canvas.canvasPanels')}
-      orientation="vertical"
-      className={docked ? dockedIsland : cn(island, 'top-2.5')}
-      style={islandStyle}
+  return (
+    <div
+      className={cn(
+        'absolute inset-y-0 z-[38] flex flex-col items-center overflow-y-auto [scrollbar-width:none]',
+        docked
+          ? 'pointer-events-auto w-10 scroll-py-1.5 border-l border-line-soft bg-surface pb-3'
+          : 'pointer-events-none -mr-10 scroll-pt-4 scroll-pb-5 gap-2.5 px-10 pt-2.5 pb-3.5',
+      )}
+      style={style}
     >
       {showInspector && (
-        <ToolbarControl
-          label={
-            inspectTarget === 'element'
-              ? t('canvas.inspectElement')
-              : inspectTarget === 'frame'
-                ? t('canvas.inspectFrame')
-                : t('canvas.pageSettings')
-          }
-          onClick={onToggleInspector}
+        <Toolbar
+          aria-label={t('canvas.canvasPanels')}
+          orientation="vertical"
+          className={cn(island, docked && showTabs && 'border-b border-line-soft')}
         >
-          <SlidersIcon />
-        </ToolbarControl>
-      )}
-      {!agentsOpen && !guest && <PanelTabButtons onOpen={openTab} />}
-    </Toolbar>
-  )
-  if (docked) {
-    if (!panelIsland) return null
-    return (
-      <div
-        className="pointer-events-auto absolute inset-y-0 z-[38] flex w-10 flex-col items-center border-l border-line-soft bg-surface"
-        style={style}
-      >
-        {panelIsland}
-      </div>
-    )
-  }
-  return (
-    <>
-      {panelIsland}
-      <Toolbar
-        aria-label={t('shell.account')}
-        orientation="vertical"
-        className={cn(island, 'bottom-3.5', 'gap-1.5')}
-        style={islandStyle}
-      >
-        {!guest && (
-          <ToolbarControl label={t('shell.settings')} onClick={() => navigate('/settings')}>
-            <GearIcon />
+          <ToolbarControl
+            label={
+              inspectTarget === 'element'
+                ? t('canvas.inspectElement')
+                : inspectTarget === 'frame'
+                  ? t('canvas.inspectFrame')
+                  : t('canvas.pageSettings')
+            }
+            onClick={onToggleInspector}
+          >
+            <SlidersIcon />
           </ToolbarControl>
-        )}
-        <DropdownMenu>
-          <Tooltip label={t('canvas.help')} side="left">
-            <DropdownMenuTrigger asChild>
-              <ToolbarButton
-                aria-label={t('canvas.help')}
-                className="data-[state=open]:bg-paper-deep data-[state=open]:text-ink"
-              >
-                <HelpIcon />
-              </ToolbarButton>
-            </DropdownMenuTrigger>
-          </Tooltip>
-          <DropdownMenuContent side="left" align="end" width="sm">
-            <DropdownMenuItem asChild>
-              <a href="/docs" target="_blank" rel="noopener noreferrer">
-                <BookOpenIcon /> {t('canvas.docs')}
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openSupportChat()}>
-              <CommentIcon /> {t('canvas.contactSupport')}
-            </DropdownMenuItem>
-            {/* read when the menu opens, by which time /api/me has answered */}
-            {!guest && offersFeedback(currentMe()) && (
-              <DropdownMenuItem onSelect={openFeedback}>
-                <MegaphoneIcon /> {t('shell.sendFeedback')}
+        </Toolbar>
+      )}
+      {showTabs && (
+        <Toolbar aria-label={t('canvas.canvasActivity')} orientation="vertical" className={island}>
+          <PanelTabButtons onOpen={openTab} />
+        </Toolbar>
+      )}
+      {!docked && (
+        <Toolbar aria-label={t('shell.account')} orientation="vertical" className={cn(island, 'mt-auto gap-1.5')}>
+          {!guest && (
+            <ToolbarControl label={t('shell.settings')} onClick={() => navigate('/settings')}>
+              <GearIcon />
+            </ToolbarControl>
+          )}
+          <DropdownMenu>
+            <Tooltip label={t('canvas.help')} side="left">
+              <DropdownMenuTrigger asChild>
+                <ToolbarButton
+                  aria-label={t('canvas.help')}
+                  className="data-[state=open]:bg-paper-deep data-[state=open]:text-ink"
+                >
+                  <HelpIcon />
+                </ToolbarButton>
+              </DropdownMenuTrigger>
+            </Tooltip>
+            <DropdownMenuContent side="left" align="end" width="sm">
+              <DropdownMenuItem asChild>
+                <a href="/docs" target="_blank" rel="noopener noreferrer">
+                  <BookOpenIcon /> {t('canvas.docs')}
+                </a>
               </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {/* the same account menu the dashboard rail opens, rather than
+              <DropdownMenuItem onSelect={() => openSupportChat()}>
+                <CommentIcon /> {t('canvas.contactSupport')}
+              </DropdownMenuItem>
+              {/* read when the menu opens, by which time /api/me has answered */}
+              {!guest && offersFeedback(currentMe()) && (
+                <DropdownMenuItem onSelect={openFeedback}>
+                  <MegaphoneIcon /> {t('shell.sendFeedback')}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {/* the same account menu the dashboard rail opens, rather than
             jumping straight into renaming */}
-        {!guest && <AccountMenu face side="left" align="end" />}
-      </Toolbar>
-    </>
+          {!guest && <AccountMenu face side="left" align="end" />}
+        </Toolbar>
+      )}
+    </div>
   )
 }
 
@@ -230,7 +218,7 @@ function PanelTabButtons({
 export function MobilePanelTabs({ onOpen }: { onOpen: (tab: PanelTab) => void }) {
   const t = useT()
   return (
-    <Toolbar aria-label={t('canvas.canvasPanels')} className={cn(island, 'top-2 right-2')}>
+    <Toolbar aria-label={t('canvas.canvasPanels')} className="pointer-events-auto absolute top-2 right-2 z-[38]">
       <PanelTabButtons onOpen={onOpen} tooltipSide="bottom" />
     </Toolbar>
   )

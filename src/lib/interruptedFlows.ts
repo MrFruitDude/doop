@@ -1,4 +1,5 @@
 import { CODEX_SETUP_PATH } from './codexConnection'
+import { VIBE_SETUP_PATH } from './vibeConnection'
 import { EDITOR_CONNECT_PATH } from '../../shared/editorConnect'
 import { CLI_CONNECT_PATH, CLI_DEVICE_PATH } from '../../shared/cliConnect'
 
@@ -9,6 +10,7 @@ export function resumesAfterSignIn(pathname: string): boolean {
   return (
     pathname === '/oauth/consent' ||
     pathname === CODEX_SETUP_PATH ||
+    pathname === VIBE_SETUP_PATH ||
     pathname === EDITOR_CONNECT_PATH ||
     pathname === CLI_CONNECT_PATH ||
     pathname === CLI_DEVICE_PATH ||

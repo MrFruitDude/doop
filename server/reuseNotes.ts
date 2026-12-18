@@ -1,3 +1,4 @@
+import { isCanvasElementHtml } from '../shared/canvasPreview.ts'
 import { activeComponents, type ComponentDef } from '../shared/components.ts'
 import { canvasPages, COMPONENTS_PAGE, framePageId } from '../shared/pages.ts'
 import { resolveToken, type DesignToken } from '../shared/designTokens.ts'
@@ -167,7 +168,7 @@ function bodyMarkup(html: string): string {
 function isScreen(canvas: Canvas, frame: Frame): boolean {
   if (frame.demo) return false
   if (frame.html.includes(DOOP_ATTR.component)) return false
-  if (new RegExp(`<body\\b[^>]*\\b${DOOP_ATTR.canvasElement}=`, 'i').test(frame.html)) return false
+  if (isCanvasElementHtml(frame.html)) return false
   const page = canvasPages(canvas).find((candidate) => candidate.id === framePageId(canvas, frame))
   if (page?.name === COMPONENTS_PAGE) return false
   const body = bodyMarkup(frame.html)
@@ -207,7 +208,7 @@ export function frameReuseNotes(canvas: Canvas, frame: Frame): string[] {
   const notes = componentSystemNotes(canvas, frame)
   const repeats = repeatsIn(canvas, frame).map(
     (repeat) =>
-      `REUSE: ${repeat.occurrences} blocks in this frame share one structure (“${repeat.suggested_name}”${repeat.sample_text ? `, e.g. “${repeat.sample_text.slice(0, 40)}”` : ''}). Make one a component (create_component with frame_id "${frame.id}" and element "${repeat.example.element}"), then replace each other copy with <doop-use component="${repeat.suggested_name}" …> in edit_frame_html, its differing text as props.`,
+      `REUSE: ${repeat.occurrences} blocks in this frame share one structure (“${repeat.suggested_name}”${repeat.sample_text ? `, e.g. “${repeat.sample_text.slice(0, 40)}”` : ''}). Make it a component: create_component with frame_id "${frame.id}" and element "${repeat.example.element}", then replace each other copy with <doop-use component="${repeat.suggested_name}" …> in edit_frame_html, its own text and links as props.`,
   )
   return [...notes, ...repeats, ...tokenNotes(canvas, frame)]
 }

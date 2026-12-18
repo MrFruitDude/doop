@@ -5,7 +5,7 @@ import { frameDesignPoint, frameWorldPoint, rotateVector, turnedDropRect } from 
 import { createPortal } from 'react-dom'
 import type { Frame } from '../../shared/types'
 import { isCanvasElement } from '../lib/drawing'
-import { standaloneSelector } from '../lib/layerEdits'
+import { linkedLayers, standaloneSelector } from '../lib/layerTargets'
 import { elementPath, outermostSelectors } from '../lib/layers'
 import {
   drawingDropFrame,
@@ -31,6 +31,7 @@ import { dragStarted, gesture } from '../lib/gesture'
 import { iframeBleed } from '../lib/frameBleed'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom, layoutZoomFor, MAX_ZOOM } from '../lib/layoutZoom'
 import { visibleGuides } from '../lib/guides'
+import { printSnapGuides } from '../lib/printGuides'
 import { snapFrame } from '../lib/snap'
 import { MOD_KEY, replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../lib/keys'
 import { useT } from '../lib/i18n'
@@ -305,6 +306,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     let followerOrigins: OriginCopies['items'] = []
     let drawingShown = false
     function syncDupOverlay() {
+      if (!bounds) return
       if (hit && !layer) {
         const show = altHeld && moved && !closed
         if (show && !drawingShown && hiddenBy.current === owner) {
@@ -632,7 +634,10 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
          held */
       const snapped = snapBypassHeld(ev)
         ? null
-        : snapFrame('move', rect, targets, useCamera.getState().viewport.zoom, visibleGuides())
+        : snapFrame('move', rect, targets, useCamera.getState().viewport.zoom, [
+            ...visibleGuides(),
+            ...printSnapGuides(frame),
+          ])
       if (snapped) {
         rect = { ...rect, x: locked === 'x' ? rect.x : snapped.x, y: locked === 'y' ? rect.y : snapped.y }
         useStore.getState().setSnapGuides(snapped.guides.filter((g) => (g.axis === 'v' ? 'x' : 'y') !== locked))
@@ -919,7 +924,9 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       cancel()
     }
     const unsubscribe = useStore.subscribe((next) => {
-      if (!sourceUnchanged(next)) cancel()
+      /* A released click still waiting for its hit must not replay over
+         a newer frame selection. pickHit marks its own selection first. */
+      if ((released && !moved && !picked && next.selectedIds !== s.selectedIds) || !sourceUnchanged(next)) cancel()
     })
     surface.setPointerCapture(pointerId)
     window.addEventListener('pointermove', onMove)
@@ -930,6 +937,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     window.addEventListener('blur', onBlur)
     surface.addEventListener('lostpointercapture', onLostCapture)
     cleanup.current = cancel
+    // Keep bounds unset so onMove cannot start a preview or save styles.
+    // onUp still handles a plain click or a Shift selection toggle.
+    function selectionOnly() {
+      if (!press.shiftKey) pickHit()
+      if (released) onUp(released)
+    }
     /* the pick the press starts from: the one at the press, or the one a
        drill-in on it went to */
     let pickedFrom = s
@@ -989,6 +1002,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
         if (layer) {
           const pressed = layer.selector
           followers = pickedHere.includes(pressed) ? pickedHere.filter((x) => x !== pressed) : []
+          if (linkedLayers(frame, [pressed, ...followers]) === 'internal') return selectionOnly()
           bounds = { ...layer.rect, x: frame.x + layer.rect.x, y: frame.y + layer.rect.y }
           snapTargets = toSnapTargets(layer.snapRects)
           if (!press.shiftKey) pickHit()
@@ -1003,6 +1017,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
         return
       }
       const live = useStore.getState().canvas?.frames.find((f) => f.id === frame.id)
+      if (linkedLayers(frame, [hit.selector]) === 'internal') return selectionOnly()
       const el = live?.html === frame.html ? movableDrawing(live, standalone ? undefined : hit.selector) : null
       if (!el) return cancel()
       bounds = { ...hit.rect, x: frame.x + hit.rect.x, y: frame.y + hit.rect.y }

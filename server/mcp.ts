@@ -3,32 +3,39 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Request, Response } from 'express'
 import { registerFramePreview } from './chatgptApp.ts'
 import { loadToolTargets } from './toolLoads.ts'
+import { agentName, createToolContext } from './mcp/context.ts'
 import { INSTRUCTIONS } from './mcp/instructions.ts'
-import { createToolContext } from './mcp/context.ts'
+import { beforeEachRequest, keepToolList, serveMcpRequest } from './mcp/http.ts'
 import { registerDiscoveryTools } from './mcp/tools/discovery.ts'
-import { registerCanvasesTools } from './mcp/tools/canvases.ts'
+import { registerCanvasTools } from './mcp/tools/canvases.ts'
 import { registerDesignSystemTools } from './mcp/tools/designSystem.ts'
 import { registerCollaborationTools } from './mcp/tools/collaboration.ts'
-import { registerRepoCardsTools } from './mcp/tools/repoCards.ts'
+import { registerRepoCardTools } from './mcp/tools/repoCards.ts'
 import { registerReportingTools } from './mcp/tools/reporting.ts'
-import { registerFoldersAndWebhooksTools } from './mcp/tools/foldersAndWebhooks.ts'
-import { registerPagesTools } from './mcp/tools/pages.ts'
-import { registerFramesTools } from './mcp/tools/frames.ts'
-import { registerExportsTools } from './mcp/tools/exports.ts'
-import { registerAssetsTools } from './mcp/tools/assets.ts'
-import { registerImagesTools } from './mcp/tools/images.ts'
-import { registerImportsTools } from './mcp/tools/imports.ts'
-import { registerExtensionsTools } from './mcp/tools/extensions.ts'
-import { registerComponentsTools } from './mcp/tools/components.ts'
+import { registerWebhookTools } from './mcp/tools/webhooks.ts'
+import { registerFolderTools } from './mcp/tools/folders.ts'
+import { registerPageTools } from './mcp/tools/pages.ts'
+import { registerFrameTools, registerFrameEditTools } from './mcp/tools/frames.ts'
+import { registerExportTools } from './mcp/tools/exports.ts'
+import { registerAssetTools } from './mcp/tools/assets.ts'
+import { registerImageTools } from './mcp/tools/images.ts'
+import { registerWebsiteTools } from './mcp/tools/imports.ts'
+import { registerExtensionTools } from './mcp/tools/extensions.ts'
+import { registerComponentTools } from './mcp/tools/components.ts'
 import { registerInspectionTools } from './mcp/tools/inspection.ts'
-import { registerFrameEditsTools } from './mcp/tools/frameEdits.ts'
 import { registerFrameLifecycleTools } from './mcp/tools/frameLifecycle.ts'
-import { beforeEachRequest, keepToolList, serveMcpRequest } from './mcp/http.ts'
 import { routeLinkedAccounts } from './mcpLinked.ts'
 import { registerSelectionTool } from './mcpSelection.ts'
 import { registerCodeChangeTools } from './mcpCodeChanges.ts'
-import { agentName } from './mcp/context.ts'
 import { text, err } from './mcp/responses.ts'
+
+export { INSTRUCTIONS }
+export { mcpAgentKey } from './mcp/context.ts'
+export { describeFeedback } from './mcp/feedback.ts'
+
+export function handleMcpRequest(req: Request, res: Response) {
+  return serveMcpRequest(req, res, buildMcpServer)
+}
 
 /** owner is the connecting user's display name (for attribution); ownerId is
  *  their user id — canvases the agent creates or lists are scoped to it, the
@@ -37,31 +44,25 @@ import { text, err } from './mcp/responses.ts'
  *  name remembered from initialize, else the OAuth application's): feedback
  *  records it and agent presence reads its brand from it. */
 export function buildMcpServer(owner?: string, ownerId?: string, clientName?: string): McpServer {
-  const server = new McpServer({ name: 'doop-canvas', version: packageJson.version }, { instructions: INSTRUCTIONS })
-
   const ctx = createToolContext(owner, ownerId, clientName)
+  const server = new McpServer({ name: 'doop-canvas', version: packageJson.version }, { instructions: INSTRUCTIONS })
   /* a built server is reused for this account's later requests (takeServer): what one request's gates read
      is not the next one's */
   beforeEachRequest.set(server, () => ctx.roles.clear())
   /* outermost: a call for a linked account goes there before anything loads here (server/mcpLinked.ts) */
   routeLinkedAccounts(server, ownerId, owner)
   loadToolTargets(server)
-
   registerFramePreview(server)
 
+  // Keep the order clients see in tools/list, including the two groups of frame tools.
   registerDiscoveryTools(server, ctx)
-
-  registerCanvasesTools(server, ctx)
-
+  registerCanvasTools(server, ctx)
   registerDesignSystemTools(server, ctx)
-
   registerCollaborationTools(server, ctx)
-
-  registerRepoCardsTools(server, ctx)
-
+  registerRepoCardTools(server, ctx)
   registerReportingTools(server, ctx)
-
-  registerFoldersAndWebhooksTools(server, ctx)
+  registerWebhookTools(server, ctx)
+  registerFolderTools(server, ctx)
 
   const { canvasFor, noCanvas, frameFor, noFrame, arrive, actorFrom } = ctx
   registerSelectionTool(server, { ownerId, canvasFor, noCanvas, arrive, agentName, text })
@@ -78,35 +79,18 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
     err,
   })
 
-  registerPagesTools(server, ctx)
-
-  registerFramesTools(server, ctx)
-
-  registerExportsTools(server, ctx)
-
-  registerAssetsTools(server, ctx)
-
-  registerImagesTools(server, ctx)
-
-  registerImportsTools(server, ctx)
-
-  registerExtensionsTools(server, ctx)
-
-  registerComponentsTools(server, ctx)
-
+  registerPageTools(server, ctx)
+  registerFrameTools(server, ctx)
+  registerExportTools(server, ctx)
+  registerAssetTools(server, ctx)
+  registerImageTools(server, ctx)
+  registerWebsiteTools(server, ctx)
+  registerExtensionTools(server, ctx)
+  registerComponentTools(server, ctx)
   registerInspectionTools(server, ctx)
-
-  registerFrameEditsTools(server, ctx)
-
+  registerFrameEditTools(server, ctx)
   registerFrameLifecycleTools(server, ctx)
 
   keepToolList(server)
   return server
 }
-
-export function handleMcpRequest(req: Request, res: Response) {
-  return serveMcpRequest(req, res, buildMcpServer)
-}
-export { INSTRUCTIONS } from './mcp/instructions.ts'
-export { describeFeedback } from './mcp/feedback.ts'
-export { mcpAgentKey } from './mcp/context.ts'

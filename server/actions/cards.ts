@@ -1,14 +1,20 @@
 import { parseCardScope } from '../../shared/cardScope.ts'
 import { nanoid } from 'nanoid'
 import { store } from '../store.ts'
-import { colorFor } from '../../shared/types.ts'
+import {
+  colorFor,
+  type Actor,
+  type AgentTask,
+  type RepoCardKind,
+  type RepoCardPayload,
+  type RepoScreenRef,
+} from '../../shared/types.ts'
 import { isAgentsTask } from '../../shared/agentIdentity.ts'
 import { DEFAULT_ROLE_ID, normalizePipeline, roleName } from '../../shared/agents.ts'
 import { parseRunnerPick, runnerKey } from '../../shared/agentRunner.ts'
-import type { Actor, AgentTask, RepoCardKind, RepoCardPayload, RepoScreenRef } from '../../shared/types.ts'
-import { canvasRoster, pipelineOf, stageAgent } from './routing.ts'
-import { taskLog, enqueueCards, onTasks } from './taskLog.ts'
-import { stored, broadcast, logActivity, resolveActor, kickResident, edit, emitEvent } from './effects.ts'
+import { broadcast, stored, emitEvent, kickResident, edit, logActivity, resolveActor } from './effects.ts'
+import { tasksNow, enqueueCards, onTasks } from './taskLog.ts'
+import { pipelineOf, canvasRoster, stageAgent } from './routing.ts'
 
 /* ------------------------------------------------------------------ */
 /* Board cards: humans queue work; agents claim it. Same AgentTask     */
@@ -41,7 +47,7 @@ function addQueuedCardNow(
     .filter((a): a is string => typeof a === 'string')
     .filter((id, i, arr) => arr.indexOf(id) === i && store.getFrame(id)?.canvasId === canvasId)
     .slice(0, 4)
-  const list = taskLog.get(canvasId) ?? []
+  const list = tasksNow(canvasId)
   const duplicate = list.find(
     (t) =>
       t.queuedBy === from &&
@@ -82,7 +88,7 @@ function addQueuedCardNow(
 
 /** Publish a board card already committed by a durable integration job. */
 function publishQueuedCardNow(canvasId: string, card: AgentTask): void {
-  const list = taskLog.get(canvasId) ?? []
+  const list = tasksNow(canvasId)
   if (list.some((task) => task.id === card.id)) return
   enqueueCards(canvasId, [card])
   broadcast(canvasId, { type: 'task', task: card })
@@ -111,7 +117,7 @@ function planRepoCardsNow(
   input: RepoImportInput,
 ): { kind: RepoCardKind; title: string; payload: RepoCardPayload }[] {
   if (!store.getCanvas(canvasId)) return []
-  const list = taskLog.get(canvasId) ?? []
+  const list = tasksNow(canvasId)
   const open = list.filter((t) => t.queuedBy && !t.endedAt && t.payload?.connectionId === input.connectionId)
   const importId = nanoid(8)
   const base: RepoCardPayload = {
@@ -189,7 +195,7 @@ export function isOutsideCard(card: AgentTask): boolean {
  *  agent, oldest first: they are that person's, for their own agent alone. */
 function waitingOutsideCardsNow(canvasId: string, userId: string | undefined): AgentTask[] {
   if (!userId) return []
-  return (taskLog.get(canvasId) ?? [])
+  return tasksNow(canvasId)
     .filter(
       (t) => t.queuedBy && isOutsideCard(t) && t.queuedByUserId === userId && !t.agentName && !t.failedAt && !t.endedAt,
     )
@@ -204,7 +210,7 @@ function outsideCardOfNow(
   agent: Actor,
   userId: string | undefined,
 ): AgentTask | undefined {
-  const card = (taskLog.get(canvasId) ?? []).find((t) => t.id === cardId && t.queuedBy && isOutsideCard(t))
+  const card = tasksNow(canvasId).find((t) => t.id === cardId && t.queuedBy && isOutsideCard(t))
   if (!card || card.endedAt || card.failedAt || !userId || card.queuedByUserId !== userId) return undefined
   return card.agentName && isAgentsTask(card, agent) ? card : undefined
 }
@@ -222,7 +228,7 @@ function takeOutsideRepoCardsNow(
   limit: number,
 ): AgentTask[] {
   if (!userId) return []
-  const list = taskLog.get(canvasId) ?? []
+  const list = tasksNow(canvasId)
   const held = list
     .filter(
       (t) =>
@@ -274,7 +280,7 @@ function handRepoCardsToDoopNow(canvasId: string, connectionId: string, userId: 
  *  connection; unset takes them all. */
 function takeQueuedCardsForNow(canvasId: string, agentName: string, payer?: string, runner?: string): AgentTask[] {
   const roster = canvasRoster(canvasId)
-  const pending = (taskLog.get(canvasId) ?? []).filter(
+  const pending = tasksNow(canvasId).filter(
     (t) =>
       t.queuedBy &&
       !t.agentName &&
@@ -298,7 +304,7 @@ function takeQueuedCardsForNow(canvasId: string, agentName: string, payer?: stri
 /** An agent finished its stage: hand the card to the next agent in the
  *  pipeline, or complete it if that was the last one. */
 function advanceCardNow(canvasId: string, cardId: string, by: Actor): AgentTask | undefined {
-  const card = (taskLog.get(canvasId) ?? []).find((t) => t.id === cardId && t.queuedBy)
+  const card = tasksNow(canvasId).find((t) => t.id === cardId && t.queuedBy)
   /* a card stopped while its run went on stays stopped */
   if (!card || card.endedAt || card.failedAt) return card
   const pipeline = pipelineOf(card)
@@ -318,7 +324,7 @@ function advanceCardNow(canvasId: string, cardId: string, by: Actor): AgentTask 
 }
 
 function completeCardNow(canvasId: string, cardId: string): AgentTask | undefined {
-  const card = (taskLog.get(canvasId) ?? []).find((t) => t.id === cardId && t.queuedBy)
+  const card = tasksNow(canvasId).find((t) => t.id === cardId && t.queuedBy)
   if (!card || card.endedAt) return card
   edit(card).endedAt = Date.now()
   stored.saveTask(canvasId, card)
@@ -331,7 +337,7 @@ function completeCardNow(canvasId: string, cardId: string): AgentTask | undefine
  *  Failing it again before that retry changes nothing — the first reason
  *  stands, and the failure is announced once. */
 function failCardNow(canvasId: string, cardId: string, reason: string): AgentTask | undefined {
-  const card = (taskLog.get(canvasId) ?? []).find((t) => t.id === cardId && t.queuedBy)
+  const card = tasksNow(canvasId).find((t) => t.id === cardId && t.queuedBy)
   if (!card || card.endedAt || card.failedAt) return card
   edit(card).failedAt = Date.now()
   card.failureReason = reason
@@ -346,7 +352,7 @@ function failCardNow(canvasId: string, cardId: string, reason: string): AgentTas
 /** A person stops a card, waiting or mid-run. It pauses like any failed card,
  *  so Retry starts it over. */
 function stopCardNow(canvasId: string, cardId: string, by: string): AgentTask | undefined {
-  const card = (taskLog.get(canvasId) ?? []).find((t) => t.id === cardId && t.queuedBy)
+  const card = tasksNow(canvasId).find((t) => t.id === cardId && t.queuedBy)
   if (!card || card.endedAt || card.failedAt) return card
   failCardNow(canvasId, cardId, `Stopped by ${by}.`)
   logActivity(canvasId, resolveActor({ name: by, kind: 'user' }), `stopped a card: “${card.status}”`)
@@ -354,7 +360,7 @@ function stopCardNow(canvasId: string, cardId: string, by: string): AgentTask | 
 }
 
 function retryCardNow(canvasId: string, cardId: string, by: string): AgentTask | undefined {
-  const card = (taskLog.get(canvasId) ?? []).find((t) => t.id === cardId && t.queuedBy)
+  const card = tasksNow(canvasId).find((t) => t.id === cardId && t.queuedBy)
   if (!card || card.endedAt) return card
   if (!card.failedAt) return card
   edit(card).agentName = ''
@@ -370,29 +376,16 @@ function retryCardNow(canvasId: string, cardId: string, by: string): AgentTask |
 }
 
 export const addQueuedCard = onTasks(addQueuedCardNow)
-
 export const publishQueuedCard = onTasks(publishQueuedCardNow)
-
 export const planRepoCards = onTasks(planRepoCardsNow)
-
 export const addRepoCards = onTasks(addRepoCardsNow)
-
 export const waitingOutsideCards = onTasks(waitingOutsideCardsNow)
-
 export const outsideCardOf = onTasks(outsideCardOfNow)
-
 export const takeOutsideRepoCards = onTasks(takeOutsideRepoCardsNow)
-
 export const handRepoCardsToDoop = onTasks(handRepoCardsToDoopNow)
-
 export const takeQueuedCardsFor = onTasks(takeQueuedCardsForNow)
-
 export const advanceCard = onTasks(advanceCardNow)
-
 export const completeCard = onTasks(completeCardNow)
-
 export const failCard = onTasks(failCardNow)
-
 export const stopCard = onTasks(stopCardNow)
-
 export const retryCard = onTasks(retryCardNow)

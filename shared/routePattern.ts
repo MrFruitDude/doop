@@ -17,6 +17,15 @@ const PARAM = ':id'
 
 /** Every route the browser calls, and the few outside `/api` a report can name. */
 const ROUTES = [
+  '/api/print/profiles',
+  '/api/frames/:id/component-property',
+  '/api/community/:id/components/:id/preview',
+  '/api/canvases/:id/decisions/:id',
+  '/api/canvases/:id/decision-capture',
+  '/api/canvases/:id/print-colors',
+  '/api/canvases/:id/export-print.pdf',
+  '/api/canvases/:id/community-components/:id',
+  '/api/canvases/:id/actor',
   '/api/account-exists',
   '/api/admin/agent-feedback',
   '/api/admin/canvases',

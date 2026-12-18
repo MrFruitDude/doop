@@ -21,12 +21,13 @@ import { currentRunnerPick } from '../lib/runnerPick'
 import { AgentTile } from '../components/AgentIcon'
 import { AppRail, railLayout } from '../components/AppRail'
 import {
+  isHomeScope,
   isPersonalScope,
   newCanvasWorkspace as landsIn,
-  scopeFromQuery,
   scopeParts,
   type HomeScope,
 } from '../lib/homeScope'
+import { useUrlParam } from '../hooks/use-url-param'
 import {
   FolderNameModal,
   FolderShareModal,
@@ -94,9 +95,6 @@ import { cn } from '../lib/utils'
 import { prefetchWorkspace } from '../lib/workspaceCache'
 import { pressedKey } from '../lib/keys'
 
-/** the three fixed views, one workspace (`ws:<id>`), or one of its folders (`ws:<id>/<folderId>`) */
-type Scope = HomeScope
-
 /** how the list is ordered; the default is what the server already sends */
 type Sort = 'updated' | 'name' | 'created'
 const SORT_LABELS: Record<Sort, PlainMessageKey> = {
@@ -106,12 +104,12 @@ const SORT_LABELS: Record<Sort, PlainMessageKey> = {
 }
 const isSort = (value: string): value is Sort => Object.hasOwn(SORT_LABELS, value)
 
-function workspaceOf(scope: Scope): string | undefined {
+function workspaceOf(scope: HomeScope): string | undefined {
   return scopeParts(scope).workspaceId
 }
 
 /** where a new canvas made from this scope lands (lib/homeScope.ts) */
-function newCanvasWorkspace(scope: Scope, workspaces: readonly WorkspaceSummary[]): string | undefined {
+function newCanvasWorkspace(scope: HomeScope, workspaces: readonly WorkspaceSummary[]): string | undefined {
   return landsIn(
     scope,
     workspaces.map((w) => w.id),
@@ -124,7 +122,8 @@ export function Home() {
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([])
   /* an empty list is an answer too: someone removed from their last workspace */
   const [workspacesLoaded, setWorkspacesLoaded] = useState(false)
-  const [scope, setScope] = useState<Scope>(() => scopeFromQuery(location.search))
+  /* a plain / opens on Recents, which is no team's (src/lib/homeScope.ts) */
+  const [scope, setScope] = useUrlParam('scope', { defaultValue: 'recent', validate: isHomeScope })
   const [sort, setSort] = useState<Sort>('updated')
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [shareCanvas, setShareCanvas] = useState<ClientCanvas | null>(null)
@@ -166,11 +165,9 @@ export function Home() {
   const t = useT()
 
   useEffect(() => {
-    /* the rail on another page sends people here with a scope or a request
-       in the URL; it comes off once read so a reload does not replay it */
+    /* Only the request to create a workspace and an ?import= are one-offs: the scope stays in the URL */
     const url = new URL(location.href)
-    if (url.searchParams.has('scope') || url.searchParams.has('workspace') || url.searchParams.has('import')) {
-      url.searchParams.delete('scope')
+    if (url.searchParams.get('workspace') === 'new' || url.searchParams.has('import')) {
       url.searchParams.delete('workspace')
       url.searchParams.delete('import')
       history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`)
@@ -325,7 +322,9 @@ export function Home() {
       posthog.capture('folder_deleted')
       showToast(t('folders.deleted'))
       if (scopeParts(scope).folderId === folder.id)
-        setScope(folder.parentId ? `ws:${folder.workspaceId}/${folder.parentId}` : `ws:${folder.workspaceId}`)
+        setScope(folder.parentId ? `ws:${folder.workspaceId}/${folder.parentId}` : `ws:${folder.workspaceId}`, {
+          replace: true,
+        })
       loadFolders(folder.workspaceId)
     } catch (error) {
       showToast(errorMessage(error, t('folders.deleteFailed')))
@@ -437,20 +436,13 @@ export function Home() {
       live = false
     }
   }, [scopedWorkspace])
-  /* a folder that vanished (deleted, or no longer shared) drops the view to its workspace */
-  const folderGone = !!scopedFolder && !!folderList && !currentFolder
-  const [seenFolderGone, setSeenFolderGone] = useState(false)
-  if (folderGone !== seenFolderGone) {
-    setSeenFolderGone(folderGone)
-    if (folderGone && scopedWorkspace) setScope(`ws:${scopedWorkspace}`)
-  }
-  /* a workspace that vanished (deleted, or left) drops the view back to all */
-  const scopeGone = !!scopedWorkspace && workspacesLoaded && !currentWorkspace
-  const [seenScopeGone, setSeenScopeGone] = useState(false)
-  if (scopeGone !== seenScopeGone) {
-    setSeenScopeGone(scopeGone)
-    if (scopeGone) setScope('recent')
-  }
+  /* Wait for the lists before giving up on a link. Back must not reopen a vanished folder or workspace;
+     a workspace that is gone drops the view back to Recents. */
+  useEffect(() => {
+    if (!scopedWorkspace || !workspacesLoaded) return
+    if (!currentWorkspace) setScope('recent', { replace: true })
+    else if (scopedFolder && folderList && !currentFolder) setScope(`ws:${scopedWorkspace}`, { replace: true })
+  }, [scopedWorkspace, workspacesLoaded, currentWorkspace, scopedFolder, folderList, currentFolder, setScope])
 
   const visible = useMemo(() => {
     const { workspaceId: ws, folderId } = scopeParts(scope)
@@ -562,9 +554,6 @@ export function Home() {
       >
         <FrameThumb frameId={c.previewFrameId} fit={c.fitPreview} />
         <span className="min-w-0 flex-1 truncate text-body font-medium">{c.name}</span>
-        <span className="hidden w-[82px] flex-none text-caption text-ink-faint sm:block">
-          {t('home.frames', { count: c.frameCount })}
-        </span>
         <span className="hidden w-[72px] flex-none xs:flex">
           <PeopleStack canvas={c} />
         </span>
@@ -690,7 +679,7 @@ export function Home() {
                   aria-label={t('home.personalFilter')}
                   className="min-w-0 flex-1 gap-1.5"
                   value={scope}
-                  onValueChange={(next) => isPersonalScope(next as Scope) && setScope(next as Scope)}
+                  onValueChange={(next) => isPersonalScope(next as HomeScope) && setScope(next as HomeScope)}
                 >
                   <ToggleChipItem size="sm" value="all">
                     {t('home.allCanvases')}
@@ -994,7 +983,7 @@ export function Home() {
         confirmLabel={t('home.deleteConfirm')}
         destructive
         onConfirm={() => {
-          if (deleteCanvas) remove(deleteCanvas.id, reload)
+          if (deleteCanvas) remove(deleteCanvas.id, reload, () => showToast(t('home.deleteFailed')))
           setDeleteCanvas(null)
         }}
       />
@@ -1005,7 +994,7 @@ export function Home() {
   )
 }
 
-function remove(id: string, done: () => void) {
+function remove(id: string, done: () => void, failed: () => void) {
   api
     .deleteCanvas(id)
     .then(() => {
@@ -1013,7 +1002,10 @@ function remove(id: string, done: () => void) {
       /* a deleted canvas has no tab to come back to (desktop shell) */
       closeTab(id, location.pathname)
     })
-    .catch(console.error)
+    .catch((err: unknown) => {
+      console.error(err)
+      failed()
+    })
     .finally(done)
 }
 

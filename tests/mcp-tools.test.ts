@@ -418,6 +418,20 @@ describe('MCP ChatGPT app contract', () => {
     }
   }
 
+  it('keeps the same ordered tool definitions with and without preview cards', async () => {
+    async function definitions(clientName: string) {
+      const { client, close } = await connected(clientName)
+      try {
+        const { tools } = await client.listTools()
+        return tools.map(({ _meta, ...definition }) => definition)
+      } finally {
+        await close()
+      }
+    }
+
+    expect(await definitions('ChatGPT')).toEqual(await definitions('codex-mcp-client'))
+  })
+
   it('declares readOnlyHint, destructiveHint and openWorldHint explicitly on every tool, with a title', async () => {
     const { client, close } = await connected()
     try {
@@ -532,6 +546,7 @@ describe('MCP ChatGPT app contract', () => {
           'ui://doop/frame-preview-1.html',
           'ui://doop/frame-preview-2.html',
           'ui://doop/frame-preview-3.html',
+          'ui://doop/frame-preview-4.html',
         ]),
       )
       expect(html.text).toContain('class="retry"')

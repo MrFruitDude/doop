@@ -30,8 +30,13 @@ export function SelectionColors({
   frame: Frame
   /** the panel's layer; the store's pick, when it is this one's, adds the rest */
   selector: string
-  /** the token picker a row offers beside its colour */
-  tokenMenu: (literal: string | null, onPick: (name: string) => void) => ReactNode
+  /** the token picker a row offers beside its colour, open while `open` says */
+  tokenMenu: (
+    literal: string | null,
+    onPick: (name: string) => void,
+    open: boolean,
+    onOpenChange: (open: boolean) => void,
+  ) => ReactNode
 }) {
   const t = useT()
   /* joined, so the selector answers a string the store can compare */
@@ -43,6 +48,8 @@ export function SelectionColors({
   const tokens = useStore((s) => s.canvas?.tokens ?? NO_TOKENS)
   const [read, setRead] = useState<{ key: string; colors: SelectionColors } | null>(null)
   const [showAll, setShowAll] = useState(false)
+  /* the row whose token menu is open: its button or the bound token's name opens it */
+  const [picking, setPicking] = useState<string | null>(null)
   const request = useRef(0)
   const data = read?.key === picked ? read.colors : null
 
@@ -83,11 +90,15 @@ export function SelectionColors({
       <div className="flex flex-col gap-1.5" data-selection-colors="">
         {shown.map((entry) => {
           const known = entry.token ? tokens.find((token) => token.name === entry.token) : undefined
+          const value = known ? resolveToken(tokens, known.name, theme) : null
           const token: FieldToken | undefined = entry.token
             ? {
                 name: known ? tokenLabel(known.name) : entry.token,
-                swatch: known ? (resolveToken(tokens, known.name, theme) ?? effectiveValue(known, theme)) : entry.color,
+                value,
+                swatch: known ? (value ?? effectiveValue(known, theme)) : entry.color,
                 onDetach: () => replace(entry.key, entry.color),
+                onPick: () => setPicking(entry.key),
+                picking: picking === entry.key,
               }
             : undefined
           const hex = rgbToHex(entry.color, true)
@@ -100,9 +111,14 @@ export function SelectionColors({
               <ColorField
                 label={t('inspector.selectionColorsColor')}
                 value={hex}
-                commitPickerOnChange
+                picker={{ commitOnEnd: true }}
                 token={token}
-                trailing={tokenMenu(hex, (name) => replace(entry.key, `var(${name})`))}
+                trailing={tokenMenu(
+                  hex,
+                  (name) => replace(entry.key, `var(${name})`),
+                  picking === entry.key,
+                  (open) => setPicking(open ? entry.key : null),
+                )}
                 onCommit={(v) => {
                   if (v) replace(entry.key, replacementColor(entry.color, v))
                 }}

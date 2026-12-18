@@ -11,6 +11,8 @@
     "vscode-extension/out/",
     "vscode-extension/dist/",
     "public/cli/",
+    "generated/",
+    "actors/actor-db/migrations/",
     "node_modules/",
     "package-lock.json",
     "bun.lock",

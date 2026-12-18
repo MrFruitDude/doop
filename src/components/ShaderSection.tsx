@@ -232,7 +232,7 @@ function ParamField({
             label={label}
             value={typeof value === 'string' && isHex(value) ? value : null}
             placeholder={typeof value === 'string' ? value : undefined}
-            onPickerPreview={(color) => onPreview(color)}
+            picker={{ commitOnEnd: true, onPreview: (color) => onPreview(color) }}
             onCommit={(color) => onChange(color ?? undefined)}
           />
         </PropertyRow>
@@ -251,7 +251,10 @@ function ParamField({
                   label={`${label} ${i + 1}`}
                   value={isHex(color) ? color : null}
                   placeholder={color}
-                  onPickerPreview={(c) => onPreview(c === null ? null : colors.map((x, j) => (j === i ? c : x)))}
+                  picker={{
+                    commitOnEnd: true,
+                    onPreview: (c) => onPreview(c === null ? null : colors.map((x, j) => (j === i ? c : x))),
+                  }}
                   onCommit={(c) => c && setAt(i, c)}
                 />
                 {colors.length > 1 && (

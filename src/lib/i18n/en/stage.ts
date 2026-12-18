@@ -167,4 +167,11 @@ export const stage = {
   markResolved: 'Mark this thread as resolved',
   resolveFailed: 'Couldn’t resolve the comment. Please try again.',
   commentFailed: 'Couldn’t post your comment. Please write it again.',
+  canvasLoading: 'Loading canvas…',
+  framesCount: '{count} frames',
+  editComment: 'Edit comment',
+  commentEdited: 'Edited',
+  keepMentions: 'Keep the same mentions. To tag someone else, post a reply.',
+  commentChanged: 'This comment changed. Cancel and edit it again to see the latest text.',
+  editCommentFailed: 'Couldn’t save your edit. Please try again.',
 } as const

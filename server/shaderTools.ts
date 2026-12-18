@@ -30,7 +30,7 @@ import {
 } from '../shared/shaders.ts'
 import { scriptsBlocked, shaderDefTags, withShaderDef } from '../shared/shaderMarkup.ts'
 import type { Frame } from '../shared/types.ts'
-import { elementIs } from './parse5Select.ts'
+import { elementIs } from '../shared/parse5Select.ts'
 
 /**
  * The agents' side of shader fills (.context/specs/shaders.md): `list_shaders` reads the catalog,

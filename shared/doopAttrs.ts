@@ -47,6 +47,8 @@ export const DOOP_ATTR = {
   rev: 'data-doop-rev',
   /** on an instance: its prop values, as JSON */
   props: 'data-doop-props',
+  /** On a nested override, the names in props that still follow the parent. */
+  inherited: 'data-doop-inherited',
   /** on an instance: its per-part overrides, as JSON */
   overrides: 'data-doop-overrides',
   /** a template element's stable key: what an override is pinned to */

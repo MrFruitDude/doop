@@ -115,6 +115,85 @@ it('refuses listings without real content or a valid shelf', async () => {
   expect(badShelf.status).toBe(400)
 }, 60_000)
 
+it('copies a selection once, reuses edited children and never opens an upstream canvas', async () => {
+  const { canvas: privateKit } = await canvasWithFrame(author, 'Private kit')
+  const { canvas: source } = await canvasWithFrame(author, 'Public examples')
+  const { canvas: target } = await canvasWithFrame(visitor, 'My design')
+  const create = async (client: Client, id: string, name: string, html: string) => {
+    const response = await client.post(`/api/canvases/${id}/components`, { name, html, autoProps: false })
+    expect(response.status).toBe(200)
+    return (await response.json()).component.id as string
+  }
+  const button = await create(author, privateKit.id, 'Button', '<button>Save</button>')
+  const hidden = await create(author, privateKit.id, 'Secret', '<div>Private</div>')
+  const imported = await author.post(`/api/canvases/${source.id}/components/import`, {
+    sourceCanvasId: privateKit.id,
+    component: button,
+  })
+  expect(imported.status).toBe(200)
+  const parent = (name: string) =>
+    create(author, source.id, name, `<div>${name}<doop-use component="${button}"></doop-use></div>`)
+  const card = await parent('Card')
+  const form = await parent('Form')
+  const footer = await parent('Footer')
+  const original = await create(visitor, target.id, 'Button', '<button>Unrelated</button>')
+  const path = `/api/canvases/${target.id}/community-components/${source.id}`
+  const preview = `/api/community/${source.id}/components/${button}/preview`
+  expect((await visitor.get(path)).status).toBe(404)
+  await author.req(`/api/canvases/${source.id}/publish`, { method: 'PUT', body: JSON.stringify({ category: 'app' }) })
+  try {
+    expect((await author.get(path)).status).toBe(403)
+    expect((await visitor.get(`/api/canvases/${source.id}/components/${button}/preview`)).status).toBe(403)
+    expect((await visitor.get(preview)).status).toBe(200)
+    const picker = await (await visitor.get(path)).json()
+    expect(picker.components).toHaveLength(4)
+    expect(JSON.stringify(picker)).not.toContain(privateKit.id)
+    expect(picker.components).toContainEqual(expect.objectContaining({ id: card, dependencies: [button] }))
+    const copy = (selected: string[], version = picker.version) => visitor.post(path, { selected, version })
+    expect((await copy([card, hidden])).status).toBe(400)
+    expect(await (await copy([card, form, button])).json()).toEqual({ count: 3 })
+    expect((await copy([footer])).status).toBe(400)
+    const read = async () =>
+      (await (await visitor.get(`/api/canvases/${target.id}`)).json()).components as {
+        id: string
+        name: string
+        template: string
+      }[]
+    const local = await read()
+    expect(local).toHaveLength(4)
+    const here = local.find((def) => def.name === 'Button (Community)')!
+    expect(here.id).not.toBe(button)
+    expect(here).not.toHaveProperty('source')
+    expect(here).not.toHaveProperty('communityOrigin')
+    for (const name of ['Card', 'Form']) expect(local.find((def) => def.name === name)?.template).toContain(here.id)
+    const edit = await visitor.patch(`/api/canvases/${target.id}/components/${here.id}`, {
+      name: 'Buy now',
+      html: '<button>Edited</button>',
+    })
+    expect(edit.status).toBe(200)
+    const next = await (await visitor.get(path)).json()
+    expect(next.components).toContainEqual(expect.objectContaining({ id: button, localName: 'Buy now' }))
+    expect(await (await copy([footer], next.version)).json()).toEqual({ count: 1 })
+    const after = await read()
+    expect(after).toHaveLength(5)
+    expect(after.find((def) => def.name === 'Footer')?.template).toContain(here.id)
+    expect(after.find((def) => def.id === here.id)?.template).toContain('Edited')
+    expect(after.find((def) => def.id === original)?.template).toContain('Unrelated')
+
+    const old = `/api/canvases/${target.id}/components/${here.id}`
+    expect((await visitor.delete(old)).status).toBe(200)
+    const deleted = await (await visitor.get(path)).json()
+    expect(await (await copy([button], deleted.version)).json()).toEqual({ count: 1 })
+    expect((await visitor.post(`${old}/undelete`)).status).toBe(200)
+    const restored = await (await visitor.get(path)).json()
+    expect(restored.components).toContainEqual(expect.objectContaining({ id: button, localName: 'Button (Community)' }))
+  } finally {
+    await author.delete(`/api/canvases/${source.id}/publish`)
+  }
+  expect((await visitor.get(preview)).status).toBe(404)
+  expect((await visitor.post(path, { selected: [card] })).status).toBe(404)
+}, 60000)
+
 it('keeps a listing across a restart', async () => {
   const { canvas } = await canvasWithFrame(author, 'Durable')
   await author.req(`/api/canvases/${canvas.id}/publish`, {
@@ -122,6 +201,12 @@ it('keeps a listing across a restart', async () => {
     body: JSON.stringify({ description: 'Survives reboots.', category: 'dashboard' }),
   })
   await visitor.post(`/api/community/${canvas.id}/copy`)
+  const { canvas: target } = await canvasWithFrame(visitor, 'Durable copy')
+  const made = await author.post(`/api/canvases/${canvas.id}/components`, { name: 'Icon', html: '<i>★</i>' })
+  const icon = (await made.json()).component.id
+  const path = `/api/canvases/${target.id}/community-components/${canvas.id}`
+  const { version } = await (await visitor.get(path)).json()
+  expect((await visitor.post(path, { version, selected: [icon] })).status).toBe(200)
 
   const dataDir = server.dataDir
   await server.stop({ keepData: true })
@@ -129,6 +214,7 @@ it('keeps a listing across a restart', async () => {
 
   const back = new Client(server)
   await back.post('/api/auth/sign-in/email', { email: 'visitor@test.dev', password: 'password12345' })
+  expect((await (await back.get(path)).json()).components).toMatchObject([{ id: icon, localName: 'Icon' }])
   const listing = await (await back.get('/api/community')).json()
   expect(listing).toMatchObject([
     { id: canvas.id, description: 'Survives reboots.', category: 'dashboard', copyCount: 1 },

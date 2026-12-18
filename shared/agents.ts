@@ -1,3 +1,4 @@
+import { STORYBOOK_WORKER } from './storybookSource.ts'
 export interface AgentRole {
   id: string
   /** the identity this agent works under — presence, tasks, @mentions */
@@ -160,4 +161,9 @@ export function withoutMentions(text: string, roster: Roster): string {
   for (const role of roster)
     for (const mention of mentionsFor(role)) out = out.replace(mentionPattern(mention, 'gi'), '$1')
   return out
+}
+
+/** Background imports report progress as workers but cannot receive replies. */
+export function isJobWorker(name: string | undefined): boolean {
+  return name?.toLowerCase() === STORYBOOK_WORKER.toLowerCase()
 }

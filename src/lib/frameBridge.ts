@@ -9,7 +9,6 @@ import type { Interaction } from '../../shared/prototype'
 import type { TextFormatCommand } from './richText'
 import type { StyledNode } from './copyAs'
 import type { Placement } from './placement'
-import type { BackgroundLayers } from './gradients'
 import type {
   EditorMessage,
   FrameMessage,
@@ -130,6 +129,9 @@ export interface ElementInfo {
   visibility: string
   clipsContent: boolean
   backgroundColor: string
+  /** Computed CSS layers, in front-to-back order. */
+  backgroundImage?: string
+  backgroundLayers?: Record<string, string>
   image: {
     kind: 'img' | 'background'
     src: string
@@ -138,8 +140,6 @@ export interface ElementInfo {
     position: string
     viewBox?: string
   } | null
-  /** every background layer, as computed: the Fill section's list (src/lib/gradients.ts) */
-  background?: BackgroundLayers
   /** top, right, bottom, left */
   borderWidths: [number | null, number | null, number | null, number | null]
   /** style and color of the first side that draws */
@@ -607,13 +607,9 @@ export interface FrameFill {
   backgroundColor: string
   /** a single image fill, edited as an element's is */
   image: ElementInfo['image']
-  /** every background layer, as computed: the Fill section's list */
-  background?: BackgroundLayers
-  /** a gradient or layered image painted over the color */
-  overlay: boolean
+  backgroundImage?: string
+  backgroundLayers?: Record<string, string>
   inline: Record<string, string>
-  /** the element's inline style uses the `background` shorthand */
-  shorthand: boolean
   locked: boolean
 }
 

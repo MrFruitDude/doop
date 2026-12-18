@@ -113,6 +113,32 @@ const restyleMain = (frameId: string, padding: string) =>
 
 afterEach(() => unstubAllEnvs())
 
+it('expires a component preview when a missing dependency in a themed expression becomes available', () => {
+  const { canvasId, page, plain } = setup()
+  actions.createTokens(
+    canvasId,
+    [
+      {
+        name: '--surface',
+        type: 'color',
+        value: '#abc',
+        themes: { dark: 'color-mix(in srgb, var(--future, red) 40%, white)' },
+      },
+    ],
+    human,
+  )
+  actions.setTokens(canvasId, [{ name: '--brand', value: 'var(--surface)' }], human)
+  expect(composedHtml(canvasId, html(page.id))).toContain('var(--future, red)')
+  const rendered = renderOf(page.id)
+  const untouched = renderOf(plain.id)
+  actions.createTokens(canvasId, [{ name: '--other', type: 'color', value: 'blue' }], human)
+  expect(rendered.current()).toBe(true)
+  actions.createTokens(canvasId, [{ name: '--future', type: 'color', value: 'orange' }], human)
+  expect(composedHtml(canvasId, html(page.id))).toContain('--future:orange')
+  expect(rendered.current()).toBe(false)
+  expect(untouched.current()).toBe(true)
+})
+
 describe.each([
   ['lean storage (the default)', undefined, true],
   ['DOOP_LEAN_FRAME_STORAGE=false', 'false', false],

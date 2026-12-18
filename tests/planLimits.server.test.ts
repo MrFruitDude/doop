@@ -98,7 +98,16 @@ describe('the Free plan', () => {
 
   it('holds two font families, and more faces of either', async () => {
     expect(FREE_FONT_FAMILIES).toBe(2)
-    expect((await uploadFont(ttf({ family: 'Alpha' }), 'Alpha.ttf')).status).toBe(200)
+    const alpha = await uploadFont(ttf({ family: 'Alpha', typographic: 'false' }), 'Alpha.ttf')
+    expect(alpha.status).toBe(200)
+    const face = await alpha.json()
+    expect(face.family).toBe('Alpha')
+
+    const broken = await uploadFont(ttf({ family: 'false' }), 'Alpha.ttf')
+    expect(broken.status).toBe(400)
+    expect((await broken.json()).error).toMatch(/family name/)
+    expect(await (await owner.get('/api/fonts')).json()).toEqual([face])
+
     expect((await uploadFont(ttf({ family: 'Beta' }), 'Beta.ttf')).status).toBe(200)
     expect((await uploadFont(ttf({ family: 'Alpha', weight: 700 }), 'Alpha-Bold.ttf')).status).toBe(200)
 

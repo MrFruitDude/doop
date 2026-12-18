@@ -1,17 +1,18 @@
 import { agentKeyOf } from '../../../shared/agentIdentity.ts'
 import { MAX_DECISION_CHARS } from '../../../shared/designDecisions.ts'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { store } from '../../store.ts'
 import { FRAME_SEARCH_FIELDS, TOOL_SHAPES } from '../../agentToolShapes.ts'
 import { replaceInFrames } from '../../frameSearch.ts'
+import { listedGuidelines, readGuideline } from '../../sharedToolHandlers.ts'
 import * as actions from '../../actions.ts'
-import { type ToolContext, agentName } from '../context.ts'
 import { text, err } from '../responses.ts'
-export function registerDesignSystemTools(
-  server: McpServer,
-  { actorFrom, canvasFor, noCanvas, withFeedback, withFeedbackNotice, sharedHandler, arrive }: ToolContext,
-) {
+import { agentName, type ToolContext } from '../context.ts'
+
+export function registerDesignSystemTools(server: McpServer, ctx: ToolContext): void {
+  const { actorFrom, canvasFor, noCanvas, withFeedback, withFeedbackNotice, sharedHandler, arrive } = ctx
+
   server.registerTool(
     'list_guidelines',
     {
@@ -19,31 +20,14 @@ export function registerDesignSystemTools(
       description:
         "List a canvas's style guides (named markdown guidelines — brand rules, style recipes) with one-line summaries. Fetch the full text of the relevant ones with get_guidelines before designing.",
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: { canvas_id: z.string(), agent_name: agentName.optional() },
+      inputSchema: { canvas_id: z.string(), ...TOOL_SHAPES.list_guidelines, agent_name: agentName.optional() },
     },
     async ({ canvas_id, agent_name }) => {
       if (!(await canvasFor(canvas_id, 'view'))) return noCanvas(canvas_id)
       if (agent_name) actions.markGuidelinesSeen(canvas_id, agentKeyOf(actorFrom(agent_name)))
-      const docs = store.getGuidelines(canvas_id)
-      if (docs.length === 0)
-        return text({
-          guidelines: [],
-          note: 'No style guides on this canvas yet. Set one with set_guidelines when a human hands you brand or style rules.',
-        })
-      return await withFeedbackNotice(
-        text({
-          guidelines: docs.map((d) => ({
-            name: d.name,
-            title: actions.guidelineTitle(d),
-            summary: actions.guidelineSummary(d),
-            bytes: d.markdown.length,
-            updatedAt: new Date(d.updatedAt).toISOString(),
-            updatedBy: d.updatedBy,
-          })),
-        }),
-        canvas_id,
-        agent_name ? actorFrom(agent_name) : undefined,
-      )
+      const result = listedGuidelines(canvas_id)
+      if (!result.guidelines.length) return text(result)
+      return await withFeedbackNotice(text(result), canvas_id, agent_name ? actorFrom(agent_name) : undefined)
     },
   )
 
@@ -56,23 +40,16 @@ export function registerDesignSystemTools(
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
         canvas_id: z.string(),
-        name: z.string().describe('Doc name from get_canvas / list_guidelines, e.g. "feature-image"'),
+        ...TOOL_SHAPES.get_guidelines,
         agent_name: agentName.optional(),
       },
     },
     async ({ canvas_id, name, agent_name }) => {
       if (!(await canvasFor(canvas_id, 'view'))) return noCanvas(canvas_id)
-      const doc = store.getGuidelines(canvas_id).find((d) => d.name === name.trim().toLowerCase())
-      if (!doc) {
-        const names = store.getGuidelines(canvas_id).map((d) => d.name)
-        return err(
-          names.length
-            ? `no style guide named “${name}” — this canvas has: ${names.join(', ')}`
-            : `no style guides on this canvas yet`,
-        )
-      }
+      const result = readGuideline(canvas_id, name)
+      if (!result.ok) return err(result.error)
       if (agent_name) actions.markGuidelinesSeen(canvas_id, agentKeyOf(actorFrom(agent_name)))
-      return await withFeedbackNotice(text(doc.markdown), canvas_id, agent_name ? actorFrom(agent_name) : undefined)
+      return await withFeedbackNotice(text(result.data), canvas_id, agent_name ? actorFrom(agent_name) : undefined)
     },
   )
 

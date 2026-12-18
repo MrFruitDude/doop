@@ -4,7 +4,7 @@ import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { inject } from 'vitest'
+import { expect, inject } from 'vitest'
 import WebSocket from 'ws'
 import { withDefaultHeaders } from '../server/defaultHeaders.ts'
 
@@ -15,7 +15,7 @@ import { withDefaultHeaders } from '../server/defaultHeaders.ts'
  * the same surface a self-hoster exposes to the internet.
  */
 
-const ROOT = process.cwd() // vitest runs from the repo root
+const ROOT = path.resolve(import.meta.dirname, '..') // from this file, so a run started elsewhere (a bench) finds the server
 
 /** the last process started on each data directory, so a reboot can wait for it */
 const exits = new Map<string, Promise<void>>()
@@ -23,12 +23,16 @@ const exits = new Map<string, Promise<void>>()
 declare module 'vitest' {
   interface ProvidedContext {
     /** a data directory with every migration applied, built once per run by
-     *  tests/runSetup.ts; fresh servers copy it instead of replaying the
-     *  journal on an empty PGlite (~1s per boot). Only the server and browser
-     *  projects get it (vite.config.ts): read it through runTemplate() */
+     *  tests/globalSetup.server.ts (and kept between local runs while the
+     *  server's code is unchanged); fresh servers copy it instead of replaying
+     *  the journal on an empty PGlite (~1s per boot). Only the server and
+     *  browser projects get it (vite.config.ts): read it through runTemplate() */
     templateDir?: string
-    /** NODE_COMPILE_CACHE shared by every server of the run (tests/runSetup.ts) */
+    /** NODE_COMPILE_CACHE shared by every server of the run (tests/globalSetup.server.ts) */
     compileCache?: string
+    /** where the run lends its shared servers from (servePool in tests/globalSetup.server.ts):
+     *  read through sharedServer() */
+    serverPool?: string
   }
 }
 
@@ -73,6 +77,39 @@ export function freePort(): Promise<number> {
 export function startServer(env: Record<string, string> = {}, reuseDir?: string): Promise<Server> {
   const { templateDir, compileCache } = runTemplate()
   return boot(env, reuseDir, templateDir, compileCache)
+}
+
+/** Where a server lent to a test file lives: what a lend answers, and enough to reach it. */
+export type ServerAddress = Pick<Server, 'base' | 'port' | 'startupUrl' | 'dataDir'>
+
+/**
+ * A default-env server lent to this file alone while it runs, instead of one booted for it: the
+ * run keeps a pool of them in its main process (servePool in tests/globalSetup.server.ts), and a
+ * file that finishes hands its server to the next. So the files of a run share a few servers,
+ * one per file running at a time, rather than booting one each. Call it in beforeAll, and
+ * `stop()` in afterAll gives the server back.
+ *
+ * The server is not reset between files: it holds the earlier files' accounts, canvases and
+ * rate-limit budgets. A file that uses one makes its own accounts under addresses no other file
+ * uses, asserts nothing about the server as a whole, and never reboots it. A file that fails here
+ * and passes with `DOOP_TEST_OWN_SERVER=1` (a server of its own, booted as startServer() does) was
+ * broken by what ran before it; the run's end names those files (reportSharedFailures).
+ */
+export async function sharedServer(): Promise<Server> {
+  if (process.env.DOOP_TEST_OWN_SERVER === '1') return startServer()
+  const pool = inject('serverPool')
+  if (!pool) throw new Error('no shared servers in this project: a file that lends one must be named *.server.test.ts')
+  const file = expect.getState().testPath ?? 'an unnamed file'
+  const lent = await fetch(`${pool}/lend`, { method: 'POST', body: JSON.stringify({ file }) })
+  if (!lent.ok) throw new Error(`no shared server was lent: ${lent.status} ${await lent.text()}`)
+  const { id, ...address } = (await lent.json()) as ServerAddress & { id: number }
+  let returned = false
+  return serverAt(address, async ({ keepData } = {}) => {
+    if (keepData) throw new Error('a shared server cannot be stopped to reboot it: boot one with startServer()')
+    if (returned) return
+    returned = true
+    await fetch(`${pool}/return`, { method: 'POST', body: JSON.stringify({ id }) })
+  })
 }
 
 /** The run's migrated template and compile cache. Only a file whose name ends in
@@ -150,7 +187,7 @@ export async function boot(
         DOOP_TEST_HOOKS: 'true',
         ...env,
       },
-      /* the IPC channel is how stop() asks for a graceful shutdown (server/index.ts) */
+      /* the IPC channel is how stop() asks for a graceful shutdown (server/shutdown.ts) */
       stdio: ['ignore', 'pipe', 'ignore', 'ipc'],
     })
     const stopped = new Promise<void>((resolve) => proc.once('exit', () => resolve()))
@@ -172,30 +209,33 @@ export async function boot(
       if (Date.now() > deadline) throw new Error('server did not boot within 60s')
       await new Promise((r) => setTimeout(r, 50))
     }
-    return {
-      base,
-      port,
-      startupUrl,
-      dataDir,
-      async stop({ keepData }: { keepData?: boolean } = {}) {
-        await stopProcess(proc, stopped)
-        if (!keepData) removeDataDir(dataDir)
-      },
-      async settleWrites() {
-        /* under the 30 s test timeout, so a write that never lands fails here, by name */
-        const res = await fetch(`${base}/test/settle-writes`, { method: 'POST', signal: AbortSignal.timeout(25_000) })
-        if (!res.ok) throw new Error(`settling the server's writes failed: ${res.status} ${await res.text()}`)
-      },
-      async sql(statement: string) {
-        const res = await fetch(`${base}/test/sql`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sql: statement }),
-        })
-        if (!res.ok) throw new Error(`the statement failed: ${res.status} ${await res.text()}`)
-        return ((await res.json()) as { rows: Record<string, unknown>[] }).rows
-      },
-    }
+    return serverAt({ base, port, startupUrl, dataDir }, async ({ keepData } = {}) => {
+      await stopProcess(proc, stopped)
+      if (!keepData) removeDataDir(dataDir)
+    })
+  }
+}
+
+/** A running server as a test drives it: its address, its test hooks, and how `stop` ends it. */
+function serverAt(address: ServerAddress, stop: Server['stop']): Server {
+  const { base } = address
+  return {
+    ...address,
+    stop,
+    async settleWrites() {
+      /* under the 30 s test timeout, so a write that never lands fails here, by name */
+      const res = await fetch(`${base}/test/settle-writes`, { method: 'POST', signal: AbortSignal.timeout(25_000) })
+      if (!res.ok) throw new Error(`settling the server's writes failed: ${res.status} ${await res.text()}`)
+    },
+    async sql(statement: string) {
+      const res = await fetch(`${base}/test/sql`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql: statement }),
+      })
+      if (!res.ok) throw new Error(`the statement failed: ${res.status} ${await res.text()}`)
+      return ((await res.json()) as { rows: Record<string, unknown>[] }).rows
+    },
   }
 }
 

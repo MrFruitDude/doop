@@ -253,8 +253,7 @@ function StorybookReview({
         className="mt-3"
         count={selected.size}
         total={discovery.components.length}
-        tone={overLimit ? 'error' : 'default'}
-        note={overLimit && ` — ${MAX_STORYBOOK_COMPONENTS} at most`}
+        limit={MAX_STORYBOOK_COMPONENTS}
         actions={
           <>
             <SelectionBarAction

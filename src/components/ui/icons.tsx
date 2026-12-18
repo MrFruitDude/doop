@@ -76,6 +76,8 @@ import {
   FileText,
   FingerprintPattern,
   Frame,
+  Grid2x2,
+  GripVertical,
   Globe,
   Hand,
   Image,
@@ -179,7 +181,6 @@ import {
   RectangleVertical,
   Columns3,
   Rows3,
-  GripVertical,
   ArrowLeftRight,
   Maximize,
   Minimize,
@@ -347,6 +348,8 @@ export const PageIcon = icon(File)
 /** a PDF document, the Export modal's PDF destination */
 export const PdfIcon = icon(FileText)
 export const BoxIcon = icon(Square)
+export const Grid2x2Icon = icon(Grid2x2)
+export const GripVerticalIcon = icon(GripVertical)
 export const TextIcon = icon(Type)
 export const ImageIcon = icon(Image)
 export const VectorIcon = icon(PenTool)

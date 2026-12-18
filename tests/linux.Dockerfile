@@ -9,22 +9,32 @@ FROM node:26.13.1-trixie
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-liberation unzip ca-certificates \
  && rm -rf /var/lib/apt/lists/*
-RUN npm install -g bun@1.4.5
+# the Bun packageManager pins, from its own image
+COPY --from=oven/bun:1.4.5 /usr/local/bin/bun /usr/local/bin/bun
+RUN ln -s bun /usr/local/bin/bunx
 
 WORKDIR /work
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+# Chrome comes before the dependencies, so a bun.lock change does not download
+# it again. It is the archive CI's `browsers install` fetches, unpacked the same
+# way. A failed install must fail the build: an empty path would let the tests
+# fall back to Debian's Chromium and pass for a browser CI does not run.
 COPY .chrome-version ./
-# a failed install must fail the build: an empty path would let the tests fall
-# back to Debian's Chromium and pass for a browser CI does not run
 RUN set -e; \
     if [ "$(dpkg --print-architecture)" = amd64 ]; then \
-      ./node_modules/.bin/browsers install "chrome@$(cat .chrome-version)" --path /opt/chrome > /tmp/chrome-install; \
-      awk '{ print $2 }' /tmp/chrome-install > /opt/chrome-path; \
+      curl -fsSL -o /tmp/chrome.zip \
+        "https://storage.googleapis.com/chrome-for-testing-public/$(cat .chrome-version)/linux64/chrome-linux64.zip"; \
+      unzip -q /tmp/chrome.zip -d /opt/chrome; \
+      rm /tmp/chrome.zip; \
+      echo /opt/chrome/chrome-linux64/chrome > /opt/chrome-path; \
     else echo /usr/bin/chromium > /opt/chrome-path; fi; \
     "$(cat /opt/chrome-path)" --version
+COPY package.json bun.lock ./
+# Bun's download cache outlives the layer, so a bun.lock change fetches only
+# the packages it changed
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 COPY . .
 
 # root in a container has no user namespaces for Chromium's sandbox
 ENV CI=true CHROME_NO_SANDBOX=1
-ENTRYPOINT ["sh", "-c", "CHROME_PATH=$(cat /opt/chrome-path) exec bun run test -- \"$@\"", "test"]
+# TEST_SCRIPT names the package script to run (scripts/test-linux.sh passes it)
+ENTRYPOINT ["sh", "-c", "CHROME_PATH=$(cat /opt/chrome-path) exec bun run \"${TEST_SCRIPT:-test}\" -- \"$@\"", "test"]

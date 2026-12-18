@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { LinearStep } from '../../shared/automations.ts'
-import { AutomationPullError } from '../extensions.ts'
+import { AutomationPullError } from '../automationPullError.ts'
 import { connectionEndpoint, getConnection } from './connection.ts'
 import { agentToken, getInstallation } from './oauth.ts'
 import { linearQuery, LinearError, type LinearEndpoint } from './client.ts'

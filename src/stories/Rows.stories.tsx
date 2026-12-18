@@ -93,13 +93,7 @@ function SelectionBarDemo() {
           ))}
         </div>
       </div>
-      <SelectionBar
-        count={31}
-        total={40}
-        tone="error"
-        note=" — 25 at most"
-        actions={<SelectionBarAction>Clear</SelectionBarAction>}
-      />
+      <SelectionBar count={31} total={40} limit={25} actions={<SelectionBarAction>Clear</SelectionBarAction>} />
     </div>
   )
 }

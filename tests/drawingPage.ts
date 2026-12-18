@@ -26,9 +26,9 @@ declare global {
         selectedIds: string[]
         selectedElement: { frameId: string; selector: string } | null
         selectedElements: string[]
-        snapGuides: unknown[]
         /** the notice on screen, as the person reads it */
         notice: string | null
+        snapGuides: unknown[]
       }
       undo: () => Promise<void>
       redo: () => Promise<void>

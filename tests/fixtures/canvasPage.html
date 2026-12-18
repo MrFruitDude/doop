@@ -17,6 +17,7 @@
 
       const query = new URLSearchParams(location.search)
       const canvasId = query.get('fixtureCanvasId') ?? 'c'
+      const userId = query.get('fixtureUserId') ?? undefined
 
       /* the canvas page as an editor has it open, with all its chrome; the
          test hands it the canvas the room would have sent */
@@ -33,6 +34,8 @@
         setTasks: (tasks) => useStore.getState().setTasks(tasks),
         /* the canvas's comments as the room's init would carry them */
         setComments: (comments) => useStore.getState().setComments(comments),
+        join: (presence) => useStore.getState().upsertPresence(presence),
+        leave: (clientId) => useStore.getState().removePresence(clientId),
         /* a frame changed as a peer's drag step or an agent's streamed chunk changes it */
         patchFrame: (id, patch) => useStore.getState().patchFrameLocal(id, patch),
         frameHtml: (id) => useStore.getState().canvas.frames.find((frame) => frame.id === id).html,
@@ -52,7 +55,7 @@
         React.createElement(
           TooltipProvider,
           null,
-          React.createElement(CanvasPage, { canvasId, guest: query.has('fixtureGuest') }),
+          React.createElement(CanvasPage, { canvasId, userId, guest: query.has('fixtureGuest') }),
         ),
       )
     </script>

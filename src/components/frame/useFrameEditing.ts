@@ -1,3 +1,4 @@
+import { linkedLayers } from '../../lib/layerTargets'
 import { setTextEditor, setOpenTextEdit } from '../../lib/textToolTarget'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Frame } from '../../../shared/types'
@@ -134,6 +135,7 @@ export function useFrameEditing({
     const live = state.canvas?.frames.find((f) => f.id === frame.id)
     if (
       !crop ||
+      linkedLayers(frame, [crop.selector]) ||
       request !== editRequest.current ||
       state.canvas?.id !== canvasId ||
       state.activePageId !== pageId ||
@@ -195,6 +197,7 @@ export function useFrameEditing({
     )
       return
     if (path) {
+      if (linkedLayers(frame, [path.selector])) return
       select(frame.id)
       closePopovers()
       clearHover()
@@ -216,6 +219,7 @@ export function useFrameEditing({
     )
       return
     if (crop) {
+      if (linkedLayers(frame, [crop.selector])) return
       select(frame.id)
       closePopovers()
       clearHover()
@@ -252,7 +256,14 @@ export function useFrameEditing({
     iframeRef.current?.focus({ preventScroll: true })
     /* the point goes along so the runtime edits the text under it straight
        away, all of it selected, as a double-click does in Figma */
-    postToFrame(iframeRef.current?.contentWindow, { type: 'doop:edit', on: true, x: at?.x, y: at?.y, caret })
+    postToFrame(iframeRef.current?.contentWindow, {
+      type: 'doop:edit',
+      on: true,
+      x: at?.x,
+      y: at?.y,
+      caret,
+      protectInstances: !!useStore.getState().canvas?.propertyWriter,
+    })
   }
   /* focus held by the frame's document (a text edit) comes back to the page,
      so the canvas's keyboard shortcuts hear the next key */

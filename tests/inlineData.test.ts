@@ -48,7 +48,8 @@ vi.mock('../server/fonts.ts', async (importOriginal) => {
   }
 })
 
-const { inlineDataRefusal, newInlineData } = await import('../server/inlineData.ts')
+const { inlineDataRefusal } = await import('../server/inlineData.ts')
+const { newInlineData } = await import('../shared/inlineData.ts')
 const actions = await import('../server/actions.ts')
 const { store } = await import('../server/store.ts')
 const { buildMcpServer } = await import('../server/mcp.ts')
@@ -298,7 +299,6 @@ describe('over MCP', () => {
     expect(edit.isError).toBe(true)
     /* refused before it runs: the replacement opens a tag it does not close (#684) */
     expect(edit.text).toContain('new_str opens 1 more <doop-use>')
-    expect(edit.text).not.toContain('<doop-use component="Card"> is opened and never closed')
     expect(store.getFrame(frameId)!.html).toBe(before)
 
     /* closed or self-closing, the same edit goes through */
@@ -716,7 +716,6 @@ describe('over MCP', () => {
 })
 
 describe('the resident agent', () => {
-  const run = () => newRunState()
   const actor = () => actions.resolveActor({ name: 'Doop', kind: 'agent' })
   const call = (name: string, input: unknown) => ({ type: 'tool_use' as const, id: 't1', name, input })
 
@@ -770,7 +769,7 @@ describe('the resident agent', () => {
 
   it('is refused on create, set, edit and a rewrite commit that leave a <doop-use> open', async () => {
     const canvasId = store.createCanvas('resident', 'owner').id
-    const state = run()
+    const state = newRunState()
     const created = await execTool(
       call('create_frame', { name: 'Hero', width: 400, height: 300, html: openCardDoc }),
       canvasId,

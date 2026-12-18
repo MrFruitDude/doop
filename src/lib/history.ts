@@ -1,3 +1,4 @@
+import { push } from './history/push'
 import { beginMutation, settleSaves, trackSave } from './editorMutation'
 import { editorSession } from './editorSession'
 import { stackOf, type StackWrite } from '../../shared/frameStack'
@@ -21,7 +22,6 @@ export { guidesLeaving } from './history/pageCommands'
  *  inverse through the normal API, so every collaborator sees it live —
  *  remote actors' work is never undone from here. */
 
-const MAX = 100
 /* consecutive edits to the same fields land as one entry within this window
    (the Inspector autosaves every 700ms while typing) */
 const COALESCE_MS = 1500
@@ -35,13 +35,6 @@ export function savesSettled(): Promise<unknown> {
 
 export function clearHistory() {
   editorSession().dispose()
-}
-
-function push(entry: Entry) {
-  const { undo, redo } = editorSession().history
-  undo.push(entry)
-  if (undo.length > MAX) undo.shift()
-  redo.length = 0
 }
 
 function snapshot(f: Frame): Snapshot {

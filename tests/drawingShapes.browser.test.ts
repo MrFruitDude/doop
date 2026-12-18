@@ -273,6 +273,35 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     expect((await waitForFrames(1))[0]!.html).toContain('M 2 2 L 102 2 L 102 102 L 102 2 L 5 2')
   })
 
+  async function pathPoint(selector: string): Promise<[number, number]> {
+    const handle = (await page.$(selector))!
+    const frame = (await handle.contentFrame())!
+    const path = (await frame.waitForSelector('svg[data-doop-drawing="path"] > path'))!
+    const point = await path.evaluate((el) => {
+      const curve = el as SVGPathElement
+      const p = curve.getPointAtLength(curve.getTotalLength() / 2).matrixTransform(curve.getScreenCTM()!)
+      return { x: p.x, y: p.y }
+    })
+    return handle.evaluate((el, p) => {
+      const box = el.getBoundingClientRect()
+      const scale = box.width / Number.parseFloat(getComputedStyle(el).width)
+      return [box.x + p.x * scale, box.y + p.y * scale] as [number, number]
+    }, point)
+  }
+
+  async function openPath(title: string, at?: [number, number]) {
+    const iframe = 'iframe[title="' + title + '"]'
+    await page.waitForSelector(iframe)
+    await frameBarrier(page, iframe)
+    await waitForFrameZoom(page, 1)
+    // A transformed, unfilled curve can miss the centre of its bounding box.
+    // Hit the stroke itself once the frame has settled at its final density.
+    const [x, y] = at ?? (await pathPoint(iframe))
+    await page.mouse.click(x, y, { count: 2, delay: 60 })
+    await page.waitForSelector('[data-path-edit-anchor="0"]')
+    await frameBarrier(page, iframe)
+  }
+
   async function editorPoint(index: number, handle?: string) {
     const selector = handle ? `[data-path-handle="${index}-${handle}"]` : `[data-path-edit-anchor="${index}"]`
     await page.waitForSelector(selector)
@@ -302,10 +331,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.mouse.click(420, 450)
     await page.keyboard.press('Enter')
     await waitForFrames(1)
-    await waitForFrameZoom(page, 'iframe[title="Vector path"]')
-    await visibleDrawing('Vector path')
-    await frameBarrier(page, 'iframe[title="Vector path"]')
-    await page.mouse.click(320, 300, { count: 2, delay: 60 })
+    await openPath('Vector path', [320, 300])
     const original = saved[0]!
     const first = await editorPoint(0)
     await drag(first, [first[0] - 60, first[1] + 30])
@@ -358,9 +384,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.mouse.click(420, 450)
     await page.keyboard.press('Enter')
     await waitForFrames(1)
-    await waitForFrameZoom(page, 'iframe[title="Vector path"]')
-    await visibleDrawing('Vector path')
-    await page.mouse.click(320, 300, { count: 2, delay: 60 })
+    await openPath('Vector path', [320, 300])
     await editorPoint(0, 'handleOut')
     for (const zoom of [0.25, 1, 4]) {
       await page.evaluate((zoom) => window.drawingHarness.viewport({ x: 40, y: 20, zoom }), zoom)
@@ -387,9 +411,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.mouse.click(560, 450)
     await page.keyboard.press('Enter')
     await waitForFrames(1)
-    await waitForFrameZoom(page, 'iframe[title="Vector path"]')
-    await visibleDrawing('Vector path')
-    await page.mouse.click(320, 300, { count: 2, delay: 60 })
+    await openPath('Vector path', [320, 300])
     const opposite = await editorPoint(1, 'handleIn')
     const handle = await editorPoint(1, 'handleOut')
     const original = saved[0]!.html
@@ -432,9 +454,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       }
       if (standalone) frame.html = `<body data-doop-canvas-element="true">${frame.html}</body>`
       await seedFrames([frame])
-      await waitForFrameZoom(page, 'iframe[title="Curve frame"]')
-      const rect = await visibleDrawing('Curve frame')
-      await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2, { count: 2, delay: 60 })
+      await openPath('Curve frame')
       const first = await editorPoint(0)
       const last = await editorPoint(1)
       await page.mouse.move(...first)
@@ -474,8 +494,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       html: '<body data-doop-canvas-element="true" style="margin:0"><svg id="pen" data-doop-drawing="path" viewBox="0 0 140 100" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%;margin:0"><path d="M 10 50 C 30 0 80 100 120 50" stroke="black" fill="none" stroke-width="2" /></svg></body>',
     }
     await seedFrames([frame])
-    const rect = await visibleDrawing('Pen')
-    await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2, { count: 2, delay: 60 })
+    await openPath('Pen')
     const first = await editorPoint(0)
     await drag(first, [first[0] - 30, first[1] + 40])
     await page.waitForFunction((before) => window.drawingHarness.state().frames[0]!.html !== before, {}, frame.html)
@@ -558,9 +577,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await page.mouse.click(420, 450)
     await page.keyboard.press('Enter')
     await waitForFrames(1)
-    await waitForFrameZoom(page, 'iframe[title="Vector path"]')
-    await visibleDrawing('Vector path')
-    await page.mouse.click(320, 350, { count: 2, delay: 60 })
+    await openPath('Vector path', [320, 350])
     const first = await editorPoint(0)
     const target = await editorPoint(1)
     await page.mouse.move(...first)

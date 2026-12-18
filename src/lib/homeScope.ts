@@ -1,8 +1,6 @@
-/** A Home scope: every canvas on this server by when it was last edited
- *  (`recent`), Personal (`all`, narrowed to the person's own by `mine` or to
- *  what was shared with them by `shared`), or one workspace (`ws:<id>`) or one
- *  of its folders (`ws:<id>/<folderId>`). */
-export type HomeScope = 'recent' | 'all' | 'mine' | 'shared' | `ws:${string}`
+import { isHomeScope, type HomeScope } from '../../shared/homeScope'
+
+export { isHomeScope, type HomeScope }
 
 /** which rail row is lit: a home scope, a workspace or folder, or one of the other pages */
 export type RailActive = HomeScope | 'automations' | 'community' | null
@@ -22,9 +20,7 @@ export function scopeParts(scope: RailActive): { workspaceId?: string; folderId?
 /** The scope a Home URL asks for (`?scope=`); Recents when it names none Home knows. */
 export function scopeFromQuery(search: string): HomeScope {
   const wanted = new URLSearchParams(search).get('scope')
-  return wanted && (isPersonalScope(wanted as HomeScope) || wanted.startsWith('ws:') || wanted === 'recent')
-    ? (wanted as HomeScope)
-    : 'recent'
+  return isHomeScope(wanted) ? wanted : 'recent'
 }
 
 /** Where a new canvas lands: the workspace in view, or from Recents (which

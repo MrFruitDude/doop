@@ -493,7 +493,12 @@ export function useFrameDrag({
         void entering.then((entered) => {
           if (!entered) probeAt(off.x, off.y, 'pick')
         })
-      else if (!moved && probeOnClick) probeAt(off.x, off.y, togglesElement ? 'toggle' : 'pick', deepModifier(e))
+      /* Keep the group through a drag. Only a plain click narrows it to
+         the pressed frame, and only if the selection hasn't moved on. */
+      else if (!moved && probeOnClick && useStore.getState().selectedIds === selectedIds) {
+        if (selectedIds.length > 1 && !e.shiftKey && !e.altKey) s.select(frame.id)
+        probeAt(off.x, off.y, togglesElement ? 'toggle' : 'pick', deepModifier(e))
+      }
       /* a moved frame carries its picked element along, so the pick (and
          the panel showing it) stays; a press on a layer that cannot move
          lands here too, and must not close the panel it was meant for. A

@@ -1,3 +1,5 @@
+import { loadFramePages } from '../ws'
+import { reverseProperty } from '../propertyEdits'
 import { editorSession } from '../editorSession'
 import { useStore } from '../store'
 import { savedByOthersSince } from '../theirSaves'
@@ -121,6 +123,17 @@ async function applyTransfer(e: Command<'transfer'>, direction: Direction) {
    failed single entry is: the frame is gone or the canvas moved on. */
 export async function apply(e: Entry, direction: Direction, guarded = false): Promise<Entry | null> {
   switch (e.type) {
+    case 'property':
+      try {
+        // An echo may carry only metadata. Resolve the current document
+        // before claiming the frame's save queue or checking instance locks.
+        const session = editorSession()
+        await loadFramePages([e.frameId])
+        if (session.disposed) return null
+        return await reverseProperty(e)
+      } catch (error) {
+        throw new PrerequisiteFailed(e, null, error, e.canvasId)
+      }
     case 'transfer':
       return applyTransfer(e, direction)
     case 'group':

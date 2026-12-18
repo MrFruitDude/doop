@@ -30,7 +30,13 @@ const NEW_TABLES = [
    applies every migration newer than the journal's last row), so each must be undone here:
    a migration added after 0067 that creates a table lists it, and any other statement of one
    is taken back by `LATER_UNDO`. */
+/* 0071 made the folder and group tables; the fork's 0068 and 0069 the CLI agent and Touch ID ones */
 const LATER_TABLES = [
+  /* upstream's 0075 and 0076 (journal entries 88 and 89, after the fork's own) */
+  'actor_ticket_holders',
+  'actor_cleanups',
+  'feature_flags',
+  'property_edits',
   'cli_agent_preferences',
   'touch_id_devices',
   'folder_grants',
@@ -78,6 +84,21 @@ const LATER_UNDO = [
   'ALTER TABLE "integrations" DROP COLUMN "api_url"',
   /* 0074: workspace-defined frame statuses */
   'ALTER TABLE "workspaces" DROP COLUMN "frame_statuses"',
+  /* 0075: actor storage, shared edits and access indexes */
+  'DROP INDEX "canvases_owner_idx"',
+  'DROP INDEX "canvases_workspace_idx"',
+  'DROP INDEX "canvases_pending_actor_revoke_idx"',
+  'DROP INDEX "canvases_link_access_idx"',
+  'ALTER TABLE "canvases" DROP COLUMN "print_colors"',
+  'ALTER TABLE "canvases" DROP COLUMN "decision_capture_enabled"',
+  'ALTER TABLE "canvases" DROP COLUMN "frame_store"',
+  'ALTER TABLE "canvases" DROP COLUMN "pending_actor_revoke"',
+  'ALTER TABLE "comments" DROP COLUMN "author_kind"',
+  'ALTER TABLE "comments" DROP COLUMN "edited_at"',
+  'ALTER TABLE "components" DROP COLUMN "community_origin"',
+  'ALTER TABLE "feedback" DROP COLUMN "ran_on"',
+  'ALTER TABLE "frames" DROP COLUMN "asset_refs_pending"',
+  'ALTER TABLE "tasks" DROP COLUMN "ran_on"',
 ]
 
 const HOUR = 60 * 60 * 1000

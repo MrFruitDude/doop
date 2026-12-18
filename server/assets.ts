@@ -1,12 +1,11 @@
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5'
 import { nanoid } from 'nanoid'
-import { asc, eq, gt, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { db } from './db/index.ts'
 import * as t from './db/schema.ts'
 import * as storage from './storage.ts'
 import type { FrameImage } from '../shared/imageDescriptions.ts'
 import { emitCanvasEvent } from './events.ts'
-import { FREE_UPLOAD_BYTES } from '../shared/billing.ts'
 import { DOOP_ATTR } from '../shared/doopAttrs.ts'
 import type { Actor } from '../shared/types.ts'
 
@@ -21,21 +20,28 @@ import type { Actor } from '../shared/types.ts'
  * some day, asset_refs is the ledger to build it on.
  */
 
-/** The default cap: imports, generated images and Free uploads. */
-const MAX_ASSET_BYTES = FREE_UPLOAD_BYTES
+/** Imports and generated images have a separate cap from user uploads. */
+const MAX_ASSET_BYTES = 5 * 1024 * 1024
 
 const MIME_EXT = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
   'image/webp': 'webp',
+  'image/avif': 'avif',
   'image/gif': 'gif',
   'image/svg+xml': 'svg',
 } as const
 
 type AssetMime = keyof typeof MIME_EXT
 
-/** Raster images a vision model can read; svg is markup, so it is not described. */
-export const DESCRIBABLE_IMAGE_MIMES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+/** The description worker sends a JPEG preview of these raster formats to the model. */
+export const DESCRIBABLE_IMAGE_MIMES: readonly string[] = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+]
 const DESCRIBABLE_MIMES: ReadonlySet<string> = new Set(DESCRIBABLE_IMAGE_MIMES)
 
 export function isDescribableImage(mime: string): boolean {
@@ -49,6 +55,16 @@ export function sniffMime(buf: Buffer): AssetMime | undefined {
   if (buf.length >= 6 && buf.toString('latin1', 0, 4) === 'GIF8') return 'image/gif'
   if (buf.length >= 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP')
     return 'image/webp'
+  if (buf.length >= 16 && buf.toString('latin1', 4, 8) === 'ftyp') {
+    // The file type box holds a major brand, a four-byte version, then compatible brands.
+    const end = buf.readUInt32BE(0)
+    if (end < 16 || end > buf.length || end % 4 !== 0) return undefined
+    const avif = 0x61766966 // 'avif' as a four-byte code
+    if (buf.readUInt32BE(8) === avif) return 'image/avif'
+    for (let i = 16; i < end; i += 4) {
+      if (buf.readUInt32BE(i) === avif) return 'image/avif'
+    }
+  }
   const head = buf.toString('utf8', 0, Math.min(buf.length, 1500)).trimStart()
   if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'image/svg+xml'
   return undefined
@@ -131,13 +147,14 @@ export async function createAsset(
   meta: { canvasId?: string; ownerId?: string; uploadedBy: string },
   limit: { bytes: number; message: (bytes: number) => string } = {
     bytes: MAX_ASSET_BYTES,
-    message: (bytes) => `file is ${(bytes / 1024 / 1024).toFixed(1)} MB — the limit is 5 MB`,
+    message: (bytes) =>
+      `file is ${(bytes / 1024 / 1024).toFixed(1)} MB — the limit is ${MAX_ASSET_BYTES / 1024 / 1024} MB`,
   },
 ): Promise<AssetMeta> {
   if (buf.length === 0) throw new Error('empty file')
   if (buf.length > limit.bytes) throw new Error(limit.message(buf.length))
   const mime = sniffMime(buf)
-  if (!mime) throw new Error('unsupported file type — png, jpg, webp, gif and svg are accepted')
+  if (!mime) throw new Error('unsupported file type — png, jpg, webp, avif, gif and svg are accepted')
   return storeAsset(buf, { mime, ext: MIME_EXT[mime] }, meta)
 }
 
@@ -233,8 +250,7 @@ export async function getAsset(id: string, signal?: AbortSignal): Promise<{ meta
 }
 
 /** Fetch a remote image through the SSRF guard, validating every redirect
- *  hop, with a hard size cap enforced while streaming. A caller that only
- *  reads a small file (a favicon) may pass a tighter cap than the store's. */
+ *  hop, with a hard size cap enforced while streaming. */
 export async function fetchRemote(rawUrl: string, maxBytes: number = MAX_ASSET_BYTES): Promise<Buffer> {
   const { fetchPinnedPublicUrl, parsePublicHttpUrl } = await import('./publicUrl.ts')
   const tooBig = new Error(`file exceeds the ${Math.round(maxBytes / 1024 / 1024)} MB limit`)
@@ -270,36 +286,4 @@ export async function fetchRemote(rawUrl: string, maxBytes: number = MAX_ASSET_B
     return Buffer.concat(chunks)
   }
   throw new Error('too many redirects')
-}
-
-const RECONCILE_PAGE = 500
-
-/** Rebuild the asset_refs projection from every stored frame — called at
- *  boot, which both backfills pre-existing content and heals any drift from
- *  failed write-through. Frame HTML is read a page at a time, since the
- *  server no longer holds it all (store.ts). Incremental upkeep afterwards
- *  lives in db/persist.ts. */
-export async function reconcileAssetRefs(): Promise<number> {
-  const rows: { assetId: string; frameId: string }[] = []
-  let after = ''
-  for (;;) {
-    const page = await db
-      .select({ id: t.frames.id, html: t.frames.html })
-      .from(t.frames)
-      .where(gt(t.frames.id, after))
-      .orderBy(asc(t.frames.id))
-      .limit(RECONCILE_PAGE)
-    for (const f of page) for (const assetId of extractAssetIds(f.html)) rows.push({ assetId, frameId: f.id })
-    const last = page.at(-1)
-    if (!last || page.length < RECONCILE_PAGE) break
-    after = last.id
-  }
-  await db.delete(t.assetRefs)
-  for (let i = 0; i < rows.length; i += 1000) {
-    await db
-      .insert(t.assetRefs)
-      .values(rows.slice(i, i + 1000))
-      .onConflictDoNothing()
-  }
-  return rows.length
 }

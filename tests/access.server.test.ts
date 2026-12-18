@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Client, startServer, type Server } from './harness.ts'
+import { Client, sharedServer, type Server } from './harness.ts'
 
 /**
  * Integration tests for the canvas access model, run against the REAL server
@@ -12,7 +12,7 @@ let server: Server
 let BASE: string
 
 beforeAll(async () => {
-  server = await startServer()
+  server = await sharedServer()
   BASE = server.base
 }, 70_000)
 
@@ -116,7 +116,7 @@ describe('canvas access model', () => {
   })
 
   it('signs up three accounts and creates a canvas with a frame', async () => {
-    await owner.signUp('owner@test.dev', 'Owner')
+    await owner.signUp('access-owner@test.dev', 'Owner')
     await invited.signUp('invited@test.dev', 'Invited')
     await stranger.signUp('stranger@test.dev', 'Stranger')
     invitedId = (await (await invited.get('/api/me')).json()).id
@@ -180,7 +180,7 @@ describe('canvas access model', () => {
 
     const people = await (await owner.get(`/api/canvases/${canvasId}/members`)).json()
     expect(people.map((p: { email: string; owner: boolean }) => [p.email, p.owner])).toEqual([
-      ['owner@test.dev', true],
+      ['access-owner@test.dev', true],
       ['invited@test.dev', false],
     ])
   })

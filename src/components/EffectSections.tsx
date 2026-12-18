@@ -105,7 +105,7 @@ function AlphaColor({ label, color, onCommit }: { label: string; color: string; 
       <ColorField
         label={label}
         value={hex}
-        commitPickerOnChange
+        picker={{ commitOnEnd: true }}
         onCommit={(v) => onCommit(v ? colorWithAlpha(v, alpha / 100) : 'transparent')}
       />
       <NumberField
