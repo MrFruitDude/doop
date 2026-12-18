@@ -71,9 +71,10 @@ it('a failed call sends nothing by itself: the run sends each distinct failure o
 })
 
 it('keeps a failed provider response with the agent and out of signals', async ({ onTestFinished }) => {
-  const imageGen = await import('../server/imageGen.ts')
+  /* the fork's generate_image runs through server/imageTools.ts, which checks for an image account first */
+  const imageTools = await import('../server/imageTools.ts')
   const detail = 'Gemini did not generate an image: private prompt echoed by provider'
-  const generate = vi.spyOn(imageGen, 'generateImage').mockRejectedValue(new Error(detail))
+  const generate = vi.spyOn(imageTools, 'generateImageTool').mockRejectedValue(new Error(detail))
   onTestFinished(() => {
     generate.mockRestore()
   })
