@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.52.0](https://github.com/MrFruitDude/doop/compare/v0.51.0...v0.52.0) (2026-12-18)
+
+
+### Features
+
+* **core:** integrate editor updates and optional extensions ([#965](https://github.com/MrFruitDude/doop/issues/965)) ([5c1d2db](https://github.com/MrFruitDude/doop/commit/5c1d2db3a2c4d8d13e6688cc2111b16a273109b5))
+* **core:** integrate editor updates and optional extensions (doop-design/doop[#965](https://github.com/MrFruitDude/doop/issues/965)) ([22d9065](https://github.com/MrFruitDude/doop/commit/22d90659ebe56b4bf1638dbb9420fadab2a03694))
+
+
+### Bug Fixes
+
+* **sync:** carry the fork's tests and docs onto upstream's onboarding and extensions ([63bcd60](https://github.com/MrFruitDude/doop/commit/63bcd60b5728b82b83576128a8968b71036e5fcb))
+
 ## [0.51.0](https://github.com/MrFruitDude/doop/compare/v0.50.0...v0.51.0) (2026-12-18)
 
 
