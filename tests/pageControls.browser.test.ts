@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Page } from 'puppeteer-core'
 import { findBrowserPath } from '../server/screenshot'
-import { pagePerTest, serveBuilt, type BuiltServer, screenshotPath } from './browser'
+import { cameraAtRest, pagePerTest, serveBuilt, type BuiltServer, screenshotPath } from './browser'
 import { freePort, startServer, type Server } from './harness'
 
 describe.skipIf(!findBrowserPath())('page list controls and keyboard history', () => {
@@ -120,6 +120,8 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     await page.mouse.move(700, 400)
     await page.mouse.wheel({ deltaX: 75 })
     await moved(firstFit)
+    /* a trackpad pan glides to its target, and the page keeps the view it lands on */
+    await cameraAtRest(page)
     const firstView = await camera()
     await page.click('button[aria-label="Add page"]')
     await page.waitForSelector('[data-page-id]:nth-child(2) button[aria-current="page"]')
