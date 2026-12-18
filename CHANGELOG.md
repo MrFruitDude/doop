@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.2](https://github.com/MrFruitDude/doop/compare/v0.52.1...v0.52.2) (2026-12-18)
+
+
+### Documentation
+
+* **agents:** point to optional add-on instructions when relevant ([doop-design/doop#968](https://github.com/doop-design/doop/pull/968)) ([6c38167](https://github.com/MrFruitDude/doop/commit/6c38167581a8952d1f16f3fd7a8eb7af99277095))
+
 ## [0.52.1](https://github.com/MrFruitDude/doop/compare/v0.52.0...v0.52.1) (2026-12-18)
 
 
