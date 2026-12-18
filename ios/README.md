@@ -299,7 +299,7 @@ fallback and inline SVG `<pattern>` fills.
 
 ## Run
 
-1. Open `ios/Doop.xcodeproj` in Xcode.
+1. Open `ios/Doop.xcodeproj` in Xcode 27.1 or newer for full iPhone Duo support.
 2. Select **Doop** and an iPhone or iPad simulator, then Run. The first build compiles
    the Rust library (a few minutes); later builds are incremental.
 3. Sign in with your Doop email and password or a provider offered by the server. You can switch servers in Settings.
@@ -313,6 +313,11 @@ xcrun simctl launch booted design.doop.ios -serverOrigin https://localhost:18443
 ```
 
 ## Validation
+
+The [iPhone Duo layout](https://developer.apple.com/iphone-duo/prepare/) depends on the SDK
+linked into the app. SDK 26.x centers the app in a phone-sized window. SDK 27.0 leaves
+space for the status bar. CI checks the simulator app and the release archive for SDK
+27.1 or newer so the canvas can extend behind the side rail. The deployment target stays at iOS 16.2.
 
 ```sh
 swift run --package-path ios DoopCoreChecks
