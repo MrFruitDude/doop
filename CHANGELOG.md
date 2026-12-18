@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.1](https://github.com/MrFruitDude/doop/compare/v0.52.0...v0.52.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **actors:** support Windows paths and cross-drive checkouts ([doop-design/doop#966](https://github.com/doop-design/doop/pull/966)) ([b873748](https://github.com/MrFruitDude/doop/commit/b87374875b92eec7a87c8dec422598c962b718f3))
+
 ## [0.52.0](https://github.com/MrFruitDude/doop/compare/v0.51.0...v0.52.0) (2026-12-18)
 
 
