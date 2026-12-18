@@ -19,7 +19,6 @@ import { deleteFrameTracked } from '../lib/history'
 import { setFramesLocked } from '../lib/layerEdits'
 import { FrameHistoryModal } from './FrameHistoryModal'
 import { FrameApprovalControl } from './FrameApproval'
-import { PinReferenceControl } from './PinReferenceControl'
 import { cn } from '@/lib/utils'
 import { Panel, PanelClose, PanelHeader, type PanelSurface } from './ui/panel'
 import {
@@ -353,10 +352,6 @@ export function Inspector({
             </Button>
             <CopyAsButtons frame={frame} className={cn(fillBtn, 'col-span-2')} />
           </div>
-        </InspectorGroup>
-        <InspectorGroup title={t('inspector.groupMemory')}>
-          {/* keyed: a pin still answering belongs to the frame that asked, not the next one picked */}
-          <PinReferenceControl key={frame.id} frame={frame} />
         </InspectorGroup>
         {/* the frame's HTML is one click away rather than always on screen:
             Copy and Save HTML take it as is, Edit opens the editor below */}

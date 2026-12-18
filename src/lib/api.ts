@@ -1,3 +1,4 @@
+import { nanoid } from 'nanoid'
 import type { PropertyCommand, ReferenceChange } from '../../shared/componentPropertyCommand'
 import type { InstanceChange as InstanceChangeInput } from '../../shared/componentCommands'
 export type { InstanceChangeInput }
@@ -29,6 +30,7 @@ import type { CustomProviderConfig, CustomProviderKind } from '../../shared/cust
 import type { NotificationPrefs, NotificationSettings } from '../../shared/notifications'
 import type { WebhookDeliveryResult, WebhookEventType, WebhookInfo } from '../../shared/webhooks'
 import type { AgentFeedbackKind, AgentFeedbackReport } from '../../shared/agentFeedback'
+import type { OnboardingAnswers, OnboardingProfile } from '../../shared/onboarding'
 import type { ProductFeedbackInput } from '../../shared/productFeedback'
 import type { ImageOpKind, UpscaleSize } from '../../shared/modelMenu'
 import type {
@@ -43,6 +45,7 @@ import type {
 } from '../../shared/folders'
 import type {
   ActivityItem,
+  AgentTask,
   ClientCanvas,
   CanvasMeta,
   CardScope,
@@ -55,7 +58,6 @@ import type {
   GithubImportRunner,
   LibraryPublishPolicy,
   LinkSharingPolicy,
-  MemoryReference,
   WorkspaceDetail,
   WorkspaceInvite,
   WorkspaceMember,
@@ -643,7 +645,7 @@ export async function req<T>(url: string, init?: RequestInit): Promise<T> {
 /** `fetch` for the app's own API: a call the server failed (5xx) or that got no answer is
  *  reported to analytics (src/lib/apiFailures.ts) on its way to the caller, who sees the
  *  response or the rejection exactly as `fetch` gave it. */
-async function reportedFetch(url: string, init: RequestInit): Promise<Response> {
+export async function reportedFetch(url: string, init: RequestInit): Promise<Response> {
   let res: Response
   try {
     res = await trackWrite(init.method, url, () => fetch(url, init))
@@ -768,6 +770,9 @@ export const api = {
     req<NotificationSettings>('/api/notifications', { method: 'PUT', body: JSON.stringify(prefs) }),
   sendProductFeedback: (feedback: ProductFeedbackInput) =>
     req<{ ok: true }>('/api/product-feedback', { method: 'POST', body: JSON.stringify(feedback) }),
+  onboarding: () => req<{ profile: OnboardingProfile | null }>('/api/me/onboarding'),
+  saveOnboarding: (answers: OnboardingAnswers) =>
+    req<{ profile: OnboardingProfile }>('/api/me/onboarding', { method: 'PUT', body: JSON.stringify(answers) }),
   imageDescriptions: () => req<ImageDescriptionPreference>('/api/image-descriptions'),
   setImageDescriptions: (mode: ImageDescriptionMode) =>
     req<ImageDescriptionPreference>('/api/image-descriptions', { method: 'PUT', body: JSON.stringify({ mode }) }),
@@ -932,10 +937,6 @@ export const api = {
     req(`/api/canvases/${canvasId}/decision-capture`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
   deleteDecision: (canvasId: string, id: string) =>
     req(`/api/canvases/${canvasId}/decisions/${id}`, { method: 'DELETE' }),
-  pinReference: (canvasId: string, frameId: string) =>
-    req<MemoryReference>(`/api/canvases/${canvasId}/references`, { method: 'POST', body: JSON.stringify({ frameId }) }),
-  unpinReference: (canvasId: string, refId: string) =>
-    req(`/api/canvases/${canvasId}/references/${refId}`, { method: 'DELETE' }),
   resolveProposal: (canvasId: string, proposalId: string, accept: boolean) =>
     req(`/api/canvases/${canvasId}/proposals/${proposalId}`, { method: 'POST', body: JSON.stringify({ accept }) }),
   /* raw image bytes -> permanent /a/ URL (plan limit and type checked server-side) */
@@ -1003,9 +1004,10 @@ export const api = {
       colors: { hex: string; uses: number }[]
       printColors: import('../../shared/printColors').PrintColor[]
     }>(`/api/canvases/${canvasId}/print-colors?frames=${frameIds.map(encodeURIComponent).join(',')}`),
-  setPrintColors: (canvasId: string, colors: import('../../shared/printColors').PrintColor[]) =>
+  setPrintColors: (canvasId: string, colors: import('../../shared/printColors').PrintColor[], signal: AbortSignal) =>
     req<{ printColors: import('../../shared/printColors').PrintColor[] }>(`/api/canvases/${canvasId}/print-colors`, {
       method: 'PUT',
+      signal,
       body: JSON.stringify({ colors }),
     }),
   printProfiles: () => req<{ profiles: { id: string; name: string; condition: string }[] }>('/api/print/profiles'),
@@ -1341,14 +1343,17 @@ export const api = {
     scope?: CardScope,
     runner?: RunnerPick,
   ) =>
-    req(`/api/canvases/${canvasId}/cards`, {
+    req<AgentTask & { submission?: 'queue' | 'retry' | 'existing' }>(`/api/canvases/${canvasId}/cards`, {
       method: 'POST',
-      body: JSON.stringify({ title, agents, attachments, scope, runner }),
+      body: JSON.stringify({ title, agents, attachments, scope, runner, requestId: nanoid() }),
     }),
   completeCard: (canvasId: string, cardId: string) =>
     req(`/api/canvases/${canvasId}/cards/${cardId}/done`, { method: 'POST' }),
   retryCard: (canvasId: string, cardId: string) =>
-    req(`/api/canvases/${canvasId}/cards/${cardId}/retry`, { method: 'POST' }),
+    req(`/api/canvases/${canvasId}/cards/${cardId}/retry`, {
+      method: 'POST',
+      body: JSON.stringify({ requestId: nanoid() }),
+    }),
   stopCard: (canvasId: string, cardId: string) =>
     req(`/api/canvases/${canvasId}/cards/${cardId}/stop`, { method: 'POST' }),
   /** x/y: where the comment was left, in frame design px */

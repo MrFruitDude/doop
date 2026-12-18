@@ -145,7 +145,6 @@ describe('the Doop Agent reads another canvas', () => {
       text: `no canvas with id ${privateId} that the person you work for can view`,
     })
     expect((await call('get_tokens', { canvas_id: privateId })).error).toBe(true)
-    expect((await call('get_reference', { canvas_id: privateId, reference_id: 'any' })).error).toBe(true)
     /* a frame out of reach answers as a missing one does */
     const missing = await call('get_frame_html', { frame_id: 'nope' })
     expect(await call('get_frame_html', { frame_id: privateFrameId })).toEqual(missing)

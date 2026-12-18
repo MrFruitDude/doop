@@ -53,6 +53,9 @@ const LATER_TABLES = [
   'linked_accounts',
   /* the fork's 0086: toolkits a workspace or person added */
   'skill_toolkits',
+  /* upstream's 0045 and 0064 (journal entries 92 and 93) */
+  'onboarding_profiles',
+  'actor_content_outbox',
 ]
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */
@@ -99,6 +102,10 @@ const LATER_UNDO = [
   'ALTER TABLE "feedback" DROP COLUMN "ran_on"',
   'ALTER TABLE "frames" DROP COLUMN "asset_refs_pending"',
   'ALTER TABLE "tasks" DROP COLUMN "ran_on"',
+  /* upstream's 0019, 0044 and 0064 (journal entries 90, 91 and 93) */
+  'ALTER TABLE "integrations" DROP COLUMN "refresh_token"',
+  'ALTER TABLE "integrations" DROP COLUMN "api_base"',
+  'ALTER TABLE "canvases" DROP COLUMN "content_store"',
 ]
 
 const HOUR = 60 * 60 * 1000

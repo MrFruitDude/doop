@@ -7,14 +7,10 @@ rather than hand-rolling primitives; it writes into `src/components/ui` per the 
 
 ## Name and character
 
-The product is **Zoop** in everything a person reads (the wordmark, page titles, UI copy, emails, the
-download page, app icons). Code keeps its `doop` identifiers (`data-doop-*`, `doop://`, package and MCP
-tool names, the desktop bundle id, the resident agent's `doop` role id), since renaming them breaks
-installed apps, connected agents and the upstream sync. Zoop, the character (`Logo.tsx`, `zoop.css`),
-is the same in every colour scheme: ink with eyes cut from the ground, peeking over its paper tile as
-the app icon (every size rendered from one SVG by `scripts/brand-icons.mjs`), asleep in an empty state
-and stuck on a not-found screen, working on an agent's "is designing" tag. The Zoop colour scheme
-(Theme, below) is the brand board's full look.
+The product is **Zoop** in everything a person reads (wordmark, titles, copy, emails, app icons). Code keeps its
+`doop` identifiers (`data-doop-*`, `doop://`, package, tool and role names, the bundle id): renaming them breaks
+installed apps, connected agents and the upstream sync. Zoop, the character (`Logo.tsx`, `zoop.css`), is ink with
+eyes cut from the ground in every scheme; app icons come from one SVG (`scripts/brand-icons.mjs`).
 
 ## Palette
 
@@ -90,8 +86,8 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   (`calc(var(--radius) * N)`). The shapes the system actually draws have names: `rounded-tag`
   (4px, badges and checkbox squares), `rounded-row` (7px, list and rail rows), `rounded-control`
   (8px, buttons and fields), `rounded-pill` (10px, chips and pills), `rounded-card` (12px, cards
-  and tiles), `rounded-panel` (14px, floating panels and modals), `rounded-feature` (24px: a control's
-  corner plus the 16px inset of a roomy card, such as an integration's, so the two stay concentric). Reach for these before a
+  and tiles), `rounded-panel` (14px, floating panels and modals), `rounded-feature` (24px, a roomy card
+  concentric with its 16px-inset control). Reach for these before a
   `rounded-[Npx]`. Marks on the canvas have their own: `rounded-pin` (a comment pin's teardrop),
   `rounded-flag` (a cursor's name flag), `rounded-mark` (2px at any zoom) and `rounded-inherit`.
 - No borders on controls: `--shadow-ring` (`shadow-ring`, 1px ring + soft drop) for inputs, chips and
@@ -107,39 +103,11 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   browser. `index.html` paints it before the bundle loads; `src/lib/theme.ts` owns it after that
   (`initTheme()` in `main.tsx`, `useTheme()` in components). Controls: Settings -> Appearance and
   the account menu.
-- In the desktop app the theme, colour scheme and panel layout are the window's, not a server's
-  (`src/lib/sharedAppearance.ts`): browser storage belongs to a server, so a shell with sessions keeps
-  one copy in `sessions.json`, hands it to each page before its first paint as `__DOOP_APPEARANCE__`
-  (read by `index.html`) and sends each change to every page with the session list. Settings ->
-  Appearance -> Applies to picks Every team (the default) or Only here, which keeps this server's own
-  look. A person's pick is shared (`reportAppearance`); a look applied from the shell never goes
-  back, and a value a page does not know is left alone. `rev` counts the shell's changes, so a reload
-  never paints the older look its webview was built with. Tests: `sharedAppearance.test.ts`, the
-  appearance cases in `sessions.rs`.
-- Color scheme (`src/lib/colorScheme.ts`, Settings -> Appearance -> Color scheme): a second
-  choice beside light / dark, kept per browser under `doop-color-scheme` and painted by
-  `index.html` as `data-scheme` on `<html>`. `doop` (no attribute) is the palette above; `papyrus`
-  is a neutral grey chrome (`#f2f2f2` panels, controls a step lighter at `#f9f9f9` raised by a
-  hairline and a lit top edge, `#4688f4` selection, the system font, tighter corners), with a dark
-  palette carried over from it. A scheme is tokens only, so components never ask which one is on:
-  buttons and select triggers fill with `bg-control`, inspector fields with `bg-field` +
-  `shadow-field` and set values in `font-field`, and the named radii read `--r-*` overrides. The
-  light block is `:root[data-scheme='papyrus']:not(.dark)` so it never outranks the dark one.
-  `zoop` is brand board 9 (canvas `EUq6e92D4h`, "Paper, ink and Zoop"): flat warm paper (`#f2f0ea`)
-  and ink (`#14130f`), hairline rings instead of drop shadows, rounder corners, Fraunces (Soft, Wonk)
-  as `--font-display` for the wordmark and titles, Geist Mono for an agent's status, Caveat
-  (`font-note`) for the one margin note on Home, no gradients (the home wave and chip beam are
-  hidden). Lime (`--live` `#c6e86b`, `text-on-live` on it) only means an agent is working right now:
-  the working Zoop, a working face's ring, the running dot, the "is designing" tag. Canvas marks
-  (`--select`) are ink in both themes. What the scheme draws beyond tokens (a title's face and weight,
-  the tag's lime, the stream box) uses the `zoop:` variant (`@custom-variant` in `src/styles.css`).
-  Every scheme defines `--on-brand` (text on a brand fill), `--live` / `--on-live` (the standard
-  scheme's is the accent) and `--select` (the standard and Papyrus marks are `#3c82f6`).
-  Tests: `colorScheme.test.tsx`, `papyrusScheme.browser.test.ts`.
+- Colour scheme (`src/lib/colorScheme.ts`, `data-scheme`): `doop` (above), `papyrus`, `zoop` (the brand board;
+  lime `--live` only for an agent at work). Tokens only; [reference/app-shell.md](reference/app-shell.md).
 - `--success` / `--success-ink` and `--warning` / `--warning-ink` are the status colors; use
   them (`bg-success`, `text-success-ink`) rather than literal greens. Text on an ink fill is
-  `text-paper`, never `text-white`, so it flips with the theme. On a brand fill it is
-  `text-on-brand` (paper on ink under Zoop). `text-white` is for
+  `text-paper`, never `text-white`, so it flips with the theme; on a brand fill `text-on-brand`. `text-white` is for
   accent fills and for dark overlays, which stay dark in both themes.
 
 ## Component catalogue (Storybook)
@@ -153,126 +121,27 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   Shell shows the rail and the search palette with sample data. A new primitive is not done until it
   has a story, and a new screen starts from this catalogue rather than from a blank file.
 
-## Component index (`src/components/ui`)
+## Components
 
-Screens compose these; they do not draw their own buttons, fields, sizes, weights or colors (a
-`no-restricted-syntax` rule in `.oxlintrc.json` holds `src/pages/**`, `src/components/**`
-and `src/integrations/**` to it, banning raw elements and `role="button"` divs, arbitrary and
-stock Tailwind type sizes and radii, `leading-[…]` / `tracking-[…]`, weights past `font-semibold`
-and hex colors; nothing outside `src/components/ui` is exempt).
-Each has a story.
+Screens compose the primitives in `src/components/ui`; they do not draw their own buttons, fields, sizes, weights or
+colors (a `no-restricted-syntax` rule in `.oxlintrc.json` holds `src/pages/**`, `src/components/**` and
+`src/integrations/**` to it, banning raw elements and `role="button"` divs, arbitrary and stock Tailwind type sizes
+and radii, `leading-[…]` / `tracking-[…]`, weights past `font-semibold` and hex colors; nothing outside
+`src/components/ui` is exempt). What each one is for, with its variants and sizes, is in
+[COMPONENTS.md](COMPONENTS.md): read it before building or changing a screen. A new primitive or variant is described
+there; only its name goes in the list below.
 
-- `Button` - the ring button, one black `primary` per screen (`variant="brand"` is the accent
-  fill for the one action a live signal asks for, such as unpublished library changes; `size="bar"` is the 32px header
-  and toolbar action with a leading glyph: Import, New canvas; `size="inline"` is a boxless text
-  action at the caption step, `bare` in a selection bar, `link` in a card or callout);
-  `IconButton` - a glyph in a quiet square (sm 24px / md 32px / lg 34px, `round` for row actions,
-  `on` keeps the paper-deep fill, `aria-label` required; `variant="primary"` is the ink send
-  button, `frosted` the chip over a preview image, `danger` a row's remove ✕, and
-  `frostedSurface` is that chip's surface for static marks beside it); `Pressable` - the
-  chrome-less button a card tile, list row or inline text action is made of (focus ring only);
-  `MenuButton` - a dropdown trigger with a trailing chevron (`ring` in a header, `quiet` inside a
-  composer); `Chip` - the 32px suggestion pill with an 18px icon tile
-  (`ChipIcon`), faded until hovered, focused or `on`; `ToggleChip` - the chosen-one-of-many pills
-  (`ToggleChipItem size="sm"` for the compact shelf filters).
-- `Input` / `Textarea` / `Field` / `Checkbox` / `Segmented` - form controls (`variant="well"`
-  is the filled field of a modal or form: paper inside a hairline, no focus glow;
-  `Textarea variant="code"` is the dark HTML editor); `Switch` - an on/off that applies at once
-  (brand track, `size` sm 26x16 / md 34x20); `Select` - one value from a short list
-  (`SelectTrigger` `size` sm 32px / md 36px, a ring control like `Input`; `value=""` shows the
-  placeholder and no `SelectItem` may use the empty string, so a real "none" needs a sentinel);
-  `SearchField` - the leading-glyph search
-  (`ring` 30px pill, `bar` the palette's 48px top line; `size="header"` puts the ring on its own
-  40px row on a phone and caps it at 320px from md) wrapping a bare Input, with a `trailing` slot
-  for a `Kbd`; `Kbd` - a 20px key cap in mono micro type with an inset hairline.
-  `StepSlider` - one pick from a short ordered scale (reasoning effort): the level named above a
-  pill track filled to a round thumb, a dot per step, a native range input underneath.
-- `Card` (`tone` default/flat/raised/dashed, `shape` hero for the 18px empty-state corner),
-  `SettingsCard` - one section of a settings pane (Settings, Workspace): a `Card` at the 1000px
-  settings width with the section spacing, any `tone`; `CardRow` - its labelled row, whose
-  `control` slot holds the field at one width (`controlWidth` md 280px, lg 420px) so a card's
-  fields line up, full width on phones; `EmptyState` (`card` hero on a list page, `dashed` with an `illustration` row on a table page:
-  title, description, one `action`), `Tile` (the cover-and-meta grid tile on Home, Community and
-  Admin: `tone` frosted/solid, `TileCover aspect="5/3|16/10|4/3"` the dotted well, `TileBody`,
-  and `MetaLine`, which joins its parts with the quiet `·` and takes a separator-free `trailing`
-  badge), `Callout`, `Note`, `Badge` (`tone` default/accent/outline/
-  admin/banned, `brand` for the one highlighted option, `success` for a confirmed state; `shape`
-  `pill` is the truncating source tag in a review header), `Dot`, `StatusLabel` (a `Dot` plus
-  caption, `tone` done/muted: the "connected / not connected" line), `Progress`, `Skeleton` (`shape="tile"` takes the
-  Tile's `aspect` and matches its footprint, `row` a 56px list row, `card` a 150px card),
-  `CodeBlock`, `List` (`PersonRow` is one person on a line: `avatar`, `name`, `detail`,
-  `trailing`), `ChoiceList` / `ChoiceRow` (a ringed panel of rows to go to, as Settings → Doop Agent lists its connections: `icon` an `AppIcon`, `title`, `description`, a chevron unless `trailing`; the import picker's sources, a frame's export formats), `SelectionBar` (`count`, `total`, `actions` of `SelectionBarAction`s: the "N of M
-  selected · Clear" line over a checklist), `Steps` / `Step` (a numbered how-to, numbered by a CSS
-  counter), `Tabs` (`TabsList variant="card"` is the phone's full-width pane
-  switcher), `Dash*` (the dashboard frame; on a phone `DashHeader` draws the
-  brand row itself, a rail toggle plus wordmark, whenever an `AppRail` is mounted, and the rail
-  opens as a left drawer that closes on any pick) - surfaces and content. The rail is built from
-  the same parts: `DashSidebar variant="rail"` (borderless, `bg-sub`, 236px), `DashSidebarBrand`
-  (the Zoop home button, with the rail's own controls as children), `DashSection` (a group
-  that folds under its caption, the chevron turning aside; folded groups are kept per browser under
-  `doop-rail-sections`, `src/lib/railSections.ts`), `DashSectionLabel density="rail"` (a static group caption, no chevron) and `DashNavItem density="rail"` (the 31px
-  row; `as="div"` for a static row such as an agent, `count` for a mono number, `trailing` for
-  anything else), `DashSearchRow` (the filled search well that opens ⌘K, with its key cap) and
-  `DashRailRule` (the hairline between the rail's blocks). `DashHeader variant="bare"` drops the fill
-  and the rule on the rail pages. Home, Automations, Community and Workspace all mount `AppRail`;
-  Settings and Admin draw their own rails from the same parts, opening on its `RailTop` (the named
-  account row) and ending on its `RailFooter` (one card: Pro, else the native app).
-  `src/components/FramePreview.tsx` is the one frame-image-with-fallbacks (empty / failed, failure
-  keyed per frame id) every thumbnail, card cover and gallery figure renders through. Its
-  `FrameThumb` is the boxed well a row or menu item leads with (`rounded-row`, `shadow-ring`,
-  paper-deep fill): `size` xs 34x22 (table rows, menu items), sm 64x40 (list rows, the search
-  palette, the export checklist), md 96px tall at its column's width (frame strips).
-- `Modal`, `Sheet`, `AlertDialog`, `DropdownMenu`, `ContextMenu`, `Tooltip`, `Toast` - overlays.
-  A dropdown is one menu everywhere: `DropdownMenuContent width="sm|md|lg"` (160 / 220 / 260px;
-  unset is the 340px reading width) instead of a `w-[…]` or a re-skin, `DropdownMenuCaption` over a
-  group, `DropdownMenuRadioGroup` / `DropdownMenuRadioItem` for pick-one rows (the check is drawn
-  for you), and `description` on an item or radio item for the caption sub-line under its label.
-  `Disclosure` (`collapsible.tsx`) - the fold-away aside in place of a `<details>`: a label with a
-  turning chevron, the body kept mounted while folded.
-- `ErrorBoundary` + `ErrorFallback` (`error-boundary.tsx`) - keeps a render error to its area: one quiet line
-  with the failure-red mark, "This couldn't be shown" and Retry. Every `Panel` and `PanelTabPanel` holds one.
-- `AuthScreen` + `AuthCard` (`screen.tsx`) - every signed-out screen (sign-in, OAuth consent, the
-  desktop hand-offs, a missing canvas): the wordmark and a `DashTitle` on one card, with
-  `AuthCardText` for its prose and `align="center"` for a centred card. `InstallBlock` - an agent's
-  one-click install in Connect AI (Codex, Claude Desktop, Cursor): `action`, a `status` line, an
-  `error`, and the `manual` steps in a `Disclosure`.
-- `Avatar` - the one presence face: a disc on a 2px surface collar, any px `size` (24 in the
-  presence pill, 18 on a canvas card, 28-32 in menus and rows); a person is initials on a 22% tint
-  of their color, an agent its brand mark on the surface, `glaze` for an agent at work, `stacked`
-  to overlap, `children` replaces the initials. `PresenceFace` in `PeerAvatars.tsx` is the same
-  component under the canvas chrome's name. `AvatarStack` (the first `max` people plus a "+N"
-  disc), `tone="ink"` (the account's own face: initials on an ink disc, no collar), `initials()`
-  (the one first-and-last-letter rule), `BrandMark` - every third-party logo (`<BrandMark brand="figma" size={16} />`; figma, github,
-  canva, photoshop, meta, claude, openai, cursor, gemini, google, apple, microsoft, slack, linear, openrouter,
-  deepseek, kimi, grok, opencode, pi);
-  `AppIcon` is a model provider, import source or export format as doop.design's "Works with" row draws it:
-  the brand tile (23% corners, inset edge and soft drop) with its glyph at 56% (`claude`, `claude-code`, `openai`,
-  `gemini`, `openrouter`, `deepseek`, `kimi`, `seedream`, `codex`, `cursor`, `mcp`, `headless`, `github`, `figma`, `photoshop`, `canva`, `website`, `live-app`, `pdf`, `png`, `svg`,
-  `jpg`), 32px in a list row and 40px beside a modal title,
-  `Wordmark` (Zoop's tile and the word "zoop", its two o's drawn as Zoop's eyes), `Logo` / `DoopMark` (Zoop, the blob mascot in `Logo.tsx`: `Logo` peeking over its paper tile,
-  `DoopMark` bare in any colour, with a `state` from `zoop.css`'s nine (still, looking, hello,
-  thinking, dash, working, pleased, stuck, asleep; `animated` is looking, as the home greeting wears
-  it; reduced motion stops them all; `followPointer` points its pupils at the mouse once it moves, and
-  `tickle` makes a click squeeze its eyes shut and giggle, both on the home greeting's Zoop;
-  `tests/zoop.test.tsx`), `LiveAgentFace` (an agent's Zoop moving with what it does in the
-  room: hello on a new status, dash to a frame it picks up, working while it streams, pleased when it
-  finishes, stuck when its task fails; the presence pill, Working now and agent cursors wear it;
-  `tests/liveAgentFace.test.tsx`), `icons.tsx` - identity. Feature tiles (`FigmaTile`, `MetaTile`, the integrations'
-  `Tile`s, `AgentIcon`) compose a `BrandMark`; nothing else inlines a logo path.
-- Editor chrome (`PropertyField`, `Toolbar`, `Panel`, `Menu`) - the canvas page's own set, still on
-  exact pixel sizes until its pass. `Panel` has three surfaces: `floating` (an island over the
-  board), `docked` (a flush column with a hairline on its canvas side, the Appearance setting's
-  docked layout) and `inline` (filling a phone sheet). Every `PropertySection` (Design panel) and
-  frame Inspector group folds from its title (`SectionHeading`: a small chevron that turns aside).
-  The essentials start open and the rest folded (`defaultFolded`: Alignment, Export),
-  and a section with nothing in it yet (no fill, stroke, outline, shadow, filter or guide) is its
-  faint title and its + alone (`empty`); a frame's own Fill always shows. A person's fold or unfold
-  is kept per browser under `doop-property-sections-v2` by section id (`src/lib/propertySections.ts`,
-  which carries over the first version's folded ids); the header action stays reachable while
-  folded and unfolds the section when used.
-- Sizing a primitive: a named step (`text-body`) where the box height is fixed or a `leading-*` sits
-  beside it; a step with a leading modifier (`text-body/4`) where the box came from padding plus the
-  browser's default leading, so putting it on the scale did not grow it.
+- Actions: `Button`, `IconButton`, `Pressable`, `MenuButton`, `Chip`, `ToggleChip`.
+- Fields: `Input`, `Textarea`, `Field`, `Checkbox`, `Segmented`, `Switch`, `Select`, `SearchField`, `Kbd`,
+  `StepSlider`.
+- Surfaces and content: `Card`, `SettingsCard`, `CardRow`, `EmptyState`, `Tile`, `Callout`, `Note`, `Badge`, `Dot`,
+  `StatusLabel`, `Progress`, `Skeleton`, `CodeBlock`, `List`, `ChoiceList`, `SelectionBar`, `Steps`, `Tabs`,
+  `Dash*` (the dashboard frame and the rail), `FramePreview` / `FrameThumb`.
+- Overlays: `Modal`, `Sheet`, `AlertDialog`, `DropdownMenu`, `ContextMenu`, `Tooltip`, `Toast`, `Disclosure`.
+- Screens and errors: `ErrorBoundary`, `AuthScreen` / `AuthCard`, `InstallBlock`.
+- Identity: `Avatar`, `AvatarStack`, `BrandMark`, `AppIcon`, `Wordmark`, `Logo` / `DoopMark`, `LiveAgentFace`,
+  `icons.tsx`.
+- Editor chrome: `PropertyField`, `ColorPicker`, `ColorSwatch`, `Toolbar`, `Panel`, `Menu`.
 
 ## Aliases (`components.json`)
 

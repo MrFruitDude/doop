@@ -28,7 +28,6 @@ const READS_ELSEWHERE = new Set([
   'get_frame_images',
   'get_canvas',
   'get_tokens',
-  'get_reference',
   'screenshot_frame',
   'inspect_frame',
   'get_frame_html',

@@ -1559,10 +1559,27 @@ describe.skipIf(!ACTORS)('canvas-actors', { timeout: 60_000 }, () => {
   })
 
   it('keeps first canvases in Postgres until an administrator opts in', async () => {
-    const cleo = await new Client(server).signUp('cleo@example.com', 'Cleo')
+    const cleo = await new Client(server).signUp('plain-first@example.com', 'Cleo')
     const [listed] = await json<{ id: string }[]>(cleo.get('/api/canvases'))
     const first = await json<Canvas>(cleo.get('/api/canvases/' + listed!.id))
     expect(first.frameStore).toBeUndefined()
+  })
+
+  it('gives the flag to new signups while fewer accounts than the cap have it, first canvas included', async () => {
+    /* move-back took Ada off, so nobody has it: room for one */
+    await reboot(undefined, { CANVAS_ACTORS_SIGNUP_CAP: '1' })
+    const firstCanvas = async (client: Client) => {
+      const [listed] = await json<{ id: string }[]>(client.get('/api/canvases'))
+      return json<Canvas>(client.get(`/api/canvases/${listed!.id}`))
+    }
+    /* at the same moment: the cap still lets exactly one in */
+    const [cleo, dan] = await Promise.all([
+      new Client(server).signUp('cleo@example.com', 'Cleo'),
+      new Client(server).signUp('dan@example.com', 'Dan'),
+    ])
+    const stores = [(await firstCanvas(cleo)).frameStore, (await firstCanvas(dan)).frameStore]
+    expect(stores.filter((store) => store === 'actor')).toHaveLength(1)
+    expect(stores.filter((store) => store === undefined)).toHaveLength(1)
   })
 
   it('closes a deleted owner’s actor socket on a canvas they shared, from before a restart', async () => {

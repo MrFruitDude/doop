@@ -1,6 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import packageJson from '../package.json' with { type: 'json' }
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { REACTION_TOOL, wrapMcpServer } from '@glassray/signals/mcp'
+/* starts the Glassray SDK before wrapMcpServer below hands it anything */
+import { AGENT_WORK_FRESH_MS, signalsEnabled } from './glassray.ts'
 import type { Request, Response } from 'express'
+import { store } from './store.ts'
 import { registerFramePreview } from './chatgptApp.ts'
 import { loadToolTargets } from './toolLoads.ts'
 import { agentName, createToolContext } from './mcp/context.ts'
@@ -52,6 +57,48 @@ export function buildMcpServer(owner?: string, ownerId?: string, clientName?: st
   /* outermost: a call for a linked account goes there before anything loads here (server/mcpLinked.ts) */
   routeLinkedAccounts(server, ownerId, owner)
   loadToolTargets(server)
+  /* Glassray (server/glassray.ts) — after loadToolTargets, so a tool call's
+     canvas is loaded before the context below reads it, and before any
+     registerTool, so every tool is covered. Doop has its own report tools,
+     so it adds none of its own; `pass_on_user_reaction` (the default) stays,
+     for the person's words an agent is told to hand on. Each request builds
+     its own server, so only the first sees the handshake: the client name
+     handleMcpRequest remembered is passed in instead. */
+  if (signalsEnabled()) {
+    // Two connections may share both the user and the client name. Keep the
+    // canvas and the SDK's recent calls local to this server. A new stateless
+    // request has no reliable link to the caller's previous conversation.
+    const session = randomUUID()
+    let last: { canvasId: string; at: number } | undefined
+    wrapMcpServer(server, {
+      product: 'Doop',
+      reportTools: false,
+      ownReportTool: 'report_issue',
+      ownIdeaTool: 'share_feedback',
+      // Arguments and results can contain a whole design or imported file.
+      toolCalls: { selfReport: false, content: { arguments: () => undefined, result: () => undefined } },
+      context: ({ tool, args }) => {
+        const given = (args ?? {}) as Record<string, unknown>
+        const frameId =
+          typeof given.frame_id === 'string'
+            ? given.frame_id
+            : Array.isArray(given.frame_ids) && typeof given.frame_ids[0] === 'string'
+              ? given.frame_ids[0]
+              : undefined
+        const named = typeof given.canvas_id === 'string' ? given.canvas_id : store.getFrame(frameId ?? '')?.canvasId
+        if (named && ownerId) last = { canvasId: named, at: Date.now() }
+        const canvasId =
+          named ??
+          (tool === REACTION_TOOL && last && Date.now() - last.at <= AGENT_WORK_FRESH_MS ? last.canvasId : undefined)
+        return {
+          session,
+          ...(ownerId ? { user: ownerId } : {}),
+          ...(canvasId ? { workItem: { type: 'canvas', id: canvasId } } : {}),
+          agent: { ...(typeof given.agent_name === 'string' ? { name: given.agent_name } : {}), client: clientName },
+        }
+      },
+    })
+  }
   registerFramePreview(server)
 
   // Keep the order clients see in tools/list, including the two groups of frame tools.

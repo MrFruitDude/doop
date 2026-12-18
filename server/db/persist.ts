@@ -92,7 +92,6 @@ import type {
   FrameVersionInfo,
   GuidelineDoc,
   MemoryProposal,
-  MemoryReference,
   RepoCardKind,
   RepoCardPayload,
   TaskFeedback,
@@ -514,22 +513,6 @@ async function writeCanvasCopy(c: Canvas): Promise<void> {
       await tx.insert(t.designTokens).values(c.tokens.map((token) => tokenRow(c.id, token)))
     }
 
-    if (c.references?.length) {
-      await tx.insert(t.memoryReferences).values(
-        c.references.map((ref) => ({
-          id: ref.id,
-          canvasId: c.id,
-          frameId: ref.frameId,
-          title: ref.title,
-          html: ref.html,
-          width: ref.width,
-          height: ref.height,
-          pinnedBy: ref.pinnedBy,
-          pinnedAt: ref.pinnedAt,
-        })),
-      )
-    }
-
     const refs = c.frames.flatMap((frame) =>
       [...extractAssetIds(frame.html)].map((assetId) => ({ assetId, frameId: frame.id })),
     )
@@ -896,31 +879,6 @@ export function listGuidelineVersions(canvasId: string, name: string) {
 /* A summary or distillation can enqueue another upsert while a delete is waiting on the
  *  database. Check at execution time, in row order. Keep no reference to a deleted decision. */
 const deletedDecisions = new WeakSet<DesignDecision>()
-
-export function saveReference(canvasId: string, ref: MemoryReference) {
-  queueRowWrite(t.memoryReferences, ref.id, canvasId, () =>
-    db
-      .insert(t.memoryReferences)
-      .values({
-        id: ref.id,
-        canvasId,
-        frameId: ref.frameId,
-        title: ref.title,
-        html: ref.html,
-        width: ref.width,
-        height: ref.height,
-        pinnedBy: ref.pinnedBy,
-        pinnedAt: ref.pinnedAt,
-      })
-      .onConflictDoNothing(),
-  )
-}
-
-export function deleteReference(canvasId: string, id: string) {
-  queueRowWrite(t.memoryReferences, id, canvasId, () =>
-    db.delete(t.memoryReferences).where(eq(t.memoryReferences.id, id)),
-  )
-}
 
 export function saveDecision(canvasId: string, d: DesignDecision) {
   const row = {
@@ -1451,6 +1409,7 @@ export function deleteCanvas(canvasId: string, onActor = isActorCanvas(canvasId)
     await db.delete(t.frameVersions).where(eq(t.frameVersions.canvasId, canvasId))
     await db.delete(t.codeBaselines).where(eq(t.codeBaselines.canvasId, canvasId))
   })
+  // Legacy pin snapshots stay private until their canvas is deleted.
   purge(t.memoryReferences, () => db.delete(t.memoryReferences).where(eq(t.memoryReferences.canvasId, canvasId)))
   purge(t.decisions, () => db.delete(t.decisions).where(eq(t.decisions.canvasId, canvasId)))
   purge(t.memoryProposals, () => db.delete(t.memoryProposals).where(eq(t.memoryProposals.canvasId, canvasId)))
@@ -2214,11 +2173,10 @@ export async function anyCanvas(): Promise<boolean> {
   return row !== undefined
 }
 
-/** One canvas: its row, its frames without their HTML, members, components, tokens, guidelines
- *  and references. Undefined when it has no row. What `store.open` reads for a canvas that is
- *  not in memory. */
+/** One canvas: its row, its frames without their HTML, members, components, tokens and guidelines.
+ *  What `store.open` reads for a canvas that is not in memory. Undefined when it has no row. */
 export async function readCanvas(canvasId: string): Promise<Canvas | undefined> {
-  const [[c], frameRows, guidelineRows, componentRows, tokenRows, referenceRows, memberRows] = await Promise.all([
+  const [[c], frameRows, guidelineRows, componentRows, tokenRows, memberRows] = await Promise.all([
     db.select().from(t.canvases).where(eq(t.canvases.id, canvasId)),
     /* every column but html: frame HTML is most of the database and loads
        per canvas when something needs it (store.load) */
@@ -2234,11 +2192,6 @@ export async function readCanvas(canvasId: string): Promise<Canvas | undefined> 
       .from(t.designTokens)
       .where(eq(t.designTokens.canvasId, canvasId))
       .orderBy(t.designTokens.order, t.designTokens.name),
-    db
-      .select()
-      .from(t.memoryReferences)
-      .where(eq(t.memoryReferences.canvasId, canvasId))
-      .orderBy(desc(t.memoryReferences.pinnedAt)),
     db.select().from(t.canvasMembers).where(eq(t.canvasMembers.canvasId, canvasId)).orderBy(t.canvasMembers.addedAt),
   ])
 
@@ -2279,18 +2232,6 @@ export async function readCanvas(canvasId: string): Promise<Canvas | undefined> 
   }
   canvas.frames.sort(byStack)
   /* canvas-actors: its frames come from their rows like any other; the actor is read on load */
-  for (const r of referenceRows) {
-    ;(canvas.references ??= []).push({
-      id: r.id,
-      frameId: r.frameId,
-      title: r.title,
-      html: r.html,
-      width: r.width,
-      height: r.height,
-      pinnedBy: r.pinnedBy,
-      pinnedAt: r.pinnedAt,
-    })
-  }
   noteActorCanvases([canvas])
   for (const row of componentRows) {
     const { canvasId: _canvasId, code, source, communityOrigin, status, deletedAt, deletedBy, renderRev, ...def } = row

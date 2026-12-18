@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  APPLIED_UNDER_FORK_TAGS,
   forkOnlyParts,
   journalProblems,
   keepOurVersionLines,
@@ -53,6 +54,19 @@ describe('planJournal', () => {
     const fork = journal(entry(0, '0000_base', 100), entry(2, '0002_after_gap', 200))
     const { journal: planned } = planJournal(fork, journal(...fork.entries, entry(3, '0003_new', 300)))
     expect(planned.entries.at(-1)).toMatchObject({ idx: 3, tag: '0003_new', when: 300 })
+  })
+
+  it('never appends an upstream tag the fork ran under a tag of its own', () => {
+    const renamed = [...APPLIED_UNDER_FORK_TAGS][0]!
+    const upstream = journal(...shared, entry(2, renamed, 300), entry(3, '0003_new', 400))
+    const { added } = planJournal(journal(...shared), upstream)
+    expect(added.map((a) => a.entry.tag)).toEqual(['0003_new'])
+  })
+
+  it('names only upstream tags the fork’s journal does not hold itself', () => {
+    const fork = JSON.parse(readFileSync(path.join('server/db/migrations/meta/_journal.json'), 'utf8')) as Journal
+    const tags = new Set(fork.entries.map((e) => e.tag))
+    expect([...APPLIED_UNDER_FORK_TAGS].filter((tag) => tags.has(tag))).toEqual([])
   })
 })
 

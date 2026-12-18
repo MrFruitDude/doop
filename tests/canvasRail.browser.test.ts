@@ -21,6 +21,13 @@ it.skipIf(!findBrowserPath())(
           body: JSON.stringify({ name: 'Designer', email: 'sidebar@test.dev', password: 'password12345' }),
         })
         if (!res.ok) throw new Error(await res.text())
+        /* a fresh account is asked the onboarding questions over its first page, and that modal's overlay
+           would take the clicks meant for the rail */
+        await fetch('/api/me/onboarding', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: null, intent: null }),
+        })
       })
       await page.setRequestInterception(true)
       page.on('request', (req) => {

@@ -103,12 +103,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     world: Element
     origin: { x: number; y: number }
   } | null>(null)
-  const cleanup = useRef<(() => void) | null>(null)
+  const activePress = useRef<{ cancel: () => void; selectionHandled: Promise<boolean> } | null>(null)
   const hiddenBy = useRef<object | null>(null)
   const ended = useRef(new WeakSet<object>())
   const finishing = useRef<Promise<void>>(Promise.resolve())
   const lastClick = useRef<{ selector: string; at: number; x: number; y: number } | null>(null)
-  useEffect(() => () => cleanup.current?.(), [])
+  useEffect(() => () => activePress.current?.cancel(), [])
 
   /* the drawing follows the pointer as a copy over the canvas (it may leave
      its frame, which clips), so the original is hidden while the copy shows */
@@ -191,7 +191,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     }
     e.preventDefault()
     e.stopPropagation()
-    cleanup.current?.()
+    activePress.current?.cancel()
     const pageId = s.activePageId
     const owner = {}
     const pointerId = e.pointerId
@@ -223,7 +223,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     /* the point the last finished preview put the layer at */
     let appliedPoint: { x: number; y: number; pointerX: number; pointerY: number } | null = null
     let inFlight = false
-    let picked = false
+    let selectionHandled = false
     /* ⌥ read live through the gesture: it starts as the press's chord and
        follows every pointermove and key event after it */
     let altHeld = duplicating
@@ -360,9 +360,15 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       syncDupOverlay()
     }
 
+    // Shift clicks and hits without a movable layer select through the frame.
+    // Handing the press back is a completed hit test, even though we cancel the move.
+    function passToFrame(move: PointerEvent | null) {
+      selectionHandled = true
+      fallback(press, move, !!released)
+    }
     function pickHit() {
-      if (picked) return
-      picked = true
+      if (selectionHandled) return
+      selectionHandled = true
       /* the hit test answers after the press, on a busy page after the
          release: a pick made in between is newer than this press and stays
          (a double-click that went into a group, which this would pick back) */
@@ -486,7 +492,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       window.removeEventListener('blur', onBlur)
       surface.removeEventListener('lostpointercapture', onLostCapture)
       if (surface.hasPointerCapture(pointerId)) surface.releasePointerCapture(pointerId)
-      cleanup.current = null
+      activePress.current = null
       if (altSeen) swallowAltKeyupOnce()
       if (landed) void landed.then(() => endPreview(owner))
       else endPreview(owner)
@@ -860,12 +866,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       // A Shift press remains a selection toggle until it actually drags.
       if (!complete && press.shiftKey) {
         lastClick.current = null
-        fallback(press, null, true)
+        passToFrame(null)
         return
       }
       if (layer && !leaving) {
         // Keep clicks and double-click text editing on the existing probe path.
-        if (!complete) fallback(press, null, true)
+        if (!complete) passToFrame(null)
         return
       }
       /* a drawn shape's click is its own, picked by the press (pickHit) with
@@ -926,7 +932,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     const unsubscribe = useStore.subscribe((next) => {
       /* A released click still waiting for its hit must not replay over
          a newer frame selection. pickHit marks its own selection first. */
-      if ((released && !moved && !picked && next.selectedIds !== s.selectedIds) || !sourceUnchanged(next)) cancel()
+      if ((released && !moved && !selectionHandled && next.selectedIds !== s.selectedIds) || !sourceUnchanged(next))
+        cancel()
     })
     surface.setPointerCapture(pointerId)
     window.addEventListener('pointermove', onMove)
@@ -936,7 +943,6 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
     window.addEventListener('keyup', onKey, true)
     window.addEventListener('blur', onBlur)
     surface.addEventListener('lostpointercapture', onLostCapture)
-    cleanup.current = cancel
     // Keep bounds unset so onMove cannot start a preview or save styles.
     // onUp still handles a plain click or a Shift selection toggle.
     function selectionOnly() {
@@ -971,10 +977,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
           })
         : null
     })
-    void drawingHit.then(async (reply) => {
+    const hitTest = drawingHit.then(async (reply) => {
       if (closed) return
       if (reply === undefined) return cancel()
-      hit = reply?.hit ?? null
+      // onUp treats a hit as ready. Keep buffering the release until the
+      // second hit test tells us whether the drawing moves as a layer.
+      const drawing = reply?.hit ?? null
       const askMoveHit = () =>
         requestFrame(frame.id, 'doop:move-hit', {
           ...frameDesignPoint(origin, frame),
@@ -985,14 +993,12 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       /* a drawn shape the layer move takes as it is moves as a layer while
          over its frame (`leaving`); one it would not take floats from the start */
       let moveHit: ElementMoveHit | null = null
-      if (hit && !standalone) {
+      if (drawing && !standalone) {
         moveHit = (await askMoveHit())?.hit ?? null
         if (closed) return
-        if (moveHit?.selector === hit.selector) {
-          leaving = hit
-          hit = null
-        }
+        if (moveHit?.selector === drawing.selector) leaving = drawing
       }
+      hit = leaving ? null : drawing
       if (!hit) {
         const response = moveHit && leaving ? { hit: moveHit } : await askMoveHit()
         if (closed) return
@@ -1013,7 +1019,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
           return
         }
         cancel()
-        fallback(press, lastMove, !!released)
+        passToFrame(lastMove)
         return
       }
       const live = useStore.getState().canvas?.frames.find((f) => f.id === frame.id)
@@ -1030,6 +1036,7 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
       if (lastMove) onMove(lastMove)
       if (released) onUp(released)
     })
+    activePress.current = { cancel, selectionHandled: hitTest.then(() => selectionHandled) }
     return true
   }
 
@@ -1044,12 +1051,8 @@ export function useElementMove(frame: Frame, layoutZoom: number) {
 
   return {
     start,
-    /** the press under way, to end later with `cancel` */
-    press: () => cleanup.current,
-    /** ends `press` if it is still the one under way, so a hit test it waits on picks nothing */
-    cancel: (press: (() => void) | null) => {
-      if (press && cleanup.current === press) press()
-    },
+    /** The press under way, including a released click still waiting for its hit test. */
+    press: () => activePress.current,
     moving: movingOwner !== null,
     preview: (
       <>

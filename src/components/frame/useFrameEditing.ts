@@ -35,7 +35,7 @@ interface EditOptions {
   composed: string
   session: ReturnType<typeof useFrameEditSession>
   selection: ReturnType<typeof useFrameSelection>
-  elementMove: Pick<ReturnType<typeof useElementMove>, 'press' | 'cancel'>
+  elementMove: Pick<ReturnType<typeof useElementMove>, 'press'>
   setComposing: (value: boolean) => void
   clearHover: () => void
 }
@@ -118,7 +118,7 @@ export function useFrameEditing({
     cancelProbe()
     /* so would the double-click's own second press, when its hit test (asked
        with the group still picked) answers after this */
-    elementMove.cancel(press)
+    press?.cancel()
     useStore.getState().pickElement({ frameId: frame.id, selector: hit.selector })
     setProbe({ ...hit, point: at })
     return true
@@ -178,11 +178,15 @@ export function useFrameEditing({
     )
       return
     const request = ++editRequest.current
+    const press = elementMove.press()
     /* a double-click on a picked group goes into it, as in a design tool */
     if ('x' in where && (await enterGroup(where))) return
     const canvasId = useStore.getState().canvas?.id
     const pageId = useStore.getState().activePageId
     const path = await loadPathEdit(frame, where)
+    // The path can answer before the second press selects its frame. A later
+    // selection of the same frame must not revive a cancelled double-click.
+    if (path && !selected && press && !(await press.selectionHandled)) return
     const state = useStore.getState()
     const live = state.canvas?.frames.find((f) => f.id === frame.id)
     if (

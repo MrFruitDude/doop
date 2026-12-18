@@ -14,6 +14,7 @@ import { BACKGROUND_SLOTS, BACKGROUND_STYLES, BACKGROUND_TONES } from './backgro
 import { FIT_AXES, FIT_ON } from './frameFit.ts'
 import { IMAGE_ASPECTS, IMAGE_QUALITIES } from './imageGen.ts'
 import { GEMINI_IMAGE_ASPECTS, MAX_IMAGE_REFERENCES } from '../shared/modelMenu.ts'
+import { insightsInput, pagesInput } from './posthog/insights.ts'
 
 /**
  * The parameters of every tool that MCP agents (server/mcp.ts) and the Doop Agent (server/resident.ts) both call,
@@ -206,9 +207,6 @@ export const TOOL_SHAPES = {
       .array(z.object({ from: z.string(), to: z.string() }))
       .optional()
       .describe('Themes to rename first; their values follow. List the new name in `themes`.'),
-  },
-  get_reference: {
-    reference_id: z.string().describe('Reference id from get_canvas'),
   },
   save_decision: {
     decision: z
@@ -535,6 +533,8 @@ export const TOOL_SHAPES = {
       .optional()
       .describe('A frame to measure as it renders (an import, a pasted image). Give this or url'),
   },
+  list_posthog_pages: pagesInput.shape,
+  get_page_insights: insightsInput.shape,
   inspect_frame: {
     frame_id: z.string(),
     selectors: z

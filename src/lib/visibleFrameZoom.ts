@@ -69,7 +69,7 @@ type Stage = HTMLElement & Partial<Pick<Document, 'startViewTransition'>>
 /** Chromium passes an iframe's own CSS zoom into its document as pixel
  *  density. Scale the box back around its top left to keep its place in the
  *  world. */
-function setDensity(frame: HTMLIFrameElement, density: number) {
+export function setFrameDensity(frame: HTMLIFrameElement, density: number) {
   frame.style.zoom = String(density)
   frame.style.transform = density === 1 ? '' : `scale(${1 / density})`
 }
@@ -82,7 +82,7 @@ export function releaseFrameDensity(frame: HTMLIFrameElement, zoom: number | 'pa
   // Keep normal zoom steps sharp. At four times the required density Chrome
   // would be drawing sixteen times the pixels for the newly exposed area.
   if (zoom === 'parked') discardZoomPreview(frame)
-  if (density > 1 && (zoom === 'parked' || density >= DEEP_ZOOM * Math.max(1, zoom))) setDensity(frame, 1)
+  if (density > 1 && (zoom === 'parked' || density >= DEEP_ZOOM * Math.max(1, zoom))) setFrameDensity(frame, 1)
 }
 
 /** One pending change per stage. A camera move invalidates both late replies
@@ -179,7 +179,7 @@ export function visibleFrameZoom() {
 
     function update() {
       for (const frame of visible) {
-        if (world.contains(frame)) setDensity(frame, density)
+        if (world.contains(frame)) setFrameDensity(frame, density)
       }
     }
     if (!stage.startViewTransition) return update()

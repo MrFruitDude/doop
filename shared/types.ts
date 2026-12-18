@@ -162,6 +162,8 @@ export interface CommunityItem {
 export interface CanvasPageInfo {
   id: string
   name: string
+  /** The Figma page whose coordinates this page uses across import requests. */
+  figmaSource?: { fileKey: string; pageId: string }
   /** the frame this page's prototype flow starts on (shared/prototype.ts).
    *  Set only through the flow-start route or MCP tool; page-list saves keep
    *  whatever the server already has. */
@@ -274,8 +276,6 @@ export interface Canvas {
   tokens?: DesignToken[]
   /** the token themes (light, dark, …) in display order; a token may carry a value per theme */
   tokenThemes?: string[]
-  /** frames pinned to Memory as style exemplars — HTML snapshotted at pin time */
-  references?: MemoryReference[]
 }
 
 /* ---- workspaces ---- */
@@ -378,21 +378,6 @@ export interface WorkspaceDetail extends WorkspaceSummary {
 }
 
 /* ---- design memory ---- */
-
-/** A frame pinned to Memory as a style reference: "more like this one".
- *  The HTML is snapshotted at pin time, so later edits to (or deletion of)
- *  the frame never change what the exemplar shows. */
-export interface MemoryReference {
-  id: string
-  /** the frame it was pinned from; the frame may no longer exist */
-  frameId: string
-  title: string
-  html: string
-  width: number
-  height: number
-  pinnedBy: string
-  pinnedAt: number
-}
 
 /** A resolved design decision, captured automatically when an agent addresses
  *  human feedback or an @agent element comment gets resolved. Raw material
@@ -866,8 +851,6 @@ export type ServerMessage =
   | { type: 'guidelines'; name: string; doc: GuidelineDoc | null; actor: Actor }
   /** the canvas's design tokens changed: the whole list after the change */
   | { type: 'tokens'; tokens: DesignToken[]; themes: string[]; actor: Actor }
-  /** a frame was pinned to (reference set) or unpinned from (null) Memory */
-  | { type: 'reference'; id: string; reference: MemoryReference | null; actor: Actor }
   /** a design decision was captured into Memory */
   | { type: 'decision'; decision: DesignDecision }
   | { type: 'decision:deleted'; id: string }

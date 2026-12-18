@@ -305,7 +305,6 @@ export function Admin() {
                         }
                       >
                         <span>{c.owner ? c.owner.name : t('admin.unclaimed')}</span>
-                        <span>{t('admin.frameCount', { count: c.frameCount })}</span>
                         <span>{timeAgo(c.updatedAt)}</span>
                         {c.memberCount > 0 && <span>{t('admin.invited', { count: c.memberCount })}</span>}
                       </MetaLine>

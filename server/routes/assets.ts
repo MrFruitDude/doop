@@ -1,3 +1,5 @@
+import { extensions } from '../extensions.ts'
+import { rateLimiter } from '../rateLimit.ts'
 import { env } from '../env.ts'
 import { PRO_UPLOAD_BYTES } from '../../shared/billing.ts'
 import express from 'express'
@@ -30,13 +32,19 @@ export function mountFrameImageRoutes(app: express.Express): void {
   /* render dispatch live in previews.ts — this route is HTTP only.      */
   /* ------------------------------------------------------------------ */
 
+  const downloads = new Map(
+    extensions.flatMap(({ publicFrameExport: file }) =>
+      file ? [[file.format, { file, limit: rateLimiter({ limit: file.perMinute, windowMs: 60_000 }) }] as const] : [],
+    ),
+  )
+
   /* how long a browser may keep a frame's image: a frame changes, its URL does not */
   const FRAME_IMAGE_MAX_AGE = 60
   const FRAME_IMAGE_CACHE = `public, max-age=${FRAME_IMAGE_MAX_AGE}`
 
   app.get('/i/:id.:ext', async (req, res) => {
     const { id, ext } = req.params as { id: string; ext: string }
-    if (ext !== 'png' && ext !== 'jpg') return res.status(404).end()
+    if (ext !== 'png' && ext !== 'jpg' && !downloads.has(ext)) return res.status(404).end()
     /* metadata only: a cached image needs no html, and a render reads the
        one frame's html when it starts (store.renderableFrame). A canvas not in
        memory is opened (one in memory is not: a cached image is served without
@@ -50,6 +58,26 @@ export function mountFrameImageRoutes(app: express.Express): void {
       const buf = await cachedCapture(frame, req.query.capture)
       if (!buf) return res.status(404).end()
       return res.set('Cache-Control', FRAME_IMAGE_CACHE).type('image/jpeg').send(buf)
+    }
+
+    if (ext !== 'png' && ext !== 'jpg') {
+      const { file, limit } = downloads.get(ext)!
+      const label = file.format.toUpperCase()
+      if (!limit.take(req.ip ?? 'unknown')) {
+        res.set('Retry-After', '60')
+        return res.status(429).json({ error: `${label} export rate limit — wait a minute` })
+      }
+      try {
+        const source = await store.renderableFrame(id)
+        if (!source) return res.status(404).end()
+        const buf = await file.render(source)
+        const safe = frame.name.replace(/[^\w\- ]+/g, '').trim() || 'frame'
+        res.set('Content-Type', file.contentType)
+        res.set('Content-Disposition', `attachment; filename="${safe}.${file.format}"`)
+        return res.send(buf)
+      } catch (e) {
+        return sendRenderFailure(res, e, `${label} export failed`)
+      }
     }
 
     /* ?element=<data-doop-id> or ?selector=<css>: one layer, cut from the render */

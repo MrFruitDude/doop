@@ -239,8 +239,9 @@ const SWAP_REFERENCE = /(?:"|&quot;)swap(?:"|&quot;):(?:"|&quot;)([^"&]+)(?:"|&q
 
 /** The components a frame's text refers to (`<doop-use component=…>`, and a nested instance a
  *  reference swaps to another one), counted, by the id of the definition each resolves to
- *  (shared/components.ts `findComponent`). */
-function referenceCounts(text: string, defs: readonly ComponentDef[]): Map<string, number> {
+ *  (shared/components.ts `findComponent`).
+ *  @public */
+export function referenceCounts(text: string, defs: readonly ComponentDef[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const [ref, count] of referenceNames(text)) {
     const def = findComponent(defs, ref)

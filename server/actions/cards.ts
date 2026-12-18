@@ -26,7 +26,7 @@ import { pipelineOf, canvasRoster, stageAgent } from './routing.ts'
  *  a pasted document from being stored, broadcast and prompted verbatim. */
 export const MAX_CARD_CHARS = 4_000
 
-function addQueuedCardNow(
+function planQueuedCardNow(
   canvasId: string,
   title: string,
   from: string,
@@ -35,7 +35,7 @@ function addQueuedCardNow(
   fromUserId?: string,
   scope?: unknown,
   runner?: unknown,
-): AgentTask | undefined {
+): CardPlan | undefined {
   const clean = title.trim().slice(0, MAX_CARD_CHARS)
   if (!clean || !store.getCanvas(canvasId)) return undefined
   const pipeline = normalizePipeline(agents, canvasRoster(canvasId))
@@ -51,6 +51,8 @@ function addQueuedCardNow(
   const duplicate = list.find(
     (t) =>
       t.queuedBy === from &&
+      t.queuedByUserId === fromUserId &&
+      !t.kind &&
       !t.endedAt &&
       t.status === clean &&
       pipelineOf(t).join(',') === pipeline.join(',') &&
@@ -58,7 +60,7 @@ function addQueuedCardNow(
       JSON.stringify(t.scope ?? null) === JSON.stringify(target ?? null) &&
       runnerKey(t.runner) === runnerKey(pick),
   )
-  if (duplicate) return duplicate
+  if (duplicate) return planRetry(duplicate)
   const card: AgentTask = {
     id: nanoid(8),
     agentName: '',
@@ -73,6 +75,30 @@ function addQueuedCardNow(
     ...(target ? { scope: target } : {}),
     ...(pick ? { runner: pick } : {}),
   }
+  return { action: 'queue', card }
+}
+
+export type CardSubmission =
+  | { retry: string }
+  | { title: string; agents?: unknown; attachments?: unknown; userId: string; scope?: unknown; runner?: unknown }
+
+type CardPlan =
+  | { action: 'queue'; card: AgentTask }
+  | { action: 'existing'; card: AgentTask }
+  | { action: 'retry'; card: AgentTask; failedAt: number }
+
+function planRetry(card: AgentTask): CardPlan {
+  return card.failedAt && !card.endedAt
+    ? { action: 'retry', card, failedAt: card.failedAt }
+    : { action: 'existing', card }
+}
+
+function startCardNow(canvasId: string, plan: CardPlan, from: string) {
+  const { card } = plan
+  if (plan.action === 'existing') return card
+  if (plan.action === 'retry') return retryCardNow(canvasId, card.id, from)
+  const clean = card.status
+  const pipeline = pipelineOf(card)
   enqueueCards(canvasId, [card])
   stored.saveTask(canvasId, card)
   broadcast(canvasId, { type: 'task', task: card })
@@ -375,7 +401,43 @@ function retryCardNow(canvasId: string, cardId: string, by: string): AgentTask |
   return card
 }
 
-export const addQueuedCard = onTasks(addQueuedCardNow)
+function planSubmissionNow(canvasId: string, from: string, input: CardSubmission): CardPlan | undefined {
+  if ('retry' in input) {
+    const card = tasksNow(canvasId).find((t) => t.id === input.retry && t.queuedBy)
+    return card && planRetry(card)
+  }
+  const { title, agents, attachments, userId, scope, runner } = input
+  return planQueuedCardNow(canvasId, title, from, agents, attachments, userId, scope, runner)
+}
+
+export const planSubmission = onTasks(planSubmissionNow)
+
+/** Recheck and start synchronously. A concurrent send or Retry may have won while
+ *  the allowance was being checked. Only retry the specific failure we saw. */
+export const startSubmission = onTasks(
+  (
+    canvasId: string,
+    from: string,
+    input: CardSubmission,
+    approved: Exclude<CardPlan, { action: 'existing' }>,
+  ): CardPlan | undefined => {
+    const current = planSubmissionNow(canvasId, from, input)
+    if (!current || current.action === 'existing') return current
+    if (
+      approved.action === 'retry' &&
+      (current.action !== 'retry' || current.card.id !== approved.card.id || current.failedAt !== approved.failedAt)
+    )
+      return { action: 'existing', card: approved.card }
+    if (approved.action === 'queue' && current.action === 'retry') return { action: 'existing', card: current.card }
+    startCardNow(canvasId, current, from)
+    return current
+  },
+)
+
+export const addQueuedCard = onTasks((...args: Parameters<typeof planQueuedCardNow>) => {
+  const plan = planQueuedCardNow(...args)
+  return plan && startCardNow(args[0], plan, args[2])
+})
 export const publishQueuedCard = onTasks(publishQueuedCardNow)
 export const planRepoCards = onTasks(planRepoCardsNow)
 export const addRepoCards = onTasks(addRepoCardsNow)

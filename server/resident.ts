@@ -22,6 +22,8 @@ import type { Actor, AgentTask } from '../shared/types.ts'
 import { executeGuardedBatch } from './guardedBatch.ts'
 import { runRepoCards } from './githubRecon.ts'
 import { retryModelTurn } from './modelTurnRetry.ts'
+import { ToolFailures, signalsEnabled, userReaction } from './glassray.ts'
+import { getConnection as getPostHogConnection } from './posthog/connection.ts'
 import { crashReason, failureDetail } from './runFailure.ts'
 import {
   systemFor,
@@ -264,6 +266,8 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
 
   const checks = stopChecks.get(canvasId) ?? new Set()
   stopChecks.set(canvasId, checks.add(stopCheck))
+  /* set once the run has a state: what it tells Glassray on its way out, however it ends */
+  let sendSignals = () => {}
   try {
     const tasks = await actions.tasks(canvasId)
     const items: FeedbackItem[] = claimed.map((f) => ({
@@ -283,7 +287,10 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
     if (items.length > 0) {
       sections.push(
         `New human feedback on this canvas:\n` +
-          items.map((i, n) => `${n + 1}. ${i.from} (about the work "${i.about}"): "${i.text}"`).join('\n'),
+          items.map((i, n) => `${n + 1}. ${i.from} (about the work "${i.about}"): "${i.text}"`).join('\n') +
+          (signalsEnabled()
+            ? `\nFor each one that says the earlier work is wrong, misses something they had asked for, or is not what they wanted, call mark_correction with its number before you start. A request for something new or more needs no call.`
+            : ''),
       )
     }
     function describeScope(scope: AgentTask['scope']): string {
@@ -379,9 +386,6 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
       (store.getGuidelines(canvasId).length
         ? '\n\nThis canvas has design guidelines. Use list_guidelines and read each relevant guide with get_guidelines before editing. Follow its rules.'
         : '') +
-      (store.getReferences(canvasId).length
-        ? '\n\nThis canvas has pinned style references. Before designing or restyling, use get_canvas to find the relevant reference and get_reference to read it.'
-        : '') +
       (unscopedRedesign ? '\n\n' + REDESIGN_STRATEGY : '') +
       (urls.length > 0
         ? `\n\nThe request references ${urls.join(', ')} — if each page is source material for a separate design, call import_webpage with as_reference=true BEFORE designing so an editable HTML snapshot lands on the canvas for everyone to compare against. Then call screenshot_frame on each imported source, leave those source frames unchanged, and build from their real content and structure. If the imported snapshot itself is the requested deliverable, call it with as_reference=false instead. view_website is read-only and does not add anything to the canvas.`
@@ -405,12 +409,41 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
       ...(payer ? { requesterId: payer } : {}),
       /* a run about a comment delivers on that comment's page */
       ...(comments[0] ? { placement: placementFor(comments[0], canvas) } : {}),
+      ...(signalsEnabled() && {
+        signals: {
+          feedbackCount: items.length,
+          failures: new ToolFailures(),
+          searchMisses: new Set<string>(),
+          corrections: new Set<number>(),
+        },
+      }),
       automated,
       /* a desktop connection runs whole turns itself and cannot be asked one question */
       ...(!model.runHarness && model.vision !== false ? { reviewer: model } : {}),
       signal: abort.signal,
     })
     const missingWork = () => requireMutation && !deliveredWork(runState) && !runState.noChange?.answer
+    /* What Glassray hears from the run, once: each distinct tool failure, and
+       each reply the agent marked as a correction, in the person's own words.
+       A reply it did not mark asks for something more, which is no complaint
+       and is not sent: a missed mark never invents one. Sent from the cleanup
+       below, so a run that is stopped, crashes or runs out of turns still
+       says what it hit, since the person wrote either way. */
+    sendSignals = () => {
+      if (!runState.signals) return
+      runState.signals.failures.send({ canvasId, ...(runState.requesterId ? { userId: runState.requesterId } : {}) })
+      claimed.forEach((reply, n) => {
+        if (!reply.fromUserId || !runState.signals?.corrections.has(n + 1)) return
+        userReaction('correction', {
+          /* a failed or stopped run's replies are retried and would be heard twice */
+          id: `doop-reply-${reply.id}`,
+          canvasId,
+          userId: reply.fromUserId,
+          message: reply.text,
+          context: { task: reply.taskId },
+        })
+      })
+    }
     let refused = false
     let crashed = false
     let staleAccount = false
@@ -430,7 +463,11 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
     let turnsUsed = 0
 
     try {
-      const runTools = toolsForRun(allowNoChange)
+      /* PostHog reads go through the requester's own connection; without one
+         the tools are left out rather than offered and refused */
+      const postHogConnected =
+        !!runState.requesterId && !!(await getPostHogConnection(runState.requesterId).catch(() => undefined))
+      const runTools = toolsForRun(postHogConnected, allowNoChange)
       const skillsPrompt = canvas && requestedSkillsPrompt(canvas, { items, cards, comments }, role)
       const system = [{ text: systemFor(role, roster), cache: true }]
       if (skillsPrompt) system.push({ text: skillsPrompt, cache: true })
@@ -781,6 +818,7 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
       }
     }
   } finally {
+    sendSignals()
     checks.delete(stopCheck)
     if (checks.size === 0) stopChecks.delete(canvasId)
     clearInterval(heartbeat)

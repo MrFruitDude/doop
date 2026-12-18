@@ -1,10 +1,19 @@
 import type express from 'express'
+import { extensions } from '../extensions.ts'
 import { fitExportScale, fullFrameRenderScale, parseExportScale } from '../../shared/exportScale.ts'
 import { requireCanvas, requireFrame } from '../middleware/canvasAccess.ts'
 import { sendRenderFailure } from '../middleware/errors.ts'
 import { loadCanvas } from '../middleware/canvasLoading.ts'
 
 export function mountExportRoutes(app: express.Express): void {
+  for (const { frameExport } of extensions) {
+    if (!frameExport) continue
+    app.get(`/api/frames/:id/export.${frameExport.format}`, async (req, res) => {
+      const frame = await requireFrame(req, res, req.params.id, 'view')
+      if (frame) await frameExport.send(frame, req, res)
+    })
+  }
+
   app.get('/api/frames/:id/screenshot.png', async (req, res) => {
     const frame = await requireFrame(req, res, req.params.id, 'view')
     if (!frame) return

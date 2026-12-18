@@ -28,6 +28,7 @@ import { CheckIcon } from './ui/icons'
 import { MenuHint } from './ui/menu'
 import { ActionHint, MoveToPageMenu } from './ActionMenuItem'
 import { FrameExportModal } from './FrameExportModal'
+import { clientIntegrations } from '../integrations'
 import { FrameHistoryModal } from './FrameHistoryModal'
 import { trackPngCopy } from '../lib/exportEvents'
 import { copyElementLink, type LinkTarget } from '../lib/elementLink'
@@ -240,6 +241,7 @@ function FrameMenuItems({
       <ContextMenuItem onSelect={() => void copyImageUrl(frame)}>{t('stage.copyImageUrl')}</ContextMenuItem>
       <ContextMenuItem onSelect={() => onExport(groupFrames())}>{t('stage.exportEllipsis')}</ContextMenuItem>
       <ContextMenuItem onSelect={onHistory}>{t('stage.versionHistory')}</ContextMenuItem>
+      {clientIntegrations.map(({ id, FrameMenuItem }) => FrameMenuItem && <FrameMenuItem key={id} frame={frame} />)}
       {!readOnly && groupSize === 1 && (
         <ContextMenuItem onSelect={() => void setThumbnail(frame, !isThumbnail)}>
           {isThumbnail ? t('stage.removeThumbnail') : t('stage.setAsThumbnail')}

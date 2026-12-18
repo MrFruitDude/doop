@@ -314,7 +314,7 @@ describe('conditional frame saves', () => {
 })
 
 /* One restart for everything that must be stored rather than held in memory: a lock, a turn, a
-   whole canvas duplicate (its frame, uploaded image, guideline and reference), and the embedded
+   whole canvas duplicate (its frame, uploaded image and guideline), and the embedded
    database itself, which a graceful shutdown closes. */
 describe('across a server restart', () => {
   it('keeps locks, turns and a complete canvas duplicate, and closes the database on the way down', async () => {
@@ -332,7 +332,7 @@ describe('across a server restart', () => {
     ).json()
     expect(tilted.rotation).toBe(-12.5)
 
-    /* a duplicate of a canvas with an uploaded image, a guideline and a reference */
+    /* a duplicate of a canvas with an uploaded image and a guideline */
     const source = await (await owner.post('/api/canvases', { name: 'Persistent design' })).json()
     const sourceFrame = await (await owner.post(`/api/canvases/${source.id}/frames`, { name: 'Image frame' })).json()
     const png = Buffer.from(
@@ -361,9 +361,6 @@ describe('across a server restart', () => {
         })
       ).status,
     ).toBe(200)
-    const sourceReference = await (
-      await owner.post(`/api/canvases/${source.id}/references`, { frameId: sourceFrame.id })
-    ).json()
     const duplicateResponse = await owner.post(`/api/canvases/${source.id}/duplicate`)
     const duplicate = await duplicateResponse.json()
     expect(duplicateResponse.status, JSON.stringify(duplicate)).toBe(200)
@@ -395,9 +392,6 @@ describe('across a server restart', () => {
     expect(restored.frames).toHaveLength(1)
     expect(restored.frames[0].id).not.toBe(sourceFrame.id)
     expect(restored.guidelines).toMatchObject([{ name: 'brand', markdown: 'Use the brand blue.', title: 'Brand' }])
-    expect(restored.references).toHaveLength(1)
-    expect(restored.references[0].id).not.toBe(sourceReference.id)
-    expect(restored.references[0].frameId).toBe(restored.frames[0].id)
 
     const assetPath = new URL(restored.frames[0].html.match(/src="([^"]+)"/)![1]).pathname
     const copiedAsset = await fetch(`${server.base}${assetPath}`)

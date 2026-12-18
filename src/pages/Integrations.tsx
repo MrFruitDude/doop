@@ -36,7 +36,7 @@ const AGENT_FACES = 4
 /** The OAuth round-trips land back here with their outcome in the query. */
 function readNotice(): { tone: 'error' | 'success'; text: string } | null {
   const q = new URLSearchParams(location.search)
-  const providers = [{ id: 'meta', name: 'Meta' }, ...clientIntegrations]
+  const providers = [{ id: 'meta', name: 'Meta' }, ...clientIntegrations.filter((i) => i.SettingsCard)]
   for (const p of providers) {
     const error = q.get(`${p.id}Error`)
     if (error) return { tone: 'error', text: error }
@@ -154,6 +154,7 @@ export function IntegrationsPane({ openPane }: { openPane(pane: IntegrationsTarg
   }
 
   function card(integration: ClientIntegration, loaded: IntegrationsStatus) {
+    if (!integration.SettingsCard) return null
     return (
       <integration.SettingsCard
         key={integration.id}

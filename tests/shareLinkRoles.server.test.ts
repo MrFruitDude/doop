@@ -144,7 +144,6 @@ describe('share link roles', () => {
       ],
       ['disable decision capture', visitor.put(`/api/canvases/${canvasId}/decision-capture`, { enabled: false })],
       ['delete a decision', visitor.delete(`/api/canvases/${canvasId}/decisions/unknown`)],
-      ['pin a reference', visitor.post(`/api/canvases/${canvasId}/references`, { frameId })],
       ['queue an agent card', visitor.post(`/api/canvases/${canvasId}/cards`, { title: 'Redesign it' })],
       ['import a page', visitor.post(`/api/canvases/${canvasId}/import`, { url: 'https://example.com' })],
       [

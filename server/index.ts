@@ -5,6 +5,7 @@ import http from 'node:http'
 import { startLiveActivityDelivery } from './liveActivities.ts'
 import * as imageDescriptions from './imageDescriptions.ts'
 import { reportError } from './errorReports.ts'
+import { extensions } from './extensions.ts'
 import { startAccessChecks } from './realtime/access.ts'
 import { broadcast } from './realtime/broadcast.ts'
 import { startRoomEviction } from './realtime/pages.ts'
@@ -42,6 +43,14 @@ wireServices()
 
 const app = createApp(shutdown.trackRequests)
 startLiveActivityDelivery()
+const DESKTOP_UPDATE_FEED = 'https://github.com/doop-design/doop/releases/download/desktop-updates/latest.json'
+/* the official desktop shell's update feed (tauri.conf.json `plugins.updater`):
+     desktop-release.yml keeps the newest latest.json on one fixed release, and
+     this indirection lets the feed move without shipping a new shell */
+app.get('/desktop/latest.json', (_req, res) => {
+  res.set('Cache-Control', 'no-cache').redirect(302, DESKTOP_UPDATE_FEED)
+})
+for (const extension of extensions) await extension.mountAppRoutes?.(app)
 mountFallbacks(app)
 
 const server = http.createServer(app)

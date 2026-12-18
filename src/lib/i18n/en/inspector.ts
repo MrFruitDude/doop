@@ -9,7 +9,6 @@ export const inspector = {
   unlock: 'Unlock',
   groupDevelopment: 'Development',
   groupExport: 'Export',
-  groupMemory: 'Memory',
   exportImageTitle: 'Download the frame at the scale and format picked above',
   copyPngTitle: 'Copy the image ({scale}) to paste anywhere',
   exportLayer: 'Export {name}',
@@ -18,8 +17,6 @@ export const inspector = {
   copyImageUrlTitle:
     'Public image URL — always renders the current design; paste it as og:image or a blog featured image',
   copyImageUrl: 'Copy image URL',
-  pinReferenceTitle: 'Add to design memory — will be used as reference',
-  pinReference: 'Pin as reference',
   editHtml: 'Edit the HTML',
   editHtmlShort: 'Edit',
   code: 'Code',
@@ -583,7 +580,4 @@ export const inspector = {
   hue: 'Hue',
   saturation: 'Saturation',
   lightness: 'Lightness',
-  pinnedReference: 'Pinned {when}. Agents design like the frame as it was then.',
-  pinReferenceFailed: 'Couldn’t pin the frame to Memory. Please try again.',
-  unpinReferenceFailed: 'Couldn’t unpin the frame from Memory. Please try again.',
 } as const

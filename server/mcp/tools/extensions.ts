@@ -11,6 +11,8 @@ export function registerExtensionTools(server: McpServer, ctx: ToolContext): voi
   const extensionHelpers: McpToolHelpers = {
     ownerId,
     agentName,
+    previewMeta: ctx.previewMeta,
+    withPreview: ctx.withPreview,
     actorFrom,
     canvasFor,
     noCanvas,

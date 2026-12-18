@@ -20,6 +20,7 @@ export function testEnvironment(environment) {
     'TRUSTED_ORIGINS',
     'ADMIN_EMAILS',
     'SIGNUP_EMAIL_DOMAINS',
+    'CANVAS_ACTORS_SIGNUP_CAP',
     'REQUIRE_EMAIL_VERIFICATION',
     'BUCKET',
     'ACCESS_KEY_ID',
@@ -58,10 +59,11 @@ async function startManagedActors(options) {
   }
 }
 
-export async function prepareActors({ test = false, environment = process.env } = {}) {
+export async function prepareActors({ test = false, moveBack = false, environment = process.env } = {}) {
   if (test) environment = testEnvironment(environment)
-  // Tests always own an isolated runtime, even when the shell targets production.
-  if (!test && environment.DURABLE_ACTORS_CONTROL_PLANE_URL) return { env: { ...environment }, stop: async () => {} }
+  // Never supply a fresh local actor for a Postgres move. Let the flags command check the original settings.
+  if (!test && (environment.DURABLE_ACTORS_CONTROL_PLANE_URL || (moveBack && environment.DATABASE_URL)))
+    return { env: { ...environment }, stop: async () => {} }
   const temporary = test ? await mkdtemp(path.join(tmpdir(), 'doop-actors-')) : undefined
   const port = test ? 0 : Number(environment.DOOP_ACTORS_PORT || 7100)
   if (!Number.isInteger(port) || port < 0 || port > 65535)
@@ -190,7 +192,7 @@ async function main() {
   }
 
   try {
-    actors = await prepareActors({ test })
+    actors = await prepareActors({ test, moveBack: mode === 'move-back' })
     if (stopping) {
       await actors.stop()
     } else {

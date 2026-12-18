@@ -1,4 +1,4 @@
-import express from 'express'
+import type express from 'express'
 import { extensions } from '../extensions.ts'
 import { createImportedWebpageFrame } from '../webpageImport.ts'
 import { landImportFrame } from '../canvasWrites.ts'
@@ -29,13 +29,11 @@ export function mountImportRoutes(app: express.Express): void {
     }
   })
 
-  /* Extension-owned canvas routes (installed integrations):
-     each extension mounts under /api/canvases/:id/<extension id> with the
-     core's own canvas gate and import rate slot. */
+  /* Extension routes share the canvas gate and import rate slot. */
   for (const extension of extensions) {
     if (extension.canvasRouter) {
       app.use(
-        `/api/canvases/:id/${extension.id}`,
+        `/api/canvases/:id/${extension.canvasPath ?? extension.id}`,
         loadCanvas,
         extension.canvasRouter({ requireCanvas, takeImportSlot, undoRequest: undoRequestWrites }),
       )

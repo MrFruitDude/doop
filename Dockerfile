@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
+RUN bun scripts/register-addons.mjs
 
 # Vite inlines these at build time, so they must be present *here*, not at
 # runtime — without them the bundle ships with analytics silently disabled.
@@ -68,8 +69,8 @@ ENV NODE_ENV=production \
 COPY package.json ./
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY server ./server
-COPY shared ./shared
+COPY --from=build /app/server ./server
+COPY --from=build /app/shared ./shared
 COPY generated ./generated
 
 EXPOSE 4400

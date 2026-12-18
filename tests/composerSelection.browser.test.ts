@@ -10,11 +10,15 @@ describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
   let web: BuiltServer
   let server: Server
   let instructions = ''
+  let attempts = 0
   const model = createServer(async (request, response) => {
     let body = ''
     for await (const chunk of request) body += chunk
     const message = body && JSON.parse(body).messages?.[0]?.content
-    if (typeof message === 'string' && message.includes('Redesign these screens')) instructions = message
+    if (typeof message === 'string' && message.includes('Redesign these screens')) {
+      instructions = message
+      attempts++
+    }
     response.writeHead(400, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'End of test' } }))
   })
@@ -43,11 +47,14 @@ describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
     await new Promise<void>((resolve) => model.close(() => resolve()))
   })
 
-  it('saves exactly the three selected frames and sends them to the resident agent', async () => {
+  it('sends the three selected frames and retries the same failed card on a second Send', async () => {
     /* straight to the server, not through the web server: that listens on `localhost`, which is
        only ::1 on Linux, and Node's fetch of `localhost` goes to 127.0.0.1. The session cookie is
        the host's, whatever the port, so the page on the web server still carries it. */
     const owner = await new Client(server).signUp('scope@test.dev', 'Scope Tester')
+    /* a fresh account is asked the onboarding questions over its first canvas,
+       and that modal's overlay would take the first click meant for a layer row */
+    await owner.put('/api/me/onboarding', { role: null, intent: null })
     const canvas = await (await owner.post('/api/canvases', { name: 'Scope test' })).json()
     const ids: string[] = []
     for (const name of ['Home', 'Pricing', 'Account', 'Unselected']) {
@@ -94,5 +101,18 @@ describe.skipIf(!findBrowserPath())('prompting with a frame selection', () => {
       frameId: selected[2],
       additionalTargets: selected.slice(0, 2).map((frameId) => ({ frameId })),
     })
+
+    /* The local model refused the first attempt. Resend through the composer,
+       leaving the Retry button untouched. The model must receive a second call. */
+    await page.waitForSelector('button::-p-text(Retry)', { visible: true })
+    await page.click(composer)
+    await page.type(composer, 'Redesign these screens')
+    await page.waitForSelector('button[aria-label=Send]:enabled')
+    const resent = page.waitForResponse(
+      (r) => r.url().endsWith(`/canvases/${canvas.id}/cards`) && r.request().method() === 'POST',
+    )
+    await page.keyboard.press('Enter')
+    expect(await (await resent).json()).toMatchObject({ id: card.id, submission: 'retry' })
+    await expect.poll(() => attempts, { timeout: 15_000 }).toBe(2)
   }, 60_000)
 })

@@ -3,8 +3,8 @@ import type { Frame } from '../../shared/types'
 import { iframeBleed } from '../lib/frameBleed'
 import { useCamera } from '../lib/camera'
 import { noteShaderFrameDisplay } from '../lib/shaderMotion'
-import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY } from '../lib/layoutZoom'
-import { releaseFrameDensity } from '../lib/visibleFrameZoom'
+import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, layoutZoomFor, MAX_ZOOM } from '../lib/layoutZoom'
+import { releaseFrameDensity, setFrameDensity } from '../lib/visibleFrameZoom'
 
 /*
  * Frames off screen are parked: their iframe moves out of the world, which the camera moves, into a holder of
@@ -112,16 +112,8 @@ export function useParkedFrames(
     const world = worldRef.current
     const park = parkRef.current
     if (!stage || !world || !park) return
-    if (!CAN_PARK) {
-      // Older Chromium can still drop the high density on a deep zoom out.
-      if (!FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY) return
-      return useCamera.subscribe(({ viewport }, prev) => {
-        if (viewport.zoom >= prev.viewport.zoom) return
-        for (const frame of world.querySelectorAll<HTMLIFrameElement>('[data-frame-home] > iframe')) {
-          releaseFrameDensity(frame, viewport.zoom)
-        }
-      })
-    }
+    if (!CAN_PARK && !FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY) return
+    const placed = new WeakSet<HTMLIFrameElement>()
     /* out of reach of Tab and of screen readers: a parked frame is nowhere to be seen (React 18 does not know the
        attribute) */
     park.inert = true
@@ -129,7 +121,8 @@ export function useParkedFrames(
     let byId = new Map<string, Frame>()
     let indexed: readonly Frame[] | undefined
     update.current = () => {
-      if (drawn.current !== indexed) {
+      const framesChanged = drawn.current !== indexed
+      if (framesChanged) {
         indexed = drawn.current
         byId = new Map(indexed.map((f) => [f.id, f]))
       }
@@ -139,18 +132,33 @@ export function useParkedFrames(
         const away = parked.get(home)
         const iframe = away?.iframe ?? home.querySelector('iframe')
         if (!frame || !iframe) continue
+        const first = framesChanged && FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY && !placed.has(iframe)
+        if (first) placed.add(iframe)
+        if (!CAN_PARK && !first) continue
         const bleed = iframeBleed(iframe)
         const far = farOffscreen(frame, vp, size, bleed)
         if (far || farOffscreen(frame, vp, size, bleed, 0)) {
+          if (!CAN_PARK) continue
           const { box } = away ?? parkFrame(home, iframe, park)
           const display = far ? 'none' : ''
           if (box && box.style.display !== display) box.style.display = display
+        } else if (first && vp.zoom > 1) {
+          // A new document has no previous pixels to preserve. Start it sharp
+          // so a delayed stage capture cannot swallow the next drawing press.
+          setFrameDensity(iframe, layoutZoomFor(vp.zoom, MAX_ZOOM))
         } else if (away) unpark(home)
         else releaseFrameDensity(iframe, vp.zoom)
       }
     }
     update.current()
-    const unsub = useCamera.subscribe(() => update.current())
+    const unsub = useCamera.subscribe(({ viewport }, prev) => {
+      if (CAN_PARK) return update.current()
+      // Older Chromium can still drop the high density on a deep zoom out.
+      if (viewport.zoom >= prev.viewport.zoom) return
+      for (const frame of world.querySelectorAll<HTMLIFrameElement>('[data-frame-home] > iframe')) {
+        releaseFrameDensity(frame, viewport.zoom)
+      }
+    })
     const resize = new ResizeObserver(() => {
       size = { width: stage.clientWidth, height: stage.clientHeight }
       update.current()

@@ -35,7 +35,7 @@ doop login
 ```
 
 This opens your browser. Sign in to Doop if you aren't, press **Connect the CLI**, and the terminal finishes by
-itself. The CLI is handed an agent key named after your machine (`doop CLI on Kevins-MacBook`), saved in
+itself. The CLI is handed an agent key named after your machine (`doop CLI on design-laptop`), saved in
 `~/.config/doop/credentials.json`. It shows up, and can be revoked, under **Settings → Agent keys**.
 
 `doop logout` deletes that key again.

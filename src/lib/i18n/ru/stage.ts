@@ -169,4 +169,26 @@ export const stage: Catalog['stage'] = {
   keepMentions: 'Сохраните исходные упоминания. Чтобы отметить кого-то ещё, отправьте ответ.',
   commentChanged: 'Комментарий изменился. Отмените правку и начните заново, чтобы увидеть последнюю версию.',
   editCommentFailed: 'Не удалось сохранить правку. Попробуйте снова.',
+
+  /* PostHog */
+  posthogShowClicks: 'Показать тепловую карту кликов PostHog',
+  posthogShowRageClicks: 'Показать раздражённые клики PostHog',
+  posthogHide: 'Скрыть тепловую карту PostHog',
+  posthogReadThisFar: 'До этого места дочитали {percent}% посетителей',
+  posthogClicksCaption: {
+    one: 'PostHog · {count} клик · {days} дн.',
+    few: 'PostHog · {count} клика · {days} дн.',
+    many: 'PostHog · {count} кликов · {days} дн.',
+    other: 'PostHog · {count} клика · {days} дн.',
+  },
+  posthogRageCaption: {
+    one: 'PostHog · {count} раздражённый клик · {days} дн.',
+    few: 'PostHog · {count} раздражённых клика · {days} дн.',
+    many: 'PostHog · {count} раздражённых кликов · {days} дн.',
+    other: 'PostHog · {count} раздражённого клика · {days} дн.',
+  },
+  posthogNoClicks: 'За {days} дн. PostHog не зафиксировал кликов на странице {page} при близкой ширине экрана',
+  posthogNoRageClicks:
+    'За {days} дн. PostHog не зафиксировал раздражённых кликов на странице {page} при близкой ширине экрана',
+  posthogHeatmapFailed: 'Не удалось загрузить тепловую карту PostHog',
 }

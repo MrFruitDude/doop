@@ -156,6 +156,8 @@ import {
   Ruler,
   Space,
   ZoomIn,
+  Compass,
+  AppWindow,
   Rocket,
   Mail,
   Star,
@@ -467,7 +469,8 @@ export const ExitFullScreenIcon = icon(Minimize)
 export const MessageSquareIcon = icon(MessageSquare)
 /** draft a page: a page skeleton */
 export const LayoutTemplateIcon = icon(LayoutTemplate)
-/** image crop mode */
+export const CompassIcon = icon(Compass)
+export const AppWindowIcon = icon(AppWindow)
 
 /* the plan and upgrade surfaces */
 export const RocketIcon = icon(Rocket)

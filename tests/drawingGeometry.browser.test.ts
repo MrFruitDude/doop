@@ -151,7 +151,8 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
     await drag([200, 200], [600, 600])
     const [frame] = await waitForFrames(1)
     const iframe = (await (await page.waitForSelector('iframe[title="Frame"]'))!.contentFrame())!
-    await iframe.waitForFunction(() => devicePixelRatio === 2)
+    // The bootstrap alone can already be at 2×. Wait for the white frame to render.
+    await iframe.waitForFunction(() => document.body?.style.backgroundColor && devicePixelRatio === 2)
     await holdReplies('doop:zoom-ready-result')
     await page.evaluate(
       ({ x, y, zoom }) => window.drawingHarness.viewport({ x: 40 - x * zoom, y: 20 - y * zoom, zoom }),
@@ -163,12 +164,24 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
 
   it('discards a late readiness reply after zooming back out', async (ctx) => {
     if (!(await page.evaluate(() => 'startViewTransition' in document.body))) ctx.skip()
-    await holdReplies('doop:zoom-ready-result')
+    // The camera can move between mounting the iframe and showing its first document.
+    await holdReplies('doop:frame-ready')
     await page.click('[aria-label="Frame"]')
     await drag([200, 200], [600, 600])
     await waitForFrames(1)
     await page.waitForFunction(() => window.heldReplies?.events.length)
+    await page.evaluate(() => {
+      window.drawingHarness.viewport({ x: 40, y: 20, zoom: 1 })
+      window.releaseReplies()
+    })
+    const iframe = (await (await page.$('iframe[title="Frame"]'))!.contentFrame())!
+    await iframe.waitForFunction(() => document.body?.style.backgroundColor)
     const density = () => page.$eval('iframe[title="Frame"]', (el) => Number((el as HTMLIFrameElement).style.zoom || 1))
+    expect(await density()).toBe(1)
+
+    await holdReplies('doop:zoom-ready-result')
+    await page.evaluate(() => window.drawingHarness.viewport({ x: 40, y: 20, zoom: 2 }))
+    await page.waitForFunction(() => window.heldReplies?.events.length)
     expect(await density()).toBe(1)
     await page.evaluate(() => {
       window.drawingHarness.viewport({ x: 40, y: 20, zoom: 1 })

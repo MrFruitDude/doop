@@ -2,7 +2,6 @@ import { agentKeyOf } from '../../../shared/agentIdentity.ts'
 import { MAX_DECISION_CHARS } from '../../../shared/designDecisions.ts'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { store } from '../../store.ts'
 import { FRAME_SEARCH_FIELDS, TOOL_SHAPES } from '../../agentToolShapes.ts'
 import { replaceInFrames } from '../../frameSearch.ts'
 import { listedGuidelines, readGuideline } from '../../sharedToolHandlers.ts'
@@ -189,45 +188,6 @@ export function registerDesignSystemTools(server: McpServer, ctx: ToolContext): 
       },
     },
     sharedHandler('set_token_themes'),
-  )
-
-  server.registerTool(
-    'get_reference',
-    {
-      title: 'Read a pinned style reference',
-      description:
-        'Read a pinned style reference in full: the HTML of a design a human marked as an exemplar ("more designs like this"). References are listed by get_canvas. Match its palette, typography and spacing when designing on this canvas — it is the ground truth for the canvas\'s style.',
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: {
-        canvas_id: z.string(),
-        ...TOOL_SHAPES.get_reference,
-        agent_name: agentName.optional(),
-      },
-    },
-    async ({ canvas_id, reference_id, agent_name }) => {
-      if (!(await canvasFor(canvas_id, 'view'))) return noCanvas(canvas_id)
-      const ref = store.getReferences(canvas_id).find((r) => r.id === reference_id)
-      if (!ref) {
-        const ids = store.getReferences(canvas_id).map((r) => `${r.id} (“${r.title}”)`)
-        return err(
-          ids.length
-            ? `no reference with id ${reference_id} — this canvas has: ${ids.join(', ')}`
-            : 'no style references pinned on this canvas yet',
-        )
-      }
-      return await withFeedbackNotice(
-        text({
-          id: ref.id,
-          title: ref.title,
-          width: ref.width,
-          height: ref.height,
-          pinnedBy: ref.pinnedBy,
-          html: ref.html,
-        }),
-        canvas_id,
-        agent_name ? actorFrom(agent_name) : undefined,
-      )
-    },
   )
 
   server.registerTool(

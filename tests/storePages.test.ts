@@ -71,6 +71,19 @@ it('stores the copy of a canvas’s one unsaved page after that page', async () 
   expect(copy!.pages.map((page) => page.name)).toEqual([only!.name, copy!.page.name])
 })
 
+it('preserves imported coordinates across a rename and ordinary duplication but drops them on a gallery copy', async () => {
+  const canvas = store.createCanvas('Imported', 'alice')
+  const first = canvasPages(canvas)[0]!
+  const figmaSource = { fileKey: 'import-file', pageId: 'source-page' }
+  store.setPages(canvas.id, [{ ...first, figmaSource }])
+  store.setPages(canvas.id, [{ ...first, name: 'Renamed' }])
+  const publicCopy = (await store.duplicateCanvas(canvas.id, 'bob', 'Bob', { community: true }))!
+  expect(canvasPages(publicCopy)[0]).toEqual({ id: first.id, name: 'Renamed' })
+  expect(canvasPages(canvas)[0]!.figmaSource).toEqual(figmaSource)
+  const ordinary = (await store.duplicateCanvas(canvas.id, 'alice', 'Alice'))!
+  expect(canvasPages(ordinary)[0]!.figmaSource).toEqual(figmaSource)
+})
+
 it('rehomes a frame whose page no longer exists to the first page on boot', () => {
   /* the frame move was still on the write debounce when the process died,
      but the page's deletion had already landed */

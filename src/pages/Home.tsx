@@ -38,6 +38,7 @@ import {
 import { ConnectModal } from '../components/ConnectModal'
 import { FramePreview, FrameThumb } from '../components/FramePreview'
 import { HomeHero } from '../components/HomeHero'
+import { useOnboardingAsk } from '../hooks/use-onboarding'
 import { IosAppPrompt } from '../components/NativeAppPromo'
 import { StarCard } from '../components/StarCard'
 import { SourcePicker } from '../components/ImportSources'
@@ -162,6 +163,7 @@ export function Home() {
   /* with the prompt box shown, Import and New canvas stay in the top bar, above the fold; without it they join the
      list's title row */
   const promptBoxHidden = usePromptBoxHidden()
+  const onboarding = useOnboardingAsk(session?.user.id)
   const t = useT()
 
   useEffect(() => {
@@ -847,6 +849,7 @@ export function Home() {
         </DashContent>
       </DashMain>
       {showConnect && <ConnectModal onClose={() => setShowConnect(false)} />}
+      {onboarding.survey}
       {importing && (
         <Modal size="lg" showClose onClose={() => setImporting(false)}>
           <SourcePicker sources={importSources()} onPick={(id) => void importInto(id)} />
@@ -988,8 +991,8 @@ export function Home() {
         }}
       />
       {toast && <Toast>{toast}</Toast>}
-      <IosAppPrompt />
-      <StarCard />
+      <IosAppPrompt held={onboarding.pending || !!onboarding.survey} />
+      <StarCard held={onboarding.pending || !!onboarding.survey} />
     </DashLayout>
   )
 }

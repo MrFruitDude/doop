@@ -32,7 +32,7 @@ import { webFontFamilies, webFontsBrief } from '../shared/webFonts.ts'
 /**
  * What `get_canvas` tells an agent about a canvas, for MCP agents (server/mcp.ts) and the Doop Agent
  * (server/resident.ts) alike: its pages, its frames without their HTML, and what it already has to design with
- * (tokens, components, fonts, style guides, pinned references). The notes name each surface's own tools.
+ * (tokens, components, fonts and style guides). The notes name each surface's own tools.
  */
 
 type CanvasOverviewInput = z.output<z.ZodObject<(typeof TOOL_SHAPES)['get_canvas']>>
@@ -186,7 +186,6 @@ export async function canvasOverview(
     }))
     return { ok: true, shown, data: { pages: selected, frames } }
   }
-  const refs = store.getReferences(c.id)
   const docs = store.getGuidelines(c.id)
   const library = fontsForCanvas(c)
   const customAgents = customAgentsForCanvas(c)
@@ -207,15 +206,7 @@ export async function canvasOverview(
   const compact = !page_id && shown.length > FULL_LISTING_MAX
   const images = compact ? new Map<string, FrameImage[]>() : await imagesForFrames(shown.map((f) => f.id))
   const notes = reference
-    ? [
-        ...(images.size ? [imagesNote(surface)] : []),
-        REFERENCE_NOTE,
-        ...(refs.length
-          ? [
-              `This canvas has pinned style references — exemplar designs humans marked as "more like this". Call get_reference with canvas_id "${c.id}" on the relevant one.`,
-            ]
-          : []),
-      ]
+    ? [...(images.size ? [imagesNote(surface)] : []), REFERENCE_NOTE]
     : [
         ...(compact ? [compactNote(shown.length)] : []),
         ...(images.size ? [imagesNote(surface)] : []),
@@ -234,11 +225,6 @@ export async function canvasOverview(
         webFontsBrief(),
         ...(tokens.length ? [tokensBrief(tokens, tokenThemes)] : established ? [] : [NO_TOKENS_BRIEF]),
         ...(established ? [existingStyleBrief(established, { tokens: tokens.length > 0 })] : []),
-        ...(refs.length
-          ? [
-              'This canvas has pinned style references — exemplar designs humans marked as "more like this". Call get_reference on the relevant one and match its look (palette, type, spacing) in what you design.',
-            ]
-          : []),
         ...(activeComponents(c.components).length
           ? [
               'This canvas has components. Anything they cover goes in through <doop-use> as shown in each entry’s usage, never redrawn by hand.',
@@ -279,13 +265,6 @@ export async function canvasOverview(
         title: actions.guidelineTitle(d),
         summary: actions.guidelineSummary(d),
         bytes: d.markdown.length,
-      })),
-      references: refs.map((r) => ({
-        id: r.id,
-        title: r.title,
-        size: `${Math.round(r.width)}x${Math.round(r.height)}`,
-        htmlBytes: r.html.length,
-        pinnedBy: r.pinnedBy,
       })),
       ...(activeComponents(c.components).length
         ? { components: catalog(c, activeComponents(c.components), componentUsage) }

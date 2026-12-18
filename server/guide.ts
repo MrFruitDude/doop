@@ -146,7 +146,7 @@ brief. It is part of the deliverable, not private scratch work:
    rationale to squeeze several decisions into one call.
 
 Skip the brief only when the canvas already dictates the style — tokens (get_tokens),
-established frames, style guides or pinned references — or when the human handed you a
+established frames or style guides — or when the human handed you a
 complete design system. Then those are the brief; follow them, and if a value you need
 has no token yet, add one with create_tokens rather than writing it into a frame. Frames
 with no tokens behind them are a brief too: get_canvas's existingStyle lists the colors
@@ -603,15 +603,9 @@ properties every frame uses, each with a value per theme (light, dark, …) wher
 - The same CSS repeated in several frames (a chip, a card, a pill) is a component, not a
   pasted <style> block (see Components).
 
-## Memory references — the look to match
+## Design decisions
 
-Humans can pin frames to the canvas's Memory as style references: "more designs
-like this one". get_canvas lists them (id, title, size). When a reference exists
-and is relevant to your task, call get_reference for its full HTML and match its
-palette, typography, spacing and overall look — it is the ground truth for the
-canvas's style, alongside the style guides.
-
-Memory also learns from feedback. Feedback given inside Doop is captured
+Memory learns from feedback. Feedback given inside Doop is captured
 automatically once addressed — but feedback your human gives YOU in
 conversation is invisible to the canvas unless you report it. After you
 address design feedback from your own chat ("rounder corners", "more white

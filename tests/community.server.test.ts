@@ -83,6 +83,58 @@ it('lists a published canvas for others to copy without opening the source', asy
   expect((await visitor.post(`/api/community/${canvas.id}/copy`)).status).toBe(404)
 }, 60_000)
 
+it('shares gallery markup without import identities, including live previews and earlier versions', async () => {
+  const { canvas, frame } = await canvasWithFrame(author, 'Imported design')
+  const root = `/api/canvases/${canvas.id}`
+  const created = await author.post(`${root}/components`, {
+    name: 'Badge',
+    html: '<div class="badge" data-figma-component="import-key"><link rel="stylesheet" href="/badge.css" data-figma-component="head-key"><span data-figma-component="nested-key">Save</span></div>',
+    autoProps: false,
+  })
+  expect(created.status).toBe(200)
+  const { component } = await created.json()
+  expect(component.template).toContain('import-key')
+  expect(component.head.join('')).toContain('head-key')
+  const edit = await author.patch(`${root}/components/${component.id}`, {
+    find: 'class="badge"',
+    replace: 'class="badge fresh"',
+  })
+  expect(edit.status).toBe(200)
+  const page = await author.patch(`/api/frames/${frame.id}`, { html: '<doop-use component="Badge"></doop-use>' })
+  expect(page.status).toBe(200)
+  const published = await author.req(`${root}/publish`, { method: 'PUT', body: JSON.stringify({ category: 'app' }) })
+  expect(published.status).toBe(200)
+  try {
+    const gallery = `/api/community/${canvas.id}`
+    const preview = await visitor.get(`${gallery}/components/${component.id}/preview`)
+    expect(preview.status).toBe(200)
+    const sheet = await preview.json()
+    expect(sheet.html).toContain('Save')
+    expect(sheet.html).not.toContain('data-figma-component')
+
+    const copy = await (await visitor.post(`${gallery}/copy`)).json()
+    expect(copy.components[0].template).toContain('badge fresh')
+    expect(copy.frames.some((item: { html: string }) => item.html.includes('Save'))).toBe(true)
+    expect(JSON.stringify(copy)).not.toContain('data-figma-component')
+    const copied = `/api/canvases/${copy.id}`
+    expect(JSON.stringify(await (await visitor.get(copied)).json())).not.toContain('import-key')
+    const versions = await (await visitor.get(`${copied}/components/${component.id}/revisions`)).json()
+    expect(versions.revisions).toHaveLength(1)
+    expect(versions.revisions[0].template).toContain('Save')
+    expect(versions.revisions[0].template).not.toContain('data-figma-component')
+    expect(versions.revisions[0].head.join('')).toContain('/badge.css')
+    expect(versions.revisions[0].head.join('')).not.toContain('head-key')
+
+    const owned = await (await author.post(`${root}/duplicate`)).json()
+    expect(owned.components[0].template).toContain('import-key')
+    expect(owned.components[0].template).toContain('nested-key')
+    expect(owned.components[0].head.join('')).toContain('head-key')
+    expect(owned.frames.some((item: { html: string }) => item.html.includes('import-key'))).toBe(true)
+  } finally {
+    await author.delete(`${root}/publish`)
+  }
+}, 60_000)
+
 it('lists every real frame of a large design, oldest first', async () => {
   const canvas = await (await author.post('/api/canvases', { name: 'Big system' })).json()
   const names = Array.from({ length: 15 }, (_, i) => `Screen ${i + 1}`)
@@ -124,7 +176,12 @@ it('copies a selection once, reuses edited children and never opens an upstream 
     expect(response.status).toBe(200)
     return (await response.json()).component.id as string
   }
-  const button = await create(author, privateKit.id, 'Button', '<button>Save</button>')
+  const button = await create(
+    author,
+    privateKit.id,
+    'Button',
+    '<button data-figma-component="figma-key"><link rel="stylesheet" href="/button.css" data-figma-component="head-key">Save</button>',
+  )
   const hidden = await create(author, privateKit.id, 'Secret', '<div>Private</div>')
   const imported = await author.post(`/api/canvases/${source.id}/components/import`, {
     sourceCanvasId: privateKit.id,
@@ -148,6 +205,7 @@ it('copies a selection once, reuses edited children and never opens an upstream 
     const picker = await (await visitor.get(path)).json()
     expect(picker.components).toHaveLength(4)
     expect(JSON.stringify(picker)).not.toContain(privateKit.id)
+    expect(JSON.stringify(picker)).not.toContain('figma-key')
     expect(picker.components).toContainEqual(expect.objectContaining({ id: card, dependencies: [button] }))
     const copy = (selected: string[], version = picker.version) => visitor.post(path, { selected, version })
     expect((await copy([card, hidden])).status).toBe(400)
@@ -165,6 +223,8 @@ it('copies a selection once, reuses edited children and never opens an upstream 
     expect(here.id).not.toBe(button)
     expect(here).not.toHaveProperty('source')
     expect(here).not.toHaveProperty('communityOrigin')
+    expect(here.template).not.toContain('figma-key')
+    expect(JSON.stringify(here)).not.toContain('head-key')
     for (const name of ['Card', 'Form']) expect(local.find((def) => def.name === name)?.template).toContain(here.id)
     const edit = await visitor.patch(`/api/canvases/${target.id}/components/${here.id}`, {
       name: 'Buy now',

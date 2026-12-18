@@ -261,6 +261,26 @@ it('enforces canvas access both at setup and at execution', async () => {
   expect(sent).toHaveLength(0)
 })
 
+it('refuses to dispatch a saved run whose approved sources are outside the authorized step canvases', async () => {
+  const destination = store.createCanvas('Delivery', owner.id)
+  const a = await workflow([slack(), linear()])
+  approve()
+  await runAutomation(a.id)
+  const run = await rawRun(a.id)
+  expect(run.status).toBe('running')
+  expect(sent).toHaveLength(1)
+  // The editor and API reject this mismatch. The worker must also reject it when resuming persisted state.
+  const steps = run.state!.steps.map((step) => ({ ...step, canvasId: destination.id }))
+  await db
+    .update(automationRuns)
+    .set({ state: { ...run.state!, steps } })
+    .where(eq(automationRuns.id, run.id))
+  await db.update(canvases).set({ ownerId: 'someone-else' }).where(eq(canvases.id, canvas.id))
+  await advanceRun(run.id)
+  expect((await runs(a.id))[0]!.status).toBe('failed')
+  expect(sent).toHaveLength(1)
+})
+
 it('uses only the automation owner’s integrations and reports how to reconnect', async () => {
   await db.update(slackInstallations).set({ userId: 'someone-else' })
   const a = await workflow()

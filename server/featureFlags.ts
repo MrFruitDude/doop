@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { db } from './db/index.ts'
 import * as t from './db/schema.ts'
 import * as authSchema from './db/auth-schema.ts'
@@ -12,6 +12,11 @@ import * as authSchema from './db/auth-schema.ts'
 class FeatureFlags {
   private enabled = new Map<string, Set<string>>()
   private timer: ReturnType<typeof setInterval> | undefined
+  /* Read starts and committed signups share an order. Don't let an older read
+     undo a newer one. Keep each signup until a read started after it succeeds. */
+  private enrolments: { seq: number; flag: string; userId: string }[] = []
+  private seq = 0
+  private lastApplied = 0
 
   /** Load the table, then keep it fresh until `stop`. A failed read leaves
    *  every flag off rather than holding up boot. */
@@ -27,10 +32,15 @@ class FeatureFlags {
   }
 
   async refresh(): Promise<void> {
+    const started = ++this.seq
     const rows = await db.select({ flag: t.featureFlags.flag, userId: t.featureFlags.userId }).from(t.featureFlags)
+    if (started < this.lastApplied) return
+    this.lastApplied = started
     const enabled = new Map<string, Set<string>>()
     const add = (flag: string, userId: string) => enabled.set(flag, (enabled.get(flag) ?? new Set()).add(userId))
     for (const { flag, userId } of rows) add(flag, userId)
+    this.enrolments = this.enrolments.filter((enrolment) => enrolment.seq > started)
+    for (const { flag, userId } of this.enrolments) add(flag, userId)
     this.enabled = enabled
   }
 
@@ -65,6 +75,33 @@ class FeatureFlags {
       )
     await this.refresh()
     return users.map((user) => user.email)
+  }
+
+  /** A new account gets `flag` while fewer than `cap` existing accounts
+   *  have it; returns whether it did. Called before the account's first
+   *  canvas is made, so that canvas counts. Signups take a transaction-scoped
+   *  lock per flag, so concurrent ones never pass the cap. A statement
+   *  that takes longer than SIGNUP_TIMEOUT_MS aborts the transaction. */
+  async enableWhileUnder(flag: FeatureFlag, userId: string, cap: number): Promise<boolean> {
+    if (cap <= 0) return false
+    const enrolled = await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(`set local statement_timeout = ${SIGNUP_TIMEOUT_MS}`))
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`feature-flag-signups:${flag}`}))`)
+      /* rows of deleted accounts do not hold a place */
+      const [row] = await tx
+        .select({ holders: count() })
+        .from(t.featureFlags)
+        .innerJoin(authSchema.user, eq(authSchema.user.id, t.featureFlags.userId))
+        .where(eq(t.featureFlags.flag, flag))
+      if ((row?.holders ?? 0) >= cap) return false
+      await tx.insert(t.featureFlags).values({ flag, userId, createdAt: Date.now() }).onConflictDoNothing()
+      return true
+    })
+    if (enrolled) {
+      this.enrolments.push({ seq: ++this.seq, flag, userId })
+      this.enabled.set(flag, new Set(this.enabled.get(flag)).add(userId))
+    }
+    return enrolled
   }
 
   /** Who has `flag` on, by email. */
@@ -103,6 +140,7 @@ export async function usersByEmail(emails: readonly string[]): Promise<{ id: str
 }
 
 const REFRESH_MS = 30_000
+const SIGNUP_TIMEOUT_MS = 3_000
 
 function logRefreshFailure(error: unknown) {
   console.error('[feature flags] refresh failed', error)
