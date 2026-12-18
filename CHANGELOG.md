@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.3](https://github.com/MrFruitDude/doop/compare/v0.52.2...v0.52.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **ios:** fill the display on iPhone Duo ([doop-design/doop#969](https://github.com/doop-design/doop/pull/969)) ([473c926](https://github.com/MrFruitDude/doop/commit/473c926a15b17fcb1560481fd56c6794be5a5e08))
+
 ## [0.52.2](https://github.com/MrFruitDude/doop/compare/v0.52.1...v0.52.2) (2026-12-18)
 
 
