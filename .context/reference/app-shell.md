@@ -68,9 +68,10 @@ page: [INDEX.md](INDEX.md).
 - Appearance in the desktop app: the theme, colour scheme and panel layout are the window's, not a server's
   (`src/lib/sharedAppearance.ts`): browser storage belongs to a server, so a shell with sessions keeps
   one copy in `sessions.json`, hands it to each page before its first paint as `__DOOP_APPEARANCE__`
-  (read by `index.html`) and sends each change to every page with the session list. Settings ->
-  Appearance -> Applies to picks Every team (the default) or Only here, which keeps this server's own
-  look. A person's pick is shared (`reportAppearance`); a look applied from the shell never goes
+  (read by `index.html`) and sends each change to every page with the session list. There is no
+  per-server look: a part the window has no value for is filled from the first page that starts
+  (`seed`, which never overwrites one already set), and an old shell's "Only here" (`shared: false`)
+  is dropped. A person's pick is shared (`reportAppearance`); a look applied from the shell never goes
   back, and a value a page does not know is left alone. `rev` counts the shell's changes, so a reload
   never paints the older look its webview was built with. Tests: `sharedAppearance.test.ts`, the
   appearance cases in `sessions.rs`.
