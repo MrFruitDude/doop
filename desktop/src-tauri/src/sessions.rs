@@ -135,17 +135,17 @@ struct Saved {
     appearance: Appearance,
 }
 
-/// How the app looks: theme, colour scheme and canvas panel layout. Each page
-/// keeps its own copy in its server's browser storage, which is per server;
-/// while `shared` is on (the default) the shell keeps one copy for the whole
-/// window and hands it to every page, so switching teams changes nothing.
-/// The values are the page's own words (`dark`, `papyrus`, `docked`): the
-/// shell only checks their shape, so a new scheme needs no desktop release.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+/// How the app looks: theme, colour scheme and canvas panel layout. These are
+/// the device's, not a server's, but each page keeps them in its server's
+/// browser storage, which is per server; so the shell keeps one copy for the
+/// whole window and hands it to every page, and switching teams changes
+/// nothing. The values are the page's own words (`dark`, `papyrus`, `docked`):
+/// the shell only checks their shape, so a new scheme needs no desktop release.
+/// Shells from 0.24 and 0.25 also kept a `shared` flag ("Only here"); a file
+/// that has one still loads, and the flag is dropped.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Appearance {
-    #[serde(default = "shared_by_default")]
-    pub shared: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -158,22 +158,14 @@ pub struct Appearance {
     pub rev: u64,
 }
 
-fn shared_by_default() -> bool {
-    true
-}
-
-impl Default for Appearance {
-    fn default() -> Self {
-        Appearance { shared: true, theme: None, scheme: None, panels: None, rev: 0 }
-    }
-}
-
-/// A change a page asks for: only the parts it names.
+/// A change a page asks for: only the parts it names. `seed` fills only the
+/// parts the window has no value for yet: a page starting up offers its own
+/// look, and never undoes one another page set meanwhile.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppearanceReport {
     #[serde(default)]
-    shared: Option<bool>,
+    seed: bool,
     #[serde(default)]
     theme: Option<String>,
     #[serde(default)]
@@ -190,14 +182,14 @@ fn plain_word(value: &str) -> bool {
 /// Applies a page's appearance change; true when anything changed.
 fn apply_appearance(appearance: &mut Appearance, report: AppearanceReport) -> bool {
     let before = appearance.clone();
-    if let Some(shared) = report.shared {
-        appearance.shared = shared;
-    }
     for (slot, value) in [
         (&mut appearance.theme, report.theme),
         (&mut appearance.scheme, report.scheme),
         (&mut appearance.panels, report.panels),
     ] {
+        if report.seed && slot.is_some() {
+            continue;
+        }
         if let Some(value) = value.filter(|v| plain_word(v)) {
             *slot = Some(value);
         }
@@ -998,12 +990,21 @@ mod tests {
     }
 
     #[test]
-    fn a_file_from_before_the_shared_appearance_shares_it() {
+    fn a_file_from_before_the_shared_appearance_loads() {
         // written by a shell that kept no appearance: every session stays open
         let saved = parse(r#"{"active":"a1","sessions":[{"id":"a1","server":"https://doop.design"}]}"#);
         assert_eq!(saved.sessions.len(), 1);
         assert_eq!(saved.appearance, Appearance::default());
-        assert!(saved.appearance.shared);
+    }
+
+    #[test]
+    fn an_only_here_file_keeps_its_look_and_drops_the_flag() {
+        let saved = parse(
+            r#"{"active":"a1","sessions":[{"id":"a1","server":"https://doop.design"}],"appearance":{"shared":false,"theme":"dark","rev":4}}"#,
+        );
+        assert_eq!(saved.appearance.theme.as_deref(), Some("dark"));
+        assert_eq!(saved.appearance.rev, 4);
+        assert!(!serde_json::to_string(&saved.appearance).unwrap().contains("shared"));
     }
 
     #[test]
@@ -1027,9 +1028,25 @@ mod tests {
         // the same values again change nothing, and the count stays
         assert!(!apply_appearance(&mut look, AppearanceReport { theme: Some("dark".into()), ..Default::default() }));
         assert_eq!(look.rev, 1);
-        assert!(apply_appearance(&mut look, AppearanceReport { shared: Some(false), ..Default::default() }));
-        assert!(!look.shared);
-        assert_eq!(look.rev, 2);
+    }
+
+    #[test]
+    fn a_seed_fills_only_what_the_window_has_none_of() {
+        let mut look = Appearance { theme: Some("dark".into()), rev: 3, ..Default::default() };
+        let seed = |theme: &str, scheme: &str| AppearanceReport {
+            seed: true,
+            theme: Some(theme.into()),
+            scheme: Some(scheme.into()),
+            panels: None,
+        };
+        assert!(apply_appearance(&mut look, seed("light", "zoop")));
+        assert_eq!(look.theme.as_deref(), Some("dark"));
+        assert_eq!(look.scheme.as_deref(), Some("zoop"));
+        assert_eq!(look.rev, 4);
+        // a second page seeding a moment later changes nothing
+        assert!(!apply_appearance(&mut look, seed("light", "papyrus")));
+        assert_eq!(look.scheme.as_deref(), Some("zoop"));
+        assert_eq!(look.rev, 4);
     }
 
     #[test]
