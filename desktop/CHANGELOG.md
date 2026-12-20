@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/MrFruitDude/doop/compare/desktop-v0.26.0...desktop-v0.26.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **desktop:** keep the appearance client-wide, never per server ([#162](https://github.com/MrFruitDude/doop/issues/162)) ([ac3eefb](https://github.com/MrFruitDude/doop/commit/ac3eefbbab465ab8207714430145d3577938999f))
+
 ## [0.26.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.25.2...desktop-v0.26.0) (2026-12-18)
 
 
