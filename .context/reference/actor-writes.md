@@ -66,9 +66,10 @@ page: [INDEX.md](INDEX.md).
   changed template that large, before entering its transaction. One reusable worker for actor canvases
   (`server/actorRenderWorker.ts`) renders one frame at a time against the definitions the commit will install.
   The feeder checks the live definitions and each frame's identity, HTML and stream state before publishing
-  the revision together. It renders newly loaded or changed frames from live state. Large propagation turns
-  and large reads on open or page load use the same worker and discard stale results. Local propagation
-  has a separate worker. Each worker times out a render after 30 s and exits after a minute idle.
+  the revision together. It renders newly loaded or changed frames from live state. Large actor propagation
+  turns use this same worker. Reads on open and page load share two page workers with local canvases,
+  with a 30 s deadline per frame including queue time. Both paths discard stale results. Local propagation
+  has a separate worker. Workers exit after a minute idle.
   An actor canvas's follower takes nothing in. The store refuses any other write of an actor canvas's frames, components or tokens
   (`requireFeeder`, `ActorCacheWriteError`), and persistence keeps only its rows (nothing is saved to the actor). Every command of the entry runs on an actor canvas
   (`server/actorHostCommands.ts`: each command as `run` takes it, how it is filed, the local host's answer read from

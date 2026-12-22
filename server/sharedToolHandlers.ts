@@ -7,6 +7,7 @@ import * as persist from './db/persist.ts'
 import { captureFeature, captureTokenResults } from './featureEvents.ts'
 import { findInFrames } from './frameSearch.ts'
 import { addPage, pageList, savePages, setPageLook } from './pageTools.ts'
+import { PrototypeScanError } from './prototypeIndex.ts'
 import { prototypeReport, prototypeUrl, setPrototypeStart } from './prototypeTools.ts'
 import { checkShaderInChrome } from './shaderCheck.ts'
 import { customShaderInfo } from '../shared/customShaders.ts'
@@ -154,8 +155,13 @@ const HANDLERS: { [Name in SharedToolName]?: SharedToolHandler<Name> } = {
   },
   get_prototype: {
     access: 'view',
-    run(_input, { canvas }) {
-      return { ok: true, data: prototypeReport(canvas) }
+    async run(_input, { canvas }) {
+      try {
+        return { ok: true, data: await prototypeReport(canvas) }
+      } catch (error) {
+        if (error instanceof PrototypeScanError) return { ok: false, error: error.message }
+        throw error
+      }
     },
   },
   set_prototype_start: {
