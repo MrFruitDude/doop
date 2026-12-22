@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.7](https://github.com/MrFruitDude/doop/compare/v0.52.6...v0.52.7) (2026-12-22)
+
+
+### Bug Fixes
+
+* **mcp:** correct destructive hints and disable chat reaction forwarding (doop-design/doop[#1002](https://github.com/MrFruitDude/doop/issues/1002)) ([5597c5b](https://github.com/MrFruitDude/doop/commit/5597c5b445fa9162f33b88ee738ff351da78d7c8))
+
 ## [0.52.6](https://github.com/MrFruitDude/doop/compare/v0.52.5...v0.52.6) (2026-12-22)
 
 
