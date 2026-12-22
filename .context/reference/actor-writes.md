@@ -138,7 +138,9 @@ page: [INDEX.md](INDEX.md).
   edit left the HTML alone, which renders nothing, or when it cannot be read back) or with an error whose `code` it acts on: `conflict` carries the frame as it stands, which
   `api.updateFrame` turns into the app API's 409 (`EditConflict`); anything else (`needs`, a component a workspace
   library may publish; `definitions`, an edit that would save a component definition, a main edited by hand;
-  `unconfigured`; `refused`) is saved through the app API. Every edit carries one request id from first try to
+  `unconfigured`; `refused`) is saved through the app API. New base64 in a socket edit gets
+  `refused` so the app API can move supported files to asset storage before retrying.
+  Every edit carries one request id from first try to
   last, kept with the commit and its event in `browser_edits` (apart from `write_requests`; 500, a day): an edit
   whose answer was lost (a timeout, a closed socket) is sent again under it on a fresh socket, then through the app
   API with `requestId`, which on an actor canvas hands it to the actor (`CanvasActor.browserEdit`,
