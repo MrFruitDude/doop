@@ -5,10 +5,8 @@
 
 ### Bug Fixes
 
-* **deps:** bump Node to 26.15.1 for CVE-2026-143945 ([#1000](https://github.com/MrFruitDude/doop/issues/1000)) ([979467f](https://github.com/MrFruitDude/doop/commit/979467f4fec7274bb224d2a2fc5a25d6e45a9d92))
-* **deps:** bump Node to 26.15.1 for CVE-2026-143945 (doop-design/doop[#1000](https://github.com/MrFruitDude/doop/issues/1000)) ([98f6dc4](https://github.com/MrFruitDude/doop/commit/98f6dc434bbfa929f110e80e4b1910dc2a95f2e9))
-* **prototype:** keep links within copied frame groups ([#982](https://github.com/MrFruitDude/doop/issues/982)) ([c6fde70](https://github.com/MrFruitDude/doop/commit/c6fde70f4d9a0ba49dc60fd4584f499a37d0b21a))
-* **prototype:** keep links within copied frame groups (doop-design/doop[#982](https://github.com/MrFruitDude/doop/issues/982)) ([98f6dc4](https://github.com/MrFruitDude/doop/commit/98f6dc434bbfa929f110e80e4b1910dc2a95f2e9))
+* **deps:** bump Node to 26.15.1 for CVE-2026-143945 ([doop-design/doop#1000](https://github.com/doop-design/doop/pull/1000)) ([98f6dc4](https://github.com/MrFruitDude/doop/commit/98f6dc434bbfa929f110e80e4b1910dc2a95f2e9))
+* **prototype:** keep links within copied frame groups ([doop-design/doop#982](https://github.com/doop-design/doop/pull/982)) ([98f6dc4](https://github.com/MrFruitDude/doop/commit/98f6dc434bbfa929f110e80e4b1910dc2a95f2e9))
 
 ## [0.52.5](https://github.com/MrFruitDude/doop/compare/v0.52.4...v0.52.5) (2026-12-22)
 
