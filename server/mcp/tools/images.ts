@@ -3,7 +3,6 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { TOOL_SHAPES } from '../../agentToolShapes.ts'
 import * as imageSearch from '../../imageSearch.ts'
-import * as imageGen from '../../imageGen.ts'
 import * as imageTools from '../../imageTools.ts'
 import * as backgrounds from '../../backgrounds.ts'
 import { err, imageResult, text } from '../responses.ts'
@@ -17,7 +16,7 @@ export function registerImageTools(server: McpServer, ctx: ToolContext): void {
     'generate_image',
     {
       title: 'Generate an image with AI',
-      description: `Generate an image from a text prompt and store it as a permanent asset on this origin — returns the URL to embed plus a preview you can look at. ${imageGen.IMAGE_PROVIDER_NOTE} Use it for visuals stock search cannot supply: brand-specific illustration, a product render, a mascot, abstract hero art in the frame's exact palette. Prefer search_images for ordinary photography. It costs the connecting human quota or money, so write ONE considered prompt: subject, style, composition, palette hexes, lighting, what to leave out. Generation takes 20–60 seconds. ONLY generate when the design genuinely needs it or the human asked. ${imageTools.GENERATE_IMAGE_NOTE} To change a picture already on the canvas, use edit_image instead.`,
+      description: `Generate an image from a text prompt and save it as a canvas asset. Returns a permanent URL and a preview. Generation may use quota or incur charges. Prefer search_images for ordinary photography. ${imageTools.GENERATE_IMAGE_NOTE} To change a picture already on the canvas, use edit_image instead.`,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       inputSchema: {
         ...TOOL_SHAPES.generate_image,
@@ -51,7 +50,7 @@ export function registerImageTools(server: McpServer, ctx: ToolContext): void {
     'edit_image',
     {
       title: 'Edit an image with AI',
-      description: `Work on a picture already on the canvas with the person's image model, and store the result as a new asset (the original is kept). ${imageTools.EDIT_IMAGE_NOTE} ${imageGen.IMAGE_PROVIDER_NOTE}`,
+      description: `Work on a picture already on the canvas with the person's image model, and store the result as a new asset (the original is kept). ${imageTools.EDIT_IMAGE_NOTE} It may use quota or incur charges.`,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
       inputSchema: {
         ...TOOL_SHAPES.edit_image,
