@@ -153,16 +153,21 @@ page: [INDEX.md](INDEX.md).
   characters that is not a data: URI (`EMBEDDED_MIN_LENGTH`: a packed script bundle, a compressed
   data file in a string literal). Checked on what the call submits: MCP `create_frame`,
   `set_frame_html`, `append_frame_html` chunks, `edit_frame_html`'s `new_str`, every component
-  tool's strings, and the resident's create / set / edit / rewrite chunks. A URI the frame already
-  holds may be carried over (a PDF import embeds its fonts), so such a frame stays editable.
-  Human saves, imports and ingest are not checked. `LEAN_FRAMES` (MCP guide and resident prompt)
+  tool's strings, and the resident's create / set / edit / rewrite chunks. A URI already present
+  can carry over once per existing occurrence so legacy frames stay editable.
+  Browser saves, imports and Design Sync move supported base64 images and fonts to hosted
+  [assets](fonts-and-assets.md) before writing the document. Design Sync compares the rewritten
+  URLs on replay. Unsupported data URIs using base64 and new long blocks fail the write.
+  Browser streams check each chunk together with the previous tail. Component and instance
+  edits refuse new inline data, including replacements that complete a URI.
+  `LEAN_FRAMES` (MCP guide and resident prompt)
   covers the rest: big traced SVGs as uploaded `<img>`, libraries from a CDN, sample data, no icon
   sprite sheets, a poster instead of video. Fonts go in with `upload_font` (MCP: `source_url`,
   `local_file` ticket or `data`; resident: `source_url`; `server/canvasFontUpload.ts`): the file
   joins the library the canvas designs with (its workspace's for members, the owner's own on a
   personal canvas, refused for anyone else) through `addFont`, and the agent names the family.
   A font ticket's URL ends in `/` so curl appends the file name (`PUT /u/:token/:name`, 10 MB cap).
-  Tests: `inlineData.test.ts`.
+  Tests include `inlineData.test.ts` and `frameAssets.server.test.ts`.
 
 ## In memory and on the wire
 
