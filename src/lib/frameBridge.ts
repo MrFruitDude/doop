@@ -4,6 +4,7 @@
  * page (the element properties panel) reaches the live document through
  * these calls instead of holding an iframe ref of its own.
  */
+import { isAsleep, wakeFrame } from './awakeFrames'
 import type { DropTarget, FlowPlacement } from './layers'
 import type { Interaction } from '../../shared/prototype'
 import type { TextFormatCommand } from './richText'
@@ -47,7 +48,7 @@ export async function elementMoveTarget(
  *  mounted. */
 export function bodyPlacementOrigin(frameId: string): PlacementOrigin | Promise<PlacementOrigin> {
   /* nothing to ask, and no turn of the event loop spent, without a live frame */
-  if (!windows.has(frameId)) return FRAME_CORNER
+  if (!windows.has(frameId) && !isAsleep(frameId)) return FRAME_CORNER
   return requestFrame(frameId, 'doop:placement-origin', {}).then((reply) => reply?.origin ?? FRAME_CORNER)
 }
 
@@ -451,8 +452,28 @@ export function requestFrame<K extends FrameRequestType>(
   timeoutMs = REPLY_TIMEOUT_MS,
 ): Promise<FrameReply<K> | null> {
   const win = windows.get(frameId)
-  if (!win) return Promise.resolve(null)
-  return askFrameWindow(win, type, payload, timeoutMs)
+  if (win) return askFrameWindow(win, type, payload, timeoutMs)
+  if (!isAsleep(frameId)) return Promise.resolve(null)
+  return wakeForReply(frameId).then((woken) => woken && askFrameWindow(woken, type, payload, timeoutMs))
+}
+
+const WAKE_TIMEOUT_MS = 5000
+
+/** A sleeping frame (src/lib/awakeFrames.ts) is started and answers once it shows its document, as one that was
+ *  live all along would; null when it does not get there. */
+function wakeForReply(frameId: string): Promise<Window | null> {
+  return new Promise((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer)
+      off()
+      resolve(windows.get(frameId) ?? null)
+    }
+    const timer = window.setTimeout(done, WAKE_TIMEOUT_MS)
+    const off = subscribe(documentListeners, frameId, () => {
+      if (shownDocuments.has(frameId)) done()
+    })
+    wakeFrame(frameId)
+  })
 }
 
 /** `requestFrame` to a window the caller holds itself (its own iframe, a
@@ -496,7 +517,7 @@ export interface FrameSnapshot {
  *  one that could not be read, never as unmounted: its saved HTML would
  *  render without what the runtime shows. */
 export async function snapshotFrame(frameId: string): Promise<FrameSnapshot | null> {
-  if (!windows.has(frameId)) return null
+  if (!windows.has(frameId) && !isAsleep(frameId)) return null
   const reply = await requestFrame(frameId, 'doop:snapshot', {}, SNAPSHOT_TIMEOUT_MS)
   return { html: typeof reply?.html === 'string' ? reply.html : null }
 }
@@ -639,8 +660,10 @@ export interface ScannedHotspot {
 }
 
 /** Every element of the live document that carries prototype interactions,
- *  including ones a script created; empty when the frame is not mounted. */
+ *  including ones a script created; empty when the frame is not mounted, or asleep: prototype mode wakes the page's
+ *  frames in its own time (useAwakeFrames), and each is read again as it starts. */
 export async function scanHotspots(frameId: string): Promise<ScannedHotspot[]> {
+  if (!windows.has(frameId)) return []
   const reply = await requestFrame(frameId, 'doop:proto-scan', {})
   return Array.isArray(reply?.items) ? reply.items : []
 }

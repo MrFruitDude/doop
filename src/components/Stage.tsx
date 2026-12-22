@@ -13,7 +13,7 @@ import { currentPageCanvas, usePageCanvas, usePageLoading } from '../lib/pages'
 import { sendWs } from '../lib/ws'
 import { wheelScrollUnder } from '../lib/wheelScroll'
 import { throttle } from '../lib/throttle'
-import { FrameFailed, FrameView, HiddenFrameView } from './FrameView'
+import { FrameFailed, FramePlaceholder, FrameView, HiddenFrameView } from './FrameView'
 import { ErrorBoundary } from './ui/error-boundary'
 import { CanvasComments } from './CanvasComments'
 import { isCanvasComment, type CanvasComment } from '../../shared/comments'
@@ -72,6 +72,7 @@ import { pixelGridLines } from './PixelGrid'
 import { visibleFrameZoom } from '../lib/visibleFrameZoom'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, layoutZoomFor, MAX_ZOOM, MIN_ZOOM } from '../lib/layoutZoom'
 import { useHoldAnimationsWhileZooming } from '../hooks/use-hold-animations'
+import { useAwakeFrames } from '../hooks/use-awake-frames'
 import { useParkedFrames } from '../hooks/use-parked-frames'
 import { useT, type PlainMessageKey } from '../lib/i18n'
 import { NO_INSETS, fitBox, fitColumnStart, openCentre, type StageInsets } from '../lib/viewFit'
@@ -1183,7 +1184,13 @@ export function Stage({
             <CommentThreadLayer.Provider value={threadLayer}>
               <FrameLabelLayer.Provider value={labelLayer}>
                 <FramePopoverLayer.Provider value={popoverLayer}>
-                  <FrameStack layoutZoom={layoutZoom} onFollowLink={followFrameLink} onDrawn={framesDrawn} />
+                  <FrameStack
+                    /* a page come back to starts from its nearest frames again */
+                    key={activePageId}
+                    layoutZoom={layoutZoom}
+                    onFollowLink={followFrameLink}
+                    onDrawn={framesDrawn}
+                  />
                 </FramePopoverLayer.Provider>
               </FrameLabelLayer.Provider>
               <GhostFrames />
@@ -1434,33 +1441,18 @@ const FrameStack = memo(function FrameStack({
 }) {
   const frames = usePageCanvas()?.frames ?? NO_FRAMES
   const pending = useStore((s) => s.pendingFrames)
-  useLayoutEffect(() => onDrawn(frames), [frames, onDrawn])
+  const stack = useRef<HTMLDivElement>(null)
+  const awake = useAwakeFrames(frames, stack)
+  useLayoutEffect(() => onDrawn(frames), [frames, awake, onDrawn])
   const mounted = useMemo(() => [...frames].sort(byCreation), [frames])
   const rank = useMemo(() => new Map(frames.map((f, i) => [f.id, i + 1])), [frames])
   return (
-    <div className="absolute top-0 left-0 isolate">
+    <div ref={stack} className="absolute top-0 left-0 isolate">
       {mounted.map((f) =>
         f.hidden ? (
           <HiddenFrameView key={f.id} frame={f} stack={rank.get(f.id)} />
-        ) : pending[f.id] && !f.html ? (
-          <Pressable
-            type="button"
-            key={f.id}
-            data-frame-pending={f.id}
-            aria-label={f.name}
-            className="absolute overflow-hidden bg-paper-deep/40 text-ink-faint"
-            style={{
-              left: f.x,
-              top: f.y,
-              width: f.width,
-              height: f.height,
-              zIndex: rank.get(f.id),
-              transform: f.rotation ? 'rotate(' + f.rotation + 'deg)' : undefined,
-            }}
-            onClick={() => useStore.getState().select(f.id)}
-          >
-            {f.name}
-          </Pressable>
+        ) : (pending[f.id] && !f.html) || !awake.has(f.id) ? (
+          <FramePlaceholder key={f.id} frame={f} stack={rank.get(f.id)} />
         ) : (
           /* one frame that fails to draw shows in its own box; the rest of
              the page keeps working. A new version of it gets a fresh try. */

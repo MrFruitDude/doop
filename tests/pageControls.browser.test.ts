@@ -159,6 +159,8 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     /* Closing the whole document also saves a move that has not yet settled. */
     await page.mouse.wheel({ deltaY: 90 })
     await moved(saved)
+    /* the glide's landing, a few frames on: well inside the 300 ms the save waits */
+    await cameraAtRest(page)
     const latest = await camera()
     await page.goto(url)
     await page.waitForSelector('[data-page-id] button[aria-current="page"]')

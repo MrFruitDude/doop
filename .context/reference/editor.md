@@ -196,6 +196,15 @@ page: [INDEX.md](INDEX.md).
   Session replay stops recording a parked document (`data-doop-park`, `src/lib/frameReplay.ts`) and
   records it afresh when it returns. Browsers without `moveBefore` leave documents in the world.
   Tests include `parkedFrames.fast.test.ts`, `parkedFrames.browser.test.ts` and `frameReplay.browser.test.ts`.
+- Frames asleep (`src/lib/awakeFrames.ts`, `src/hooks/use-awake-frames.ts`, called by `FrameStack`): on a page of more
+  than 100 frames, a frame has no document until it is wanted. A plain box holds its place (`FramePlaceholder`, the one
+  a frame waiting for its HTML shows). It wakes a stage before the resting camera reaches it (a quarter stage while the
+  camera moves, one at a time, since each start holds up the camera), when it is selected or flown to, and
+  when something asks it through `requestFrame`, which waits for its document. At rest the page goes on waking its
+  nearest frames up to 120; prototype mode wakes all of them, for its map of links. Awake, a frame stays awake until
+  its page is left, so no script or scroll position is lost. What it costs: on a large page a fast pan or a zoom out
+  can show boxes for a moment, and a far frame's scripts do not run until it wakes.
+  Tests: `awakeFrames.fast.test.ts`, `awakeFrames.browser.test.ts`.
 - Following (`src/lib/follow.ts`, the loop in `Stage.tsx`, `FollowFrame.tsx`): every face in the
   presence stack is a toggle. A person is followed by their camera (`cameraToFollow`). An agent is
   followed to the frame it works on (`agentFollowFrame`, by `locatePresence`), fitted into the open
