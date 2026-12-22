@@ -370,7 +370,7 @@ export async function handleIngest(req: express.Request, res: express.Response) 
        server (stamped by the Vite plugin) is the code as it renders now, and goes beside the design, never over it */
     if (STAMPED.test(html) && (await persist.readCodeBaseline(existing.id))) {
       const built = { canvasId: canvas.id, design: existing, html, baseUrl, width, height, actor }
-      return res.json(await landBuiltCapture(res, built))
+      return res.json(await landBuiltInOrder(res, { ...built, uploaderId: key.createdBy }))
     }
     /* a dev server captures on every hot update; inside the grace window that must not undo design work someone
        has started on the fresh capture before any baseline exists (annotations keep `updatedBy`, so a comment's
@@ -444,6 +444,25 @@ interface BuiltCapture {
   width: number
   height: number
   actor: ReturnType<typeof actions.resolveActor>
+  uploaderId: string
+}
+
+/** The capture of each design frame's code being landed now, by design frame id. */
+const builtLanding = new Map<string, Promise<unknown>>()
+
+/** Land one design frame's captures one at a time, in the order they arrive. A write stores the capture's inlined
+ *  files before the frame, and is refused if the frame changed meanwhile (`prepareFrameWrite`), so the next capture
+ *  of a burst, read beside it, would be refused and the screen's final state lost. */
+function landBuiltInOrder(res: express.Response, capture: BuiltCapture): Promise<Record<string, unknown>> {
+  const id = capture.design.id
+  const land = () => landBuiltCapture(res, capture)
+  const next = (builtLanding.get(id) ?? Promise.resolve()).then(land, land)
+  builtLanding.set(id, next)
+  const settle = () => {
+    if (builtLanding.get(id) === next) builtLanding.delete(id)
+  }
+  void next.then(settle, settle)
+  return next
 }
 
 /** Land a capture of a screen whose frame has a code baseline in its built frame, made beside the design (below it,
@@ -455,7 +474,9 @@ async function landBuiltCapture(res: express.Response, capture: BuiltCapture): P
   const frames = store.getCanvas(canvasId)?.frames ?? []
   const built = builtFrameFor(frames, design.id)
   const answer = { ok: true, built: true, designFrameId: design.id }
-  if (built && sourceHtml(canvasId, built.html) === sourceHtml(canvasId, wrapped)) {
+  /* the built frame holds its inlined files as /a/ URLs (server/frameAssets.ts): compare in that form */
+  const incoming = built ? (frameAssets(canvasId, wrapped, built.html)?.html ?? wrapped) : wrapped
+  if (built && sourceHtml(canvasId, built.html) === sourceHtml(canvasId, incoming)) {
     return { ...answer, frameId: built.id, unchanged: true }
   }
   const throttle = `built:${design.id}`
@@ -468,6 +489,7 @@ async function landBuiltCapture(res: express.Response, capture: BuiltCapture): P
   if (built) {
     await runImportWrite('design sync', canvasId, {
       type: 'write-frame',
+      uploaderId: capture.uploaderId,
       frameId: built.id,
       patch: { html: wrapped, height: capture.height },
       actor,
@@ -476,6 +498,7 @@ async function landBuiltCapture(res: express.Response, capture: BuiltCapture): P
   }
   const frame = await runImportWrite('design sync', canvasId, {
     type: 'create-frame',
+    uploaderId: capture.uploaderId,
     input: {
       name: `${design.name} · built`.slice(0, 80),
       pageId: design.pageId,
