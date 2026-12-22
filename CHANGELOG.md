@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.5](https://github.com/MrFruitDude/doop/compare/v0.52.4...v0.52.5) (2026-12-22)
+
+
+### Performance
+
+* **canvas:** keep pages of hundreds of frames near 60 fps ([#165](https://github.com/MrFruitDude/doop/issues/165)) ([dcc1603](https://github.com/MrFruitDude/doop/commit/dcc160334286203119d71c5c959c075010284ea7))
+
 ## [0.52.4](https://github.com/MrFruitDude/doop/compare/v0.52.3...v0.52.4) (2026-12-20)
 
 
