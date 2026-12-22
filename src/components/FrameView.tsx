@@ -20,7 +20,7 @@ import { useFrameEditing, useFrameEditSession } from './frame/useFrameEditing'
 import { useFrameMenu } from './frame/useFrameMenu'
 import { useFrameLinks } from './frame/useFrameLinks'
 
-export { FrameFailed, HiddenFrameView } from './frame/FrameFallbacks'
+export { FrameFailed, FramePlaceholder, HiddenFrameView } from './frame/FrameFallbacks'
 
 /* Counter-scaled overlays (labels, pins, popovers) get their scale from the
    `--zoom` CSS variable the Stage sets, so a viewport change never re-renders

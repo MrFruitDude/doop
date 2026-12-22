@@ -1,8 +1,11 @@
+import { memo } from 'react'
 import type { Frame } from '../../../shared/types'
+import { isCanvasElement } from '../../lib/drawing'
 import { useStore } from '../../lib/store'
 import { cn } from '../../lib/utils'
 import { ErrorFallback } from '../ui/error-boundary'
 import { EyeClosedIcon } from '../ui/icons'
+import { Pressable } from '../ui/pressable'
 
 /* Counter-scale contract: chrome that keeps constant on-screen size divides
    by the `--zoom` variable the Stage publishes (capped at 2.4× when zoomed
@@ -35,6 +38,34 @@ export function HiddenFrameView({ frame, stack }: { frame: Frame; stack?: number
     </div>
   )
 }
+
+/** The place of a frame with no document yet: its HTML is on its way, or it sleeps until the camera or the person
+ *  comes to it (useAwakeFrames). Picking it wakes it. One plain box, since a large page has hundreds. */
+export const FramePlaceholder = memo(function FramePlaceholder({ frame, stack }: { frame: Frame; stack?: number }) {
+  /* a shape on the canvas has no ground or name of its own to stand in for */
+  const shape = isCanvasElement(frame.html)
+  return (
+    <Pressable
+      type="button"
+      /* the Layers rail is the keyboard's way to a frame, not hundreds of stops here */
+      tabIndex={-1}
+      data-frame-pending={frame.id}
+      aria-label={frame.name}
+      className={cn('absolute overflow-hidden text-ink-faint', !shape && 'bg-paper-deep/40')}
+      style={{
+        left: frame.x,
+        top: frame.y,
+        width: frame.width,
+        height: frame.height,
+        zIndex: stack,
+        transform: frame.rotation ? `rotate(${frame.rotation}deg)` : undefined,
+      }}
+      onClick={() => useStore.getState().select(frame.id)}
+    >
+      {!shape && frame.name}
+    </Pressable>
+  )
+})
 
 /** A frame whose view failed to render keeps its box on the board, with the
  *  fallback in the middle at screen size. The box is empty canvas to the
