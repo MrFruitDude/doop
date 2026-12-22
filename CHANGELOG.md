@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.52.8](https://github.com/MrFruitDude/doop/compare/v0.52.7...v0.52.8) (2026-12-22)
+
+
+### Bug Fixes
+
+* **server:** stop re-parsing nested component slots and scanning frames without interactions ([#1005](https://github.com/MrFruitDude/doop/issues/1005)) ([35e530a](https://github.com/MrFruitDude/doop/commit/35e530a5962d394dc692e7b841202efaebcbbea2))
+* **server:** stop re-parsing nested component slots and scanning frames without interactions (doop-design/doop[#1005](https://github.com/MrFruitDude/doop/issues/1005)) ([e2e19b5](https://github.com/MrFruitDude/doop/commit/e2e19b5b097ff8427a64f104c591eacc4b6a953f))
+
+
+### Performance
+
+* **server:** move canvas reads off the main thread and spread editor reconnects ([#1004](https://github.com/MrFruitDude/doop/issues/1004)) ([e3f221f](https://github.com/MrFruitDude/doop/commit/e3f221f4e5081e1d0d23005594376d2b58ad648a))
+* **server:** move canvas reads off the main thread and spread editor reconnects (doop-design/doop[#1004](https://github.com/MrFruitDude/doop/issues/1004)) ([e2e19b5](https://github.com/MrFruitDude/doop/commit/e2e19b5b097ff8427a64f104c591eacc4b6a953f))
+
 ## [0.52.7](https://github.com/MrFruitDude/doop/compare/v0.52.6...v0.52.7) (2026-12-22)
 
 
