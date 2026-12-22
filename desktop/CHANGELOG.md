@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.2](https://github.com/MrFruitDude/doop/compare/desktop-v0.26.1...desktop-v0.26.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump Node to 26.15.1 for CVE-2026-143945 ([doop-design/doop#1000](https://github.com/doop-design/doop/pull/1000)) ([98f6dc4](https://github.com/MrFruitDude/doop/commit/98f6dc434bbfa929f110e80e4b1910dc2a95f2e9))
+* **prototype:** keep links within copied frame groups ([doop-design/doop#982](https://github.com/doop-design/doop/pull/982)) ([98f6dc4](https://github.com/MrFruitDude/doop/commit/98f6dc434bbfa929f110e80e4b1910dc2a95f2e9))
+
 ## [0.26.1](https://github.com/MrFruitDude/doop/compare/desktop-v0.26.0...desktop-v0.26.1) (2026-12-20)
 
 
