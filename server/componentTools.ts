@@ -533,6 +533,7 @@ export const COMPONENT_TOOLS: ComponentTool[] = [
     description:
       'Edit linked instances in a single frame. Inspect each binding with get_frame or get_frame_html. Send up to 20 property_edit, slot_edit, part_edit, child_swap, part_reset or instance_reset entries together. Retry with the same bindings and order. Send a rich slot replacement (override_edit), slot_owner_reset or instance_detach alone. Use part_edit for unbound text or one style declaration. Use child_swap to replace a keyed child and clear its assignments. Detach preserves its appearance and keeps nested children linked.',
     readOnly: false,
+    destructive: true,
     shape: {
       frame_id: FRAME_ID,
       instances: z
@@ -767,6 +768,7 @@ export const COMPONENT_TOOLS: ComponentTool[] = [
     description:
       "Share this canvas's components with every canvas in its workspace. Publishing snapshots them: other canvases use the published state, never work in progress, and a canvas already using one sees library_update_available and pulls it when it chooses, so publishing changes no other canvas by itself. The result's used_by lists the canvases using this library and which components each still has to pull (sync_component there, or update_library_everywhere when the human asks for the change on every canvas). Without components, everything this canvas owns is published; with them, only those (each with what it is built from). unpublish=true stops sharing instead (the named components, or all); canvases using them keep their definition and every instance. Publish when the human asks for it in any words (make this available to the team, share it with our other canvases), not on your own initiative: it is how a team's design system reaches their other canvases. Needs a canvas in a workspace on the Team plan, and a workspace can keep publishing to its owner and admins; when it is refused for either reason, tell the human rather than working around it.",
     readOnly: false,
+    destructive: true,
     shape: {
       components: z.array(z.string()).optional().describe('Component names or ids; omit for all'),
       unpublish: z.boolean().optional().describe('Stop sharing instead of publishing'),
