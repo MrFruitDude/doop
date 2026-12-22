@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.52.9](https://github.com/MrFruitDude/doop/compare/v0.52.8...v0.52.9) (2026-12-22)
+
+
+### Bug Fixes
+
+* **server:** keep new base64 images and fonts out of frame HTML ([#1008](https://github.com/MrFruitDude/doop/issues/1008)) ([0f8bfd6](https://github.com/MrFruitDude/doop/commit/0f8bfd6e64ad5c481e17c1fffe523a411f51f177))
+* **server:** keep new base64 images and fonts out of frame HTML (doop-design/doop[#1008](https://github.com/MrFruitDude/doop/issues/1008)) ([270df1f](https://github.com/MrFruitDude/doop/commit/270df1f00bd12037615d9e8dafdbb180cece6feb))
+* **sync:** land built-frame captures in order and store their inlined files ([ab500d2](https://github.com/MrFruitDude/doop/commit/ab500d22d526d5a3ac14909d202d7ecb2ca6874a))
+
 ## [0.52.8](https://github.com/MrFruitDude/doop/compare/v0.52.7...v0.52.8) (2026-12-22)
 
 
