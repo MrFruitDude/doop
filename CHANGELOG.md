@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.52.10](https://github.com/MrFruitDude/doop/compare/v0.52.9...v0.52.10) (2026-12-23)
+
+
+### Performance
+
+* **server:** work on what changed in large component frames, not the whole frame ([#1028](https://github.com/MrFruitDude/doop/issues/1028)) ([dea2a68](https://github.com/MrFruitDude/doop/commit/dea2a68a1610f05cf700ebfdbbe99b3b1c0160bb))
+* **server:** work on what changed in large component frames, not the whole frame (doop-design/doop[#1028](https://github.com/MrFruitDude/doop/issues/1028)) ([16fcd45](https://github.com/MrFruitDude/doop/commit/16fcd45f7accac7d1c5a1d8045e1c8fe638e5246))
+
 ## [0.52.9](https://github.com/MrFruitDude/doop/compare/v0.52.8...v0.52.9) (2026-12-22)
 
 
