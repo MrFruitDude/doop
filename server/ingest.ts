@@ -1,5 +1,5 @@
-import { residentOverview } from './frameHtml.ts'
-import { SYNC_PAGE_META, syncMarkerIn } from './syncMarker.ts'
+import { frameSyncMarker } from './storedText.ts'
+import { SYNC_PAGE_META } from './syncMarker.ts'
 import { env } from './env.ts'
 import type express from 'express'
 import { nanoid } from 'nanoid'
@@ -112,8 +112,7 @@ function syncMeta(html: string, name: string): string | undefined {
 }
 
 function syncFrameMarker(frame: Frame) {
-  const overview = residentOverview(frame)
-  return overview ? overview.syncMarker : syncMarkerIn(frame.html)
+  return frameSyncMarker(frame)
 }
 
 /** The built frame of a design frame: the app as its code renders now, captured beside the design (see
