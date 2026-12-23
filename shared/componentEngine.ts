@@ -39,6 +39,7 @@ import {
 } from './components.ts'
 import { isElementId, newElementId, randomId, randomBytes } from './elementId.ts'
 import { DOOP_ATTR } from './doopAttrs.ts'
+import { withoutSlotKeys } from './slotKeys.ts'
 
 /* Every parse the engine makes goes through these two. The server puts its work budget in
    front of them (server/componentEngine.ts, server/workBudget.ts) and a canvas actor its own
@@ -858,7 +859,7 @@ export function partsOf(template: string): Map<string, PartInfo> {
 }
 
 /** The same, over the kept tree: for reading only (its elements are shared). */
-function partsOfShared(template: string): Map<string, PartInfo> {
+export function partsOfShared(template: string): Map<string, PartInfo> {
   const kept = keptTemplate(template)
   return (kept.parts ??= partsBelow(kept.root))
 }
@@ -1384,6 +1385,9 @@ function useTagFor(
   return useMarkup(ref, state, revision, inTemplate ? attrOf(el, DOOP_ATTR.part) : undefined, withId)
 }
 
+/** The `<doop-use>` tag of an instance in this state. Named by its component's id it is a stored
+ *  one, and says which slot each content is in by the slot's part key too. Named by the component's
+ *  name it is for people and agents, who write a slot's name: no key is in it, at any depth. */
 export function useMarkup(
   name: string,
   state: InstanceState,
@@ -1398,8 +1402,9 @@ export function useMarkup(
   for (const [key, override] of Object.entries(state.overrides.parts ?? {})) {
     const { slot, ...others } = override
     if (slot !== undefined) {
-      const slotName = attrOf(slotParts.get(key)?.el ?? ({ attrs: [] } as unknown as Element), DOOP_ATTR.slot) ?? key
-      slotChildren.push(`<template slot="${escapeAttr(slotName)}">${slot}</template>`)
+      const el = slotParts.get(key)?.el
+      const slotName = (el && attrOf(el, DOOP_ATTR.slot)) ?? key
+      slotChildren.push(slotFill(slotName, key, slot))
     }
     if (Object.keys(others).length) rest[key] = others
   }
@@ -1409,7 +1414,13 @@ export function useMarkup(
   for (const [prop, value] of Object.entries(state.overrides.props ?? {}).sort(([a], [b]) => a.localeCompare(b)))
     tag += attrText(prop, value)
   if (Object.keys(rest).length) tag += attrText('overrides', stableJson(rest))
-  return `${tag}>${slotChildren.join('')}</${USE_TAG}>`
+  const markup = `${tag}>${slotChildren.join('')}</${USE_TAG}>`
+  return name === state.componentId ? markup : withoutSlotKeys(markup)
+}
+
+/** The content of one slot in a `<doop-use>`: `key` for a stored one. */
+export function slotFill(name: string, key: string | undefined, content: string): string {
+  return `<template${attrText('slot', name)}${key ? attrText(DOOP_ATTR.slotKey, key) : ''}>${content}</template>`
 }
 
 /* Attributes that mean something on a template's own element and nothing on a `<doop-use>`: the
@@ -1506,17 +1517,30 @@ function overridesFromUseAttrs(use: Element, def: Revision, ctx: EngineContext):
   return clean({ props, parts })
 }
 
+/**
+ * Each content to the slot it names. Stored content has the slot's key too, which says which slot
+ * it is whatever has been renamed since (shared/slotKeys.ts). Without that slot it goes by its
+ * name, and with no slot of that name either it is shown in none, rather than in another one.
+ * Content without a key (written by hand, or stored before there were keys) that names no slot
+ * goes to the first.
+ */
 function assignSlots(use: Element, def: Revision, parts: Record<string, PartOverride>) {
   const slotParts = [...partsOfShared(def.template)].filter(([, info]) => info.isSlot)
   if (!slotParts.length) return
   const byName = new Map(slotParts.map(([key, info]) => [attrOf(info.el, DOOP_ATTR.slot) ?? '', key]))
   const fallback = slotParts[0]![0]
+  const keys = new Set(byName.values())
+  const slotOf = (name: string, stored: string | undefined) => {
+    if (stored !== undefined && keys.has(stored)) return stored
+    return byName.get(name) ?? (stored === undefined ? fallback : undefined)
+  }
   const unnamed: string[] = []
   for (const child of use.childNodes) {
     if (isElement(child)) {
       const slotName = attrOf(child, 'slot')
       if (slotName !== undefined) {
-        const key = byName.get(slotName) ?? fallback
+        const key = slotOf(slotName, attrOf(child, DOOP_ATTR.slotKey))
+        if (key === undefined) continue
         const content = child.tagName === 'template' ? templateInner(child) : serializeOuterWithoutSlot(child)
         const existing = parts[key]?.slot
         parts[key] = { ...parts[key], slot: existing ? `${existing}${content}` : content }
