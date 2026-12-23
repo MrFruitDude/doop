@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.12](https://github.com/MrFruitDude/doop/compare/v0.52.11...v0.52.12) (2026-12-23)
+
+
+### Bug Fixes
+
+* **cli:** send the negotiated MCP version to Paper HTTP peers (doop-design/doop[#1024](https://github.com/MrFruitDude/doop/issues/1024)) ([eb4fabb](https://github.com/MrFruitDude/doop/commit/eb4fabb533a8976a4bb75a768fb46253946d5e5c))
+
 ## [0.52.11](https://github.com/MrFruitDude/doop/compare/v0.52.10...v0.52.11) (2026-12-23)
 
 
