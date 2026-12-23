@@ -10,8 +10,7 @@
 
 ### Performance
 
-* **server:** keep which components a frame uses in a table, and load only what a tool reads ([#1038](https://github.com/MrFruitDude/doop/issues/1038)) ([83146f2](https://github.com/MrFruitDude/doop/commit/83146f206afef770f38be4fe77024daf9662f961))
-* **server:** keep which components a frame uses in a table, and load only what a tool reads (doop-design/doop[#1038](https://github.com/MrFruitDude/doop/issues/1038)) ([eb61775](https://github.com/MrFruitDude/doop/commit/eb617755f3965f74f81449dcc82ddf9002dbab1c))
+* **server:** keep which components a frame uses in a table, and load only what a tool reads ([doop-design/doop#1038](https://github.com/doop-design/doop/pull/1038)) ([eb61775](https://github.com/MrFruitDude/doop/commit/eb617755f3965f74f81449dcc82ddf9002dbab1c))
 
 ## [0.52.13](https://github.com/MrFruitDude/doop/compare/v0.52.12...v0.52.13) (2026-12-23)
 
