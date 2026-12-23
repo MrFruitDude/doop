@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { repairEscapedHtml } from '../shared/escapedHtml.ts'
 import type { Frame } from '../shared/types.ts'
 import type { EditFrameHtmlCommand, EditFrameHtmlResult, WriteFrameCommand } from './canvasWrites.ts'
 import { sameDefinitions } from './actorRender.ts'
@@ -7,6 +8,7 @@ import { canvasSupplies } from './canvasFaces.ts'
 import { streamState } from './actions/playback.ts'
 import { updateFrame } from './actions/frames.ts'
 import type editFrame from './editFrameWorker.ts'
+import { editAgentFrame, patchFrame } from './framePatch.ts'
 import { frameThread, WORKER_THRESHOLD } from './frameThread.ts'
 import { describeInlineData } from './inlineData.ts'
 import { store } from './store.ts'
@@ -67,6 +69,11 @@ function prepare<T>(
   if (!canvas || streamState(frameId) || Math.max(frame.html.length, size) < WORKER_THRESHOLD) return local()
 
   noteCanvas(canvasId)
+  const incoming = 'incoming' in change ? change.incoming : editAgentFrame(frame, change.find, change.replace)
+  const refuseUnclosed = 'agent' in change && change.agent
+  const patched =
+    incoming !== undefined && patchFrame(canvas, frame, repairEscapedHtml(incoming), by, { refuseUnclosed })
+  if (patched) return commit({ ok: true, saved: [], icons: undefined, ...patched })
   const html = frame.html
   const stamp = frame.updatedAt
   const defs = [...(canvas.components ?? [])]

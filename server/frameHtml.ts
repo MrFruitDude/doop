@@ -1,3 +1,4 @@
+import { keepFrameMap } from './frameMaps.ts'
 import { syncMarkerIn } from './syncMarker.ts'
 import type { ComponentDef } from '../shared/components.ts'
 import type { SourceHtml } from '../shared/frameHtml.ts'
@@ -142,6 +143,7 @@ export function setHtml(frame: Frame, html: string) {
 
 export function unloadHtml(frame: Frame) {
   forgetView(frame)
+  keepFrameMap(frame, undefined)
   Object.defineProperty(frame, 'html', {
     enumerable: true,
     configurable: true,
