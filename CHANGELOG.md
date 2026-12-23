@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.52.14](https://github.com/MrFruitDude/doop/compare/v0.52.13...v0.52.14) (2026-12-23)
+
+
+### Bug Fixes
+
+* **sync:** read a built frame's marker from its stored text ([dceeba2](https://github.com/MrFruitDude/doop/commit/dceeba20a6df3965a7f93b146c80b181d7e12ad6))
+
+
+### Performance
+
+* **server:** keep which components a frame uses in a table, and load only what a tool reads ([doop-design/doop#1038](https://github.com/doop-design/doop/pull/1038)) ([eb61775](https://github.com/MrFruitDude/doop/commit/eb617755f3965f74f81449dcc82ddf9002dbab1c))
+
 ## [0.52.13](https://github.com/MrFruitDude/doop/compare/v0.52.12...v0.52.13) (2026-12-23)
 
 
