@@ -56,6 +56,8 @@ const LATER_TABLES = [
   /* upstream's 0045 and 0064 (journal entries 92 and 93) */
   'onboarding_profiles',
   'actor_content_outbox',
+  /* upstream's 0089 (journal entry 94): which components each frame uses */
+  'component_refs',
 ]
 /* 0069 swapped the activity index for one on (canvas_id, at); 0070 did the same for tasks and
    feedback, and added the index of open tasks */
@@ -106,6 +108,8 @@ const LATER_UNDO = [
   'ALTER TABLE "integrations" DROP COLUMN "refresh_token"',
   'ALTER TABLE "integrations" DROP COLUMN "api_base"',
   'ALTER TABLE "canvases" DROP COLUMN "content_store"',
+  /* upstream's 0089 (journal entry 94): what a frame's outline row says of it */
+  'ALTER TABLE "frames" DROP COLUMN "outline_at", DROP COLUMN "html_length", DROP COLUMN "colors", DROP COLUMN "fonts", DROP COLUMN "sync_marker"',
 ]
 
 const HOUR = 60 * 60 * 1000
