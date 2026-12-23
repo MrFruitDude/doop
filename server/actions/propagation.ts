@@ -8,11 +8,13 @@ import { store } from '../store.ts'
 import * as persist from '../db/persist.ts'
 import { canvasSupplies } from '../canvasFaces.ts'
 import { warmHostedIcons } from '../iconProxy.ts'
-import { finishRender } from '../propagationRender.ts'
+import { finishRender, type FinishedRender } from '../propagationRender.ts'
 import { WORKER_THRESHOLD } from '../frameThread.ts'
 import { renderOffThread } from '../propagationThread.ts'
 import { refreshResident } from '../compactResident.ts'
 import { htmlLoaded } from '../frameHtml.ts'
+import { frameMapOf, keepFrameMap } from '../frameMaps.ts'
+import { unpackMap } from '../../shared/frameMap.ts'
 import type { Actor } from '../../shared/types.ts'
 import { broadcast, setKey, logActivity, touch } from './effects.ts'
 import { priorState, noteHtmlChange } from './versions.ts'
@@ -108,16 +110,18 @@ export async function propagateIntoFrame(
   if (!followed.some((id) => referencesComponent(frame.html, id))) return {}
   const stamp = frame.updatedAt
   const priorHtml = frame.html
-  let result: ReturnType<typeof finishRender> | undefined
+  let result: FinishedRender | undefined
   if (
     priorHtml.length >= WORKER_THRESHOLD ||
     canvas.components?.some((def) => def.template.length >= WORKER_THRESHOLD && followed.includes(def.id))
   ) {
     const defs = [...(canvas.components ?? [])]
+    const held = frameMapOf(frame)
     const input = {
       canvasId,
       frameId,
       html: priorHtml,
+      source: held?.view === priorHtml ? held.source : undefined,
       by: actor.name,
       defs,
       /* Token edits mutate live objects. Keep the same values the worker will see for the commit check. */
@@ -143,7 +147,11 @@ export async function propagateIntoFrame(
     if (output) {
       for (const def of output.saved) store.saveComponent(canvasId, def)
       if (output.changed.length) queuePropagation(canvasId, output.changed, actor)
-      result = output.result
+      const { map } = output
+      result =
+        map && output.result.kind !== 'unchanged'
+          ? { ...output.result, map: unpackMap(map.source, output.result.html, map.packed, canvas.components ?? []) }
+          : output.result
     }
   }
   if (!result) {
@@ -160,6 +168,7 @@ export async function propagateIntoFrame(
   if (result.kind === 'rerender') {
     const rendered = store.rerenderFrame(latest.id, html)
     if (!rendered) return {}
+    keepFrameMap(rendered, result.map)
     /* no row is written, so the write's own asset bookkeeping does not run: the images the
        frame shows are what agents are told it holds */
     afterCommit(() => persist.refreshAssetRefs(rendered))
@@ -170,6 +179,7 @@ export async function propagateIntoFrame(
   /* a component it uses changed, not the frame: sign-off stands (decided 2026-11-12) */
   const updated = store.updateFrame(latest.id, { html }, actor.name, { annotation: true })
   if (!updated) return {}
+  keepFrameMap(updated, result.map)
   noteHtmlChange(prior, actor, 'continue')
   broadcast(canvasId, { type: 'frame:updated', frame: updated, actor })
   return { touched: { id: updated.id, name: updated.name, approvalLost: false } }

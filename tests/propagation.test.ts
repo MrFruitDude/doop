@@ -36,6 +36,8 @@ vi.mock('../server/components.ts', async (original) => {
 import { restingHtml } from '../shared/frameRest.ts'
 import { wakingHtml } from '../shared/frameWake.ts'
 import { refreshResident, retainCompactRead } from '../server/compactResident.ts'
+import { currentFrameMap, frameMapOf, keepFrameMap } from '../server/frameMaps.ts'
+import { restingMap } from '../shared/frameLift.ts'
 import { residentDigest, residentSource, residentOverview } from '../server/frameHtml.ts'
 import { transaction } from '../server/journal.ts'
 import { store } from '../server/store.ts'
@@ -497,6 +499,22 @@ describe('large frame propagation', () => {
     } finally {
       stop()
     }
+  })
+
+  it('leaves the frame lined up with its row, which a component change does not touch', async () => {
+    const { canvas, buttonMain, target } = await largeFrame()
+    const defs = () => store.getComponents(canvas.id)
+    keepFrameMap(target, restingMap(target.html, defs()).map)
+    const { source } = frameMapOf(target)!
+    const { updatedAt } = target
+    restyle(buttonMain.id, 'fresh')
+    await propagation.whenIdle()
+    expect(target.html).toContain('btn fresh')
+    expect(target.updatedAt).toBe(updatedAt)
+    expect(frameMapOf(target)).toMatchObject({ source, view: target.html })
+    /* so the next edit converts what it changes, and no more */
+    target.html = target.html.replace('<p>body</p>', '<p>edited</p>')
+    expect(currentFrameMap(target, defs())?.source).toBe(restingHtml(target.html, defs()))
   })
 
   it('keeps a nested main and its copies in sync through the worker', async () => {
