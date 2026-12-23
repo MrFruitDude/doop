@@ -58,6 +58,8 @@ import { accessWrite } from './accessReads.ts'
 import { appliedRevision, noteAppliedBaseline, requireFeeder } from './actorWriters.ts'
 import { noteEditSettings } from './actorEditSettings.ts'
 import { retainCompactRead, type ResidentRefresh } from './compactResident.ts'
+import { unpackMap } from '../shared/frameMap.ts'
+import { keepFrameMap } from './frameMaps.ts'
 import { reportRender } from './componentRenderReports.ts'
 import { noteRefsUnknown, refsHtmlLoaded } from './actorRefs.ts'
 import { env } from './env.ts'
@@ -802,6 +804,7 @@ class Store {
     if (canvas && prepared.view !== undefined) {
       forgetCounts(canvas, id)
       retainCompactRead(frame, stored, prepared.view, snapshot, prepared.verified)
+      if (prepared.map) keepFrameMap(frame, unpackMap(stored, prepared.view, prepared.map, snapshot))
     }
   }
 
@@ -2428,6 +2431,8 @@ class Store {
     const mark = Math.max(Date.now(), (frame.rendered ?? 0) + 1)
     if (typeof html === 'string') setHtml(frame, html)
     else html(frame)
+    /* it lined up the rendering this one replaces, from definitions that have changed */
+    keepFrameMap(frame, undefined)
     frame.rendered = mark
     recordUndo(() => {
       /* written or rendered again since, dropped from memory, or gone: that state stands */

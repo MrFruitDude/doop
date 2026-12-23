@@ -1792,12 +1792,21 @@ export function tagBalance(html: string): Record<BalancedTag, TagCount> {
   return balance
 }
 
+/** Options of `expandUses`. */
+interface ExpandOptions {
+  final?: boolean
+  maxChars?: number
+  /** told where each use stands in the text it was read from, and where what it became stands
+   *  in the result */
+  onUse?: (use: { start: number; end: number }, rendered: { start: number; end: number }) => void
+}
+
 export function expandUses(
   html: string,
   ctx: EngineContext,
   stack: string[] = [],
   depth = 0,
-  { final = false, maxChars = Infinity }: { final?: boolean; maxChars?: number } = {},
+  { final = false, maxChars = Infinity, onUse }: ExpandOptions = {},
 ): string {
   /* a reference kept as a placeholder is tried again whenever stored HTML is read */
   if (ctx.lost) html = reviveLostUses(html)
@@ -1810,7 +1819,9 @@ export function expandUses(
   for (let span = next(0); span; span = next(cursor)) {
     out += html.slice(cursor, span.start)
     if (span.unclosed) ctx.issues.push(unclosedIssue(componentRefIn(html.slice(span.start, span.openEnd))))
+    const from = out.length
     out += expandOne(html, span, ctx, stack, depth)
+    onUse?.(span, { start: from, end: out.length })
     // A stale browser definition can be much larger than the one which
     // produced the digest. Stop before rendering the remaining placements.
     if (out.length > maxChars) throw new RangeError('Oversized component expansion')
@@ -1953,11 +1964,16 @@ export function withDetachedCss(html: string, def: Pick<ComponentDef, 'id' | 're
   return insertIntoHead(html, `<style ${DOOP_ATTR.detachedCss}="${key}">\n${css}\n</style>`)
 }
 
+/** The document with these ranges replaced, in one pass. The ranges do not overlap. */
 export function splice(html: string, edits: { start: number; end: number; text: string }[]): string {
-  let out = html
-  for (const edit of [...edits].sort((a, b) => b.start - a.start))
-    out = out.slice(0, edit.start) + edit.text + out.slice(edit.end)
-  return out
+  const parts: string[] = []
+  let end = html.length
+  for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+    parts.push(html.slice(edit.end, end), edit.text)
+    end = edit.start
+  }
+  parts.push(html.slice(0, end))
+  return parts.reverse().join('')
 }
 
 /**
@@ -1966,17 +1982,34 @@ export function splice(html: string, edits: { start: number; end: number; text: 
  * of a component the canvas does not have becomes plain markup, unless `keepUnknown` (stored
  * HTML being read back, where nothing is to be decided about it).
  */
-export function prepareInstances(
+export function prepareInstances(html: string, ctx: EngineContext, options: PrepareInstances = {}): string {
+  const edits = instanceEdits(html, ctx, options)
+  return edits.length ? splice(html, edits) : html
+}
+
+interface PrepareInstances {
+  keepUnknown?: boolean
+  uniqueIds?: boolean
+}
+
+/** What `prepareInstances` puts in place of which instances. `instances`: the document's, where
+ *  the caller has found them. `taken`: ids standing in the frame ahead of any instance here
+ *  that has one of them, which is then the second and gets another. */
+export function instanceEdits(
   html: string,
   ctx: EngineContext,
-  { keepUnknown = false, uniqueIds = false } = {},
-): string {
+  {
+    keepUnknown = false,
+    uniqueIds = false,
+    instances = findMarked(html, DOOP_ATTR.instance),
+    taken = new Set(),
+  }: PrepareInstances & { instances?: Located[]; taken?: ReadonlySet<string> } = {},
+): { start: number; end: number; text: string }[] {
   const edits: { start: number; end: number; text: string }[] = []
-  const instances = findMarked(html, DOOP_ATTR.instance)
   // Only a write can allocate IDs. Keep the first occurrence as the anchor for existing
   // comments. Reserve later IDs too, so allocating a new one cannot steal another anchor.
-  const reserved = uniqueIds ? new Set(instances.map(({ el }) => attrOf(el, DOOP_ATTR.id))) : undefined
-  const seen = new Set<string>()
+  const reserved = uniqueIds ? new Set([...taken, ...instances.map(({ el }) => attrOf(el, DOOP_ATTR.id))]) : undefined
+  const seen = new Set(taken)
   for (const found of instances) {
     const original = attrOf(found.el, DOOP_ATTR.id)
     const duplicate = reserved && original && seen.has(original)
@@ -2020,29 +2053,32 @@ export function prepareInstances(
     const after = serializeOuter(rendered)
     if (after !== before) edits.push({ start: found.start, end: found.end, text: after })
   }
-  return edits.length ? splice(html, edits) : html
+  return edits
 }
 
 /** Short form of a whole document: instances as `<doop-use>`, their CSS copies gone.
  *  What agents read: a screen of 40 buttons costs 40 lines rather than 40 subtrees. */
 export function compactDocument(html: string, ctx: EngineContext): string {
   if (!html.includes(DOOP_ATTR.instance) && !html.includes(DOOP_ATTR.componentCss)) return html
+  return stripComponentHead(splice(html, compactEdits(html, ctx)), hollowIds(html, ctx))
+}
+
+/** Each instance `compactDocument` puts in short form, and that form. */
+export function compactEdits(html: string, ctx: EngineContext): (Located & { text: string })[] {
+  if (!html.includes(DOOP_ATTR.instance)) return []
   /* an instance of a deleted component stays written out: as <doop-use> it would be a new
      use of it when the frame is written back, and those are refused. One of a hollow
      component too, with its stylesheet: written back as <doop-use> it would render nothing */
-  const hollow = hollowIds(html, ctx)
   const instances = findInstancesEverywhere(html).filter(
     (found) => !isDeleted(ctx.find(attrOf(found.el, DOOP_ATTR.instance) ?? '')) && !holdsHollow(found.el, ctx),
   )
   /* one inside a main keeps the key the main gave it (its place there, which the main's
      instances' overrides name) and its element id (what comments and links name): saved back
      without them, it would get new ones */
-  const edits = instances.map((found) => ({
-    start: found.start,
-    end: found.end,
+  return instances.map((found) => ({
+    ...found,
     text: insideMain(found.el) ? useTagFor(found.el, ctx, true, false, false, true) : useTagFor(found.el, ctx),
   }))
-  return stripComponentHead(splice(html, edits), hollow)
 }
 
 /** Outermost instances, also those below a main: the main itself is not an instance. */

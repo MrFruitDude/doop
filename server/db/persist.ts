@@ -73,8 +73,11 @@ import { parseRunnerPick } from '../../shared/agentRunner.ts'
 import { byStack } from '../../shared/frameStack.ts'
 import { normalizeFrameFields } from '../../shared/frameFields.ts'
 import { htmlLoaded, unloadHtml } from '../frameHtml.ts'
-import { definitionSerial, restingHtml } from '../frameRest.ts'
-import { chargeWorkerWork, WorkBudgetError } from '../workBudget.ts'
+import { MAX_PARSE_HERE, frameMapOf, keepFrameMap } from '../frameMaps.ts'
+import { definitionSerial } from '../frameRest.ts'
+import { moveFrameMap, restingMap } from '../../shared/frameLift.ts'
+import { unpackMap, type FrameMap } from '../../shared/frameMap.ts'
+import { workerOperation, type WorkerReply } from '../workerOperation.ts'
 import { DOOP_ATTR } from '../../shared/doopAttrs.ts'
 import { frameThread, WORKER_THRESHOLD } from '../frameThread.ts'
 import type compactFrame from '../compactFrameWorker.ts'
@@ -128,7 +131,7 @@ const isStored = (def: ComponentDef) => storedDefs.has(def)
 const storedFor = (canvasId: string) => (isActorCanvas(canvasId) ? heldByActor : isStored)
 const heldByActor = () => true
 
-/* What a frame's HTML was last stored as, by a hash of that HTML and the state of its canvas's
+/* What HTML with no map was last stored as, by a hash of it and the state of its canvas's
    definitions: a write that changed no HTML (a move, a rename, a sign-off, a version of the
    same document) does not parse the frame again. */
 const MAX_KEPT_RESTING = 300
@@ -144,63 +147,83 @@ function restingKey(
   return createHash('sha1').update(`${canvasId}\u0000${state}\u0000${html}`).digest('base64')
 }
 
+/* One worker for every canvas, one frame at a time. Only a frame with no map waits for it: one
+   made or rewritten whole, or one whose components have changed since it was read. */
 const compact = frameThread<Parameters<typeof compactFrame>[0], ReturnType<typeof compactFrame>>(
   new URL('../compactFrameWorker.ts', import.meta.url),
 )
-// Compaction is optional. Don't let a burst of saves queue unbounded copies or delay durability.
-const MAX_COMPACT_PENDING = 4
-let compactPending = 0
 
-function keepResting(key: string, resting: string) {
-  keptResting.set(key, resting)
+/** What a frame's row holds for some HTML, and how the two line up when that is known. */
+interface Resting {
+  html: string
+  map?: FrameMap
+}
+
+function keepResting(key: string, resting: Resting): Resting {
+  if (resting.map) return resting
+  keptResting.set(key, resting.html)
   if (keptResting.size > MAX_KEPT_RESTING) keptResting.delete(keptResting.keys().next().value ?? '')
   return resting
 }
 
-function compactFailed(canvasId: string, html: string, error: unknown) {
-  if (!(error instanceof WorkBudgetError)) console.error('[db] a frame could not be made compact', canvasId, error)
-  return html
+function compactFailed(canvasId: string, html: string, error: unknown): Resting {
+  console.error('[db] a frame could not be made compact', canvasId, error)
+  return { html }
 }
 
-/** A frame's HTML as its row keeps it. Never fails a save: out of budget, or anything the
- *  engine trips over, the rendered HTML is stored, which is always a form a read accepts. */
-function atRest(canvasId: string, html: string, allowWorker = true): string | Promise<string> {
+/** A frame's HTML as its row keeps it. `prior` lines up an earlier state of the frame with what
+ *  was stored for it (server/frameMaps.ts): then only what changed since is converted, here.
+ *  Without one the whole frame is, on a worker once it is large, and the save waits its turn
+ *  there: a busy worker makes a row late, never another form of it. The definitions may change
+ *  meanwhile, and what comes back stands: it is what the frame would have been stored as had
+ *  its turn come sooner, and a reference renders from the component as it is when read.
+ *
+ *  Each conversion is an operation of its own (server/workerOperation.ts). The edit that caused
+ *  the save has been answered by now, but its async context reaches here through the save's
+ *  timer and queue: charged to it, a conversion that had succeeded was refused for the time the
+ *  edit had used.
+ *
+ *  Never fails a save: over that budget, or on anything the engine trips over, the rendered HTML
+ *  is stored, which is always a form a read accepts. */
+function atRest(canvasId: string, html: string, prior?: FrameMap): Resting | Promise<Resting> {
   const defs = componentsOf?.(canvasId)
-  if (!defs || !html) return html
+  if (!defs || !html) return { html }
   const stored = storedFor(canvasId)
   try {
+    /* one that fails is no worse than none: the whole conversion below has the say */
+    const moved =
+      prior &&
+      workerOperation('compact frame', canvasId, () =>
+        moveFrameMap(prior, html, defs, { stored, maxParse: MAX_PARSE_HERE }),
+      )
+    if (moved?.ok && moved.output) return { html: moved.output.source, map: moved.output }
     const key = restingKey(canvasId, html, defs, stored)
     const kept = keptResting.get(key)
-    if (kept !== undefined) return kept
-    if (
-      allowWorker &&
-      !isActorCanvas(canvasId) &&
-      html.length >= WORKER_THRESHOLD &&
-      html.includes(DOOP_ATTR.instance)
-    ) {
-      if (compactPending >= MAX_COMPACT_PENDING) return html
-      const input = { canvasId, html, defs: [...defs], storedIds: defs.filter(stored).map((def) => def.id) }
-      compactPending++
-      return compact(input)
-        .then((reply) => {
-          chargeWorkerWork(reply)
-          if (!reply.ok) {
-            if (reply.reason) return html
-            throw new Error(reply.message)
-          }
-          const current = componentsOf?.(canvasId)
-          if (!current || restingKey(canvasId, html, current, stored) !== key) return html
-          return keepResting(key, reply.output)
-        })
-        .catch((error: unknown) => compactFailed(canvasId, html, error))
-        .finally(() => {
-          compactPending--
-        })
+    if (kept !== undefined) return { html: kept }
+    if (isActorCanvas(canvasId) || html.length < WORKER_THRESHOLD || !html.includes(DOOP_ATTR.instance)) {
+      const { source, map } = convert(canvasId, () => restingMap(html, defs, { stored }))
+      return keepResting(key, { html: source, map })
     }
-    return keepResting(key, restingHtml(html, defs, { stored }))
+    const list = [...defs]
+    return compact({ canvasId, html, defs: list, storedIds: list.filter(stored).map((def) => def.id) })
+      .then((reply) => {
+        const { source, map } = converted(reply)
+        return keepResting(key, { html: source, map: map && unpackMap(source, html, map, list) })
+      })
+      .catch((error: unknown) => compactFailed(canvasId, html, error))
   } catch (error) {
     return compactFailed(canvasId, html, error)
   }
+}
+
+function convert<T>(canvasId: string, work: () => T): T {
+  return converted(workerOperation('compact frame', canvasId, work))
+}
+
+/** What a conversion answered, on either thread. */
+function converted<T>(reply: WorkerReply<T>): T {
+  if (reply.ok) return reply.output
+  throw new Error(reply.message)
 }
 
 /** every mutable canvas column but the access and listing ones, so insert and upsert can't drift apart */
@@ -978,7 +1001,9 @@ export function saveFrame(f: Frame, immediate = false) {
   frameQueue.queueFrameRow(f, immediate)
 }
 
-async function writeFrameRow(f: Frame, allowWorker: boolean) {
+/** `mustLand`: the caller needs a row of the frame as it is or newer on disk when this resolves,
+ *  so a save made meanwhile is written too rather than left to its own turn. */
+async function writeFrameRow(f: Frame, mustLand: boolean): Promise<void> {
   const onActor = isActorCanvas(f.canvasId)
   /* a reference needs its definition's row: the canvas's queued component writes go first,
      and the frame is read once they have landed, as it stands then */
@@ -987,7 +1012,7 @@ async function writeFrameRow(f: Frame, allowWorker: boolean) {
     await pendingComponentWrites(f.canvasId)
     /* A delete and a later save under the same id must not revive this frame. */
     if (!componentsOf(f.canvasId) || (before && !frameWritePending(f.id))) return
-    if (allowWorker && frameQueue.generation(f.id) !== before) return
+    if (!mustLand && frameQueue.generation(f.id) !== before) return
   }
   const generation = frameQueue.generation(f.id)
   /* canvas-actors: the row carries everything but the HTML, which lives on the actor; a frame
@@ -995,13 +1020,19 @@ async function writeFrameRow(f: Frame, allowWorker: boolean) {
   const html = onActor && !htmlLoaded(f) ? undefined : f.html
   // Capture the fields and the document together, before any worker wait.
   const row = frameRow(f, '')
-  let resting = onActor ? '' : atRest(f.canvasId, html ?? '', allowWorker)
+  let resting = onActor ? { html: '' } : atRest(f.canvasId, html ?? '', frameMapOf(f))
   if (resting instanceof Promise) {
     resting = await resting
-    // A later save owns its own debounce. A deleted or already flushed row must stay gone.
-    if (frameQueue.generation(f.id) !== generation || !componentsOf?.(f.canvasId) || isActorCanvas(f.canvasId)) return
+    if (!componentsOf?.(f.canvasId) || isActorCanvas(f.canvasId)) return
+    if (frameQueue.generation(f.id) !== generation) {
+      /* what was converted is the frame a moment ago: the next conversion starts from it */
+      if (resting.map && htmlLoaded(f)) keepFrameMap(f, resting.map)
+      // A later save owns its own debounce. A deleted or already flushed row must stay gone.
+      return mustLand && frameWritePending(f.id) ? writeFrameRow(f, mustLand) : undefined
+    }
   }
-  row.html = resting
+  if (!onActor && htmlLoaded(f)) keepFrameMap(f, resting.map)
+  row.html = resting.html
   const { id, createdAt, ...set } = row
   await db.insert(t.frames).values(row).onConflictDoUpdate({ target: t.frames.id, set })
   /* a save made while this one was in flight keeps the frame dirty */
@@ -1113,12 +1144,13 @@ const MAX_FRAME_VERSIONS = 50
 /** A version is stored like a frame's row: its instances as references, made when its turn
  *  to be written comes, once the canvas's queued component writes have landed (a reference
  *  needs its definition's row). A preview or a restore renders them from the components as
- *  they are then. */
-export function saveFrameVersion(version: FrameVersion) {
+ *  they are then. `map` is the frame's when it was replaced. */
+export function saveFrameVersion(version: FrameVersion, map?: FrameMap) {
   void queueVersionWrite(version.frameId, version.canvasId, async () => {
     if (!isActorCanvas(version.canvasId) && componentsOf?.(version.canvasId)?.length)
       await pendingComponentWrites(version.canvasId)
-    await appendFrameVersion({ ...version, html: await atRest(version.canvasId, version.html) })
+    const { html } = await atRest(version.canvasId, version.html, map)
+    await appendFrameVersion({ ...version, html })
   })
 }
 

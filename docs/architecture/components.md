@@ -312,7 +312,9 @@ retains a refused draft in the session. Agents call `get_frame` with `frame_id` 
 and pass the returned binding in `child_swap`.
 Up to 20 independent edits on one frame share a receipt.
 
-The browser pages source by viewport. For large linked frames, the server sizes the page using expanded
+The browser pages source by viewport. A large frame the server has a map of (`shared/frameMap.ts`) goes out as its
+source with no conversion, and the editor saves it back without the instances an edit left alone
+(`shared/compactSave.ts`). For other large linked frames, the server sizes the page using expanded
 HTML, then verifies a smaller reference document in a worker. It tries the stored source first when available.
 Only an exact match can replace the expanded response. The browser worker uses the room's definitions and
 checks the expansion digest before accepting editable HTML. A mismatch or timeout requests the server copy.

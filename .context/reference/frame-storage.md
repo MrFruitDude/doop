@@ -23,12 +23,15 @@ page: [INDEX.md](INDEX.md).
   copy is stored written out and goes compact frame by frame; `persist.restFramesThrough`, wired in `server/wiring.ts`, hands it the canvas's components), and
   only for an instance whose reference, expanded there and then, gives exactly the markup the write
   pipeline would hold for it; an instance of an unknown, deleted, hollow or not-yet-stored definition
-  stays written out. For a local frame or history version with instance markup and at least 32,768
-  UTF-16 code units, a cache miss goes to a single worker (`server/compactFrameWorker.ts`). The worker
-  gets the definitions and which ones are stored. If those change, the worker fails or four jobs are
-  already pending, the write keeps the full HTML. A later save or deletion invalidates an in-flight
-  frame row by its write generation. An explicit `saveFrameNow` still compacts inline because its
-  caller needs that row on disk before it can continue. Tests include `frameCompaction.test.ts`.
+  stays written out. A frame with a map (next entry) has only its changes converted, on the request
+  thread. Any other local frame or history version with instance markup and at least 32,768 UTF-16 code
+  units goes to a single worker (`server/compactFrameWorker.ts`), which gets the definitions and which
+  ones are stored. A busy worker is waited for: load never changes the form a frame is stored in. A
+  conversion has a work budget of its own, not what is left of the edit's. One that finishes after a
+  definition changed is kept, for a reference renders from the definition as it is when read. Only a
+  worker that fails leaves the full HTML. A later save or deletion invalidates an in-flight frame row by
+  its write generation, and a row that must land (`saveFrameNow`) is then written from the frame as it
+  stands. Tests include `frameCompaction.test.ts`.
   `wakingHtml` writes references out where the store reads frame HTML
   (`server/pageFrameWorker.ts` for page loads, `store.wakeHtml` for `renderableFrame`, the version
   preview and restore), one frame per operation, and brings instances stored written out up to their
@@ -42,6 +45,18 @@ page: [INDEX.md](INDEX.md).
   actors). Rolling the code back past this needs the compact rows, and actor frames, written out first. Tests: `frameRest.test.ts`,
   `compactFrames.server.test.ts`, `frameRerenderStore.test.ts`, `frameRestBench.test.ts` (the round
   trips on a small page each run; what a heavy page costs to read and store with `RUN_BENCH=1`).
+- Frame maps (`shared/frameMap.ts`, `server/frameMaps.ts`): a loaded frame of at least 32,768 UTF-16 code
+  units keeps where each outermost reference of its source stands in its HTML, and the reference's text, so
+  that work on it costs what changed. An edited document takes back the references of the instances the edit
+  left alone (`mixedDocument`), and only the small document left is converted (`shared/frameLift.ts`),
+  prepared for a write (`shared/framePatch.ts`) or shown to an agent (`shared/agentFrame.ts`). The answer is
+  always what the whole document gives. Where only that can tell, the map answers undefined and the caller
+  reads all of it: a frame holding a component's main, a definition replaced since the map was made, markup
+  left open ahead of an instance, or too much changed to parse on the request thread (`MAX_PARSE_HERE`). A map
+  comes from a page read, a save or a re-render and goes when the page leaves memory. It holds the references
+  and not the source, which it puts together when asked, so it adds little to the frame's memory. A function
+  that builds one must not close over the source. Tests: `frameLift.fast.test.ts`, `framePatch.fast.test.ts`
+  (each edit against the whole pass), `canvasWrites.test.ts`.
 - For direct edits to compact HTML, `server/db/writes/componentTransaction.ts` provides a
   transaction for the server writer. The writer supplies all
   definitions needed by the frame and its history, including nested ones, and checks the
@@ -185,6 +200,13 @@ page: [INDEX.md](INDEX.md).
   documents through pans and zooms. Once the
   page changes, only explicit reads, selections and edits keep its documents loaded.
   The browser verifies worker output against the server digest and can request the server expansion.
+  A frame with an exact map is sent as its source at no cost, with where its references stand (`spans`). The
+  editor then saves it without the instances an edit left alone (`shared/compactSave.ts`): the server writes
+  those out from its own map, checks the document's length and checksum, runs the save as one of the whole document, and answers with
+  the one replacement (`htmlEdit`) that makes the browser's document the stored one. If its map does not match,
+  it refuses with 422 `send_whole` before writing, and the browser sends the whole document. A canvas on an
+  actor takes whole documents. Tests: `compactSave.fast.test.ts`, `compactSave.server.test.ts`,
+  `compactSaveClient.test.ts`.
   Mobile asks for composed HTML. Streaming and fallback views are read-only. See
   `tests/support/frameViews.ts`.
 

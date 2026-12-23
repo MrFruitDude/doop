@@ -1,9 +1,11 @@
 import { type ComponentDef, markRenderRev } from '../shared/components.ts'
 import { withCanvasSupplies, type CanvasSupplies } from '../shared/frameCommands.ts'
 import { sameSource, storedForm } from '../shared/frameCompose.ts'
+import { restingMap } from '../shared/frameLift.ts'
+import { packMap, type FrameMap } from '../shared/frameMap.ts'
 import { prepareFrameHtml, type FrameWriteStore } from '../shared/framePipeline.ts'
 import { WorkBudgetError } from './workBudget.ts'
-import { sameAtRest } from './frameRest.ts'
+import { restingHtml } from './frameRest.ts'
 import { env } from './env.ts'
 
 export interface RenderInput {
@@ -13,23 +15,38 @@ export interface RenderInput {
   by: string
   defs: ComponentDef[]
   supplies: CanvasSupplies
+  /** what `html` is stored as, where the caller has it (server/frameMaps.ts) */
+  source?: string
 }
 
+/** What a component change made of a frame: a `rerender` leaves what is stored for it as it is. */
+export type FinishedRender =
+  | { kind: 'unchanged'; icons?: string; map?: undefined }
+  | { kind: 'rerender' | 'write'; html: string; icons?: string; map?: FrameMap }
+
 /** Identical finishing and comparison for a small frame here and a large one in the worker. */
-export function finishRender(prepared: string, prior: string, defs: ComponentDef[], supplies: CanvasSupplies) {
+export function finishRender(
+  prepared: string,
+  prior: string,
+  defs: ComponentDef[],
+  supplies: CanvasSupplies,
+  priorSource?: string,
+): FinishedRender {
   const composed = withCanvasSupplies(prepared, supplies)
   const html = storedForm(composed, defs, env.DOOP_LEAN_FRAME_STORAGE)
   const icons = composed.includes('/icons/iconify/') ? composed : undefined
-  if (sameSource(html, prior, defs, env.DOOP_LEAN_FRAME_STORAGE)) return { kind: 'unchanged', icons } as const
+  if (sameSource(html, prior, defs, env.DOOP_LEAN_FRAME_STORAGE)) return { kind: 'unchanged', icons }
   /* When the comparison runs out of budget, keep the ordinary write. */
   if (env.DOOP_COMPACT_FRAME_STORAGE) {
     try {
-      if (sameAtRest(html, prior, defs)) return { kind: 'rerender', html, icons } as const
+      const { source, map } = restingMap(html, defs)
+      const kind = source === priorSource || source === restingHtml(prior, defs) ? 'rerender' : 'write'
+      return { kind, html, icons, map }
     } catch (error) {
       if (!(error instanceof WorkBudgetError)) console.error('[frames] comparing a frame at rest failed', error)
     }
   }
-  return { kind: 'write', html, icons } as const
+  return { kind: 'write', html, icons }
 }
 
 /** Each worker sees its own writes to a private copy of the definitions. External
@@ -72,6 +89,8 @@ export function renderSnapshot(input: RenderInput) {
   const { frameId, html, by, defs, supplies } = input
   return inFrameSnapshot(input, (snapshot, saved) => {
     const prepared = prepareFrameHtml(snapshot, frameId, html, by, html)
-    return { saved, changed: prepared.changed, result: finishRender(prepared.html, html, defs, supplies) }
+    const { map, ...result } = finishRender(prepared.html, html, defs, supplies, input.source)
+    const packed = map && packMap(map, defs)
+    return { saved, changed: prepared.changed, result, map: packed && { source: map.source, packed } }
   })
 }
