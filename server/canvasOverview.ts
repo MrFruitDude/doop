@@ -8,7 +8,8 @@ import { placementsOf } from './componentPlacements.ts'
 import { customAgentsForCanvas } from './customAgents.ts'
 import { env } from './env.ts'
 import { existingStyle, existingStyleBrief } from './existingStyle.ts'
-import { htmlLoaded } from './frameHtml.ts'
+import { htmlLoaded, residentSource } from './frameHtml.ts'
+import { standingMap } from './frameMaps.ts'
 import { frameLength } from './storedText.ts'
 import { fontsForCanvas } from './fonts.ts'
 import { builtFrameDesign, describeSyncFlow, getSyncFlow } from './ingest.ts'
@@ -79,8 +80,12 @@ const compactNote = (frames: number) =>
 
 /** The design frame a built frame renders, read only while its HTML is in memory: a list of frames reads their
  *  outlines, not their HTML (server/storedText.ts), and a built frame is made on its design's page by a frame tool,
- *  which loads it. */
-const builtForOf = (f: Frame) => (htmlLoaded(f) ? builtFrameDesign(f.html) : undefined)
+ *  which loads it. Its marker is in the frame's own text, so a frame held as its references is read as that text,
+ *  never written out. */
+function builtForOf(f: Frame): string | undefined {
+  if (!htmlLoaded(f)) return undefined
+  return builtFrameDesign(standingMap(f)?.source ?? residentSource(f) ?? f.html)
+}
 
 export function frameSummary(f: Frame, images?: FrameImage[]) {
   const builtFor = builtForOf(f)
