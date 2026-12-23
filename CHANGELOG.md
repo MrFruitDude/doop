@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.52.13](https://github.com/MrFruitDude/doop/compare/v0.52.12...v0.52.13) (2026-12-23)
+
+
+### Performance
+
+* **server:** hold large component frames as their references in memory ([#1036](https://github.com/MrFruitDude/doop/issues/1036)) ([6cac365](https://github.com/MrFruitDude/doop/commit/6cac365ef526c5d8ed3de533226373d437f5fcdf))
+* **server:** hold large component frames as their references in memory (doop-design/doop[#1036](https://github.com/MrFruitDude/doop/issues/1036)) ([a387123](https://github.com/MrFruitDude/doop/commit/a387123bf1c420efa676c27924bbfe70b07466dd))
+
 ## [0.52.12](https://github.com/MrFruitDude/doop/compare/v0.52.11...v0.52.12) (2026-12-23)
 
 
