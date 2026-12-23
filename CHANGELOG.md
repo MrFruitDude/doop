@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.52.11](https://github.com/MrFruitDude/doop/compare/v0.52.10...v0.52.11) (2026-12-23)
+
+
+### Bug Fixes
+
+* **shared:** keep slot content in its slot when slots are renamed ([doop-design/doop#1032](https://github.com/doop-design/doop/pull/1032)) ([568f499](https://github.com/MrFruitDude/doop/commit/568f49956ea2b015505447801d52be3b15230fdc))
+
+
+### Performance
+
+* **server:** render component changes from the stored references ([doop-design/doop#1033](https://github.com/doop-design/doop/pull/1033)) ([568f499](https://github.com/MrFruitDude/doop/commit/568f49956ea2b015505447801d52be3b15230fdc))
+
 ## [0.52.10](https://github.com/MrFruitDude/doop/compare/v0.52.9...v0.52.10) (2026-12-23)
 
 
