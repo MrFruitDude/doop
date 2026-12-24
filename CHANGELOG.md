@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.54.0](https://github.com/MrFruitDude/doop/compare/v0.53.0...v0.54.0) (2026-12-24)
+
+
+### Features
+
+* **canvas:** keep the desktop editor in 640-900px windows with a mouse ([#1052](https://github.com/MrFruitDude/doop/issues/1052)) ([86f7f93](https://github.com/MrFruitDude/doop/commit/86f7f93e0bdad079797c4925fcd5a0834b2f4e3f))
+* **canvas:** keep the desktop editor in 640-900px windows with a mouse (doop-design/doop[#1052](https://github.com/MrFruitDude/doop/issues/1052)) ([0b1548e](https://github.com/MrFruitDude/doop/commit/0b1548ed3ac6517ec6a7095f8c566391e2e44ecb))
+
+
+### Bug Fixes
+
+* **sync:** expect the fork's Zoop export title in the canvas layout test ([fb07ac4](https://github.com/MrFruitDude/doop/commit/fb07ac462aa2289546cdddde7e521e0e08513465))
+
 ## [0.53.0](https://github.com/MrFruitDude/doop/compare/v0.52.14...v0.53.0) (2026-12-24)
 
 
