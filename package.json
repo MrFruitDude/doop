@@ -1,6 +1,6 @@
 {
   "name": "doop",
-  "version": "0.52.14",
+  "version": "0.53.0",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
