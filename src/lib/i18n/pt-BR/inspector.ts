@@ -536,6 +536,7 @@ export const inspector: Catalog['inspector'] = {
   copyShaderCode: 'Copiar código React',
   shaderCodeCopied: 'Código do shader copiado',
   deleteFailed: 'Não foi possível excluir um ou mais quadros. Tente novamente.',
+  restoreFailed: 'Não foi possível trazer de volta um ou mais quadros. Tente novamente.',
   frameSize: 'Modelos de frame',
   frameSizePhone: 'Celular',
   frameSizeTablet: 'Tablet',
