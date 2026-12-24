@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.27.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.26.2...desktop-v0.27.0) (2026-12-24)
+
+
+### Features
+
+* **editor:** bring text, layer and page search into one find panel (doop-design/doop[#1050](https://github.com/MrFruitDude/doop/issues/1050)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+
+
+### Bug Fixes
+
+* **android:** show GitHub sign-in when enabled by the server (doop-design/doop[#1015](https://github.com/MrFruitDude/doop/issues/1015)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **editor:** bring a deleted frame back whatever files it holds (doop-design/doop[#1047](https://github.com/MrFruitDude/doop/issues/1047)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **editor:** give the bottom tool rail the side rail's measures (doop-design/doop[#1051](https://github.com/MrFruitDude/doop/issues/1051)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **editor:** keep the tool rail off the top bar at 900px (doop-design/doop[#1049](https://github.com/MrFruitDude/doop/issues/1049)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* isolate canvas downloads from worker replacement (doop-design/doop[#1011](https://github.com/MrFruitDude/doop/issues/1011)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* preserve instance fills when named slots move (doop-design/doop[#1010](https://github.com/MrFruitDude/doop/issues/1010)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* preserve the contents of slots hosted on HTML templates (doop-design/doop[#1009](https://github.com/MrFruitDude/doop/issues/1009)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* require complete cold frame loads under concurrent edits (doop-design/doop[#1012](https://github.com/MrFruitDude/doop/issues/1012)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **server:** read unclosed tags and strings in frame HTML once (doop-design/doop[#1046](https://github.com/MrFruitDude/doop/issues/1046)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+
 ## [0.26.2](https://github.com/MrFruitDude/doop/compare/desktop-v0.26.1...desktop-v0.26.2) (2026-12-22)
 
 
