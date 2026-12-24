@@ -197,7 +197,7 @@ describe.skipIf(!findBrowserPath())('the canvas layout by width and pointer', ()
 
     const [exportAction] = await page.$$(`${items}::-p-text(Export)`)
     await exportAction!.click()
-    await page.waitForSelector('[role="dialog"] ::-p-text(Export from Doop)')
+    await page.waitForSelector('[role="dialog"] ::-p-text(Export from Zoop)')
   })
 
   it.each(layouts)('leaves Import out for a viewer at $width px with a $pointer', async ({ width, pointer, items }) => {
