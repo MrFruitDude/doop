@@ -44,7 +44,8 @@ page: [INDEX.md](INDEX.md).
   window resize and `fullscreenchange`. See `fullScreen.test.ts` and `prototype.browser.test.ts`.
 - Name and character: the product is Zoop in everything a person reads (DESIGN.md, Name and character). Zoop
   appears asleep in an empty state, stuck on a not-found screen and working on an agent's "is designing" tag; the
-  Zoop colour scheme is the brand board's full look.
+  Zoop colour scheme is the brand board's full look. The character (`Logo.tsx`, `zoop.css`) is ink with eyes cut
+  from the ground in every scheme; app icons come from one SVG (`scripts/brand-icons.mjs`).
 - Colour scheme (`src/lib/colorScheme.ts`, Settings -> Appearance -> Color scheme): a second
   choice beside light / dark, kept per browser under `doop-color-scheme` and painted by
   `index.html` as `data-scheme` on `<html>`. `doop` (no attribute) is the palette in DESIGN.md; `papyrus`
