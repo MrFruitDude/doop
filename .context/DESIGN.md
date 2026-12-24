@@ -9,8 +9,8 @@ rather than hand-rolling primitives; it writes into `src/components/ui` per the 
 
 The product is **Zoop** in everything a person reads (wordmark, titles, copy, emails, app icons). Code keeps its
 `doop` identifiers (`data-doop-*`, `doop://`, package, tool and role names, the bundle id): renaming them breaks
-installed apps, connected agents and the upstream sync. Zoop, the character (`Logo.tsx`, `zoop.css`), is ink with
-eyes cut from the ground in every scheme; app icons come from one SVG (`scripts/brand-icons.mjs`).
+installed apps, connected agents and the upstream sync. The character and app icons:
+[reference/app-shell.md](reference/app-shell.md).
 
 ## Palette
 
@@ -86,8 +86,8 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   (`calc(var(--radius) * N)`). The shapes the system actually draws have names: `rounded-tag`
   (4px, badges and checkbox squares), `rounded-row` (7px, list and rail rows), `rounded-control`
   (8px, buttons and fields), `rounded-pill` (10px, chips and pills), `rounded-card` (12px, cards
-  and tiles), `rounded-panel` (14px, floating panels and modals), `rounded-feature` (24px, a roomy card
-  concentric with its 16px-inset control). Reach for these before a
+  and tiles), `rounded-panel` (14px, floating panels and modals), `rounded-feature` (24px, a card around a
+  16px-inset control). Reach for these before a
   `rounded-[Npx]`. Marks on the canvas have their own: `rounded-pin` (a comment pin's teardrop),
   `rounded-flag` (a cursor's name flag), `rounded-mark` (2px at any zoom) and `rounded-inherit`.
 - No borders on controls: `--shadow-ring` (`shadow-ring`, 1px ring + soft drop) for inputs, chips and
@@ -103,8 +103,8 @@ White system (Doop UI v2, canvas guideline `doop-ui-system`): neutral greys, no 
   browser. `index.html` paints it before the bundle loads; `src/lib/theme.ts` owns it after that
   (`initTheme()` in `main.tsx`, `useTheme()` in components). Controls: Settings -> Appearance and
   the account menu.
-- Colour scheme (`src/lib/colorScheme.ts`, `data-scheme`): `doop` (above), `papyrus`, `zoop` (the brand board;
-  lime `--live` only for an agent at work). Tokens only; [reference/app-shell.md](reference/app-shell.md).
+- Colour scheme (`data-scheme`): `doop` (above), `papyrus`, `zoop`; tokens only
+  ([reference/app-shell.md](reference/app-shell.md)).
 - `--success` / `--success-ink` and `--warning` / `--warning-ink` are the status colors; use
   them (`bg-success`, `text-success-ink`) rather than literal greens. Text on an ink fill is
   `text-paper`, never `text-white`, so it flips with the theme; on a brand fill `text-on-brand`. `text-white` is for
@@ -152,3 +152,5 @@ there; only its name goes in the list below.
 
 - `--breakpoint-xs`: `30rem`, `--breakpoint-md`: `56.3125rem` (`MOBILE_QUERY` in JS) - custom additions on top of
   Tailwind's defaults.
+- `phone:` / `desktop:` - the canvas's two layouts ([reference/editor.md](reference/editor.md)): style the canvas with
+  them, never `md:`. A text field takes its design size at `desktop:` (`text-base desktop:text-body`): iOS zooms under 16px.

@@ -7,7 +7,7 @@ import { LandscapeIcon, PortraitIcon, RotateQuarterIcon } from './ui/icons'
 
 type SizePatch = Partial<Pick<Frame, 'width' | 'height' | 'rotation'>>
 
-const quietButton = 'h-[26px] w-full rounded-row bg-sub text-ink-soft hover:bg-paper-deep max-md:min-h-10'
+const quietButton = 'h-[26px] w-full rounded-row bg-sub text-ink-soft hover:bg-paper-deep phone:min-h-10'
 
 /** Beside the rotation field: a quarter turn (counter-clockwise;
  *  ⌥ turns clockwise) and the portrait / landscape swap. */

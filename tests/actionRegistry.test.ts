@@ -40,7 +40,6 @@ function stubHost(): ActionHost {
     guest: false,
     presenting: false,
     hideUiActive: true,
-    agentsOpen: false,
     openPalette: vi.fn(),
     openAgent: vi.fn(),
     openShortcuts: vi.fn(),
@@ -59,7 +58,6 @@ function stubHost(): ActionHost {
     duplicateCanvas: vi.fn(),
     present: vi.fn(),
     toggleHideUi: vi.fn(),
-    toggleAgents: vi.fn(),
   }
 }
 
