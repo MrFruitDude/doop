@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.54.1](https://github.com/MrFruitDude/doop/compare/v0.54.0...v0.54.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **actors:** declare the package versions the lockfile resolves ([#1055](https://github.com/MrFruitDude/doop/issues/1055)) ([96b246f](https://github.com/MrFruitDude/doop/commit/96b246fafc27853e0c748b156bdfc821b1ea7692))
+* **actors:** declare the package versions the lockfile resolves (doop-design/doop[#1055](https://github.com/MrFruitDude/doop/issues/1055)) ([de267a3](https://github.com/MrFruitDude/doop/commit/de267a32ae58626762b177ad5ac1b686f9b592cc))
+
 ## [0.54.0](https://github.com/MrFruitDude/doop/compare/v0.53.0...v0.54.0) (2026-12-24)
 
 
