@@ -151,11 +151,13 @@ page: [INDEX.md](INDEX.md).
   `canvasActors.server.test.ts`.
 - Full-canvas REST reads (`GET /api/canvases/:id`, `server/canvasJson.ts`) stream one JSON object
   for large answers and canvases with compact residents. A worker expands, composes for clients
-  without `x-doop-composes-frames`, and encodes frames in order from a single snapshot. Batches
-  target 524,288 characters, with one larger frame allowed alone. Sending waits up to 30 seconds for
-  the socket to drain. Streamed answers omit the ETag and Content-Length. Above two concurrent streams
-  for one canvas or eight in all, the route answers 503 with Retry-After. Tests in `canvasJson.test.ts`
-  and `canvasJson.server.test.ts`.
+  without `x-doop-composes-frames`, and encodes frames in order from a single snapshot. Source batches
+  stand alone. For composed frames, the worker caches the snapshot's shared styles. If another
+  download times out and replaces the worker, the request resends those styles with the next
+  unwritten batch. Batches target 524,288 characters, with one larger frame allowed alone.
+  Sending waits up to 30 seconds for the socket to drain. Streamed answers omit the ETag and
+  Content-Length. Above two concurrent streams for one canvas or eight in all, the route answers
+  503 with Retry-After. Tests in `canvasJson.test.ts` and `canvasJson.server.test.ts`.
 - Editing the source as text (`shared/htmlSlots.ts`, `shared/htmlTokens.ts`): what goes into a frame's head or
   body (the token block, font faces and web-font links, component stylesheets and head tags, an import's marker,
   policy and `<base>`, the renderer's `<base>`) is inserted at an offset, so no other byte of the source moves:
