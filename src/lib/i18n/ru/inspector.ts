@@ -518,6 +518,7 @@ export const inspector: Catalog['inspector'] = {
   copyShaderCode: 'Копировать код React',
   shaderCodeCopied: 'Код шейдера скопирован',
   deleteFailed: 'Не удалось удалить часть фреймов. Попробуйте снова.',
+  restoreFailed: 'Не удалось вернуть часть фреймов. Попробуйте снова.',
   frameSize: 'Шаблоны фреймов',
   frameSizePhone: 'Телефон',
   frameSizeTablet: 'Планшет',

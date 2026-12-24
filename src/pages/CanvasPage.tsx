@@ -55,7 +55,6 @@ import { PresentMode } from '../components/PresentMode'
 import { CommandPalette } from '../components/CommandPalette'
 import { MainMenu } from '../components/MainMenu'
 import { ShortcutsSheet } from '../components/ShortcutsSheet'
-import { FindBar } from '../components/FindBar'
 import { LinkDialog } from '../components/LinkDialog'
 import { ImageEditHost } from '../components/ImageEditDialog'
 import { FrameHistoryModal } from '../components/FrameHistoryModal'
@@ -255,7 +254,7 @@ export function CanvasPage({
   /* open on desktop for anyone signed in: an editor gets the Agents panel,
      a viewer or commenter its Comments tab alone (ActivityPanel). A guest has
      no panel at all — the team's conversation is not sent to them. */
-  const [showActivity, setShowActivity] = useState(() => !guest && !window.matchMedia('(max-width: 900px)').matches)
+  const [showActivity, setShowActivity] = useState(() => !guest && !isMobile)
   /* ?connect=1 (the "connect your agent" email) lands on the Connect AI
      modal; the flag comes off the URL once the page is up so a reload or a
      copied link does not reopen it */
@@ -325,12 +324,10 @@ export function CanvasPage({
   const [showMobileLayers, setShowMobileLayers] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  /* the action registry's surfaces: ⌘K, the shortcuts sheet, the find bar,
-     the link dialog and a frame's version history */
+  /* the action registry's surfaces: ⌘K, the shortcuts sheet, the link
+     dialog and a frame's version history */
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [find, setFind] = useState<'find' | 'replace' | null>(null)
-  const [findStep, setFindStep] = useState<{ dir: 1 | -1; at: number } | null>(null)
   const [linkOpen, setLinkOpen] = useState(false)
   const [historyFrame, setHistoryFrame] = useState<Frame | null>(null)
   const placeImageRef = useRef<HTMLInputElement>(null)
@@ -442,6 +439,21 @@ export function CanvasPage({
     state.requestComposerFocus()
   }
 
+  /* ⌘F: Find lives in the Layers tab, so it opens that panel (a phone's sheet) and ends ⌘. hide-UI, since a field
+     under `hidden` cannot take focus */
+  function openFind(mode: 'find' | 'replace') {
+    const state = useStore.getState()
+    if (state.uiHidden) state.toggleUiHidden()
+    state.openFind(mode)
+    if (isMobile) setShowMobileLayers(true)
+  }
+
+  /* closing the sheet ends the Find in it, as collapsing the panel does */
+  function showLayersSheet(open: boolean) {
+    setShowMobileLayers(open)
+    if (!open) useStore.getState().closeFind()
+  }
+
   /* lend the action registry what only this page holds, fresh every render */
   useEffect(() => {
     const host: ActionHost = {
@@ -460,10 +472,11 @@ export function CanvasPage({
         if (!openExternal(`${location.origin}${path}`)) window.open(path, '_blank', 'noopener,noreferrer')
       },
       contactSupport: () => void openSupportChat(),
-      openFind: (mode) => setFind((open) => (open === 'replace' ? open : mode)),
+      openFind,
       findStep: (dir) => {
-        setFind((open) => open ?? 'find')
-        setFindStep({ dir, at: Date.now() })
+        const state = useStore.getState()
+        if (state.find) state.requestFindStep(dir)
+        else openFind('find')
       },
       openExport,
       openImport: () => setShowImport(true),
@@ -842,7 +855,6 @@ export function CanvasPage({
         className={cn('overflow-hidden', mobileGuest ? 'relative min-h-0 flex-1' : 'absolute inset-0')}
         style={chromeVars}
       >
-        {find && !presenting && !uiHidden && <FindBar mode={find} step={findStep} onClose={() => setFind(null)} />}
         <Stage
           onAddFrame={addFrame}
           insets={stageInsets}
@@ -1121,7 +1133,7 @@ export function CanvasPage({
               </div>
             </SheetContent>
           </Sheet>
-          <Sheet open={showMobileLayers && !uiHidden} onOpenChange={setShowMobileLayers}>
+          <Sheet open={showMobileLayers && !uiHidden} onOpenChange={showLayersSheet}>
             <SheetContent
               side="bottom"
               showCloseButton={false}
@@ -1132,7 +1144,7 @@ export function CanvasPage({
               className="max-h-[calc(100svh-56px)] gap-0 overflow-hidden rounded-t-panel border-line bg-surface p-0 shadow-pop data-[side=bottom]:h-[min(78svh,680px)]"
             >
               <SheetTitle className="sr-only">{t('canvas.layers')}</SheetTitle>
-              <LayersPanel onAddFrame={addFrame} surface="inline" onClose={() => setShowMobileLayers(false)} />
+              <LayersPanel onAddFrame={addFrame} surface="inline" onClose={() => showLayersSheet(false)} />
             </SheetContent>
           </Sheet>
           {/* ⌘. closes both sheets (and their backdrops) for the moment only:

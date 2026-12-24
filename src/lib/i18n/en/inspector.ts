@@ -536,6 +536,7 @@ export const inspector = {
   copyShaderCode: 'Copy React code',
   shaderCodeCopied: 'Shader code copied',
   deleteFailed: 'Couldn’t delete one or more frames. Please try again.',
+  restoreFailed: 'Couldn’t bring back one or more frames. Please try again.',
   frameSize: 'Frame templates',
   frameSizePhone: 'Phone',
   frameSizeTablet: 'Tablet',
