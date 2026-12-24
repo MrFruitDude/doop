@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.53.0](https://github.com/MrFruitDude/doop/compare/v0.52.14...v0.53.0) (2026-12-24)
+
+
+### Features
+
+* **editor:** bring text, layer and page search into one find panel ([#1050](https://github.com/MrFruitDude/doop/issues/1050)) ([28b8203](https://github.com/MrFruitDude/doop/commit/28b820347df51b4325efc8c89c0b83043e400354))
+* **editor:** bring text, layer and page search into one find panel (doop-design/doop[#1050](https://github.com/MrFruitDude/doop/issues/1050)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+
+
+### Bug Fixes
+
+* **android:** show GitHub sign-in when enabled by the server ([#1015](https://github.com/MrFruitDude/doop/issues/1015)) ([5b03256](https://github.com/MrFruitDude/doop/commit/5b03256c795dbab2a17b14eb930bb24a983abcc4))
+* **android:** show GitHub sign-in when enabled by the server (doop-design/doop[#1015](https://github.com/MrFruitDude/doop/issues/1015)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **editor:** bring a deleted frame back whatever files it holds ([#1047](https://github.com/MrFruitDude/doop/issues/1047)) ([a157574](https://github.com/MrFruitDude/doop/commit/a1575743a04165df43093d370d70e5ab64bb913c))
+* **editor:** bring a deleted frame back whatever files it holds (doop-design/doop[#1047](https://github.com/MrFruitDude/doop/issues/1047)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **editor:** give the bottom tool rail the side rail's measures ([#1051](https://github.com/MrFruitDude/doop/issues/1051)) ([a5e864c](https://github.com/MrFruitDude/doop/commit/a5e864c0cf9eca7a660783ace80806dc9072cf71))
+* **editor:** give the bottom tool rail the side rail's measures (doop-design/doop[#1051](https://github.com/MrFruitDude/doop/issues/1051)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **editor:** keep the tool rail off the top bar at 900px ([#1049](https://github.com/MrFruitDude/doop/issues/1049)) ([6371881](https://github.com/MrFruitDude/doop/commit/63718818816dd5a915794322ba0d557320cac968))
+* **editor:** keep the tool rail off the top bar at 900px (doop-design/doop[#1049](https://github.com/MrFruitDude/doop/issues/1049)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* isolate canvas downloads from worker replacement ([#1011](https://github.com/MrFruitDude/doop/issues/1011)) ([ec44de7](https://github.com/MrFruitDude/doop/commit/ec44de73589662b1659b2cec619560953c3bf931))
+* isolate canvas downloads from worker replacement (doop-design/doop[#1011](https://github.com/MrFruitDude/doop/issues/1011)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* preserve instance fills when named slots move ([#1010](https://github.com/MrFruitDude/doop/issues/1010)) ([1834abd](https://github.com/MrFruitDude/doop/commit/1834abd70564a7b03970e2d3842c6cc9ef740104))
+* preserve instance fills when named slots move (doop-design/doop[#1010](https://github.com/MrFruitDude/doop/issues/1010)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* preserve the contents of slots hosted on HTML templates ([#1009](https://github.com/MrFruitDude/doop/issues/1009)) ([0fff214](https://github.com/MrFruitDude/doop/commit/0fff214d414081e443600a3fb0dbffd20d828c56))
+* preserve the contents of slots hosted on HTML templates (doop-design/doop[#1009](https://github.com/MrFruitDude/doop/issues/1009)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* require complete cold frame loads under concurrent edits ([#1012](https://github.com/MrFruitDude/doop/issues/1012)) ([30f5fdd](https://github.com/MrFruitDude/doop/commit/30f5fdddf5d748bab1f213f2a39ad1d5d989bae6))
+* require complete cold frame loads under concurrent edits (doop-design/doop[#1012](https://github.com/MrFruitDude/doop/issues/1012)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+* **server:** read unclosed tags and strings in frame HTML once ([#1046](https://github.com/MrFruitDude/doop/issues/1046)) ([98674a4](https://github.com/MrFruitDude/doop/commit/98674a4e3a49b07c35c32ad965d07ac1e718a682))
+* **server:** read unclosed tags and strings in frame HTML once (doop-design/doop[#1046](https://github.com/MrFruitDude/doop/issues/1046)) ([570a176](https://github.com/MrFruitDude/doop/commit/570a176d62e1ec06e27246e6b89044cea3680d95))
+
 ## [0.52.14](https://github.com/MrFruitDude/doop/compare/v0.52.13...v0.52.14) (2026-12-23)
 
 
