@@ -50,6 +50,10 @@
             frames: s.canvas.frames.map((frame) => ({ id: frame.id, x: frame.x, y: frame.y })),
           }
         },
+        pan: (x) => {
+          const { viewport } = useCamera.getState()
+          useStore.getState().setViewport({ ...viewport, x: viewport.x - x })
+        },
       }
       createRoot(document.getElementById('root')).render(
         React.createElement(
