@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/MrFruitDude/doop/compare/desktop-v0.27.0...desktop-v0.27.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** write out a canvas of large frames on a worker before sending it ([doop-design/doop#1056](https://github.com/doop-design/doop/pull/1056)) ([9c1971d](https://github.com/MrFruitDude/doop/commit/9c1971d026c5001d6f1e68fc7de930db7618c8f7))
+
 ## [0.27.0](https://github.com/MrFruitDude/doop/compare/desktop-v0.26.2...desktop-v0.27.0) (2026-12-24)
 
 
