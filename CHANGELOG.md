@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.54.4](https://github.com/MrFruitDude/doop/compare/v0.54.3...v0.54.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** find and stamp elements of large frames on a worker ([#1070](https://github.com/MrFruitDude/doop/issues/1070)) ([d69b4b5](https://github.com/MrFruitDude/doop/commit/d69b4b52e949252e72d71a1d35e6e88f9b8f606c))
+* **server:** find and stamp elements of large frames on a worker (doop-design/doop[#1070](https://github.com/MrFruitDude/doop/issues/1070)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** keep work on a frame that did not change meanwhile ([#1080](https://github.com/MrFruitDude/doop/issues/1080)) ([b718a6c](https://github.com/MrFruitDude/doop/commit/b718a6cc89ec9fde3d20c33cfaccee15bb45d1e6))
+* **server:** keep work on a frame that did not change meanwhile (doop-design/doop[#1080](https://github.com/MrFruitDude/doop/issues/1080)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** place, change and detach instances in large frames on a worker ([#1079](https://github.com/MrFruitDude/doop/issues/1079)) ([7787ce2](https://github.com/MrFruitDude/doop/commit/7787ce2689c5d808cfe9abc8d2b4a4807a983cb6))
+* **server:** place, change and detach instances in large frames on a worker (doop-design/doop[#1079](https://github.com/MrFruitDude/doop/issues/1079)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** restore and show versions of large frames on a worker ([#1069](https://github.com/MrFruitDude/doop/issues/1069)) ([718dd5e](https://github.com/MrFruitDude/doop/commit/718dd5ee7d265aaeeae30d9bc4bc1cd3e0996520))
+* **server:** restore and show versions of large frames on a worker (doop-design/doop[#1069](https://github.com/MrFruitDude/doop/issues/1069)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** restyle a canvas for a token change on a worker (doop-design/doop[#1065](https://github.com/MrFruitDude/doop/issues/1065)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** work out streams into large frames on a worker (doop-design/doop[#1067](https://github.com/MrFruitDude/doop/issues/1067)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+
 ## [0.54.3](https://github.com/MrFruitDude/doop/compare/v0.54.2...v0.54.3) (2026-12-25)
 
 
