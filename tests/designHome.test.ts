@@ -34,9 +34,11 @@ beforeEach(() => {
   vi.mocked(workspaces.workspaceIdsFor).mockImplementation(() => teams.map((team) => team.id))
   vi.mocked(workspaces.getWorkspace).mockImplementation((id) => {
     const team = teams.find((t) => t.id === id)
-    return team ? ({ id: team.id, name: team.name } as workspaces.WorkspaceRecord) : undefined
+    return team
+      ? ({ id: team.id, name: team.name, status: team.active ? 'active' : 'inactive' } as workspaces.WorkspaceRecord)
+      : undefined
   })
-  vi.mocked(workspaces.isActive).mockImplementation((ws) => !!teams.find((t) => t.id === ws.id)?.active)
+  vi.mocked(workspaces.isActive).mockImplementation((ws) => ws.status === 'active')
   vi.mocked(workspaces.personalCanvasHome).mockImplementation(() => {
     const homes = teams.filter((team) => team.keepsAll)
     if (homes.length > 1) return 'ambiguous'
