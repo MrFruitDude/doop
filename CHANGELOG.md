@@ -5,18 +5,15 @@
 
 ### Bug Fixes
 
-* **billing:** store billing changes before they are answered ([#1088](https://github.com/MrFruitDude/doop/issues/1088)) ([e9d27e6](https://github.com/MrFruitDude/doop/commit/e9d27e6c164746a46418b6e92c6284e31686e7eb))
-* **billing:** store billing changes before they are answered (doop-design/doop[#1088](https://github.com/MrFruitDude/doop/issues/1088)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
-* **server:** work out a property edit of a large frame on a worker (doop-design/doop[#1090](https://github.com/MrFruitDude/doop/issues/1090)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+* **billing:** store billing changes before they are answered ([doop-design/doop#1088](https://github.com/doop-design/doop/pull/1088)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+* **server:** work out a property edit of a large frame on a worker ([doop-design/doop#1090](https://github.com/doop-design/doop/pull/1090)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
 * **sync:** mock the workspace status in the design home test ([5ef8bd9](https://github.com/MrFruitDude/doop/commit/5ef8bd9a0c25329819725ca80863fb958d10cd96))
 
 
 ### Documentation
 
-* plan storing changes before they are answered ([#1084](https://github.com/MrFruitDude/doop/issues/1084)) ([42b2b6c](https://github.com/MrFruitDude/doop/commit/42b2b6c22318744fe8a1203d805e1db067cbc021))
-* plan storing changes before they are answered (doop-design/doop[#1084](https://github.com/MrFruitDude/doop/issues/1084)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
-* tell agents to run only the tests their change affects ([#1071](https://github.com/MrFruitDude/doop/issues/1071)) ([46b2af4](https://github.com/MrFruitDude/doop/commit/46b2af480b8dd5ef0cf5ff689a070612d2e82c96))
-* tell agents to run only the tests their change affects (doop-design/doop[#1071](https://github.com/MrFruitDude/doop/issues/1071)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+* plan storing changes before they are answered ([doop-design/doop#1084](https://github.com/doop-design/doop/pull/1084)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+* tell agents to run only the tests their change affects ([doop-design/doop#1071](https://github.com/doop-design/doop/pull/1071)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
 
 ## [0.54.7](https://github.com/MrFruitDude/doop/compare/v0.54.6...v0.54.7) (2026-12-25)
 
