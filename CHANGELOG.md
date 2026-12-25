@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.54.4](https://github.com/MrFruitDude/doop/compare/v0.54.3...v0.54.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** find and stamp elements of large frames on a worker ([doop-design/doop#1070](https://github.com/doop-design/doop/pull/1070)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** keep work on a frame that did not change meanwhile ([doop-design/doop#1080](https://github.com/doop-design/doop/pull/1080)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** place, change and detach instances in large frames on a worker ([doop-design/doop#1079](https://github.com/doop-design/doop/pull/1079)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** restore and show versions of large frames on a worker ([doop-design/doop#1069](https://github.com/doop-design/doop/pull/1069)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** restyle a canvas for a token change on a worker ([doop-design/doop#1065](https://github.com/doop-design/doop/pull/1065)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+* **server:** work out streams into large frames on a worker ([doop-design/doop#1067](https://github.com/doop-design/doop/pull/1067)) ([39e4f0b](https://github.com/MrFruitDude/doop/commit/39e4f0b1528d409ded66d4a578717ae22a603a26))
+
 ## [0.54.3](https://github.com/MrFruitDude/doop/compare/v0.54.2...v0.54.3) (2026-12-25)
 
 
