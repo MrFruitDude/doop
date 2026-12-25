@@ -34,6 +34,8 @@ declare global {
         viewport: { x: number; y: number; zoom: number }
         frames: { id: string; x: number; y: number }[]
       }
+      /** a pan to the right that takes effect at once, where a wheel's waits for the next animation frame */
+      pan: (x: number) => void
     }
   }
 }
