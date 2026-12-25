@@ -33,7 +33,7 @@ import {
 } from './componentActions.ts'
 import { isLibrary, librariesForCanvas, workspaceCanvases } from './componentLibrary.ts'
 import * as actions from './actions.ts'
-import { componentReuseNotes, componentSystemNotes, frameReuseNotes } from './reuseNotes.ts'
+import { componentReuseNotes } from './reuseNotes.ts'
 import { store } from './store.ts'
 import type { Surface } from '../shared/inlineData.ts'
 import { componentMarkup, componentUpdateFields, inlineDataRefusal, submittedText } from './inlineData.ts'
@@ -42,7 +42,9 @@ import { transaction } from './journal.ts'
 import { WriteRefusedError } from './writeRefusal.ts'
 import { readableSources, runCanvasWrite, type ComponentView } from './canvasWrites.ts'
 import { updateLibraryConsumers } from './libraryUpdates.ts'
-import { shaderNotes } from '../shared/shaders.ts'
+import { frameShaderNotes } from '../shared/shaders.ts'
+import { htmlAtHand } from './frameHtml.ts'
+import { WORKER_THRESHOLD } from './frameThread.ts'
 import type { ComponentChange } from './changeChecks.ts'
 
 /**
@@ -886,36 +888,17 @@ export function libraryFeatureEvent(name: string, input: Record<string, unknown>
   return undefined
 }
 
-/** What an agent should hear after writing a frame: what could not be done with its components and,
- *  for a whole-frame write (`review`: create, replace, a finished stream), what it should have reused:
- *  a screen using none of the canvas's components, blocks repeated by hand, colors the canvas has as tokens. */
-export function componentWriteNotes(frame: Frame, { review = false }: { review?: boolean } = {}): string[] {
-  const notes = actions.takeComponentIssues(frame.id).map((issue) => `COMPONENT: ${issue.message}`)
-  const canvas = review ? store.getCanvas(frame.canvasId) : undefined
-  if (canvas) notes.push(...(optional(() => frameReuseNotes(canvas, frame)) ?? []))
-  /* shaders it cannot draw: an unknown one, parameters that do not check, a host that cannot hold one */
-  notes.push(...(optional(() => shaderNotes(frame.html)) ?? []))
-  return notes
+/** What could not be done with a frame's components when it was written. What a whole document should have
+ *  reused, and the shaders it cannot draw, are told with it by server/frameReview.ts. */
+export function componentIssueNotes(frame: Frame): string[] {
+  return actions.takeComponentIssues(frame.id).map((issue) => `COMPONENT: ${issue.message}`)
 }
 
-/** Frames whose stream has already heard the component-system note: said once, not per chunk. */
-const toldThisStream = new Set<string>()
-const SYSTEM_NOTE = 'COMPONENT SYSTEM:'
-
-/** The notes one chunk of a stream hears. Mid-stream, only the component-system note, the first
- *  time the screen's markup shows it is being drawn without components (the agent can still change
- *  course); the last chunk hears the whole review, without that note again. */
-export function streamChunkNotes(frame: Frame, { start, done }: { start?: boolean; done?: boolean }): string[] {
-  if (start) toldThisStream.delete(frame.id)
-  const told = toldThisStream.has(frame.id)
-  if (done) {
-    toldThisStream.delete(frame.id)
-    const notes = componentWriteNotes(frame, { review: true })
-    return told ? notes.filter((note) => !note.startsWith(SYSTEM_NOTE)) : notes
-  }
-  if (told) return []
-  const canvas = store.getCanvas(frame.canvasId)
-  const notes = canvas ? (optional(() => componentSystemNotes(canvas, frame)) ?? []) : []
-  if (notes.length) toldThisStream.add(frame.id)
+/** What an agent should hear after changing part of a frame: its component issues, and the shaders it cannot draw
+ *  (an unknown one, parameters that do not check, a host that cannot hold one) when its HTML is at hand, so a large
+ *  frame a worker changed is not written out here to look. */
+export function componentWriteNotes(frame: Frame): string[] {
+  const notes = componentIssueNotes(frame)
+  if (htmlAtHand(frame, WORKER_THRESHOLD)) notes.push(...(optional(() => frameShaderNotes(frame.html)) ?? []))
   return notes
 }

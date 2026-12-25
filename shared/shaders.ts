@@ -270,6 +270,11 @@ function customShaderCode(shader: ShaderInfo, params: ShaderParams): string {
 }
 
 /** What a frame write should hear about its shaders: one that will not draw, and why. */
+/** `shaderNotes` of a frame, parsing only one whose markup names a shader. */
+export function frameShaderNotes(html: string): string[] {
+  return html.includes(DOOP_ATTR.shader) ? shaderNotes(html) : []
+}
+
 export function shaderNotes(html: string): string[] {
   const notes: string[] = []
   const own = frameShaders(html)
