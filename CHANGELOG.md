@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.54.6](https://github.com/MrFruitDude/doop/compare/v0.54.5...v0.54.6) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** make and change components in large frames on a worker ([#1083](https://github.com/MrFruitDude/doop/issues/1083)) ([ef51346](https://github.com/MrFruitDude/doop/commit/ef513466029c4e2342f365afd129927561978606))
+* **server:** make and change components in large frames on a worker (doop-design/doop[#1083](https://github.com/MrFruitDude/doop/issues/1083)) ([f260d83](https://github.com/MrFruitDude/doop/commit/f260d8377bcdf5817f48c392912d13142a0a8377))
+
 ## [0.54.5](https://github.com/MrFruitDude/doop/compare/v0.54.4...v0.54.5) (2026-12-25)
 
 
