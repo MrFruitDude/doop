@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.3](https://github.com/MrFruitDude/doop/compare/v0.54.2...v0.54.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** prepare agent and api frame saves on a worker (doop-design/doop[#1060](https://github.com/MrFruitDude/doop/issues/1060)) ([12a8b1c](https://github.com/MrFruitDude/doop/commit/12a8b1c38f798df16c468c455f8e2e6e98db320e))
+
 ## [0.54.2](https://github.com/MrFruitDude/doop/compare/v0.54.1...v0.54.2) (2026-12-25)
 
 
