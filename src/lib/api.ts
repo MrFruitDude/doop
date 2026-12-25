@@ -859,7 +859,8 @@ export const api = {
   /* file a workspace canvas in one of its folders, or on its top level (null) */
   moveCanvasToFolder: (id: string, folderId: string | null) =>
     req(`/api/canvases/${id}/folder`, { method: 'PUT', body: JSON.stringify({ folderId }) }),
-  duplicateCanvas: (id: string) => req<ClientCanvas>(`/api/canvases/${id}/duplicate`, { method: 'POST' }),
+  duplicateCanvas: (id: string) =>
+    req<Pick<ClientCanvas, 'id' | 'name'>>(`/api/canvases/${id}/duplicate`, { method: 'POST' }),
   claimCanvas: (id: string) => req(`/api/canvases/${id}/claim`, { method: 'POST' }),
   /* "Set as thumbnail": the frame dashboards preview the canvas by; null resets it */
   setCanvasThumbnail: (id: string, frameId: string | null) =>
@@ -891,7 +892,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ selected, version }),
     }),
-  copyCommunityCanvas: (id: string) => req<ClientCanvas>(`/api/community/${id}/copy`, { method: 'POST' }),
+  copyCommunityCanvas: (id: string) =>
+    req<Pick<ClientCanvas, 'id' | 'name'>>(`/api/community/${id}/copy`, { method: 'POST' }),
   /* collaborators: the owner plus invited members */
   listMembers: (canvasId: string) => req<CanvasMember[]>(`/api/canvases/${canvasId}/members`),
   inviteMember: (canvasId: string, email: string, role: CanvasRole = 'edit') =>
@@ -1068,12 +1070,16 @@ export const api = {
         body: JSON.stringify({ expectedFrameIds }),
       },
     ),
+  /** The frames of a large page come without their HTML: it is read when the page is shown. */
   duplicatePage: (canvasId: string, pageId: string) =>
     req<{
       page: import('../../shared/types').CanvasPageInfo
       pages: import('../../shared/types').CanvasPageInfo[]
-      frames: Frame[]
-    }>(`/api/canvases/${canvasId}/pages/${pageId}/duplicate`, { method: 'POST' }),
+      frames: import('../../shared/types').WireFrame[]
+    }>(`/api/canvases/${canvasId}/pages/${pageId}/duplicate`, {
+      method: 'POST',
+      body: JSON.stringify({ pagesOnDemand: true }),
+    }),
   createFrame: (canvasId: string, input: Partial<Frame> & { name: string }) => {
     const body = JSON.stringify({
       pageId: useStore.getState().canvas?.id === canvasId ? (useStore.getState().activePageId ?? undefined) : undefined,
