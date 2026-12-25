@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.9](https://github.com/MrFruitDude/doop/compare/v0.54.8...v0.54.9) (2026-12-25)
+
+
+### Performance
+
+* **server:** copy large pages and canvases from their stored source (doop-design/doop[#1093](https://github.com/MrFruitDude/doop/issues/1093)) ([08d2d73](https://github.com/MrFruitDude/doop/commit/08d2d73aca89ce2b727b4f99af4bf4a14c8cd1f4))
+
 ## [0.54.8](https://github.com/MrFruitDude/doop/compare/v0.54.7...v0.54.8) (2026-12-25)
 
 
