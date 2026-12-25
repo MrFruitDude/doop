@@ -8,6 +8,7 @@ import {
 } from './changeComponent.ts'
 import { changeInstances, insertInstance } from './changeInstances.ts'
 import { editFrame } from './editFrame.ts'
+import { prepareProperty, showProperty } from './editProperty.ts'
 import { restoreFrame, showVersion } from './restoreFrame.ts'
 import { restyleFrames } from './restyleFrames.ts'
 import { reviewFrame } from './reviewFrame.ts'
@@ -23,10 +24,12 @@ export const jobs = {
   editFrame,
   holdsElement,
   insertInstance,
+  prepareProperty,
   restoreFrame,
   restoreRevision,
   restyleFrames,
   reviewFrame,
+  showProperty,
   showVersion,
   stampElement,
   stampElements,
