@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.54.8](https://github.com/MrFruitDude/doop/compare/v0.54.7...v0.54.8) (2026-12-25)
+
+
+### Bug Fixes
+
+* **billing:** store billing changes before they are answered ([doop-design/doop#1088](https://github.com/doop-design/doop/pull/1088)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+* **server:** work out a property edit of a large frame on a worker ([doop-design/doop#1090](https://github.com/doop-design/doop/pull/1090)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+* **sync:** mock the workspace status in the design home test ([5ef8bd9](https://github.com/MrFruitDude/doop/commit/5ef8bd9a0c25329819725ca80863fb958d10cd96))
+
+
+### Documentation
+
+* plan storing changes before they are answered ([doop-design/doop#1084](https://github.com/doop-design/doop/pull/1084)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+* tell agents to run only the tests their change affects ([doop-design/doop#1071](https://github.com/doop-design/doop/pull/1071)) ([16eb553](https://github.com/MrFruitDude/doop/commit/16eb553ed4ae65dfabbbfcd885667060c82aa2df))
+
 ## [0.54.7](https://github.com/MrFruitDude/doop/compare/v0.54.6...v0.54.7) (2026-12-25)
 
 
