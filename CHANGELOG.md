@@ -5,7 +5,7 @@
 
 ### Bug Fixes
 
-* **server:** bound the text read to follow a change in a large frame (doop-design/doop[#1089](https://github.com/MrFruitDude/doop/issues/1089)) ([55cdcd9](https://github.com/MrFruitDude/doop/commit/55cdcd99139ab66898975e45b3aa3556aa62f622))
+* **server:** bound the text read to follow a change in a large frame ([doop-design/doop#1089](https://github.com/doop-design/doop/pull/1089)) ([55cdcd9](https://github.com/MrFruitDude/doop/commit/55cdcd99139ab66898975e45b3aa3556aa62f622))
 
 ## [0.54.6](https://github.com/MrFruitDude/doop/compare/v0.54.5...v0.54.6) (2026-12-25)
 
