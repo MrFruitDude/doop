@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.5](https://github.com/MrFruitDude/doop/compare/v0.54.4...v0.54.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** open frames nobody has read since they were written on a worker (doop-design/doop[#1081](https://github.com/MrFruitDude/doop/issues/1081)) ([ff90b77](https://github.com/MrFruitDude/doop/commit/ff90b7712b2e5c8950d6600ef97e039db93c9a09))
+
 ## [0.54.4](https://github.com/MrFruitDude/doop/compare/v0.54.3...v0.54.4) (2026-12-25)
 
 
