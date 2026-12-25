@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.54.2](https://github.com/MrFruitDude/doop/compare/v0.54.1...v0.54.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** write out a canvas of large frames on a worker before sending it ([#1056](https://github.com/MrFruitDude/doop/issues/1056)) ([b1cc0cb](https://github.com/MrFruitDude/doop/commit/b1cc0cb2031d15bd4f2297ba40ed33004c66f1ae))
+* **server:** write out a canvas of large frames on a worker before sending it (doop-design/doop[#1056](https://github.com/MrFruitDude/doop/issues/1056)) ([9c1971d](https://github.com/MrFruitDude/doop/commit/9c1971d026c5001d6f1e68fc7de930db7618c8f7))
+
 ## [0.54.1](https://github.com/MrFruitDude/doop/compare/v0.54.0...v0.54.1) (2026-12-24)
 
 
