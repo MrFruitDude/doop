@@ -71,8 +71,11 @@ export function registerFolderTools(server: McpServer, ctx: ToolContext): void {
     async () => {
       if (!ownerId) return err(NOT_SIGNED_IN)
       const theirs = await folderAccess(ownerId)
+      const ids = workspaces.workspaceIdsFor(ownerId)
+      /* one query for every workspace's folders, counted per workspace below */
+      const theirFolders = (await folders.foldersIn(ids)).filter((folder) => theirs.role(folder.id))
       return text(
-        workspaces.workspaceIdsFor(ownerId).flatMap((id) => {
+        ids.flatMap((id) => {
           const ws = workspaces.getWorkspace(id)
           if (!ws) return []
           return [
@@ -83,7 +86,7 @@ export function registerFolderTools(server: McpServer, ctx: ToolContext): void {
               can_add_canvases: workspaces.isActive(ws),
               keeps_every_canvas: ws.personalCanvases === 'off',
               /* only the folders this account may open: a private folder's existence is its people's business */
-              folder_count: folders.foldersIn(ws.id).filter((folder) => theirs.role(folder.id)).length,
+              folder_count: theirFolders.filter((folder) => folder.workspaceId === ws.id).length,
             },
           ]
         }),
