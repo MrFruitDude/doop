@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.12](https://github.com/MrFruitDude/doop/compare/v0.54.11...v0.54.12) (2026-12-27)
+
+
+### Performance
+
+* **server:** let signed-out visitors read frames in batches (doop-design/doop[#1102](https://github.com/MrFruitDude/doop/issues/1102)) ([2d746ea](https://github.com/MrFruitDude/doop/commit/2d746ea4d5ac5489403eaf054aac7bdb41568195))
+
 ## [0.54.11](https://github.com/MrFruitDude/doop/compare/v0.54.10...v0.54.11) (2026-12-27)
 
 
