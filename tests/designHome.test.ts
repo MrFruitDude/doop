@@ -47,6 +47,7 @@ beforeEach(() => {
   vi.mocked(workspaces.workspaceMemberIds).mockReturnValue(['a', 'b'])
   vi.mocked(folderAccess).mockImplementation(async () => ({
     role: () => null,
+    root: () => undefined,
     manages: () => false,
     mayFileIn: (workspaceId: string) => !!teams.find((team) => team.id === workspaceId)?.files,
   }))
