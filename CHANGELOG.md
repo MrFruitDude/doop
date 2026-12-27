@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.54.10](https://github.com/MrFruitDude/doop/compare/v0.54.9...v0.54.10) (2026-12-27)
+
+
+### Bug Fixes
+
+* **billing:** cancel the duplicate subscription whichever stripe reports first ([#1091](https://github.com/MrFruitDude/doop/issues/1091)) ([2fc0758](https://github.com/MrFruitDude/doop/commit/2fc0758ee6e10aaec016ddf2ff6757e84e3d26e3))
+* **billing:** cancel the duplicate subscription whichever stripe reports first (doop-design/doop[#1091](https://github.com/MrFruitDude/doop/issues/1091)) ([0a26888](https://github.com/MrFruitDude/doop/commit/0a268884877a3ed036eb2219092ce32a9871923e))
+* **sync:** read list_workspaces folder counts with upstream's async folders ([dc67ce4](https://github.com/MrFruitDude/doop/commit/dc67ce49dfdb9ac65dd0ff582c0a35ae343a7413))
+
+
+### Documentation
+
+* say that server code does not check the kind of canvas ([#1100](https://github.com/MrFruitDude/doop/issues/1100)) ([babc943](https://github.com/MrFruitDude/doop/commit/babc94331b131ff155c34748709e7acda2a0d27f))
+* say that server code does not check the kind of canvas (doop-design/doop[#1100](https://github.com/MrFruitDude/doop/issues/1100)) ([0a26888](https://github.com/MrFruitDude/doop/commit/0a268884877a3ed036eb2219092ce32a9871923e))
+
 ## [0.54.9](https://github.com/MrFruitDude/doop/compare/v0.54.8...v0.54.9) (2026-12-25)
 
 
