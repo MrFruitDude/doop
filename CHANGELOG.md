@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.11](https://github.com/MrFruitDude/doop/compare/v0.54.10...v0.54.11) (2026-12-27)
+
+
+### Bug Fixes
+
+* **server:** read large frames for agents on a worker (doop-design/doop[#1101](https://github.com/MrFruitDude/doop/issues/1101)) ([869c462](https://github.com/MrFruitDude/doop/commit/869c462f1a622885e9fb6cd2320c88c1479d63f7))
+
 ## [0.54.10](https://github.com/MrFruitDude/doop/compare/v0.54.9...v0.54.10) (2026-12-27)
 
 
