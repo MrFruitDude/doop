@@ -14,7 +14,7 @@ import { pickModel } from '../../models/agentModel.ts'
 import { DEFAULT_ROLE_ID } from '../../../shared/agents.ts'
 import type { AgentTask, Canvas } from '../../../shared/types.ts'
 import { agentToken, getInstallation, publicOrigin } from './oauth.ts'
-import { announceTeamCanvas, DesignHomeError, designHome, whoOpens } from '../../workspaces/designHome.ts'
+import { announceTeamCanvas, DesignHomeError, designHome, whoOpensCanvas } from '../../workspaces/designHome.ts'
 import { LinearError, linearQuery } from './client.ts'
 
 type Session = typeof linearSessions.$inferSelect
@@ -356,7 +356,7 @@ async function processSession(session: Session) {
         session,
         session.status === 'complete' ? 'response' : 'error',
         session.status === 'complete'
-          ? `The design is ready for review. ${link}\n\n${await whoOpens(session.canvasId ? store.getCanvas(session.canvasId)?.workspaceId : undefined)}`
+          ? `The design is ready for review. ${link}\n\n${await whoOpensCanvas(session.canvasId)}`
           : `${session.error || 'The design was stopped.'} ${link}`,
       )
       await db.update(linearSessions).set({ reported: true }).where(eq(linearSessions.id, session.id))

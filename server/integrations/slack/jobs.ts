@@ -12,7 +12,7 @@ import { pickModel } from '../../models/agentModel.ts'
 import { DEFAULT_ROLE_ID } from '../../../shared/agents.ts'
 import type { AgentTask, Canvas } from '../../../shared/types.ts'
 import { getInstallation, publicOrigin, type Installation } from './oauth.ts'
-import { announceTeamCanvas, DesignHomeError, designHome, whoOpens } from '../../workspaces/designHome.ts'
+import { announceTeamCanvas, DesignHomeError, designHome, whoOpensCanvas } from '../../workspaces/designHome.ts'
 import { postedMessage, postToResponseUrl, slackApi, SlackError } from './client.ts'
 import { buildPrompt, plainText, titleFor } from './prompt.ts'
 
@@ -211,7 +211,7 @@ async function resultMessage(session: Session): Promise<Message> {
     elements: [
       {
         type: 'mrkdwn',
-        text: `${await whoOpens(session.canvasId ? store.getCanvas(session.canvasId)?.workspaceId : undefined)} Mention @Doop in this thread to ask for changes.`,
+        text: `${await whoOpensCanvas(session.canvasId)} Mention @Doop in this thread to ask for changes.`,
       },
     ],
   })

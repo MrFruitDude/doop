@@ -1,3 +1,6 @@
+import { eq } from 'drizzle-orm'
+import { db } from '../db/index.ts'
+import { canvases } from '../db/schema.ts'
 import * as workspaces from './workspaces.ts'
 import { folderAccess } from './access.ts'
 import { tellMembers, workspaceRolesOf } from './workspaceMembers.ts'
@@ -86,6 +89,14 @@ export async function whoOpens(workspaceId: string | undefined): Promise<string>
   return name
     ? `The canvas is in the ${name} team on Doop, so its members can open it.`
     : 'The canvas belongs to the Doop installer; they can invite collaborators or enable link sharing.'
+}
+
+/** whoOpens for a canvas, from its row: an integration's canvas may have left memory by the time it reports. */
+export async function whoOpensCanvas(canvasId: string | null | undefined): Promise<string> {
+  const [row] = canvasId
+    ? await db.select({ workspaceId: canvases.workspaceId }).from(canvases).where(eq(canvases.id, canvasId))
+    : []
+  return whoOpens(row?.workspaceId ?? undefined)
 }
 
 /** A new canvas in a team shows up on its members' Home without a reload. */
