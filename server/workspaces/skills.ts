@@ -101,12 +101,12 @@ export async function setToolkitAdded(
   userId: string,
   id: string,
   added: boolean,
-  allowed: () => boolean,
+  allowed: () => Promise<boolean>,
 ): Promise<boolean> {
   if (!toolkitById(id)) return false
   const key = scopeKey(scope, userId)
   return inScopeOrder(key, async () => {
-    if (!allowed()) return false
+    if (!(await allowed())) return false
     if (added) {
       await db
         .insert(t.skillToolkits)
