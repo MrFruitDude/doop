@@ -324,7 +324,7 @@ async function dispatch(session: Session) {
     if (!committed) return
     if (!existing) {
       store.init([canvas])
-      announceTeamCanvas(canvas.workspaceId)
+      void announceTeamCanvas(canvas.workspaceId)
     }
     await actions.publishQueuedCard(canvas.id, card)
     const [latest] = await db.select().from(slackSessions).where(eq(slackSessions.id, session.id))

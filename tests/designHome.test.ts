@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workspaces from '../server/workspaces/workspaces.ts'
 import { folderAccess } from '../server/workspaces/access.ts'
-import { notifyUsers } from '../server/http/userEvents.ts'
+import { tellMembers, workspaceRolesOf } from '../server/workspaces/workspaceMembers.ts'
+import { readBillings } from '../server/workspaces/workspaceBilling.ts'
 import {
   announceTeamCanvas,
   designHome,
@@ -12,14 +13,15 @@ import {
 } from '../server/workspaces/designHome.ts'
 
 vi.mock('../server/workspaces/workspaces.ts', () => ({
-  workspaceIdsFor: vi.fn(),
   getWorkspace: vi.fn(),
-  isActive: vi.fn(),
   personalCanvasHome: vi.fn(),
-  workspaceMemberIds: vi.fn(),
 }))
 vi.mock('../server/workspaces/access.ts', () => ({ folderAccess: vi.fn() }))
-vi.mock('../server/http/userEvents.ts', () => ({ notifyUsers: vi.fn() }))
+vi.mock('../server/workspaces/workspaceMembers.ts', () => ({ workspaceRolesOf: vi.fn(), tellMembers: vi.fn() }))
+vi.mock('../server/workspaces/workspaceBilling.ts', () => ({
+  readBillings: vi.fn(),
+  mayGrow: ({ status }: { status: string }) => status === 'active',
+}))
 
 type Team = { id: string; name: string; active: boolean; files: boolean; keepsAll?: boolean }
 let teams: Team[] = []
@@ -31,20 +33,24 @@ function given(...list: Team[]) {
 beforeEach(() => {
   vi.clearAllMocks()
   teams = []
-  vi.mocked(workspaces.workspaceIdsFor).mockImplementation(() => teams.map((team) => team.id))
+  vi.mocked(workspaceRolesOf).mockImplementation(async () => new Map(teams.map((team) => [team.id, 'member'])))
   vi.mocked(workspaces.getWorkspace).mockImplementation((id) => {
     const team = teams.find((t) => t.id === id)
-    return team
-      ? ({ id: team.id, name: team.name, status: team.active ? 'active' : 'inactive' } as workspaces.WorkspaceRecord)
-      : undefined
+    return team ? ({ id: team.id, name: team.name } as workspaces.WorkspaceRecord) : undefined
   })
-  vi.mocked(workspaces.isActive).mockImplementation((ws) => ws.status === 'active')
-  vi.mocked(workspaces.personalCanvasHome).mockImplementation(() => {
+  vi.mocked(readBillings).mockImplementation(
+    async (ids) =>
+      new Map(
+        teams
+          .filter((team) => ids.includes(team.id))
+          .map((team) => [team.id, { status: team.active ? 'active' : 'inactive' }]),
+      ) as Awaited<ReturnType<typeof readBillings>>,
+  )
+  vi.mocked(workspaces.personalCanvasHome).mockImplementation(async () => {
     const homes = teams.filter((team) => team.keepsAll)
     if (homes.length > 1) return 'ambiguous'
     return homes[0] ? { workspaceId: homes[0].id } : null
   })
-  vi.mocked(workspaces.workspaceMemberIds).mockReturnValue(['a', 'b'])
   vi.mocked(folderAccess).mockImplementation(async () => ({
     role: () => null,
     root: () => undefined,
@@ -135,11 +141,11 @@ describe('who opens the canvas', () => {
     expect(whoOpens(undefined)).toMatch(/^The canvas belongs to the Doop installer/)
   })
 
-  it('tells the team’s members a canvas arrived, and nobody for a personal one', () => {
-    announceTeamCanvas('lumo')
-    expect(notifyUsers).toHaveBeenCalledWith(['a', 'b'], { type: 'canvases' })
-    vi.mocked(notifyUsers).mockClear()
-    announceTeamCanvas(undefined)
-    expect(notifyUsers).not.toHaveBeenCalled()
+  it('tells the team’s members a canvas arrived, and nobody for a personal one', async () => {
+    await announceTeamCanvas('lumo')
+    expect(tellMembers).toHaveBeenCalledWith('lumo')
+    vi.mocked(tellMembers).mockClear()
+    await announceTeamCanvas(undefined)
+    expect(tellMembers).not.toHaveBeenCalled()
   })
 })

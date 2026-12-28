@@ -1,6 +1,7 @@
 import * as workspaces from './workspaces.ts'
 import { folderAccess } from './access.ts'
-import { notifyUsers } from '../http/userEvents.ts'
+import { tellMembers, workspaceRolesOf } from './workspaceMembers.ts'
+import { mayGrow, readBillings } from './workspaceBilling.ts'
 import type { DesignHomes, DesignsStatus } from '../../shared/designHome.ts'
 
 /**
@@ -18,14 +19,22 @@ export class DesignHomeError extends Error {}
 
 /** The teams the installer may file a new canvas in, on the top level. */
 export async function designHomes(userId: string): Promise<DesignHomes> {
-  const access = await folderAccess(userId)
-  const teams = workspaces
-    .workspaceIdsFor(userId)
+  const ids = [...(await workspaceRolesOf(userId)).keys()]
+  const [access, billings, home] = await Promise.all([
+    folderAccess(userId),
+    readBillings(ids),
+    workspaces.personalCanvasHome(userId),
+  ])
+  const teams = ids
     .map((id) => workspaces.getWorkspace(id))
-    .filter((ws): ws is workspaces.WorkspaceRecord => !!ws && workspaces.isActive(ws) && access.mayFileIn(ws.id))
+    .filter((ws): ws is workspaces.WorkspaceRecord => {
+      if (!ws) return false
+      const billing = billings.get(ws.id)
+      return !!billing && mayGrow(billing) && access.mayFileIn(ws.id)
+    })
     .map((ws) => ({ id: ws.id, name: ws.name }))
     .sort((a, b) => a.name.localeCompare(b.name))
-  return { teams, personal: workspaces.personalCanvasHome(userId) === null }
+  return { teams, personal: home === null }
 }
 
 /** What an installation's saved pick is worth now: a team the installer can
@@ -38,8 +47,11 @@ async function currentPick(userId: string, chosen: string | null): Promise<strin
 /** The Integrations page's view of an installation's pick: the team its designs
  *  go in now (a stale pick shows as the default it falls back to). */
 export async function designsStatus(userId: string, chosen: string | null): Promise<DesignsStatus> {
-  const [homes, picked] = await Promise.all([designHomes(userId), currentPick(userId, chosen)])
-  const home = workspaces.personalCanvasHome(userId)
+  const [homes, picked, home] = await Promise.all([
+    designHomes(userId),
+    currentPick(userId, chosen),
+    workspaces.personalCanvasHome(userId),
+  ])
   return { ...homes, workspaceId: picked ?? (home && home !== 'ambiguous' ? home.workspaceId : null) }
 }
 
@@ -49,7 +61,7 @@ export async function designsStatus(userId: string, chosen: string | null): Prom
 export async function designHome(userId: string, chosen: string | null): Promise<{ workspaceId?: string }> {
   const picked = await currentPick(userId, chosen)
   if (picked) return { workspaceId: picked }
-  const home = workspaces.personalCanvasHome(userId)
+  const home = await workspaces.personalCanvasHome(userId)
   if (home === null) return {}
   if (home === 'ambiguous')
     throw new DesignHomeError('Pick the team for Doop’s designs on Doop’s Integrations page, then ask again.')
@@ -78,6 +90,6 @@ export function whoOpens(workspaceId: string | undefined): string {
 }
 
 /** A new canvas in a team shows up on its members' Home without a reload. */
-export function announceTeamCanvas(workspaceId: string | undefined): void {
-  if (workspaceId) notifyUsers(workspaces.workspaceMemberIds(workspaceId), { type: 'canvases' })
+export async function announceTeamCanvas(workspaceId: string | undefined): Promise<void> {
+  if (workspaceId) await tellMembers(workspaceId)
 }

@@ -4,7 +4,8 @@ import sharp from 'sharp'
 import { getAccounts, withFreshToken } from '../models/modelAccounts.ts'
 import type { ModelAccount } from '../models/modelAccounts.ts'
 import { getImagePref } from './imagePrefs.ts'
-import { getWorkspace, workspaceIdsFor } from '../workspaces/workspaces.ts'
+import { getWorkspace } from '../workspaces/workspaces.ts'
+import { workspaceRolesOf } from '../workspaces/workspaceMembers.ts'
 import { customProviderFetch, reachableUrl } from '../models/customProviderFetch.ts'
 import { ACCOUNT_KIND_LABELS, IMAGE_MODELS } from '../../shared/modelMenu.ts'
 import { drawsOnly } from '../../shared/customProvider.ts'
@@ -475,12 +476,12 @@ interface PayerAccounts {
  *  members, whatever else they connected, unless they connected an image account of their own (on, it pays first;
  *  off, they chose not to draw, and the server does not draw for them either). Nobody outside it. Unset: whoever
  *  connected no model account at all, as always. */
-function serverCovers(payerId: string | undefined, all: readonly ModelAccount[], own: boolean): boolean {
+async function serverCovers(payerId: string | undefined, all: readonly ModelAccount[], own: boolean): Promise<boolean> {
   const listed = env.IMAGE_SERVER_KEY_WORKSPACES
   if (!listed.length) return !own
   if (!payerId || all.some(drawsImages)) return false
   const wanted = new Set(listed.map((entry) => entry.trim().toLowerCase()))
-  return workspaceIdsFor(payerId).some((id) => {
+  return [...(await workspaceRolesOf(payerId)).keys()].some((id) => {
     const name = getWorkspace(id)?.name
     return wanted.has(id.toLowerCase()) || (name !== undefined && wanted.has(name.trim().toLowerCase()))
   })
@@ -681,7 +682,7 @@ let warnedDefault = false
 async function payerAccounts(payerId: string): Promise<PayerAccounts> {
   const all = await getAccounts(payerId)
   const own = all.some((account) => !account.custom || !drawsOnly(account.custom))
-  return { all, on: all.filter((account) => account.enabled), own, serverPays: serverCovers(payerId, all, own) }
+  return { all, on: all.filter((account) => account.enabled), own, serverPays: await serverCovers(payerId, all, own) }
 }
 
 /** The model a run will draw with: the user's pick, else the server default,
