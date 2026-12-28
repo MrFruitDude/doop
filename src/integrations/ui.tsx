@@ -12,7 +12,8 @@ import {
 import { FolderIcon, MoreHorizontalIcon, NotSetUpIcon } from '../components/ui/icons'
 import { MenuButton } from '../components/ui/menu-button'
 import { Note } from '../components/ui/note'
-import { ApiError, req, type IntegrationsStatus } from '../lib/api'
+import { ApiError, call } from '../lib/api'
+import type { IntegrationsStatus } from '../../shared/api/integrations'
 import { useT } from '../lib/i18n'
 import { cn } from '../lib/utils'
 
@@ -134,10 +135,9 @@ export function DesignsHomeFact({
     onError(null)
     try {
       setStatus(
-        await req<IntegrationsStatus>(`/api/integrations/${integration}/designs`, {
-          method: 'PUT',
-          body: JSON.stringify({ workspaceId: next === PERSONAL ? null : next }),
-        }),
+        await (integration === 'linear'
+          ? call('PUT /api/integrations/linear/designs', { body: { workspaceId: next === PERSONAL ? null : next } })
+          : call('PUT /api/integrations/slack/designs', { body: { workspaceId: next === PERSONAL ? null : next } })),
       )
     } catch (error) {
       onError(

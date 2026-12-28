@@ -197,7 +197,7 @@ page: [INDEX.md](INDEX.md).
   (both surfaces answer alike), `residentFrameVersions.test.ts` and `actorHost.test.ts` (a run's restore, on an actor
   canvas too), `zodWording.fast.test.ts`. zod is 4.x, one copy shared with the MCP SDK (`zod ^3.25 || ^4`),
   so `registerTool` takes these shapes as they are. What a refused resident call and a REST 400
-  (`server/http/validated.ts`) say is still zod 3's wording (`plainWording` in `server/http/zodWording.ts`, passed to that one
+  (`server/http/apiRoute.ts`) say is still zod 3's wording (`plainWording` in `server/http/zodWording.ts`, passed to that one
   parse, never `z.config`: the SDK and better-auth may share the copy), and a wrong type is said once, without the
   bounds zod 4 also checks. An MCP call is checked by the SDK and answers in zod 4's own words. A free-keyed object
   is `keyed` (`shared/schemaFields.ts`), whose JSON Schema leaves out zod 4's `propertyNames`; objects no longer
@@ -207,6 +207,28 @@ page: [INDEX.md](INDEX.md).
   With the returned ID or an existing frame's ID, `begin_frame_rewrite` starts a draft, `append_frame_rewrite`
   adds up to 12,000 characters per call (100,000 total), and only `commit_frame_rewrite` replaces the live design.
   External MCP agents can stream with `append_frame_html`. Tests: `agentToolParity.test.ts`, `residentPageTools.chrome.test.ts`.
+- A rewrite lands only on the design the agent has read (`server/canvas/frames/frameRewrite.ts`). A call that replaces a frame's whole
+  design (`set_frame_html`, the first chunk of `append_frame_html`, the resident's `set_frame_html` and
+  `commit_frame_rewrite`) takes the `version` that came with that design (from `get_frame` or `get_frame_html`,
+  `inspect_frame`, or the answer to `create_frame`, to an earlier rewrite or to the last chunk of a stream). Where the
+  frame's HTML has changed since, nothing is written: the refusal names who changed it, quotes the change if it is short
+  (`server/canvas/frames/changedMarkup.ts`) and gives the version to send the HTML again with. That goes for the agent's own
+  `edit_frame_html` too, since two sessions under one name look the same from here; only a stream the agent has open may
+  be started over at the version it began with. Nothing is merged, and no element of the new document is matched with one
+  of the old: an element keeps its `data-doop-id`, and with it its comments and links, where the agent sends that id back.
+  Without a version an agent may only write over its own work: a frame it made or has replaced whole and nobody else has
+  changed since, or an empty one.
+  `server/canvas/frames/contentVersion.ts` keeps beside each frame in memory which version brought its HTML, and who alone has
+  changed it since when. A move, a rename or a sign-off advances `updatedAt` too and refuses nothing. A change that is
+  undone ([canvas-writes.md](canvas-writes.md), Commits) takes that note back with it: what was read before it is still
+  read, a design that is gone again is not what the frame holds, and no version is given twice.
+  The host checks again as it writes (`ifUpdatedAt`), a stream with its first chunk, before the frame is cleared.
+  While somebody types in a text of the frame, a rewrite is refused until they are done; `edit_frame_html` is not. The
+  editor says so with the room's `typing` message, which counts for 60 s (`typistIn` in `server/realtime/rooms.ts`). The
+  write boundary asks as the write starts and, since opening a text changes nothing in the frame, once more as it lands
+  (`server/canvas/frames/frameInUse.ts`); for a canvas actor it asks as the write is sent.
+  The agent API refuses a `PUT` then as well (503) and otherwise goes by `If-Match` alone. Tests:
+  `frameRewrite.test.ts`, `actorStreamCommands.test.ts`, the redesign case in `overlappingEdits.browser.test.ts`.
 - Other canvases (`server/agents/resident/toolAccess.ts`, `READS_ELSEWHERE`): a Doop Agent run writes only to its own canvas, but
   its reads can look at another one. `get_canvas` and `get_tokens` take an optional `canvas_id`
   (MCP names its canvas on every call; a run names one only to read elsewhere), and `screenshot_frame`,
@@ -231,7 +253,7 @@ page: [INDEX.md](INDEX.md).
   `pageId` too (a run's comment pin places the frame only when it lands on the pin's page); both surfaces run
   `server/canvas/pageTools.ts`, the resident discovers frames by name or page through paginated `list_frames` and reads page details with `get_canvas`. A
   run whose only work was arranging counts as delivered (`arrangeWrites`). Tests: the page and
-  `update_canvas` cases in `mcp-tools.test.ts`, `residentPageTools.chrome.test.ts`.
+  `update_canvas` cases in `mcpTools.test.ts`, `residentPageTools.chrome.test.ts`.
 - Fitting a frame to its content (`server/agents/frameFit.ts`, `measureContent` in
   `server/render/screenshot.ts`): `fit_to_content` (`FIT_AXES`: `"height"`, `"width"`, `"both"`) on
   `update_frame`, `create_frame` and `set_frame_html`, for MCP agents and the resident alike
@@ -326,9 +348,9 @@ page: [INDEX.md](INDEX.md).
   could not be done with components), `notes` (reuse advice) and the human `feedback` it claimed. Errors are
   `{ error: { code, message } }`: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 409 `conflict` (with the
   frame as it is now), 422 `refused` (inline data), 400 `invalid` (a body that is not HTML, a bad `If-Match`),
-  413 `too_large`, 503 `busy` with `Retry-After` (not saved, or the canvas is busy; nothing was changed). The agent
-  is its account plus the `Doop-Agent` header, the identity an MCP agent of that name has. Tested in
-  `tests/agentApi.server.test.ts`.
+  413 `too_large`, 503 `busy` with `Retry-After` (not saved, the canvas is busy, or somebody is typing in the frame;
+  nothing was changed). The agent is its account plus the `Doop-Agent` header, the identity an MCP agent of that name
+  has. Tested in `tests/agentApi.server.test.ts`.
 - Doop CLI (`cli/doop.ts`, `cli/doop/`, built to `public/cli/doop.mjs` by `bun run build:cli` and served at
   `/cli/doop.mjs`; the same bundle is the npm package `@doop-design/cli`, packed into `cli/dist` by
   `bun run pack:cli` with its own version in `cli/package.json`, released as in

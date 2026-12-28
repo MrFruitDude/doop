@@ -1,7 +1,7 @@
 import { colorAlphaOf } from './cssValues'
 import { colorsIn, compareTallies, replaceColorIn, wholeVar } from './colorValues'
 import { isLocked, styleTarget } from './dom'
-import { postEdited } from './edit'
+import { postEdited } from './save'
 import { holdStill, releaseStill } from './sheets'
 import { flushStyleSave } from './styles'
 import { patchStyle } from './inlineStyle'

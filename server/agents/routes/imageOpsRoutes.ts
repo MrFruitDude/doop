@@ -1,4 +1,4 @@
-import express from 'express'
+import type express from 'express'
 import { env } from '../../env.ts'
 import * as actions from '../../canvas/actions.ts'
 import { rateLimiter } from '../../http/rateLimit.ts'
@@ -6,21 +6,15 @@ import { ImageOpError, type Box, type ImageInput, type ImageOp } from '../imageO
 import { ImageJobBusyError } from '../imageJobs.ts'
 import { cancelImageJob, imageJobById, imageJobView, runEditorImageOp, type ImageTarget } from '../imageTools.ts'
 import { IMAGE_OP_KINDS, MAX_IMAGE_REFERENCES, type ImageOpKind } from '../../../shared/modelMenu.ts'
-import type { CanvasRole } from '../../../shared/canvasRole.ts'
-import type { Canvas } from '../../../shared/types.ts'
+import { refuse, routesOn } from '../../http/apiRoute.ts'
+import { loadCanvasContent, loadImageOpFrames } from '../../http/middleware/canvasLoading.ts'
+import { canvas } from '../../http/middleware/gates.ts'
 
 /**
  * The editor's image operations, under /api/canvases/:id (edit role): run one on a picture and land the result
  * where the picture was, or start a long one as a job and read or cancel it. Billed to the signed-in person
  * (`generatorFor`), at most IMAGE_OPS_PER_MIN a minute each. Spec: .context/specs/ai-image-editing.md, REST.
  */
-
-type RequireCanvas = (
-  req: express.Request,
-  res: express.Response,
-  canvasId: string,
-  need: CanvasRole,
-) => Promise<Canvas | null>
 
 const limiter = () => rateLimiter({ limit: env.IMAGE_OPS_PER_MIN, windowMs: 60_000 })
 
@@ -108,63 +102,49 @@ function targetOf(raw: unknown): ImageTarget | undefined {
   return input && 'frameId' in input ? input : undefined
 }
 
-export function imageOpsRouter(
-  requireCanvas: RequireCanvas,
-  writeRoute: (
-    handler: (req: express.Request<{ id: string }>, res: express.Response) => Promise<unknown>,
-  ) => express.RequestHandler<{ id: string }>,
-): express.Router {
-  const router = express.Router({ mergeParams: true })
+export function mountImageOpRoutes(app: express.Express): void {
+  const on = routesOn(app)
   const ops = limiter()
 
-  router.post<{ id: string }>(
-    '/image-ops',
-    writeRoute(async (req, res) => {
-      const canvas = await requireCanvas(req, res, req.params.id, 'edit')
-      if (!canvas) return
-      const op = parseImageOp(req.body?.op)
-      if (typeof op === 'string') return res.status(400).json({ error: op })
-      if (!ops.take(req.user!.id)) {
-        return res.status(429).set('Retry-After', '60').json({ error: 'too many image operations — wait a minute' })
+  on('POST /api/canvases/:id/image-ops', canvas('edit', loadImageOpFrames), async ({ canvas, body, user, res }) => {
+    const op = parseImageOp(body.op)
+    if (typeof op === 'string') return refuse(400, op)
+    if (!ops.take(user.id)) return refuse(429, 'too many image operations — wait a minute', { 'Retry-After': '60' })
+    const actor = actions.resolveActor({ name: user.name, kind: 'user' })
+    try {
+      const answer = await runEditorImageOp(
+        op,
+        { canvasId: canvas.id, payerId: user.id, actor, via: 'ui' },
+        targetOf(body.target),
+      )
+      if (answer.jobId) {
+        res.status(202)
+        return { jobId: answer.jobId }
       }
-      const actor = actions.resolveActor({ name: req.user!.name, kind: 'user' })
-      try {
-        const answer = await runEditorImageOp(
-          op,
-          { canvasId: canvas.id, payerId: req.user!.id, actor, via: 'ui' },
-          targetOf(req.body?.target),
-        )
-        if (answer.jobId) return res.status(202).json({ jobId: answer.jobId })
-        res.json({
-          result: answer.result,
-          ...(answer.frame ? { frame: answer.frame, before: answer.before } : {}),
-        })
-      } catch (error) {
-        if (error instanceof ImageJobBusyError) return res.status(409).json({ error: error.message })
-        const message = error instanceof Error ? error.message : 'the image operation failed'
-        if (!(error instanceof ImageOpError)) console.warn('[image-ops]', message)
-        res.status(error instanceof ImageOpError ? 400 : 502).json({ error: message })
+      if (!answer.result) return refuse(502, 'the image operation failed')
+      return {
+        result: answer.result,
+        ...(answer.frame ? { frame: answer.frame, before: answer.before } : {}),
       }
-    }),
-  )
-
-  router.get<{ id: string; jobId: string }>('/image-jobs/:jobId', async (req, res) => {
-    const canvas = await requireCanvas(req, res, req.params.id, 'edit')
-    if (!canvas) return
-    const job = imageJobById(canvas.id, req.params.jobId)
-    if (!job) return res.status(404).json({ error: 'no such job' })
-    res.json({ job: imageJobView(job) })
+    } catch (error) {
+      if (error instanceof ImageJobBusyError) return refuse(409, error.message)
+      const message = error instanceof Error ? error.message : 'the image operation failed'
+      if (!(error instanceof ImageOpError)) console.warn('[image-ops]', message)
+      return refuse(error instanceof ImageOpError ? 400 : 502, message)
+    }
   })
 
-  router.delete<{ id: string; jobId: string }>('/image-jobs/:jobId', async (req, res) => {
-    const canvas = await requireCanvas(req, res, req.params.id, 'edit')
-    if (!canvas) return
-    const job = imageJobById(canvas.id, req.params.jobId)
-    if (!job) return res.status(404).json({ error: 'no such job' })
-    const cancelled = await cancelImageJob(job)
+  /* an image job is read and cancelled from memory; the frame it lands in is loaded when it lands */
+  on('GET /api/canvases/:id/image-jobs/:jobId', canvas('edit', loadCanvasContent), ({ canvas, params }) => {
+    const job = imageJobById(canvas.id, params.jobId)
+    return job ? { job: imageJobView(job) } : refuse(404, 'no such job')
+  })
+
+  on('DELETE /api/canvases/:id/image-jobs/:jobId', canvas('edit', loadCanvasContent), async ({ canvas, params }) => {
+    const job = imageJobById(canvas.id, params.jobId)
+    if (!job) return refuse(404, 'no such job')
     /* a job already placing its result is past stopping: it answers with how that went */
-    res.status(cancelled ? 200 : 409).json({ job: imageJobView(job) })
+    if (!(await cancelImageJob(job))) return refuse(409, { job: imageJobView(job) })
+    return { job: imageJobView(job) }
   })
-
-  return router
 }

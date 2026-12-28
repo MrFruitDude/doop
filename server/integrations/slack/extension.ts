@@ -1,4 +1,5 @@
 import express from 'express'
+import { refuse, routesOn, signedIn } from '../../http/apiRoute.ts'
 import type { ServerExtension } from '../../extensions.ts'
 import { agentEnabled, finishInstall, getInstallation, setDesignsWorkspace, startInstall } from './oauth.ts'
 import { designsStatus, validPick } from '../../workspaces/designHome.ts'
@@ -37,26 +38,18 @@ export const slackExtension: ServerExtension = {
       }
     },
   },
-  connectRouter: ({ respondWithStatus }) => {
+  connectRouter: ({ statusFor }) => {
     const router = express.Router()
-    router.put('/designs', async (req, res, next) => {
-      try {
-        const pick = await validPick(req.user!.id, req.body?.workspaceId)
-        if (pick === undefined) return res.status(400).json({ error: 'Pick a team you can add canvases to.' })
-        if (!(await setDesignsWorkspace(req.user!.id, pick)))
-          return res.status(404).json({ error: 'Install the Slack agent first.' })
-        await respondWithStatus(req, res)
-      } catch (error) {
-        next(error)
-      }
+    const on = routesOn(router, '/api/integrations/slack')
+    on('PUT /api/integrations/slack/designs', signedIn, async ({ user, body }) => {
+      const pick = await validPick(user.id, body.workspaceId)
+      if (pick === undefined) return refuse(400, 'Pick a team you can add canvases to.')
+      if (!(await setDesignsWorkspace(user.id, pick))) return refuse(404, 'Install the Slack agent first.')
+      return statusFor(user.id)
     })
-    router.delete('/', async (req, res, next) => {
-      try {
-        await disconnectAgent(req.user!.id)
-        await respondWithStatus(req, res)
-      } catch (error) {
-        next(error)
-      }
+    on('DELETE /api/integrations/slack', signedIn, async ({ user }) => {
+      await disconnectAgent(user.id)
+      return statusFor(user.id)
     })
     return router
   },

@@ -22,7 +22,7 @@ import { SHADER_HOST_TAGS } from '../../shared/shaderHosts'
  * report() and never mounted again until it changes.
  */
 
-/** What the library's React wrapper for a shader hands its ShaderMount (scripts/paperShaders.mjs). */
+/** What the library's React wrapper for a shader hands its ShaderMount (scripts/paper-shaders.mjs). */
 interface Described {
   fragmentShader: string
   uniforms: Record<string, unknown>

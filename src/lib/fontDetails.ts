@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { CustomFont } from '../../shared/fonts'
 import { webFontByFamily } from '../../shared/webFonts'
 import { css2Axes, sortAxes, type FontAxis } from './typeFeatures'
+import { urlOf } from './apiUrl'
 
 /**
  * What the Design panel knows of a family's variable axes and OpenType
@@ -41,7 +42,7 @@ function notify() {
 function load(url: string) {
   if (faces.has(url)) return
   faces.set(url, 'loading')
-  fetch(`/api/fonts/details?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' })
+  fetch(urlOf('GET /api/fonts/details', { query: { url } }), { credentials: 'same-origin' })
     .then((res) => (res.ok ? (res.json() as Promise<FaceDetails>) : Promise.reject(new Error(String(res.status)))))
     .then(
       (details) => faces.set(url, details),

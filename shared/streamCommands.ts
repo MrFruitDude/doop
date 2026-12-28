@@ -5,16 +5,14 @@ import {
   InvalidCommandError,
   SURFACES,
   composeWithSupplies,
-  fieldsAfter,
   isRecord,
   withCanvasSupplies,
   type CanvasSupplies,
   type FrameCommandStore,
 } from './frameCommands.ts'
 import { sameSource, storedForm, topSettled } from './frameCompose.ts'
-import { isDesignChange, type FrameFields } from './frameFields.ts'
+import { fieldsAfter, isDesignChange, type FrameFields } from './frameFields.ts'
 import { restingHtml } from './frameRest.ts'
-import type { PrepareOptions } from './framePipeline.ts'
 import { refuseUnclosedUses } from './writeRefusal.ts'
 import { EMBEDDED_MIN_LENGTH, newInlineData, type InlineData, type Surface } from './inlineData.ts'
 import { applyRename, type TokenRename } from './tokenCommands.ts'
@@ -84,26 +82,14 @@ const STREAM_TAIL_CHARS = 2 * EMBEDDED_MIN_LENGTH
  *  what it supplies, how it stores frames, and the two passes of the write pipeline as the
  *  host runs them (the server's with its library adoption and the room, an actor's over its
  *  rows). */
-export interface StreamHost<W extends StreamWriter = StreamWriter> extends StreamStore<W> {
-  readonly leanFrames: boolean
-  components(): readonly ComponentDef[]
-  supplies(): CanvasSupplies
+export interface StreamHost<W extends StreamWriter = StreamWriter>
+  extends StreamStore<W>, Pick<FrameCommandStore, 'leanFrames' | 'components' | 'supplies' | 'prepareWhole'> {
   /** a chunk's own pass: its `<doop-use>` expanded (shared/framePipeline.ts `prepareChunk`) */
   prepareChunk(
     piece: string,
     soFar: string,
     by: string,
   ): { html: string; issues: ComponentIssue[]; adopted: ComponentDef[] }
-  /** the whole-document pass any write gets, finished with what the canvas supplies and in the
-   *  form memory holds it; `carried` are issues said before, reported with its own */
-  prepareWhole(
-    frameId: string,
-    html: string,
-    prior: string,
-    by: string,
-    carried: readonly ComponentIssue[],
-    options?: PrepareOptions,
-  ): { html: string; issues: ComponentIssue[]; changed: ComponentDef[]; moved: ComponentDef[] }
 }
 
 /** What a chunk writes: the frame's HTML as memory would hold it, and the stream it leaves
@@ -306,6 +292,8 @@ export type StreamCommand =
       actor: StreamWriter
       start?: boolean
       done?: boolean
+      /** written only while the frame is still at this version */
+      ifUpdatedAt?: number
       inline?: Surface
       stream?: CarriedStream | null
     }
@@ -345,6 +333,7 @@ export type StreamCommandOutcome =
       started: boolean
     }
   | { ok: false; missing: true }
+  | { ok: false; conflict: FrameFields }
   | { ok: false; inline: InlineData[]; completes: boolean }
 
 /** Run a stream command over a store, in the order the server's local host runs it
@@ -371,6 +360,8 @@ function appendChunk(
 ): StreamCommandOutcome {
   const before = store.frame(command.frameId)
   if (!before) return { ok: false, missing: true }
+  if (command.ifUpdatedAt !== undefined && before.updatedAt !== command.ifUpdatedAt)
+    return { ok: false, conflict: before }
   /* what the chunk is joined to is derived from: the frame rendered whole */
   const prior = store.frameHtml(command.frameId) ?? ''
   /* read once: the guard and the chunk both work from it */
@@ -547,6 +538,8 @@ export function checkStreamCommand(command: unknown): asserts command is StreamC
     for (const flag of ['start', 'done'] as const)
       if (command[flag] !== undefined && typeof command[flag] !== 'boolean')
         throw new InvalidCommandError(`${flag} is not a boolean`)
+    if (command.ifUpdatedAt !== undefined && !Number.isFinite(command.ifUpdatedAt))
+      throw new InvalidCommandError('ifUpdatedAt is not a finite number')
     if (command.inline !== undefined && !SURFACES.includes(command.inline))
       throw new InvalidCommandError('unknown surface')
     return

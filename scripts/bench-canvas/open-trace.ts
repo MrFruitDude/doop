@@ -1,4 +1,4 @@
-/* `node scripts/bench-canvas/openTrace.ts --dist=<built dist> [--canvas=synthetic-60]`: one Chrome trace of a canvas
+/* `node scripts/bench-canvas/open-trace.ts --dist=<built dist> [--canvas=synthetic-60]`: one Chrome trace of a canvas
    opening, as CPU time by process and by event, and the editor's own JavaScript by function. */
 import path from 'node:path'
 import { parseArgs } from 'node:util'

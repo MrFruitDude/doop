@@ -1,5 +1,6 @@
 import { TOUCH_ID_SIGN_IN_PATH } from '../../shared/touchId'
 import type { TouchIdDevice } from '../../shared/touchId'
+import { urlOf } from './apiUrl'
 
 /**
  * Touch ID sign-in on the desktop app (shared/touchId.ts has the flow). The page never holds
@@ -66,7 +67,7 @@ export async function signInWithTouchId(to: string): Promise<void> {
 /** Turns Touch ID sign-in on for this Mac: an enrollment ticket from the signed-in session,
  *  traded by the shell, after Touch ID, for the device key it keeps. */
 export async function enableTouchId(): Promise<void> {
-  const res = await fetch('/api/touch-id/enroll-ticket', { method: 'POST', credentials: 'include' })
+  const res = await fetch(urlOf('POST /api/touch-id/enroll-ticket', {}), { method: 'POST', credentials: 'include' })
   if (!res.ok) throw new Error('Couldn’t start setting up Touch ID. Try again.')
   const { ticket } = (await res.json()) as { ticket: string }
   await invoke<void>('touch_id_enable', { ticket })
@@ -77,13 +78,13 @@ export function disableTouchId(): Promise<void> {
 }
 
 export async function listTouchIdDevices(): Promise<TouchIdDevice[]> {
-  const res = await fetch('/api/touch-id/devices', { credentials: 'include' })
+  const res = await fetch(urlOf('GET /api/touch-id/devices', {}), { credentials: 'include' })
   if (!res.ok) throw new Error('Couldn’t load your Macs.')
   return ((await res.json()) as { devices: TouchIdDevice[] }).devices
 }
 
 export async function removeTouchIdDevice(id: string): Promise<void> {
-  const res = await fetch(`/api/touch-id/devices/${encodeURIComponent(id)}`, {
+  const res = await fetch(urlOf('DELETE /api/touch-id/devices/:id', { id }), {
     method: 'DELETE',
     credentials: 'include',
   })

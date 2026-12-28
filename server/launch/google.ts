@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/index.ts'
-import { account } from '../db/auth-schema.ts'
+import { account } from '../db/authSchema.ts'
 import { auth } from '../accounts/auth.ts'
 
 /**

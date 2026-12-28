@@ -2,7 +2,7 @@ import { env } from '../env.ts'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import * as t from '../db/schema.ts'
-import * as authSchema from '../db/auth-schema.ts'
+import * as authSchema from '../db/authSchema.ts'
 import * as workspaces from '../workspaces/workspaces.ts'
 import {
   DEFAULT_INSTANCE_SETTINGS,

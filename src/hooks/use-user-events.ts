@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { UserEvent } from '../../shared/userEvents'
+import { urlOf } from '../lib/apiUrl'
 
 type Listener = (event: UserEvent) => void
 
@@ -13,7 +14,7 @@ function tell(event: UserEvent) {
 }
 
 function connect() {
-  source = new EventSource('/api/me/events')
+  source = new EventSource(urlOf('GET /api/me/events', {}))
   source.onopen = () => tell({ type: 'canvases' })
   source.onmessage = (ev: MessageEvent<string>) => {
     let event: UserEvent

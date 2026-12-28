@@ -1,7 +1,8 @@
 import { connectIntegration } from '../../lib/integrationConnect'
 import { useState } from 'react'
 import type { ClientIntegration, SettingsCardProps } from '../index'
-import { ApiError, req, type IntegrationsStatus } from '../../lib/api'
+import type { IntegrationsStatus } from '../../../shared/api/integrations'
+import { ApiError, call } from '../../lib/api'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Modal, ModalActions, ModalLede, ModalTitle } from '../../components/ui/modal'
@@ -86,9 +87,8 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
     setError(null)
     try {
       setStatus(
-        await req<IntegrationsStatus>('/api/integrations/linear/token', {
-          method: 'POST',
-          body: JSON.stringify({ token: token.trim(), server: keyServer.trim() || undefined }),
+        await call('POST /api/integrations/linear/token', {
+          body: { token: token.trim(), server: keyServer.trim() || undefined },
         }),
       )
       setToken('')
@@ -312,6 +312,6 @@ export const linearIntegration = {
   Tile: LinearTile,
   SettingsCard: LinearSettingsCard,
   isConnected: (status) => statusOf(status).connected,
-  disconnect: () => req<IntegrationsStatus>('/api/integrations/linear', { method: 'DELETE' }),
+  disconnect: () => call('DELETE /api/integrations/linear'),
   disconnectCopy: 'automations.linearDisconnectCopy',
 } satisfies ClientIntegration

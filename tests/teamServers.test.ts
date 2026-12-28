@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mergeTeamServers, parseTeamServers, teamServerOrigin } from '../shared/teamServers'
 import { teamList } from '../src/lib/teamServers'
-import type { Me } from '../src/lib/me'
+import type { Me } from '../shared/api/me'
 
 describe('DOOP_TEAM_SERVERS', () => {
   it('reads named and bare addresses as origins', () => {

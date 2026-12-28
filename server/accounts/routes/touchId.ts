@@ -18,6 +18,7 @@ import { db } from '../../db/index.ts'
 import { touchIdDevices } from '../../db/schema.ts'
 import { rememberPending, takePending } from './editorConnect.ts'
 import { rateLimiter } from '../../http/rateLimit.ts'
+import { refuse, routesOn, signedIn } from '../../http/apiRoute.ts'
 
 /**
  * Touch ID sign-in on the desktop app (shared/touchId.ts has the flow).
@@ -173,17 +174,15 @@ export function mountTouchIdPublicRoutes(app: Express): void {
 
 /** Behind the session gate: the signed-in person's Macs. */
 export function mountTouchIdSessionRoutes(app: Express): void {
-  app.post('/api/touch-id/enroll-ticket', (req: Request, res: Response) => {
-    const ticket = rememberPending(enrollTickets, { userId: req.user!.id, expires: Date.now() + TICKET_TTL_MS })
-    res.json({ ticket })
-  })
+  const on = routesOn(app)
 
-  app.get('/api/touch-id/devices', async (req: Request, res: Response) => {
-    res.json({ devices: await listTouchIdDevices(req.user!.id) })
-  })
+  on('POST /api/touch-id/enroll-ticket', signedIn, ({ user }) => ({
+    ticket: rememberPending(enrollTickets, { userId: user.id, expires: Date.now() + TICKET_TTL_MS }),
+  }))
 
-  app.delete('/api/touch-id/devices/:id', async (req: Request, res: Response) => {
-    const gone = await deleteTouchIdDevice(req.user!.id, String(req.params.id))
-    res.status(gone ? 204 : 404).end()
-  })
+  on('GET /api/touch-id/devices', signedIn, async ({ user }) => ({ devices: await listTouchIdDevices(user.id) }))
+
+  on('DELETE /api/touch-id/devices/:id', signedIn, async ({ user, params }) =>
+    (await deleteTouchIdDevice(user.id, params.id)) ? undefined : refuse(404, 'not found'),
+  )
 }

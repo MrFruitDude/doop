@@ -1,13 +1,13 @@
 import { build } from 'esbuild'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { PAPER_SHADERS, reactStandIn, shaderId } from './paperShaders.mjs'
+import { PAPER_SHADERS, reactStandIn, shaderId } from './paper-shaders.mjs'
 
 /* The scripts that draw shader fills in frames (.context/specs/shaders.md), into public/shaders/, which the server
    serves at /shaders/ and Vite copies into dist/:
    - doop-shaders.js, the loader every frame with a shader links (src/frame-shaders/loader.ts), with the library's
      ShaderMount;
-   - <id>.js per shader: the library's React wrapper for it, run without React (scripts/paperShaders.mjs), registered
+   - <id>.js per shader: the library's React wrapper for it, run without React (scripts/paper-shaders.mjs), registered
      for the loader. Each is a classic script, since a frame is an opaque origin and a module would need CORS. */
 
 const root = new URL('../', import.meta.url)

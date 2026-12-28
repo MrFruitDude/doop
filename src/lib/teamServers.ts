@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { mergeTeamServers, teamServerOrigin, type TeamServer } from '../../shared/teamServers'
 import { canChooseServer, chooseServer, serverHost } from './desktopServer'
-import type { Me } from './me'
+import type { Me } from '../../shared/api/me'
 
 /**
  * The account menu's Teams list: the Doop instance this page came from, the

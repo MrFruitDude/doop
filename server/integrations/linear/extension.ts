@@ -1,5 +1,6 @@
 import express from 'express'
 import { z } from 'zod'
+import { refuse, routesOn, signedIn } from '../../http/apiRoute.ts'
 import type { ServerExtension } from '../../extensions.ts'
 import { connect, connectionEndpoint, connectionStatus, disconnect, getConnection } from './connection.ts'
 import { agentEnabled, agentToken, finishInstall, getInstallation, setDesignsWorkspace, startInstall } from './oauth.ts'
@@ -49,47 +50,29 @@ export const linearExtension: ServerExtension = {
       }
     },
   },
-  connectRouter: ({ respondWithStatus }) => {
+  connectRouter: ({ statusFor }) => {
     const router = express.Router()
-    router.put('/designs', async (req, res, next) => {
-      try {
-        const pick = await validPick(req.user!.id, req.body?.workspaceId)
-        if (pick === undefined) return res.status(400).json({ error: 'Pick a team you can add canvases to.' })
-        if (!(await setDesignsWorkspace(req.user!.id, pick)))
-          return res.status(404).json({ error: 'Install the Linear agent first.' })
-        await respondWithStatus(req, res)
-      } catch (error) {
-        next(error)
-      }
+    const on = routesOn(router, '/api/integrations/linear')
+    /** what Linear answered instead, passed on */
+    const refused = (error: unknown) => {
+      if (error instanceof LinearError) return refuse(error.status, error.message)
+      if (error instanceof AutomationPullError) return refuse(409, error.message)
+      throw error
+    }
+    on('GET /api/integrations/linear/teams', signedIn, ({ user }) => automationTeams(user.id).catch(refused))
+    on('POST /api/integrations/linear/token', signedIn, ({ user, body }) =>
+      connect(user.id, body.token, body.server).then(() => statusFor(user.id), refused),
+    )
+    on('PUT /api/integrations/linear/designs', signedIn, async ({ user, body }) => {
+      const pick = await validPick(user.id, body.workspaceId)
+      if (pick === undefined) return refuse(400, 'Pick a team you can add canvases to.')
+      if (!(await setDesignsWorkspace(user.id, pick))) return refuse(404, 'Install the Linear agent first.')
+      return statusFor(user.id)
     })
-    router.get('/teams', async (req, res, next) => {
-      try {
-        res.json(await automationTeams(req.user!.id))
-      } catch (error) {
-        if (error instanceof LinearError || error instanceof AutomationPullError)
-          return res.status(error instanceof LinearError ? error.status : 409).json({ error: error.message })
-        next(error)
-      }
-    })
-    router.post('/token', async (req, res, next) => {
-      const input = z.object({ token: z.string(), server: z.string().max(2000).optional() }).safeParse(req.body)
-      if (!input.success) return res.status(400).json({ error: 'Enter a Linear personal API key.' })
-      try {
-        await connect(req.user!.id, input.data.token, input.data.server)
-        await respondWithStatus(req, res)
-      } catch (error) {
-        if (error instanceof LinearError) return res.status(error.status).json({ error: error.message })
-        next(error)
-      }
-    })
-    router.delete('/', async (req, res, next) => {
-      try {
-        await disconnectAgent(req.user!.id)
-        await disconnect(req.user!.id)
-        await respondWithStatus(req, res)
-      } catch (error) {
-        next(error)
-      }
+    on('DELETE /api/integrations/linear', signedIn, async ({ user }) => {
+      await disconnectAgent(user.id)
+      await disconnect(user.id)
+      return statusFor(user.id)
     })
     return router
   },

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as react from '@paper-design/shaders-react'
 import { buildShaders } from '../scripts/build-shaders.mjs'
-import { PAPER_SHADERS, presetsExport } from '../scripts/paperShaders.mjs'
+import { PAPER_SHADERS, presetsExport } from '../scripts/paper-shaders.mjs'
 import { PAPER_SHADERS_VERSION, SHADER_CATALOG } from '../shared/shaders.ts'
 
 /* the catalog is generated from the library's definitions at a commit (scripts/generate-shader-catalog.mjs): it must

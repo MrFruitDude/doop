@@ -1,5 +1,6 @@
 import { openIsolatedPage } from '../render/screenshot.ts'
 import type { Page } from 'puppeteer-core'
+import type { DiscoveredSite } from '../../shared/api/imports.ts'
 import { IMPORT_SOURCE_META, importedPageSource } from '../../shared/importSource.ts'
 import {
   contextDevConfigured,
@@ -269,17 +270,6 @@ async function sitemapPages(site: URL): Promise<string[]> {
   return pages
 }
 
-interface DiscoveredPage {
-  url: string
-  title: string
-}
-
-export interface DiscoveredSite {
-  siteUrl: string
-  pages: DiscoveredPage[]
-  truncated: boolean
-}
-
 /** Discover the homepage and sitemap entries. Without Context.dev, the local
  * fallback also scans linked HTML pages recursively. The hard cap keeps an
  * accidental calendar/archive crawl from becoming unbounded. */
@@ -324,7 +314,7 @@ export async function discoverSitePages(rawUrl: string): Promise<DiscoveredSite>
     }
   }
 
-  const pages = new Map<string, DiscoveredPage>()
+  const pages = new Map<string, DiscoveredSite['pages'][number]>()
   let truncated = false
   const add = (raw: string, base = seed.url, title = '') => {
     const url = normalizePageUrl(raw, base, seed.url)

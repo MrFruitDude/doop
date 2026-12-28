@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/index.ts'
-import { oauthClient } from '../db/auth-schema.ts'
+import { oauthClient } from '../db/authSchema.ts'
 import { storedToken } from '../accounts/mcpOAuth.ts'
 
 /**

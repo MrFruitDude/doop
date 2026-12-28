@@ -2,7 +2,7 @@ import type { TargetAdapter } from '../types.ts'
 import { env } from '../../env.ts'
 
 /* AWS: no sign-in a third party can act through. The wizard hands the person a CloudFormation quick-create link
-   (server/launch/targets/aws-template.ts) that opens their own console on the stack, filled in; they review it and
+   (server/launch/targets/awsTemplate.ts) that opens their own console on the stack, filled in; they review it and
    click Create. The launch host cannot see into the account, so there is no `check`: the server's claim is the only
    word that it started. */
 
