@@ -2,7 +2,7 @@ import { DOOP_ATTR } from './doopAttrs.ts'
 import type { ShaderInfo, ShaderParam, ShaderParams } from './shaders.ts'
 
 /**
- * Agent-written shaders (.context/specs/shaders.md, "Custom shaders"): a fragment shader an agent wrote, carried
+ * Agent-written shaders (.context/reference/drawing.md#design-shader-fills, "Custom shaders"): a fragment shader an agent wrote, carried
  * by the frame that uses it as `<script type="x-shader/x-fragment" data-doop-shader-def="<id>"
  * data-doop-shader-meta='<json>'>GLSL</script>` in its head, and drawn by the same loader and the same library
  * mount as the catalog's shaders. This module reads one into a ShaderInfo, so the catalog's checks, defaults and

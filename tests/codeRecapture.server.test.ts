@@ -4,7 +4,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { Frame } from '../shared/types.ts'
 import { Client, startServer, type Server } from './harness.ts'
 
-/* Recapture in the code round trip (.context/specs/code-round-trip.md, step 1 of the build list): once a synced
+/* Recapture in the code round trip (.context/reference/code-round-trip.md, step 1 of the build list): once a synced
    screen's frame has a code baseline, a capture from the app's dev server (stamped by the Vite plugin) lands in a
    built frame beside the design, at any age, and the design frame is never touched. Every other capture keeps the
    freeze. The page throttle is left at its default, so the built frame's own, shorter one is what is measured. */

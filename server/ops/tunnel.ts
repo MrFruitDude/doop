@@ -3,7 +3,7 @@ import { env } from '../env.ts'
 
 /**
  * A launched team server reaches its address through a Cloudflare Tunnel its launch host made
- * (.context/specs/launch.md): the server dials out to Cloudflare, so it needs no public IP, open port or certificate,
+ * (.context/reference/launch.md): the server dials out to Cloudflare, so it needs no public IP, open port or certificate,
  * on a laptop behind a router as on a VM. The image carries `cloudflared` (Dockerfile); this starts it with the run
  * token the claim answered (`TUNNEL_TOKEN`) once the server listens, keeps it running, and stops it with the server.
  *

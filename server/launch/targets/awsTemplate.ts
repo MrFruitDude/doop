@@ -1,5 +1,5 @@
 /**
- * The CloudFormation template behind the AWS target (.context/specs/launch.md, Hosting targets). AWS has no sign-in a
+ * The CloudFormation template behind the AWS target (.context/reference/launch.md, Hosting targets). AWS has no sign-in a
  * third party can act through, so the person opens a quick-create link in their own console, reviews this stack and
  * clicks Create. The instance starts the team server in Docker with its launch code; the server's claim is what tells
  * the launch host it worked, since the launch host never sees into the account.

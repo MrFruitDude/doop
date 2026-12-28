@@ -14,7 +14,7 @@ import { findBrowserPath } from '../server/render/screenshot'
 import { pagePerTest, serveBuilt, screenshotPath, type BuiltServer } from './browser'
 import { freePort, startServer, type Server } from './harness'
 
-/* Element to source in the editor (.context/specs/code-round-trip.md, item 4), in the real app against a real Vite
+/* Element to source in the editor (.context/reference/code-round-trip.md, item 4), in the real app against a real Vite
    dev server running the doop plugin: an element's menu opens its file in the code editor (a stand-in for
    LAUNCH_EDITOR records what it was started with), and what the person picked is what their agent reads with MCP
    get_selection. */

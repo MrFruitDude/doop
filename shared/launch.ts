@@ -1,5 +1,5 @@
 /**
- * Launch a team server (.context/specs/launch.md): what the wizard and the launch host share about a launch.
+ * Launch a team server (.context/reference/launch.md): what the wizard and the launch host share about a launch.
  */
 
 /** Where a team server runs. */

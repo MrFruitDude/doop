@@ -21,7 +21,7 @@ import { stubEnv, unstubAllEnvs } from './envStub.ts'
 import { env } from '../server/env.ts'
 
 /**
- * Image operations (.context/specs/ai-image-editing.md, Operations): what reaches the model for each kind, what
+ * Image operations (.context/reference/fonts-and-assets.md#design-ai-image-editing, Operations): what reaches the model for each kind, what
  * is refused before any call, how a mask keeps the untouched pixels, how layers and designs are stored, and the
  * provenance row that lets the next edit continue Google's conversation. The model is a stub; the database and
  * the asset store are real (PGlite, a map of objects).

@@ -35,7 +35,7 @@ import {
 } from '../../shared/launch'
 
 /**
- * Launch a team server (.context/specs/launch.md): six screens, in the order of the canvas
+ * Launch a team server (.context/reference/launch.md): six screens, in the order of the canvas
  * "Launch a team server · onboarding sketch". Only on a launch host. Draft launches keep their screen in
  * `?step=`; a launch that has started shows Launching, then Ready.
  */

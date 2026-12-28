@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { DeployContext, TargetAdapter } from '../types.ts'
 import { googleEmail } from '../google.ts'
 
-/* Google Cloud (.context/specs/launch.md, Hosting targets): with the person's own Google sign-in (the cloud-platform
+/* Google Cloud (.context/reference/launch.md, Hosting targets): with the person's own Google sign-in (the cloud-platform
    scope), a project of its own linked to their billing account, Compute Engine turned on, and one e2-small machine on
    Container-Optimized OS with a 10 GB data disk that is snapshotted every night. The machine's startup script formats
    and mounts the disk, starts the team server in Docker with its launch code and installs a nightly update; the server

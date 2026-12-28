@@ -26,7 +26,7 @@ interface DeployResult {
   action?: LaunchAction
 }
 
-/** One place a team server can run (.context/specs/launch.md, Hosting targets). */
+/** One place a team server can run (.context/reference/launch.md, Hosting targets). */
 export interface TargetAdapter {
   id: LaunchTarget
   /** the tile: cost, time, the access it needs and its regions; `unavailable` when this host cannot offer it */

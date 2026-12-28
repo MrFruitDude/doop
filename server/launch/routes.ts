@@ -33,7 +33,7 @@ import { awsTemplate } from './targets/awsTemplate.ts'
 import type { LaunchRow } from './types.ts'
 
 /**
- * The launch host's routes (.context/specs/launch.md, defined in shared/api/launch.ts). `mountLaunchPublicRoutes`
+ * The launch host's routes (.context/reference/launch.md, defined in shared/api/launch.ts). `mountLaunchPublicRoutes`
  * registers ahead of the /api session gate: a team server claiming its code, a team server sending mail, the installer
  * scripts. `launchRouter` is behind it, at /api/launch, for the person running the wizard; every launch is its owner's
  * alone. On a server that is not a launch host every one of them is a 404.

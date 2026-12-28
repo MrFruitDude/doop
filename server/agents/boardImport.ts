@@ -15,7 +15,7 @@ import type { Actor } from '../../shared/types.ts'
  * its images uploaded as /a/ assets, each frame landed as its own write where
  * the board had it (shifted clear of what the page holds), then the frames
  * that carry prototype links written again once every frame has its canvas
- * id, and the board's flow start set. Spec: .context/specs/board-import.md.
+ * id, and the board's flow start set. Spec: .context/reference/import-export.md#design-board-import.
  */
 
 export interface BoardImportOptions {

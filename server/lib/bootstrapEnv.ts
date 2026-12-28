@@ -4,7 +4,7 @@ import path from 'node:path'
 
 /**
  * What a server keeps about itself beside its database, so it needs no environment file of its own: the secrets
- * it made on its first start and, for a server a launch host started (.context/specs/launch.md), the configuration
+ * it made on its first start and, for a server a launch host started (.context/reference/launch.md), the configuration
  * its launch code was answered with. `data/instance.env`, KEY=VALUE lines, mode 0600.
  *
  * This module is the first import of server/index.ts and imports nothing of the server's, so it runs before

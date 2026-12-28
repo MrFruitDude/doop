@@ -445,7 +445,7 @@ account on each.
 
 ## Running a launch host
 
-A launch host is a Doop server like any other, with the variables below (`.context/specs/launch.md` has the design). It
+A launch host is a Doop server like any other, with the variables below (`.context/reference/launch.md` has the design). It
 holds no team's data: it keeps who launched what, makes each team's tunnel and name, and vouches for who signs in.
 
 | Variable                          | What it is                                                                                                      |

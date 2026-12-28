@@ -1,5 +1,5 @@
 /**
- * What a person has selected on a canvas, for their own coding agent (.context/specs/code-round-trip.md, item 4):
+ * What a person has selected on a canvas, for their own coding agent (.context/reference/code-round-trip.md, item 4):
  * the browser tells the room (`selection`), the room keeps it for that connection and tells nobody else, and MCP
  * `get_selection` reads it for the agent of the same account. Selectors are the runtime's positional paths, resolved
  * against the frame when the agent asks.

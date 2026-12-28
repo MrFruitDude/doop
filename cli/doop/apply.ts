@@ -1,7 +1,7 @@
 /**
  * `doop apply <frame>`: what was designed on a frame since its code baseline, printed as a brief for the coding agent
  * beside it to write into the code (MCP `get_code_changes`); `doop apply <frame> --done` moves the baseline to the
- * code as it is now, with the commit git reports here (`set_code_baseline`). Spec: .context/specs/code-round-trip.md.
+ * code as it is now, with the commit git reports here (`set_code_baseline`). Spec: .context/reference/code-round-trip.md.
  */
 import { codeChangesBrief, codeLine, type CodeChangesAnswer } from '../../shared/codeChangesBrief.ts'
 import type { CodeRef } from '../../shared/codeRef.ts'

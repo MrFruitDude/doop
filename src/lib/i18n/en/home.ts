@@ -150,7 +150,7 @@ export const home = {
     'Prefer to drive the canvas yourself from Claude Code, Codex, or another MCP client? That agent designs as you prompt it — queued tasks stay with the Zoop Agent.',
   wallMcpLink: 'See how to connect it',
 
-  /* a new team: here, or a server of its own (.context/specs/launch.md) */
+  /* a new team: here, or a server of its own (.context/reference/launch.md) */
   newTeamWhere: 'Where should this team live?',
   newTeamHere: 'On {host}',
   newTeamHereLine: 'Beside your other teams, with the same sign-in.',

@@ -28,18 +28,13 @@ export {
   hasSeenGuidelines,
 } from './actions/guidelines.ts'
 export {
-  getDecisions,
   deleteDecision,
   setDecisionCapture,
-  getProposals,
   setDecisionSummary,
   recordChatDecision,
-  undistilledDecisions,
-  markDecisionsDistilled,
   addProposal,
   resolveProposal,
 } from './actions/memory.ts'
-export { hydrateLogs, logsKeeper } from './actions/logs.ts'
 export {
   canvasesWithOpenTasks,
   tasksInMemory,
@@ -50,6 +45,8 @@ export {
   tasks,
   feedback,
   task,
+  hydrateLogs,
+  logsKeeper,
 } from './actions/taskLog.ts'
 export { pipelineOf, canvasRoster } from './actions/routing.ts'
 export {

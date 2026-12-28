@@ -33,7 +33,7 @@ import type { Frame } from '../../shared/types.ts'
 import { elementIs } from '../../shared/parse5Select.ts'
 
 /**
- * The agents' side of shader fills (.context/specs/shaders.md): `list_shaders` reads the catalog,
+ * The agents' side of shader fills (.context/reference/drawing.md#design-shader-fills): `list_shaders` reads the catalog,
  * `set_shader` writes one element's `data-doop-shader` and `data-doop-shader-params` into its start
  * tag by source offset, so nothing else in the frame is re-serialized. Pure: the shared handlers
  * (sharedToolHandlers.ts) read the frame and write the result through runCanvasWrite. `create_shader` defines an

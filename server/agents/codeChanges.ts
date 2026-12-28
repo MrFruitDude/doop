@@ -3,7 +3,7 @@
  * writes it back: per element, keyed by where the element lives in the person's app
  * (`data-doop-source`, stamped by the doop CLI's dev plugin), as CSS properties, classes,
  * attributes and text; per stylesheet rule; per token. Pure: both sides are a frame's HTML as the
- * store holds it plus the canvas's tokens. Spec: .context/specs/code-round-trip.md.
+ * store holds it plus the canvas's tokens. Spec: .context/reference/code-round-trip.md.
  *
  * Markup, not computed styles: a change made through a rule shows as that rule, and through a token
  * as that token, which is how the code is written too. Doop's own bookkeeping (element ids stamped

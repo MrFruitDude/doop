@@ -17,7 +17,7 @@ import {
 import { ModelAuthError } from '../server/models/openaiAgent.ts'
 
 /**
- * The Interactions client every Gemini image model runs on (.context/specs/ai-image-editing.md, Transport): the
+ * The Interactions client every Gemini image model runs on (.context/reference/fonts-and-assets.md#design-ai-image-editing, Transport): the
  * body both ways in send, how an answer's pictures are read, and Google Cloud's service-account token. Fetch is
  * stubbed; the shapes are the ones the 2026-12-08 spike recorded.
  */

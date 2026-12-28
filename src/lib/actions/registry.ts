@@ -892,7 +892,7 @@ export const ACTIONS: readonly CanvasAction[] = [
     run: removeFill,
   },
   /* AI image editing, on a picked picture with the image model chosen in Settings
-     (.context/specs/ai-image-editing.md); no chords: each is a model call */
+     (.context/reference/fonts-and-assets.md#design-ai-image-editing); no chords: each is a model call */
   {
     id: 'image-edit',
     label: 'actions.imageEdit',

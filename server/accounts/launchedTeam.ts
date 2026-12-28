@@ -6,7 +6,7 @@ import { getInstanceSettings, updateInstanceSettings } from './instanceSettings.
 import { createWorkspace, hasPendingInvite } from '../workspaces/workspaces.ts'
 
 /**
- * A team server a launch host started (.context/specs/launch.md), from the team's side: who may join it, the join link
+ * A team server a launch host started (.context/reference/launch.md), from the team's side: who may join it, the join link
  * the Ready screen hands out, and the team's workspace, made when the admin first signs in. Nothing here acts on a
  * server that was not launched (no DOOP_LAUNCH_ID).
  *

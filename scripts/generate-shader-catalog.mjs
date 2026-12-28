@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PAPER_SHADERS, presetsExport, reactStandIn, shaderId } from './paper-shaders.mjs'
 
 /*
- * Writes shared/shaderCatalog.ts (.context/specs/shaders.md): every shader's name, description, parameters
+ * Writes shared/shaderCatalog.ts (.context/reference/drawing.md#design-shader-fills): every shader's name, description, parameters
  * and presets, from the library's own parameter definitions (docs/src/shader-defs in paper-design/shaders, which the npm
  * packages do not carry) at the commit that published the pinned version, and the presets of the installed
  * @paper-design/shaders-react. Run it after bumping the packages; shaderCatalog.test.ts fails until then.

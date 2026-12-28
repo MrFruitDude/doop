@@ -721,7 +721,7 @@ function springCss(response, damping, samples = 40) {
 }`
 
 /** Tango (github.com/heyadam/tango): a Mac app for prototyping interaction, with a local MCP
- *  server. A frame goes there to have its motion tuned and comes back; spec .context/specs/tango.md. */
+ *  server. A frame goes there to have its motion tuned and comes back; spec .context/reference/code-round-trip.md#design-tango. */
 const TANGO = `# Tango — tune motion in Tango, carry it back to the frame
 
 Tango is a Mac app for prototyping interaction: views wired to gestures, springs and state, played
@@ -863,7 +863,7 @@ not carry over (an approved frame you edited is back in review; a component chan
 sign-off), then mark_baseline again so the next get_changes starts from here.
 `
 
-/** The code round trip from the person's coding agent's side (.context/specs/code-round-trip.md). */
+/** The code round trip from the person's coding agent's side (.context/reference/code-round-trip.md). */
 const CODE_GUIDE = `# Code — from a frame to the person's codebase and back
 
 You are the person's coding agent, with their repository open and Doop's MCP tools (or the doop CLI). Doop never

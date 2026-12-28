@@ -3,7 +3,7 @@ import { mkdir, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { PAPER_SHADERS, reactStandIn, shaderId } from './paper-shaders.mjs'
 
-/* The scripts that draw shader fills in frames (.context/specs/shaders.md), into public/shaders/, which the server
+/* The scripts that draw shader fills in frames (.context/reference/drawing.md#design-shader-fills), into public/shaders/, which the server
    serves at /shaders/ and Vite copies into dist/:
    - doop-shaders.js, the loader every frame with a shader links (src/frame-shaders/loader.ts), with the library's
      ShaderMount;

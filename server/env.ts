@@ -199,7 +199,7 @@ const schema = {
   DOOP_TEAM_SERVERS: str({ default: undefined }),
 
   /* ------------------------------------------- launched team servers */
-  /* A server a launch host started (.context/specs/launch.md): where to claim its configuration, once, on its first
+  /* A server a launch host started (.context/reference/launch.md): where to claim its configuration, once, on its first
      start (server/lib/bootstrapEnv.ts writes the answer to data/instance.env; the variables below come from there) */
   DOOP_LAUNCH_URL: origin({ default: undefined }),
   DOOP_LAUNCH_CODE: str({ default: undefined }),

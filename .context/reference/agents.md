@@ -40,33 +40,7 @@ page: [INDEX.md](INDEX.md).
   `OWNER_FIRST_MS` (a minute, the presence lifetime) for that agent before any agent may take it,
   and `get_feedback` and delivered feedback say whose work it is about (`whoseWork`). Tests:
   `agentIdentity.test.ts`, `agentIdentity.server.test.ts`, the shared-name cases in `locate.fast.test.ts`.
-- Skills (`.context/specs/skills.md`, `shared/skills.ts`, `server/workspaces/skills.ts`, `server/workspaces/routes/skills.ts`,
-  `src/components/Skills.tsx`): named instructions a workspace (Workspace → Agents) or a person
-  (Settings → Doop Agent, for their personal canvases) writes once, at most 50 per scope, in
-  `skills` (migration 0067, `scope` as in `custom_agents`, mirrored in memory). A handle
-  (`brand-check`) is fixed once created. `/handle` in a request asks for one: `skillHandlesIn`
-  finds a `/handle` that starts the text or follows whitespace or `(` and ends at whitespace or
-  punctuation, so paths and URLs are never skills. The resident run scans its cards, comments,
-  feedback, each feedback's task and what came before each comment in its thread
-  and the instructions a team wrote for the running agent
-  (`requestedSkillsPrompt` in `server/agents/resident/prompts.ts`), and `skillsBlock` adds the bodies of the
-  first five the canvas's scope has as a cached system block after the guidelines, on both the API
-  and harness paths; a handle with no skill changes nothing. Skill text never reaches canvas
-  viewers. Route: `/api/skills` (`?workspace=`, members only). Typing `/` in the composer, a
-  comment, a reply, an automation's agent step, Home's prompt box or an agent's Instructions opens `useSkillMenu` (`src/components/SkillMenu.tsx`,
-  `partialHandleAt`), fed by `GET /api/canvases/:id/skills` (edit role, handle and description
-  only, plus `addIn`: where this viewer may add one); Home, before its canvas exists, reads
-  `/api/skills` for the scope it will make the canvas in. The composer also has a Skills button that
-  writes the `/`, and its menu ends with "New skill", the skills card's form via `?skill=new`. Tests: `skills.fast.test.ts`, `skills.server.test.ts`, `residentSkills.test.ts`,
-  `skillMenu.test.tsx`, `skillsCard.test.tsx`, `agentInstructionsSkills.test.tsx`.
-  Built-in toolkits (`.context/specs/brand-toolkit.md`, `server/workspaces/builtinSkills.ts`): skills that ship with Zoop,
-  added per scope with one click (`skill_toolkits`, migration 0086; `/api/skills/toolkits`, `PUT`/`DELETE
-  /api/skills/toolkits/:id`), merged after the scope's own in `skillsForCanvas` (a team skill of the same handle
-  wins) and marked `builtin`. The Brand toolkit is `/extract-taste` (adapted from ibelick's MIT skill) and `/brand`;
-  Home has a chip for each and the import picker "Style from a site". Their tools: `measure_style` (MCP and the
-  resident, `server/agents/styleMeasure.ts`: a page's or frame's rendered style as a digest, with hover changes) and the
-  resident's `blind_review` (`server/agents/blindReview.ts`: the frame shown to its model with nothing else, the answers
-  posted as the agent's comment). Tests: `builtinSkills.test.ts`, `styleMeasure.test.ts`, `blindReview.test.ts`.
+- Skills, the instructions a request asks for with `/handle`: [skills.md](skills.md).
 - Chat in the Agents tab (`src/components/AgentChat.tsx`, `src/lib/agentChat.ts`): under Recent
   tasks, each composer prompt (a board card without a `kind`) and any feedback left on it is a
   turn, oldest first, with the agent's answer under it: waiting, working, the run's closing words,
@@ -103,6 +77,14 @@ page: [INDEX.md](INDEX.md).
   resolved agent comments and `save_decision` on both agent surfaces. Existing decisions and rules stay in
   place. Editors can delete individual decisions, which also dismisses pending suggestions that use them.
   The original comments, feedback and accepted rules stay intact.
+  Decisions and suggested rules (`decisions`, `memory_proposals`; `server/canvas/actions/memory.ts`) are never in memory:
+  a join and the distiller (`server/canvas/distill.ts`) read the newest 100 of each from Postgres
+  (`persist.readDecisions`, `persist.readProposals`). What a room hears of them while a join reads, the join sends after
+  `init` (`hearWhileReading` in `server/realtime/broadcast.ts`). A new decision is
+  stored with its operation; everything else at once, each in one transaction. A suggestion is not stored when one of
+  its decisions was deleted while the model was at work. Of two answers to a suggestion the first counts
+  (`persist.answerProposal`), and it stays open when its rule does not fit into the guide. Tests: `designMemory.test.ts`,
+  `roomJoin.test.ts`, `decisions.browser.test.ts`.
 
 - Tasks in memory (`server/canvas/actions/taskLog.ts`, `tasks` and `feedback` in `server/db/persist.ts`): a canvas's agent tasks
   (status rows and board cards) and the feedback on them are in memory only while it is open. Boot reads none.
@@ -114,10 +96,7 @@ page: [INDEX.md](INDEX.md).
   newest 100 tasks, every card still on its board however old, and its newest 100 feedback. A canvas's opening
   starts it too (`store.loadContent`, through `store.keepPerCanvas(actions.logsKeeper)` wired in `server/bootstrap.ts`; a
   frame render, `renderableFrame`, does not), so a room join, an MCP or agent API call and a canvas route find them in
-  memory. A canvas's Memory decisions and proposals (`decisions`, `memory_proposals`) are kept the same way, by the
-  same keeper in `server/canvas/actions/logs.ts` with its newest 100 of each read when it opens (`persist.readMemoryLogs`), none at boot, and let go with
-  its tasks (`evictMemoryLogs`); `getDecisions` / `getProposals` read memory, on a
-  canvas that is open (the distiller holds its canvas through its model calls). From
+  memory. From
   then on a `set_status`, a card or a reply changes memory, and its row is stored as its operation commits. One made
   by a job or a timer is an operation of its own that nobody waits for (`onTasks`, through `unattended`).
   What memory gained before a read came back is kept, the same objects. `evictTasks` drops them once the canvas has
@@ -130,7 +109,7 @@ page: [INDEX.md](INDEX.md).
   restarts and the canvases `wake` sweeps (`canvasesWithWaitingCards`, `canvasesWithWaitingFeedback`). Before any of
   that, boot settles what the last process left half done in the table (`persist.settleInterruptedWork`): an open
   status row closes, a job it ran fails, a claimed card pauses as failed, and feedback an agent had taken fails, all
-  retryable. Tests seed a canvas's tasks, decisions and proposals with `hydrateLogs`. Tests:
+  retryable. Tests seed a canvas's tasks and feedback with `hydrateLogs`. Tests:
   `tasksOnDemand.server.test.ts`, `canvasOnDemandAgents.server.test.ts` (decisions read again as a dropped canvas opens),
   `workReplyPersist.test.ts`, `liveActivityDelivery.test.ts`, `approvalAutomations.test.ts` (a read after the tasks
   were let go).
@@ -498,17 +477,6 @@ page: [INDEX.md](INDEX.md).
   the marker. `report_issue`'s description says the issue is public while filing is on. Tests:
   `agentFeedback.test.ts`, `agentFeedback.server.test.ts` (separate HTTP requests), `agentIssues.test.ts` (a fake
   GitHub).
-- Outbound webhooks (`shared/webhooks.ts`, `server/integrations/webhooks.ts`, `server/integrations/routes/webhooks.ts`,
-  `src/components/Webhooks.tsx`): a person registers URLs in Settings → Webhooks and Doop POSTs
-  signed canvas events there, for every canvas they durably reach. Agents make them over MCP too
-  (`server/agents/mcp/tools/webhooks.ts`: `create_webhook`, `list_webhooks`, `test_webhook`, `delete_webhook`),
-  with less reach, since an agent reads text other people wrote and a hook it was talked into keeps
-  sending: scoped to one canvas (`webhooks.canvas_id`, migration 0071) it edits with durable access,
-  `MAX_AGENT_WEBHOOKS_PER_CANVAS` there inside the account's cap, labelled with the agent's name
-  (`created_by_agent`) in Settings, and the owner is emailed when one is made. An agent sees, tests
-  and deletes only the hooks on the canvas it names; account-wide hooks, pausing and secret
-  rotation stay in Settings. The resident Doop Agent does not get the tools (comments start its
-  runs). Tests: `webhooks.test.ts`, `webhookRoutes.test.ts`, `mcpWebhooks.test.ts`.
 - Glassray (`server/agents/glassray.ts`, `@glassray/signals`): where the agents' work goes wrong, and
   why. Each signal describes one event and links it to a person and canvas when known.
   Agents send a signal for every

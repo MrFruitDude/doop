@@ -3,7 +3,7 @@ import { landImageResult } from '../server/agents/imageLanding.ts'
 import type { ImageOpResult } from '../server/agents/imageOps.ts'
 
 /**
- * Landing an image operation's result where the picture was (.context/specs/ai-image-editing.md, Landing): the
+ * Landing an image operation's result where the picture was (.context/reference/fonts-and-assets.md#design-ai-image-editing, Landing): the
  * element keeps its id, alt, class and style; only its own markup changes.
  */
 

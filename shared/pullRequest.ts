@@ -1,5 +1,5 @@
 /**
- * The pull request that writes a frame's design into the person's code (.context/specs/code-round-trip.md, item 5),
+ * The pull request that writes a frame's design into the person's code (.context/reference/code-round-trip.md, item 5),
  * kept on the frame's code baseline. An agent sets it, and people click it, so only a pull request address on the
  * server's GitHub host is taken, rewritten to its plain form.
  */

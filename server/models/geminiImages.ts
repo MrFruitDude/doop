@@ -7,7 +7,7 @@ import type { ImageSize } from '../../shared/modelMenu.ts'
 /**
  * Google's image models on the Interactions API, the one transport every Gemini image model uses: Nano Banana 3's
  * edits, masks, transparent backgrounds, follow-ups and the `upscale` and `svg_layering` tasks exist only there,
- * and it serves Nano Banana 2 as well (spike, 2026-12-08; .context/specs/ai-image-editing.md).
+ * and it serves Nano Banana 2 as well (spike, 2026-12-08; .context/reference/fonts-and-assets.md#design-ai-image-editing).
  *
  * Two ways in, the same body:
  *  - the Gemini Developer API (`GEMINI_INTERACTIONS_URL`), on an API key, with the API revision pinned

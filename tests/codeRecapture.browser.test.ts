@@ -10,7 +10,7 @@ import { Client, startServer, type Server } from './harness'
 
 /* The real sync snippet on a page an app's dev server stamped (the Vite plugin's `data-doop-source`), posting to a
    real server: the stamps reach the frame, and after the screen is settled and given a code baseline, the snippet
-   still captures it, into a built frame beside the design (.context/specs/code-round-trip.md). */
+   still captures it, into a built frame beside the design (.context/reference/code-round-trip.md). */
 describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', () => {
   const pages = pagePerTest()
   let server: Server

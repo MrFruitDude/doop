@@ -5,7 +5,7 @@ import { SHADER_HOST_TAGS } from './shaderHosts.ts'
 import { shaderDefTags, shaderElements } from './shaderMarkup.ts'
 
 /**
- * Shader fills (.context/specs/shaders.md): the library's thirty shaders, set on an element as
+ * Shader fills (.context/reference/drawing.md#design-shader-fills): the library's thirty shaders, set on an element as
  * `data-doop-shader="<id>"` and `data-doop-shader-params='<json>'`, drawn in the frame by
  * src/frame-shaders/loader.ts. This is the one reading of the catalog (shaderCatalog.ts, generated
  * from the library's own definitions) for the server, the agents' tools and the editor.

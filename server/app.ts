@@ -70,7 +70,7 @@ export function createApp(trackRequests: express.RequestHandler): express.Expres
       setHeaders: (res) => res.setHeader('Access-Control-Allow-Origin', '*'),
     }),
   )
-  /* the scripts that draw frames' shader fills (.context/specs/shaders.md): frames store these URLs, which carry no
+  /* the scripts that draw frames' shader fills (.context/reference/drawing.md#design-shader-fills): frames store these URLs, which carry no
      version, so they are cached for an hour and served stale for a day while the next is fetched */
   app.use(
     '/shaders',
