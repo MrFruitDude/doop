@@ -248,7 +248,7 @@ page: [INDEX.md](INDEX.md).
   typed design values (eleven types: color, opacity, radius, spacing, container,
   breakpoint, font family / weight / size, line height, letter spacing), each a CSS custom
   property frames use as `var(--name)`, with a value per theme (`canvas.tokenThemes`; a frame
-  switches with `data-doop-theme="dark"` on its `<html>`). The vocabulary is Paper's, so an agent that knows its
+  switches with `data-doop-theme="dark"` on its `<html>`). The vocabulary is the one design tools' MCP servers use, so an agent that knows their
   `create_tokens` / `set_tokens` / `get_tokens` calls ours with the same payload.
 
   **Tokens.** `DesignToken { name, type, value, themes?, description?, order, updatedAt, updatedBy }`, at most 500 a

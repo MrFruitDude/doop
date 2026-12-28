@@ -161,7 +161,7 @@ page: [INDEX.md](INDEX.md).
 
 The design this was built from, kept as written; the sections above say how it works now.
 
-A board from another design tool (Figma, Paper) onto a canvas as editable frames: live text,
+A board from another design tool (Figma, or an HTML-native one) onto a canvas as editable frames: live text,
 auto layout as flex, drawings as SVG, images as `/a/` assets, prototype links rewired, design
 tokens kept as tokens. Done by an agent on the person's machine, since the source tools are read
 through their local MCP servers; the server only lands what it is sent.
@@ -174,11 +174,11 @@ through their local MCP servers; the server only lands what it is sent.
      (`execute_plugin_api`, e.g. figma-local). `figma-serializer.js` runs in the plugin sandbox, one
      call per frame, SVG export and image (each its own call, bounded at 15s, so one stuck export
      cannot hold the plugin's serial queue). Output: a layer tree per frame.
-   - `scripts/board-import/pull-paper.mjs` drives a Paper MCP server (`get_basic_info`, `get_jsx`,
-     `get_tree_summary`, `get_tokens`). Paper is HTML-native, so each artboard is one HTML document:
-     `shared/paperJsx.ts` turns Paper's JSX into HTML, reading literal values only (no code is
+   - `scripts/board-import/pull-paper.mjs` drives an HTML-native design tool's MCP server (`get_basic_info`, `get_jsx`,
+     `get_tree_summary`, `get_tokens`). Each of its artboards is one HTML document:
+     `shared/paperJsx.ts` turns the tool's JSX into HTML, reading literal values only (no code is
      run), with layer names from the tree summary as `data-doop-name`. Images are fetched and
-     carried as `board-asset:<key>`. Paper answers `get_jsx` only for the open file, with its team
+     carried as `board-asset:<key>`. The tool answers `get_jsx` only for the open file, with its team
      active.
    - Both share `scripts/board-import/mcp-stdio.mjs`, a minimal stdio MCP client.
 2. **Send**: MCP `import_board`. A large document goes through an upload ticket (`local_file`:
@@ -224,10 +224,10 @@ family loads, by their last family: upload with `upload_font`, or alias), `token
 
 ### Not yet
 
-- Components and instances (Figma components, Paper's) land as plain layers, not Doop components.
+- Components and instances (Figma's, the HTML-native tool's) land as plain layers, not Doop components.
 - Figma variables are not read; colours land as values.
 - Hover and press states, scroll and smart-animate transitions beyond dissolve, slide and push.
-- Paper artboards whose height follows their content land at 1440×1024 when Paper did not
+- HTML-native artboards whose height follows their content land at 1440×1024 when the tool did not
   measure them (an inactive page).
 - Writing back to the source.
 

@@ -270,7 +270,7 @@ Built in this order, each step usable alone (sizes S, M, L):
 
 Left to the person's own tools: an issue board, documents, run scripts, several repositories per project. Doop links
 to them instead (Linear, GitHub). Doop's own edge to keep: realtime multiplayer, capture from the person's signed-in
-browser with masking, Storybook import with fidelity scores, the Figma, Paper and Tango round trips, and review
+browser with masking, Storybook import with fidelity scores, the Figma, board-import and Tango round trips, and review
 against the signed-off design, not only the last build.
 
 ### Why the agent writes the code
