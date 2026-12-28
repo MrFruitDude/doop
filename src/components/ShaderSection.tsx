@@ -15,7 +15,7 @@ import { ColorField, NumberField, PropertyRow, PropertySection, SelectField } fr
 import { Switch } from './ui/switch'
 
 /**
- * The Design panel's Shader section (.context/specs/shaders.md): a shader fill behind a box, as the library's fill
+ * The Design panel's Shader section (.context/reference/drawing.md#design-shader-fills): a shader fill behind a box, as the library's fill
  * picker sets one. Its catalog (shared/shaders.ts, about 160 KB) loads when the section first shows, so the
  * editor's bundle does not carry it. Every change is one undo step (setLayerShader); a colour being picked is
  * previewed in the frame (`doop:shader`) and saved when the picker commits.

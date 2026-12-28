@@ -44,7 +44,7 @@ export function getInstanceSettings(): InstanceSettings {
 export function loginPolicy(ssoConfigured: boolean): LoginPolicy {
   const settings = getInstanceSettings()
   /* a launched team whose people sign in only through its launch host goes straight there
-     (.context/specs/launch.md); `?manual=1` still shows the page */
+     (.context/reference/launch.md); `?manual=1` still shows the page */
   const launchedRelayOnly = !!env.DOOP_LAUNCH_ID && !env.DOOP_LAUNCH_EMAIL_SIGNUP
   return {
     emailPasswordSignup: settings.emailPasswordSignup,

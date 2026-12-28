@@ -499,7 +499,7 @@ export const frameVersions = pgTable(
   (t) => [index('frame_versions_frame_idx').on(t.frameId), index('frame_versions_canvas_idx').on(t.canvasId)],
 )
 
-/** A frame's code baseline (`set_code_baseline`, .context/specs/code-round-trip.md): the frame's
+/** A frame's code baseline (`set_code_baseline`, .context/reference/code-round-trip.md): the frame's
  *  HTML, written out, and the canvas's tokens at the moment it last matched the person's code, so
  *  `get_code_changes` can say what was designed since. One per frame, replaced when it moves on.
  *  Cold path: written when an agent or a person marks it, read when changes are asked for. */
@@ -543,7 +543,7 @@ export const syncKeys = pgTable(
 )
 
 /** A Storybook a canvas imported components from, kept so it can be synced again
- *  (.context/specs/storybook-import.md, "Sync"). One per canvas and Storybook URL; cold path,
+ *  (.context/reference/storybook.md, "Sync"). One per canvas and Storybook URL; cold path,
  *  read when someone imports or syncs. */
 export const storybookSources = pgTable(
   'storybook_sources',
@@ -1597,7 +1597,7 @@ export const instanceSettings = pgTable('instance_settings', {
   updatedBy: text('updated_by'),
 })
 
-/** A launch host's launches (.context/specs/launch.md, server/launch/): one team server each, from the wizard's
+/** A launch host's launches (.context/reference/launch.md, server/launch/): one team server each, from the wizard's
  *  first screen to its claim. Holds no secret the server needs later: the relay client's secret and the tunnel token
  *  are made or read when the server claims its code, and handed over then. `targetToken` is the target's sign-in
  *  (Railway), kept only while launching and cleared once the launch ends. */

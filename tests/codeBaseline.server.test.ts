@@ -4,7 +4,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { Canvas, Frame } from '../shared/types.ts'
 import { Client, startServer, type Server } from './harness.ts'
 
-/* The code round trip over MCP against a real database (.context/specs/code-round-trip.md): a captured screen
+/* The code round trip over MCP against a real database (.context/reference/code-round-trip.md): a captured screen
    marked as the code's state, designed on, then read back as changes per source location; the baseline survives a
    restart and goes with its frame. */
 

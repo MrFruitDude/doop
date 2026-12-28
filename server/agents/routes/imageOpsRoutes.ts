@@ -13,7 +13,7 @@ import { canvas } from '../../http/middleware/gates.ts'
 /**
  * The editor's image operations, under /api/canvases/:id (edit role): run one on a picture and land the result
  * where the picture was, or start a long one as a job and read or cancel it. Billed to the signed-in person
- * (`generatorFor`), at most IMAGE_OPS_PER_MIN a minute each. Spec: .context/specs/ai-image-editing.md, REST.
+ * (`generatorFor`), at most IMAGE_OPS_PER_MIN a minute each. Spec: .context/reference/fonts-and-assets.md#design-ai-image-editing, REST.
  */
 
 const limiter = () => rateLimiter({ limit: env.IMAGE_OPS_PER_MIN, windowMs: 60_000 })

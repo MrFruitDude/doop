@@ -38,7 +38,7 @@ import { DOOP_ATTR } from '../../shared/doopAttrs.ts'
  * on the same canvas. Nothing is fetched from an address a caller chose. Every result is a new asset, so undo and
  * version history bring the old picture back; a row in image_generations records where it came from.
  *
- * Spec: .context/specs/ai-image-editing.md.
+ * Spec: .context/reference/fonts-and-assets.md#design-ai-image-editing.
  */
 
 /* ---------------------------------------------------------------- */

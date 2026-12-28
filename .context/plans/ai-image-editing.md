@@ -1,6 +1,6 @@
 # Plan: AI image editing (Nano Banana 3)
 
-Spec: [../specs/ai-image-editing.md](../specs/ai-image-editing.md). Each task names its test first; tests live in
+Spec: [../reference/fonts-and-assets.md](../reference/fonts-and-assets.md#design-ai-image-editing). Each task names its test first; tests live in
 `tests/` and run with `bun run test`.
 
 Shipping: one branch (`feat/ai-image-editing`), one PR, one web release (`feat(images): …`, so release-please cuts a

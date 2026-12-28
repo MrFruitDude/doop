@@ -1,6 +1,6 @@
 /**
  * The block a coding agent puts in the description of the pull request that writes a frame's design into the code
- * (.context/specs/code-round-trip.md, item 5): a link to the frame, the design beside what the code renders, the
+ * (.context/reference/code-round-trip.md, item 5): a link to the frame, the design beside what the code renders, the
  * commits, and the change list. Built from frame content anyone who edits the canvas can write, so nothing from a
  * frame reaches the markdown outside a code fence: an `@name` would notify someone, raw HTML would break the layout,
  * and an image would load from anywhere.

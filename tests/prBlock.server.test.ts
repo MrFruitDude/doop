@@ -4,7 +4,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { Canvas, Frame } from '../shared/types.ts'
 import { Client, startServer, type Server } from './harness.ts'
 
-/* The pull request end of the code round trip over MCP (.context/specs/code-round-trip.md, item 5): the block an agent
+/* The pull request end of the code round trip over MCP (.context/reference/code-round-trip.md, item 5): the block an agent
    puts in a pull request's description, and the pull request kept on the frame through a re-baseline and a restart. */
 
 let server: Server

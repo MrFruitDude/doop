@@ -3,7 +3,7 @@ import { INVITE_MODES, LAUNCH_TARGETS, type LaunchConfig, type LaunchView } from
 import { worded } from './fields.ts'
 import { json, sent, type RouteTable } from './route.ts'
 
-/* A launch host's routes (.context/specs/launch.md, server/launch/routes.ts): the wizard a person
+/* A launch host's routes (.context/reference/launch.md, server/launch/routes.ts): the wizard a person
    runs to launch a team server, and what the team servers it made call back. Every one of them is
    a 404 on a server that is not a launch host. */
 

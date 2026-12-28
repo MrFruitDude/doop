@@ -10,7 +10,7 @@ import type { Transporter } from 'nodemailer'
  */
 
 /* a launched team server sends through its launch host, authenticated as its sign-in relay client
-   (.context/specs/launch.md): no SMTP of its own to set up */
+   (.context/reference/launch.md): no SMTP of its own to set up */
 const relay =
   env.DOOP_MAIL_RELAY === 'launch' && env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET
     ? {

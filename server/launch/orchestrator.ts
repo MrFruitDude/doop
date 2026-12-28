@@ -18,7 +18,7 @@ import { targetFor } from './targets/index.ts'
 import type { DeployContext, LaunchRow } from './types.ts'
 
 /**
- * A launch from Launch to Ready (.context/specs/launch.md): the address first (the tunnel and its name, the team's
+ * A launch from Launch to Ready (.context/reference/launch.md): the address first (the tunnel and its name, the team's
  * own domain if it brought one), then the target starts the server, the server claims its code and gets its whole
  * configuration, and the launch is ready once the address answers. A tick follows every launch in flight, so a
  * launch host restart picks up where it was.

@@ -1,5 +1,5 @@
 /**
- * The one-line installer for "This computer" and "Your own server" (.context/specs/launch.md): Docker starts the team
+ * The one-line installer for "This computer" and "Your own server" (.context/reference/launch.md): Docker starts the team
  * server with its launch code, the server claims it, and its tunnel gives it its address, so the machine needs no
  * open port. A nightly job pulls the newest image and starts it again with the same data.
  *

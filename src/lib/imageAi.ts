@@ -22,7 +22,7 @@ import { useStore } from './store'
  * The editor's side of AI image editing: which picture the person picked, whether the image model they chose in
  * Settings can work on it, and the run itself through POST /api/canvases/:id/image-ops. The server lands the
  * result in the frame (target = the picture's element) and answers with the frame as written, which is adopted
- * here as one undo step. Spec: .context/specs/ai-image-editing.md, "Editor".
+ * here as one undo step. Spec: .context/reference/fonts-and-assets.md#design-ai-image-editing, "Editor".
  */
 
 /** The operations the editor runs on a picture (generating a new one is not one of them). */

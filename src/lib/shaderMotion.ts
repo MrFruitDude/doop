@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * How many frames of a canvas keep their shaders moving (.context/specs/shaders.md). Chromium keeps a limited
+ * How many frames of a canvas keep their shaders moving (.context/reference/drawing.md#design-shader-fills). Chromium keeps a limited
  * number of live WebGL contexts in one renderer process and loses the oldest past it, and every frame of a canvas
  * shares one: 24 frames with one moving shader each lost contexts over and over, though each document's own loader
  * keeps to its cap (two moving). So the editor lets at most `MOVING_FRAMES` frames in display move their shaders,

@@ -42,7 +42,7 @@ flowchart LR
 | Pages (names, backgrounds, prototype start)     | A JSON list on the canvas row (`canvases`). Pages are not a table.                                                                                |
 | Ruler guides                                    | A JSON list on the canvas row                                                                                                                     |
 | Prototype interactions                          | Attributes inside the frame HTML                                                                                                                  |
-| A frame's sign-off (ready for dev)              | On the frame row                                                                                                                                  |
+| A frame's status and sign-off                   | On the frame row                                                                                                                                  |
 | Earlier versions of a frame                     | `frame_versions`, on actor canvases too                                                                                                           |
 | Comments and replies                            | `comments`, pinned to an element (by its id in the frame HTML), a point on a frame or a point on the canvas                                       |
 | Components                                      | `components`, earlier states in `component_revisions`; on actor canvases, only in the actor's database                                            |
@@ -129,8 +129,9 @@ Boot loads no canvas: each loads its metadata when something opens it, and an id
 actor canvas's components and tokens are read from its actor the first time something needs them. The rest of a canvas stays in Postgres until something needs it. Activity lines are never held: they are read from Postgres when the Activity tab or Home's feed shows them.
 Frame HTML loads per page and is dropped after the page sits unused, a canvas's component revisions load when a write
 or a history read first needs them and go with its last page, its newest 100 comments load when it opens (or a comment
-route, tool or agent run reaches them) and go once it is idle, and its agent tasks, their feedback and its Memory
-decisions and proposals load the same way; Home and Live Activities read those of canvases not open from Postgres.
+route, tool or agent run reaches them) and go once it is idle, and its agent tasks and their feedback load the same way;
+Home and Live Activities read those of canvases not open from Postgres. Its Memory decisions and suggested rules are
+never held: they are read from Postgres each time.
 
 ## Frame HTML
 

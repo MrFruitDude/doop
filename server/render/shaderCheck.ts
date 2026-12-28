@@ -6,7 +6,7 @@ import { settleShaders } from './renderShaders.ts'
 import { loadFramePage, rendererAvailable } from './screenshot.ts'
 
 /**
- * A custom shader compiled before it is written (.context/specs/shaders.md, "Custom shaders"): a small document
+ * A custom shader compiled before it is written (.context/reference/drawing.md#design-shader-fills, "Custom shaders"): a small document
  * holding the definition and one element drawing it is loaded in the server's Chrome, through the renderer every
  * screenshot uses, so the GLSL meets the library's own mount and vertex shader exactly as a frame draws it. The
  * loader's report() says whether it compiled and linked (with the compiler's words when not) and what its

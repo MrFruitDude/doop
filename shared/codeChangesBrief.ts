@@ -1,7 +1,7 @@
 /**
  * `get_code_changes` as a brief: where each change is in the code, what changed, and what to do next. MCP answers
  * it with `format: "brief"`; the doop CLI's `apply` prints it from the JSON, so a newer CLI reads an older server.
- * Spec: .context/specs/code-round-trip.md.
+ * Spec: .context/reference/code-round-trip.md.
  */
 import type { CodeChanges, ElementChange, PropertyChange } from './codeChanges.ts'
 import { describeCommit, type CodeCommit, type CodeRef } from './codeRef.ts'

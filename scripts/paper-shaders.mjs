@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 
 /* What the shader build (build-shaders.mjs) and the catalog generator (generate-shader-catalog.mjs) share about
-   @paper-design/shaders (.context/specs/shaders.md). */
+   @paper-design/shaders (.context/reference/drawing.md#design-shader-fills). */
 
 /** The thirty shaders, by their React component's name, in the order the library's own picker lists them. */
 export const PAPER_SHADERS = [

@@ -450,7 +450,7 @@ export function setElementLocked(html: string, selector: string, locked: boolean
   return serialize(doc)
 }
 
-/** The shader fill on the element (.context/specs/shaders.md): its id and its parameters as written, or null
+/** The shader fill on the element (.context/reference/drawing.md#design-shader-fills): its id and its parameters as written, or null
  *  for none. */
 export function elementShader(html: string, selector: string): { shader: string; params: string | null } | null {
   const el = find(readDocument(html), selector)

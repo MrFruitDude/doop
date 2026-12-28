@@ -4,7 +4,7 @@ import { placeInHead } from './htmlSlots.ts'
 import { htmlTokens } from './htmlTokens.ts'
 
 /**
- * Shader fills in a frame's source, read as text (.context/specs/shaders.md): which elements name a shader, and
+ * Shader fills in a frame's source, read as text (.context/reference/drawing.md#design-shader-fills): which elements name a shader, and
  * the script tag that draws them, kept in the head by withShaderScript. Apart from shaders.ts so the editor's save
  * path takes it without the catalog.
  */

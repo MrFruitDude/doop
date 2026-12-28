@@ -54,7 +54,7 @@ export function CreateWorkspaceModal({
   const [error, setError] = useState<string | null>(null)
   const t = useT()
   const { data: session } = authClient.useSession()
-  /* where a team of its own server starts: this server's wizard or its launch host (.context/specs/launch.md) */
+  /* where a team of its own server starts: this server's wizard or its launch host (.context/reference/launch.md) */
   const launchUrl = useMe(session?.user.id)?.team?.launch ?? null
   /* with a launch host, the team's home is asked first: here, or a server of its own */
   const [where, setWhere] = useState<'ask' | 'here'>('ask')

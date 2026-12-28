@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { Client, startServer, type Server } from './harness.ts'
 
 /* MCP get_selection: what the person this agent works for has selected in their browser, kept by the room per
-   connection and told to nobody else (server/canvas/roomSelections.ts, .context/specs/code-round-trip.md item 4). */
+   connection and told to nobody else (server/canvas/roomSelections.ts, .context/reference/code-round-trip.md item 4). */
 
 const SCREEN = `<!doctype html><html><head></head><body><main data-doop-source="src/App.tsx:2:3">
 <h1 data-doop-source="src/App.tsx:3:5">Welcome back</h1>

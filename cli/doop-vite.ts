@@ -1,7 +1,7 @@
 /**
  * `@doop-design/cli/vite`: the Vite plugin that stamps every host element of the person's own app
  * with `data-doop-source="<file>:<line>:<col>"` (cli/sourceStamp.ts), so screens captured onto a
- * Doop canvas know where each element lives in the code. Spec: .context/specs/code-round-trip.md.
+ * Doop canvas know where each element lives in the code. Spec: .context/reference/code-round-trip.md.
  *
  *   import doopSource from '@doop-design/cli/vite'
  *   export default defineConfig({ plugins: [doopSource(), react()] })

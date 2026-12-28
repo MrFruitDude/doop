@@ -5,7 +5,7 @@ import { oauthClient } from '../db/authSchema.ts'
 import { storedToken } from '../accounts/mcpOAuth.ts'
 
 /**
- * Sign-in for every team server a launch host started (.context/specs/launch.md, What makes it keyless): the launch
+ * Sign-in for every team server a launch host started (.context/reference/launch.md, What makes it keyless): the launch
  * host is an OpenID provider already (`@better-auth/oauth-provider`, which MCP clients sign in through), so each team
  * server is one OAuth client of it. The team server's "Continue with Google or Microsoft" goes to this host's own
  * Google or Microsoft sign-in and comes back with who signed in; no team creates a client with Google or Microsoft.

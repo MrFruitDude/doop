@@ -138,7 +138,7 @@ export function useFrameSession({ frame, layoutZoom, iframeRef, surfaceRef }: Se
     if (ready) session.tell({ type: 'doop:bleed', px: bleed })
   }, [session, ready, bleed])
   /* frames share Chromium's few WebGL contexts, so only a few of them move their shaders at once; the rest
-     show each shader as a still (shaderMotion.ts, .context/specs/shaders.md) */
+     show each shader as a still (shaderMotion.ts, .context/reference/drawing.md#design-shader-fills) */
   const holdsShader = frame.html.includes(DOOP_ATTR.shader)
   useEffect(() => {
     wantShaderMotion(frame.id, holdsShader)

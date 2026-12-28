@@ -1,5 +1,5 @@
 /**
- * The code state a frame's code baseline matches (.context/specs/code-round-trip.md, item 2): a commit, and
+ * The code state a frame's code baseline matches (.context/reference/code-round-trip.md, item 2): a commit, and
  * whether the working tree had changes beyond it. The doop CLI's Vite plugin writes it into the page as
  * `<meta name="doop-code-commit" content="<sha>[+dirty]">`, a capture keeps it, and `set_code_baseline` stores it,
  * so `get_code_changes`, a PR and a visual check name the code they compare with.

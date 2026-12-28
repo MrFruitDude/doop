@@ -13,7 +13,7 @@ import type { ShaderParams } from '../../shared/shaders'
 import { SHADER_HOST_TAGS } from '../../shared/shaderHosts'
 
 /*
- * Draws the shader fills of a frame (.context/specs/shaders.md). A frame holding a shader links this script
+ * Draws the shader fills of a frame (.context/reference/drawing.md#design-shader-fills). A frame holding a shader links this script
  * (`<script data-doop-shaders src="/shaders/doop-shaders.js">`, added by withShaderScript), so it runs wherever the
  * frame does: the canvas, the prototype player, the server's renders. It owns nothing in the light DOM: each
  * element with `data-doop-shader` gets an open shadow root holding the canvas, so the design as written is what the

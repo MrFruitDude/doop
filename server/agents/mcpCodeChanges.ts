@@ -136,7 +136,7 @@ function changesAnswer(frame: Frame, baseline: persist.CodeBaseline): CodeChange
 }
 
 /** MCP `set_code_baseline` and `get_code_changes`: a frame's design round-tripped to the person's code,
- *  by their own coding agent. Spec: .context/specs/code-round-trip.md. */
+ *  by their own coding agent. Spec: .context/reference/code-round-trip.md. */
 export function registerCodeChangeTools(server: McpServer, ctx: CodeChangeToolContext): void {
   const { ownerId, canvasFor, noCanvas, frameFor, noFrame, arrive, actorName, agentName, text, err } = ctx
 

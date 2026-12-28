@@ -1,7 +1,7 @@
 import type { Frame as PageFrame } from 'puppeteer-core'
 
 /**
- * Shader readiness for server renders (.context/specs/shaders.md). A frame's shader fills are drawn by its loader
+ * Shader readiness for server renders (.context/reference/drawing.md#design-shader-fills). A frame's shader fills are drawn by its loader
  * script (src/frame-shaders/loader.ts) after the page has loaded: each shader's script is fetched, its images
  * decoded and its first picture drawn on the next frames, so a capture taken at `load` shows the element's own
  * background. `doopShaders.settle({ freeze: true })` waits for every shader and holds each at its `frame`

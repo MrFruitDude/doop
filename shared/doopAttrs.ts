@@ -19,7 +19,7 @@ export const DOOP_ATTR = {
   locked: 'data-doop-locked',
   /** where an element was written in the person's own app, `src/Card.tsx:12:5` (repository-relative,
    *  1-based line and column): stamped by the doop CLI's dev build plugin (`cli/sourceStamp.ts`),
-   *  carried in by the sync snippet, read by `get_code_changes` (.context/specs/code-round-trip.md) */
+   *  carried in by the sync snippet, read by `get_code_changes` (.context/reference/code-round-trip.md) */
   source: 'data-doop-source',
   /** a layer hidden with the Layers panel's eye, switched off with an inline display */
   hidden: 'data-doop-hidden',
@@ -38,7 +38,7 @@ export const DOOP_ATTR = {
   /** the hidden `<svg>` that holds an imported file's gradients, clips and masks: no layer of its own */
   defs: 'data-doop-defs',
 
-  /* --- components (.context/specs/components.md) --- */
+  /* --- components (.context/reference/component-model.md) --- */
   /** a component's main */
   component: 'data-doop-component',
   /** an instance's root, naming its component */
@@ -89,7 +89,7 @@ export const DOOP_ATTR = {
   /** the `<style>` block of fonts a PDF import embedded */
   pdfFonts: 'data-doop-pdf-fonts',
 
-  /* --- shader fills (shared/shaders.ts, .context/specs/shaders.md) --- */
+  /* --- shader fills (shared/shaders.ts, .context/reference/drawing.md#design-shader-fills) --- */
   /** the shader that fills an element, by its catalog id: `mesh-gradient` */
   shader: 'data-doop-shader',
   /** that shader's parameters as JSON, the library's own names: `{"colors":["#fff","var(--brand)"],"speed":0.4}` */

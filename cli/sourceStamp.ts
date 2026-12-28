@@ -3,7 +3,7 @@
  * component like `<Card>`) gets `data-doop-source="<file>:<line>:<col>"`, the repository-relative
  * place it was written, so a screen of the running app captured onto a Doop canvas says where each
  * element lives in the code. `get_code_changes` reports a design change against it, and the
- * person's coding agent writes the change there. Spec: .context/specs/code-round-trip.md.
+ * person's coding agent writes the change there. Spec: .context/reference/code-round-trip.md.
  *
  * The attribute is inserted after the tag name and nothing else moves, so lines keep their numbers
  * and the source map only shifts columns. A file that does not parse is left alone: the plugin

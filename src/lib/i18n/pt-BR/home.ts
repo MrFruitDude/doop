@@ -151,7 +151,7 @@ export const home: Catalog['home'] = {
     'Prefere conduzir o canvas você mesmo pelo Claude Code, Codex ou outro cliente MCP? Esse agente desenha conforme você o instrui — as tarefas na fila ficam com o Zoop Agent.',
   wallMcpLink: 'Veja como conectá-lo',
 
-  /* uma equipe nova: aqui, ou num servidor só dela (.context/specs/launch.md) */
+  /* uma equipe nova: aqui, ou num servidor só dela (.context/reference/launch.md) */
   newTeamWhere: 'Onde esta equipe vai ficar?',
   newTeamHere: 'Em {host}',
   newTeamHereLine: 'Ao lado das suas outras equipes, com o mesmo login.',

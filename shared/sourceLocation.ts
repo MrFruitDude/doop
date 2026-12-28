@@ -1,5 +1,5 @@
 /**
- * Where an element lives in the person's code (.context/specs/code-round-trip.md, item 4). The doop CLI's Vite
+ * Where an element lives in the person's code (.context/reference/code-round-trip.md, item 4). The doop CLI's Vite
  * plugin stamps `data-doop-source="<file>:<line>:<col>"` on every host element, the file relative to the repository
  * with forward slashes. The editor reads it to copy the location or open it in the person's code editor, through the
  * dev server's `@doop/open` route, which the plugin answers by handing the file to Vite's own open-in-editor.
