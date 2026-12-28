@@ -8,6 +8,7 @@ import { addCanvasFont, uploadedFontResult } from '../../canvasFontUpload.ts'
 import * as assets from '../../assets.ts'
 import { uploadCap } from '../../entitlements.ts'
 import { IMAGE_UPLOAD_LIMITS } from '../../guide.ts'
+import { keep } from '../../journal.ts'
 import { CURL_UPLOAD, err, text } from '../responses.ts'
 import { takeUploadSlot, UPLOADS_PER_MIN } from '../rateLimits.ts'
 import { agentName, type ToolContext } from '../context.ts'
@@ -68,6 +69,7 @@ export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
         const buf = data
           ? Buffer.from(data.replace(/^data:[^,]*;base64,/, ''), 'base64')
           : await assets.fetchRemote(source_url!, cap.bytes)
+        keep()
         const asset = await assets.createAsset(buf, { canvasId: canvas_id, ownerId, uploadedBy: agent_name }, cap)
         const url = `${env.BETTER_AUTH_URL}/a/${asset.id}.${asset.ext}`
         const result = text({

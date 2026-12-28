@@ -1,4 +1,5 @@
 import type { Frame } from '../../../shared/types'
+import type { FrameSession } from '../../lib/frameSession'
 import { canEditOpenCanvas, useStore } from '../../lib/store'
 import { resolvePointerAction } from '../../lib/tools'
 import type { useElementMove } from '../ElementMove'
@@ -9,30 +10,21 @@ import type { useFrameSelection } from './useFrameSelection'
 
 interface PressOptions {
   frame: Frame
+  session: FrameSession
   selection: ReturnType<typeof useFrameSelection>
   edit: ReturnType<typeof useFrameEditing>
   elementMove: Pick<ReturnType<typeof useElementMove>, 'start'>
-  commentOnFrame: () => void
   clearHover: () => void
   beginDrag: ReturnType<typeof useFrameDrag>['beginDrag']
 }
 
 /** Titles, the surface and resize handles share the same press routing. An element
  * move can hand back a press after its hit test, even after the pointer was released. */
-export function framePress({
-  frame,
-  selection,
-  edit,
-  elementMove,
-  commentOnFrame,
-  clearHover,
-  beginDrag,
-}: PressOptions) {
-  const { probeAt, cancelProbe, setProbe, countPress } = selection
-  const { pathEdit, cropEdit, enterGroup, enterElementEdit } = edit
+export function framePress({ frame, session, selection, edit, elementMove, clearHover, beginDrag }: PressOptions) {
+  const { shape, enterGroup, enterElementEdit } = edit
   return function startDrag(e: React.PointerEvent<HTMLDivElement>, target: DragTarget, skipElement = false) {
     const probeOnClick = target === 'surface'
-    if ((pathEdit || cropEdit) && probeOnClick) return
+    if (shape && probeOnClick) return
     const s = useStore.getState()
     const action = resolvePointerAction({
       tool: s.tool,
@@ -50,14 +42,10 @@ export function framePress({
       e.stopPropagation()
       e.preventDefault()
       if (!s.selectedIds.includes(frame.id)) s.select(frame.id)
-      if (probeOnClick) {
-        const at = designOffset(e, frame.rotation)
-        probeAt(at.x, at.y, 'comment')
-      } else if (target === 'title') {
-        /* the frame's name: a comment on the frame as a whole, the one a
-           frame filled edge to edge by its layers leaves no background for */
-        commentOnFrame()
-      }
+      if (probeOnClick) void selection.clickAt(designOffset(e, frame.rotation), 'comment')
+      /* the frame's name: a comment on the frame as a whole, the one a
+         frame filled edge to edge by its layers leaves no background for */
+      else if (target === 'title') selection.commentOnFrame()
       return
     }
     /* a locked frame is not the stage's to select, move or resize: the press
@@ -70,10 +58,9 @@ export function framePress({
     }
     // A new surface press supersedes the previous click, including an iframe
     // reply that is already in flight when the next layer starts moving.
-    if (probeOnClick && !skipElement) cancelProbe()
-    /* the second press of a double-click goes in a level as it goes down, and
-       is then a press at that level */
-    const entering = probeOnClick && !skipElement ? countPress(e, !!pathEdit || !!cropEdit) : null
+    if (probeOnClick && !skipElement) session.cancel('click')
+    /* the second press of a double-click goes in a level as it goes down, and is then a press at that level */
+    const entering = probeOnClick && !skipElement ? selection.countPress(e, !!shape) : null
     if (
       probeOnClick &&
       !skipElement &&
@@ -85,8 +72,8 @@ export function framePress({
           if (released) drag?.up()
         },
         (selector, picked) => {
-          /* the press counter took this double-click as it went down, and the
-             browser's dblclick edits when there was nothing to go into */
+          /* the press counter took this double-click as it went down, and the browser's dblclick edits when there
+             was nothing to go into */
           if (entering) return
           /* a double-click on a picked group goes into it, else edits. The
              browser's own dblclick may have gone in already: from the pick
@@ -98,7 +85,7 @@ export function framePress({
         },
         (hit) => {
           clearHover()
-          setProbe(hit)
+          session.note(hit)
         },
         entering,
       )

@@ -326,7 +326,7 @@ export async function replaceInFrames(canvas: Canvas, request: ReplaceRequest): 
       if (!written) skipped.push({ frame_id: frame.id, name: frame.name, reason: 'no such frame on this canvas' })
       else if ('inline' in written) skipped.push({ frame_id: frame.id, name: frame.name, reason: written.inline })
       else {
-        checkpoint()
+        await checkpoint()
         const status = written.approval?.status ?? 'draft'
         changed.push({ frame_id: frame.id, name: frame.name, count: hits.length, approval_status: status })
         if (wasReady && status !== 'ready_for_dev') needsReview.push(frame.id)

@@ -5,6 +5,7 @@ import { agentFeedback } from './db/schema.ts'
 import * as authSchema from './db/auth-schema.ts'
 import { capture } from './analytics.ts'
 import { agentReport } from './glassray.ts'
+import { keep } from './journal.ts'
 import {
   MAX_AGENT_FEEDBACK_CHARS,
   type AgentFeedbackCategory,
@@ -93,6 +94,7 @@ export async function recordAgentFeedback(input: AgentFeedbackInput): Promise<Re
     canvasId: input.canvasId ?? null,
     userId: input.userId ?? null,
   }
+  keep()
   await db.insert(agentFeedback).values(row)
   agentReport({
     kind: row.category,
