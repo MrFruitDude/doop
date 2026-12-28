@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.55.2](https://github.com/MrFruitDude/doop/compare/v0.55.1...v0.55.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **sync:** read the blind review's posted comment from the stored comments ([20e9d44](https://github.com/MrFruitDude/doop/commit/20e9d4437bcfd1bb7e7a8ca14635082dfeda1bba))
+* **sync:** reword the moved board-import spec lines the fork keeps out ([42f4222](https://github.com/MrFruitDude/doop/commit/42f42220d838d052c29a46efece1e03b5fa9423f))
+
+
+### Documentation
+
+* **context:** move the specs into the reference pages (doop-design/doop[#1130](https://github.com/MrFruitDude/doop/issues/1130)) ([255a530](https://github.com/MrFruitDude/doop/commit/255a53079adef4f2890d141ce5941f199f0207b2))
+
 ## [0.55.1](https://github.com/MrFruitDude/doop/compare/v0.55.0...v0.55.1) (2026-12-28)
 
 
