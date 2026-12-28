@@ -10,14 +10,7 @@ import type { Canvas, Frame } from '../shared/types.ts'
 
 /* persistence is mocked: the tool's effect on the in-memory canvas is the contract */
 vi.mock('../server/accessReads.ts', () => import('./memoryAccess.ts'))
-vi.mock('../server/db/persist.ts', () => ({
-  readTasks: async () => ({ tasks: [], feedback: [] }),
-  saveCanvas: () => {},
-  refreshAssetRefs: () => {},
-  saveFrame: () => {},
-  saveFrameVersion: () => {},
-  saveActivity: () => {},
-}))
+vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 
 const HERO = `<!doctype html><html><head><title>t</title></head><body>
 <header data-doop-id="hero1" class="hero" style="background:#dbe4ff"><h1 data-doop-id="title1">Hello</h1></header>

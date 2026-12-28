@@ -11,14 +11,7 @@ import type { Canvas, Frame } from '../shared/types.ts'
 
 /* persistence is mocked: the tool's effect on the in-memory canvas is the contract */
 vi.mock('../server/accessReads.ts', () => import('./memoryAccess.ts'))
-vi.mock('../server/db/persist.ts', () => ({
-  readTasks: async () => ({ tasks: [], feedback: [] }),
-  saveCanvas: () => {},
-  refreshAssetRefs: () => {},
-  saveFrame: () => {},
-  saveFrameVersion: () => {},
-  saveActivity: () => {},
-}))
+vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 /* the compile check is the browser test's (customShaders.browser.test.ts): here it answers what it is told */
 const check = vi.hoisted(() => ({ result: { ok: true, checked: true, notes: [] as string[] } as unknown }))
 vi.mock('../server/shaderCheck.ts', () => ({ checkShaderInChrome: async () => check.result }))

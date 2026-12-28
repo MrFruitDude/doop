@@ -50,6 +50,8 @@ vi.mock('../server/imageGen.ts', async (importOriginal) => ({
     preview: { data: PNG, mime: 'image/jpeg' },
     billedTo: 'server',
   }),
+  /* the fork draws through its image operations (server/imageOps.ts), which ask for a generator */
+  generatorFor: async () => ({ ok: true, label: 'server', run: async () => Buffer.from(PNG, 'base64') }),
 }))
 
 const { db } = await import('../server/db/index.ts')
