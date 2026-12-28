@@ -355,7 +355,7 @@ async function processSession(session: Session) {
         session,
         session.status === 'complete' ? 'response' : 'error',
         session.status === 'complete'
-          ? `The design is ready for review. ${link}\n\n${whoOpens(session.canvasId ? store.getCanvas(session.canvasId)?.workspaceId : undefined)}`
+          ? `The design is ready for review. ${link}\n\n${await whoOpens(session.canvasId ? store.getCanvas(session.canvasId)?.workspaceId : undefined)}`
           : `${session.error || 'The design was stopped.'} ${link}`,
       )
       await db.update(linearSessions).set({ reported: true }).where(eq(linearSessions.id, session.id))

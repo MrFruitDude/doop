@@ -194,10 +194,8 @@ export function routeLinkedAccounts(server: McpServer, userId: string | undefine
     },
     async (): Promise<CallToolResult> => {
       if (!userId) return text('Error: this connection is not signed in to a Doop account', true) as CallToolResult
-      const teams = [...(await workspaceRolesOf(userId)).keys()].flatMap((id) => {
-        const ws = workspaces.getWorkspace(id)
-        return ws ? [{ id: ws.id, name: ws.name }] : []
-      })
+      const names = await workspaces.workspaceNames([...(await workspaceRolesOf(userId)).keys()])
+      const teams = [...names].map(([id, name]) => ({ id, name }))
       return text({
         this_account: { account: 'this', server: env.BETTER_AUTH_URL, name: owner ?? '', teams },
         linked: (await myLinks()).map((link) => ({ account: link.id, ...viewOf(link) })),

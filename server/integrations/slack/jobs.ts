@@ -209,7 +209,7 @@ async function resultMessage(session: Session): Promise<Message> {
     elements: [
       {
         type: 'mrkdwn',
-        text: `${whoOpens(session.canvasId ? store.getCanvas(session.canvasId)?.workspaceId : undefined)} Mention @Doop in this thread to ask for changes.`,
+        text: `${await whoOpens(session.canvasId ? store.getCanvas(session.canvasId)?.workspaceId : undefined)} Mention @Doop in this thread to ask for changes.`,
       },
     ],
   })

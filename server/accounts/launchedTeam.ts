@@ -82,12 +82,12 @@ export async function setUpLaunchedTeam(user: { id: string; email: string }, sso
   const admin = env.ADMIN_EMAILS.some((address) => address.toLowerCase() === user.email.toLowerCase())
   if (!admin || getInstanceSettings().defaultWorkspaceId) return
   const workspace = await createWorkspace(env.DOOP_TEAM_NAME ?? 'Team', user.id)
-  const result = await updateInstanceSettings(
+  const refusal = await updateInstanceSettings(
     { defaultWorkspaceId: workspace.id, emailPasswordSignup: env.DOOP_LAUNCH_EMAIL_SIGNUP },
     user.id,
     ssoConfigured,
   )
-  if ('refusal' in result) console.warn(`[launch] team settings refused: ${result.refusal}`)
+  if (refusal) console.warn(`[launch] team settings refused: ${refusal}`)
 }
 
 /** GET /join/:code: the Ready screen's join link. A right code is kept in a cookie for a day, so the sign-up that

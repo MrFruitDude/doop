@@ -66,11 +66,15 @@ export function registerFolderTools(server: McpServer, ctx: ToolContext): void {
       const [theirs, roles] = await Promise.all([folderAccess(ownerId), workspaceRolesOf(ownerId)])
       const ids = [...roles.keys()]
       /* one query for every workspace's folders, counted per workspace below */
-      const [allFolders, billings] = await Promise.all([folders.foldersIn(ids), readBillings(ids)])
+      const [allFolders, billings, records] = await Promise.all([
+        folders.foldersIn(ids),
+        readBillings(ids),
+        Promise.all(ids.map((id) => workspaces.getWorkspace(id))),
+      ])
       const theirFolders = allFolders.filter((folder) => theirs.role(folder.id))
       return text(
-        ids.flatMap((id) => {
-          const ws = workspaces.getWorkspace(id)
+        ids.flatMap((id, i) => {
+          const ws = records[i]
           const billing = billings.get(id)
           if (!ws || !billing) return []
           return [

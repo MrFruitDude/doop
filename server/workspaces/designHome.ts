@@ -20,19 +20,18 @@ export class DesignHomeError extends Error {}
 /** The teams the installer may file a new canvas in, on the top level. */
 export async function designHomes(userId: string): Promise<DesignHomes> {
   const ids = [...(await workspaceRolesOf(userId)).keys()]
-  const [access, billings, home] = await Promise.all([
+  const [access, billings, names, home] = await Promise.all([
     folderAccess(userId),
     readBillings(ids),
+    workspaces.workspaceNames(ids),
     workspaces.personalCanvasHome(userId),
   ])
   const teams = ids
-    .map((id) => workspaces.getWorkspace(id))
-    .filter((ws): ws is workspaces.WorkspaceRecord => {
-      if (!ws) return false
-      const billing = billings.get(ws.id)
-      return !!billing && mayGrow(billing) && access.mayFileIn(ws.id)
+    .flatMap((id) => {
+      const name = names.get(id)
+      const billing = billings.get(id)
+      return name !== undefined && billing && mayGrow(billing) && access.mayFileIn(id) ? [{ id, name }] : []
     })
-    .map((ws) => ({ id: ws.id, name: ws.name }))
     .sort((a, b) => a.name.localeCompare(b.name))
   return { teams, personal: home === null }
 }
@@ -82,8 +81,8 @@ export async function validPick(userId: string, workspaceId: unknown): Promise<s
 }
 
 /** Who can open a canvas an integration made, said under its link in Slack or Linear. */
-export function whoOpens(workspaceId: string | undefined): string {
-  const name = workspaceId ? workspaces.getWorkspace(workspaceId)?.name : undefined
+export async function whoOpens(workspaceId: string | undefined): Promise<string> {
+  const name = workspaceId ? (await workspaces.getWorkspace(workspaceId))?.name : undefined
   return name
     ? `The canvas is in the ${name} team on Doop, so its members can open it.`
     : 'The canvas belongs to the Doop installer; they can invite collaborators or enable link sharing.'

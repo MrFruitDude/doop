@@ -16,7 +16,7 @@ vi.mock('../server/models/modelAccounts.ts', () => ({
 /* the image-model preference lives in the DB; tests pick per-case */
 /* the team the server's image key pays for (IMAGE_SERVER_KEY_WORKSPACES) */
 vi.mock('../server/workspaces/workspaces.ts', () => ({
-  getWorkspace: (id: string) => (id === 'ws_lumo' ? { id, name: 'Lumo' } : undefined),
+  workspaceNames: async (ids: readonly string[]) => new Map(ids.includes('ws_lumo') ? [['ws_lumo', 'Lumo']] : []),
 }))
 vi.mock('../server/workspaces/workspaceMembers.ts', () => ({
   workspaceRolesOf: async (userId: string) =>
