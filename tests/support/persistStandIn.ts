@@ -1,3 +1,4 @@
+import { isAgentsTask } from '../../shared/agentIdentity.ts'
 import type {
   ActivityItem,
   AgentTask,
@@ -9,7 +10,7 @@ import type {
 
 /*
  * server/db/persist.ts for a test that runs without a database: one that takes every write and
- * holds nothing to read. Activity lines, comments, feedback, decisions and frame versions are remembered, since the
+ * holds nothing to read. Activity lines, tasks, comments, feedback, decisions and frame versions are remembered, since the
  * server keeps none of them in memory: it lists them from here as it would from Postgres, and a test reads
  * them with `activityOf`, `storedComments`, `storedFeedback`, `decisionsOf` and `filedVersions`.
  *
@@ -68,8 +69,38 @@ const FEEDBACK_IS: Record<string, (feedback: TaskFeedback) => boolean> = {
 
 const feedbackWhere = (is: (feedback: TaskFeedback) => boolean) => structuredClone(storedFeedback.filter(is))
 
-/* the tasks as last saved, which waiting feedback is read with */
-const savedTasks = new Map<string, AgentTask>()
+/** Tasks as last saved, oldest first. */
+const storedTasks: { canvasId: string; task: AgentTask }[] = []
+
+/** One of a canvas's tasks as stored, however old. */
+const taskOn = (canvasId: string, id: string) =>
+  structuredClone(storedTasks.find((entry) => entry.canvasId === canvasId && entry.task.id === id)?.task)
+
+/** A canvas's newest tasks as stored and its open cards, newest first. */
+const tasksOf = (canvasId: string) =>
+  structuredClone(storedTasks.filter((entry) => entry.canvasId === canvasId).map((entry) => entry.task))
+    .reverse()
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .filter((task, at) => at < 100 || (task.queuedBy && !task.endedAt))
+
+function saveTask(canvasId: string, saved: AgentTask) {
+  const task = structuredClone(saved)
+  const entry = storedTasks.find((stored) => stored.task.id === task.id)
+  if (entry) entry.task = task
+  else storedTasks.push({ canvasId, task })
+}
+
+/** An agent's open tasks as stored, newest first, its cards among them. */
+const openTasksOf = (canvasId: string, agent: Parameters<Persist['hasAnnouncedTask']>[1]) =>
+  tasksOf(canvasId).filter((task) => isAgentsTask(task, agent) && !task.endedAt)
+
+function changeWork(...[canvasId, of, decide]: Parameters<Persist['changeWork']>): AgentTask[] {
+  const work = of.id ? [taskOn(canvasId, of.id)].filter((task) => !!task) : openTasksOf(canvasId, of.agent!)
+  return decide(work.filter((task) => !task.queuedBy)).map((task) => {
+    saveTask(canvasId, task)
+    return taskOn(canvasId, task.id)!
+  })
+}
 
 /** Change the stored records that are so; a field set to null is one the record no longer has. */
 function changeStored<T extends object>(stored: T[], is: (record: T) => boolean, set: object): T[] {
@@ -175,10 +206,14 @@ const standIn: Persist = {
   readProposals: none,
 
   /* tasks, feedback, comments and activity */
-  saveTask: (_rows, _canvasId, task) => void savedTasks.set(task.id, structuredClone(task)),
-  readTasks: none,
-  taskCanvasId: notFound,
-  readTaskSummaries: async () => ({ agents: [], open: new Map() }),
+  saveTask: (_rows, canvasId, task) => saveTask(canvasId, task),
+  changeWork: async (...change) => changeWork(...change),
+  changeWorkWith: (_rows, canvasId, of, decide, changed) => changed(changeWork(canvasId, of, decide)),
+  hasAnnouncedTask: async (canvasId, agent) => openTasksOf(canvasId, agent).some((task) => !task.auto),
+  readTasks: async (canvasId) => tasksOf(canvasId),
+  readTask: async (canvasId, id) => taskOn(canvasId, id),
+  taskCanvasId: async (id) => storedTasks.find((entry) => entry.task.id === id)?.canvasId,
+  readAgentWork: async () => new Map(),
   canvasesWithOpenTasks: async () => new Set(),
   canvasesWithWaitingCards: async () => new Set(),
   canvasesWithWaitingComments: async (ids) =>
@@ -189,7 +224,7 @@ const standIn: Persist = {
   readFeedbackEntry: async (id) => feedbackWhere((f) => f.id === id)[0],
   readWaitingFeedback: async (canvasId) =>
     feedbackWhere((f) => f.canvasId === canvasId && FEEDBACK_IS.waiting!(f)).map((f) => {
-      const agentKey = savedTasks.get(f.taskId)?.agentKey
+      const agentKey = taskOn(canvasId, f.taskId)?.agentKey
       return { ...f, ...(agentKey && { agentKey }) }
     }),
   insertFeedback: async (feedback) => {

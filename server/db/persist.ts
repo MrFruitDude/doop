@@ -43,6 +43,7 @@ import { noteActorCanvases } from '../canvas/actor/actorFrames.ts'
 import { backendNamed, backendOf } from '../canvas/canvasBackend.ts'
 import { committing, forgetOwed, inCanvasOrder } from './writes/commitQueue.ts'
 import * as t from './schema.ts'
+import { agentKeyOf } from '../../shared/agentIdentity.ts'
 import { AGENT_ROLES, isJobWorker, roleByAgentName } from '../../shared/agents.ts'
 import { isCommunityCategory } from '../../shared/types.ts'
 import { storedLinkAccess, type CanvasRole, type LinkAccess } from '../../shared/canvasRole.ts'
@@ -59,6 +60,7 @@ import type { StoredCopies } from '../canvas/frames/frameCopies.ts'
 import { unloadHtml } from '../canvas/frames/frameHtml.ts'
 import type { FrameMap } from '../../shared/frameMap.ts'
 import type {
+  Actor,
   ActivityItem,
   ActorKind,
   AgentTask,
@@ -930,59 +932,127 @@ function repoCardFields(kind: string | null, payload: string | null): Pick<Agent
   }
 }
 
-export function saveTask(rows: RowBatch, canvasId: string, task: AgentTask) {
-  rows.put(
-    t.tasks,
-    {
-      id: task.id,
-      canvasId,
-      agentName: task.agentName,
-      agentKey: task.agentKey ?? null,
-      owner: task.owner ?? null,
-      color: task.color,
-      status: task.status,
-      startedAt: task.startedAt,
-      endedAt: task.endedAt ?? null,
-      auto: task.auto ?? false,
-      queuedBy: task.queuedBy ?? null,
-      queuedByUserId: task.queuedByUserId ?? null,
-      claimedAt: task.claimedAt ?? null,
-      failedAt: task.failedAt ?? null,
-      failureReason: task.failureReason ?? null,
-      pipeline: task.pipeline?.join(',') ?? null,
-      stage: task.stage ?? null,
-      attachments: task.attachments?.join(',') ?? null,
-      kind: task.kind ?? null,
-      payload: task.payload ? JSON.stringify(task.payload) : null,
-      scope: task.scope ? JSON.stringify(task.scope) : null,
-      frameIds: task.frameIds?.join(',') ?? null,
-      runner: task.runner ? JSON.stringify(task.runner) : null,
-      reply: task.reply ?? null,
-      ranOn: task.ranOn ?? null,
-    },
-    [
-      'endedAt',
-      'auto',
-      'status',
-      'agentName',
-      'agentKey',
-      'color',
-      'claimedAt',
-      'failedAt',
-      'failureReason',
-      'pipeline',
-      'stage',
-      /* a repo card handed from the person's own agent to the Doop Agent changes it */
-      'payload',
-      'frameIds',
-      'reply',
-      'ranOn',
-    ],
-  )
+function taskRow(canvasId: string, task: AgentTask): typeof t.tasks.$inferInsert {
+  return {
+    id: task.id,
+    canvasId,
+    agentName: task.agentName,
+    agentKey: task.agentKey ?? null,
+    owner: task.owner ?? null,
+    color: task.color,
+    status: task.status,
+    startedAt: task.startedAt,
+    runStartedAt: task.runStartedAt ?? null,
+    endedAt: task.endedAt ?? null,
+    auto: task.auto ?? false,
+    progressDone: task.progress?.done ?? null,
+    progressTotal: task.progress?.total ?? null,
+    queuedBy: task.queuedBy ?? null,
+    queuedByUserId: task.queuedByUserId ?? null,
+    claimedAt: task.claimedAt ?? null,
+    failedAt: task.failedAt ?? null,
+    failureReason: task.failureReason ?? null,
+    pipeline: task.pipeline?.join(',') ?? null,
+    stage: task.stage ?? null,
+    attachments: task.attachments?.join(',') ?? null,
+    kind: task.kind ?? null,
+    payload: task.payload ? JSON.stringify(task.payload) : null,
+    scope: task.scope ? JSON.stringify(task.scope) : null,
+    frameIds: task.frameIds?.join(',') ?? null,
+    runner: task.runner ? JSON.stringify(task.runner) : null,
+    reply: task.reply ?? null,
+    ranOn: task.ranOn ?? null,
+  }
 }
 
-/* Agent tasks are read per canvas when it opens or is asked about (server/canvas/actions/taskLog.ts), never
-   at boot. What a restart left half done is settled in the table first (settleInterruptedWork). */
+/** Store a card, which is in memory while its canvas is (server/canvas/actions/taskLog.ts). */
+export function saveTask(rows: RowBatch, canvasId: string, task: AgentTask) {
+  rows.put(t.tasks, taskRow(canvasId, task), [
+    'endedAt',
+    'auto',
+    'progressDone',
+    'progressTotal',
+    'status',
+    'agentName',
+    'agentKey',
+    'color',
+    'claimedAt',
+    'failedAt',
+    'failureReason',
+    'pipeline',
+    'stage',
+    /* a repo card handed from the person's own agent to the Doop Agent changes it */
+    'payload',
+    'frameIds',
+    'reply',
+    'ranOn',
+  ])
+}
+
+/* What an agent says it works on (its statuses) and a job's progress are never in memory: a change reads what is there,
+   locked, and stores what it becomes. */
+
+/** An agent's open work, newest first, or one piece of work, open or not. Never a card. Changes that name the agent
+ *  go one after the other. */
+export type WorkOf = { agent: Pick<Actor, 'name' | 'agentKey'>; id?: string } | { agent?: undefined; id: string }
+
+/** What to store, given the work as it is: what changed of it, and what is new. It may be asked twice. */
+export type DecideWork = (work: AgentTask[]) => AgentTask[]
+
+const agentsTasks = (canvasId: string, agent: Pick<Actor, 'name' | 'agentKey'>) =>
+  and(
+    eq(t.tasks.canvasId, canvasId),
+    isNull(t.tasks.endedAt),
+    eq(sql`coalesce(${t.tasks.agentKey}, ${t.tasks.agentName})`, agentKeyOf(agent)),
+  )
+
+type WorkTx = Pick<Db, 'select' | 'insert' | 'execute'>
+
+async function changeWorkIn(tx: WorkTx, canvasId: string, { agent, id }: WorkOf, decide: DecideWork) {
+  /* an agent sends calls side by side: without this, each would find nothing open, and leave a task of its own open */
+  if (agent) await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`work:${canvasId}:${agentKeyOf(agent)}`}))`)
+  const those = id ? and(eq(t.tasks.id, id), eq(t.tasks.canvasId, canvasId)) : agent && agentsTasks(canvasId, agent)
+  const work = await tx
+    .select()
+    .from(t.tasks)
+    .where(and(those, isNull(t.tasks.queuedBy)))
+    .orderBy(desc(t.tasks.startedAt))
+    .for('update')
+  const changed: AgentTask[] = []
+  for (const task of decide(work.map(taskFromRow))) {
+    const row = storable(taskRow(canvasId, task))
+    const [saved] = await tx
+      .insert(t.tasks)
+      .values(row)
+      .onConflictDoUpdate({ target: t.tasks.id, set: row })
+      .returning()
+    if (saved) changed.push(taskFromRow(saved))
+  }
+  return changed
+}
+
+/** Change what an agent works on, unless the canvas is deleted. Answers what was stored. */
+export const changeWork = (canvasId: string, of: WorkOf, decide: DecideWork): Promise<AgentTask[]> =>
+  db.transaction(async (tx) => ((await holdCanvas(tx, canvasId)) ? changeWorkIn(tx, canvasId, of, decide) : []))
+
+/** `changeWork` as part of an operation's commit; `changed` hears what was stored. */
+export function changeWorkWith(
+  rows: RowBatch,
+  canvasId: string,
+  of: WorkOf,
+  decide: DecideWork,
+  changed: (tasks: AgentTask[]) => void,
+) {
+  rows.inSteps(async (tx) => changed(await changeWorkIn(tx, canvasId, of, decide)))
+}
+
+/** Has the agent said what it works on, or taken a card, and not finished it? */
+export async function hasAnnouncedTask(canvasId: string, agent: Pick<Actor, 'name' | 'agentKey'>): Promise<boolean> {
+  const announced = and(agentsTasks(canvasId, agent), eq(t.tasks.auto, false))
+  return (await db.select({ id: t.tasks.id }).from(t.tasks).where(announced).limit(1)).length > 0
+}
+
+/* Tasks are read when they are asked for, never at boot. What a restart left half done is settled in the table first (settleInterruptedWork). */
 
 function taskFromRow(row: typeof t.tasks.$inferSelect): AgentTask {
   return {
@@ -993,8 +1063,12 @@ function taskFromRow(row: typeof t.tasks.$inferSelect): AgentTask {
     color: row.color,
     status: row.status,
     startedAt: row.startedAt,
+    ...(row.runStartedAt != null ? { runStartedAt: row.runStartedAt } : {}),
     ...(row.endedAt != null ? { endedAt: row.endedAt } : {}),
     ...(row.auto ? { auto: true } : {}),
+    ...(row.progressDone != null && row.progressTotal != null
+      ? { progress: { done: row.progressDone, total: row.progressTotal } }
+      : {}),
     ...(row.queuedBy != null ? { queuedBy: row.queuedBy } : {}),
     ...(row.queuedByUserId != null ? { queuedByUserId: row.queuedByUserId } : {}),
     ...(row.claimedAt != null ? { claimedAt: row.claimedAt } : {}),
@@ -1048,6 +1122,14 @@ export async function readTasks(canvasId: string): Promise<AgentTask[]> {
   const ids = new Set(newest.map((row) => row.id))
   const older = openCards.filter((row) => !ids.has(row.id)).sort((a, b) => b.startedAt - a.startedAt)
   return [...newest, ...older].map(taskFromRow)
+}
+
+export async function readTask(canvasId: string, id: string): Promise<AgentTask | undefined> {
+  const [row] = await db
+    .select()
+    .from(t.tasks)
+    .where(and(eq(t.tasks.id, id), eq(t.tasks.canvasId, canvasId)))
+  return row && taskFromRow(row)
 }
 
 /* Feedback is never in memory: a look at it reads it, and a change is one write that answers what it stored or changed. */
@@ -1113,15 +1195,21 @@ export async function readFeedbackEntry(id: string): Promise<TaskFeedback | unde
   return row && feedbackFromRow(row)
 }
 
-/** For the home list, of canvases whose tasks are not in memory: the agents that worked on
- *  each among its newest tasks (one entry per name and owner, with when it last started), and
- *  its unfinished tasks. */
-export async function readTaskSummaries(canvasIds: readonly string[]): Promise<{
-  agents: { canvasId: string; name: string; owner: string | undefined; lastAt: number }[]
-  open: Map<string, AgentTask[]>
-}> {
-  const open = new Map<string, AgentTask[]>()
-  if (!canvasIds.length) return { agents: [], open }
+/** An agent that worked on a canvas: the user whose token it connected under, and when it last
+ *  started a task there. */
+export interface CanvasAgent {
+  name: string
+  owner: string | undefined
+  lastAt: number
+}
+
+/** For the home list, per canvas: the agents that worked on it among its newest tasks, most recent first, and its
+ *  unfinished tasks. */
+export async function readAgentWork(
+  canvasIds: readonly string[],
+): Promise<Map<string, { agents: CanvasAgent[]; active: AgentTask[] }>> {
+  const work = new Map(canvasIds.map((id) => [id, { agents: [] as CanvasAgent[], active: [] as AgentTask[] }]))
+  if (!canvasIds.length) return work
   const ids = sql.join(
     canvasIds.map((id) => sql`${id}`),
     sql`, `,
@@ -1136,7 +1224,8 @@ export async function readTaskSummaries(canvasIds: readonly string[]): Promise<{
         where tasks.canvas_id = c.id order by tasks.started_at desc limit ${LOG_CAP}
       ) n
       where c.id in (${ids}) and n.agent_name <> ''
-      group by n.canvas_id, n.agent_name, n.owner`),
+      group by n.canvas_id, n.agent_name, n.owner
+      order by last_at desc`),
     /* through tasks_open_idx: unfinished tasks are a handful */
     db
       .select()
@@ -1144,15 +1233,15 @@ export async function readTaskSummaries(canvasIds: readonly string[]): Promise<{
       .where(and(inArray(t.tasks.canvasId, [...canvasIds]), isNull(t.tasks.endedAt), isNull(t.tasks.failedAt)))
       .orderBy(desc(t.tasks.startedAt)),
   ])
-  for (const row of openRows) open.set(row.canvasId, [...(open.get(row.canvasId) ?? []), taskFromRow(row)])
-  const rows = (agentRows as unknown as { rows: Record<string, unknown>[] }).rows
-  const agents = rows.map((row) => ({
-    canvasId: String(row.canvas_id),
-    name: String(row.agent_name),
-    owner: row.owner == null ? undefined : String(row.owner),
-    lastAt: Number(row.last_at),
-  }))
-  return { agents, open }
+  for (const row of openRows) work.get(row.canvasId)?.active.push(taskFromRow(row))
+  for (const row of (agentRows as unknown as { rows: Record<string, unknown>[] }).rows) {
+    const agents = work.get(String(row.canvas_id))?.agents
+    const name = String(row.agent_name)
+    /* one entry per name, under the owner it last worked for */
+    if (!agents || agents.some((seen) => seen.name === name)) continue
+    agents.push({ name, owner: row.owner == null ? undefined : String(row.owner), lastAt: Number(row.last_at) })
+  }
+  return work
 }
 
 /** Canvases with an unfinished task: the ones a Live Activity can follow. */
