@@ -28,6 +28,7 @@ import { memberRoutes } from './members.ts'
 import { modelAccountRoutes } from './modelAccounts.ts'
 import { pageRoutes } from './pages.ts'
 import { posthogRoutes } from './posthog.ts'
+import { safetyRoutes } from './safety.ts'
 import { skillRoutes } from './skills.ts'
 import { slackRoutes } from './slack.ts'
 import { storybookRoutes } from './storybook.ts'
@@ -70,6 +71,7 @@ export const apiRoutes = {
   ...modelAccountRoutes,
   ...pageRoutes,
   ...posthogRoutes,
+  ...safetyRoutes,
   ...skillRoutes,
   ...slackRoutes,
   ...storybookRoutes,

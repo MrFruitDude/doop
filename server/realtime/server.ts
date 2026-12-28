@@ -32,6 +32,7 @@ function clientMessage(ws: WebSocket, raw: WebSocket.RawData): ClientMessage | u
   }
   const parsed = clientMessageSchema.safeParse(data)
   if (parsed.success) return parsed.data
+  if (parsed.error.issues.some((issue) => issue.path[0] === 'maxEventBytes')) ws.close(1008, 'invalid maxEventBytes')
   if (!loggedMalformed.has(ws)) {
     loggedMalformed.add(ws)
     const issue = parsed.error.issues[0]
@@ -71,6 +72,7 @@ export function attachRealtime(server: http.Server): WebSocketServer {
     else if (pathname === RENDER_WORKER_PATH) handleRenderWorkerUpgrade(req, socket, head)
     else socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
   })
+  wss.on('headers', (headers) => headers.push('Doop-Room-Limits: 1'))
   wss.on('connection', (ws, upgradeReq) => {
     /* the session cookie rides the upgrade request; resolve it once */
     const sessionPromise = roomSession(upgradeReq)
@@ -92,7 +94,10 @@ export function attachRealtime(server: http.Server): WebSocketServer {
       const conn = connectionFor(ws)
 
       if (msg.type === 'join') return joinRoom(ws, msg, sessionPromise)
-      if (!conn) return
+      if (!conn) {
+        if (msg.type === 'room:limits') send(ws, { type: 'room:limits', version: 1 })
+        return
+      }
       /* every visitor reads the pages it opens, view-as and guests included */
       if (msg.type === 'page:load') {
         if (conn.frameViews) send(ws, { type: 'page:failed', pageId: msg.pageId })

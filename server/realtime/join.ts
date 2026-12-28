@@ -19,7 +19,7 @@ import { isActorCanvas } from '../canvas/actor/actorFrames.ts'
 import { pendingSeed } from '../canvas/actor/actorCanvases.ts'
 import { rememberTokens, type SentFrames } from '../canvas/frames/legacyFrames.ts'
 import { room, connectionFor, joinConnection, type Conn } from './rooms.ts'
-import { send } from './delivery.ts'
+import { limitMessages, send } from './delivery.ts'
 import { joinMark } from './access.ts'
 import { guestPresence, broadcast, canvasForInit, readyFrames } from './broadcast.ts'
 import { joinPage } from './pages.ts'
@@ -113,27 +113,9 @@ async function joinAsGuest(
   }
   const presence: Presence = { clientId, name: '', color: colorFor(clientId), kind: 'user', activeFrameId: null }
   const sent: SentFrames = new Map()
-  if (!composes && !frameViews) rememberTokens(canvas)
   const opened = canvasForInit(canvas, opens, { composes, sent, canvasId: canvas.id, frameViews }, ready)
-  joinConnection({
-    ws,
-    canvasId,
-    role,
-    approver: false,
-    presence,
-    silent: true,
-    pages: new Set(opened.loadedPageIds),
-    joinedPages: new Set(canvasPages(canvas).map((page) => page.id)),
-    shown: new Set([pageId]),
-    onDemand,
-    composes,
-    /* a guest gets no ticket for the actor: it reads frame views, or the room sends it frames' HTML */
-    actorReads: false,
-    frameViews,
-    sent,
-  })
   const { guidelines: _guidelines, memberIds: _memberIds, memberRoles: _memberRoles, ...shown } = opened.canvas
-  send(ws, {
+  const initSent = send(ws, {
     type: 'init',
     canvas: {
       ...shown,
@@ -157,6 +139,25 @@ async function joinAsGuest(
     selfColor: presence.color,
     serverBuild: BUILD_ID,
   })
+  if (!initSent) return
+  if (!composes && !frameViews) rememberTokens(canvas)
+  joinConnection({
+    ws,
+    canvasId,
+    role,
+    approver: false,
+    presence,
+    silent: true,
+    pages: new Set(opened.loadedPageIds),
+    joinedPages: new Set(canvasPages(canvas).map((page) => page.id)),
+    shown: new Set([pageId]),
+    onDemand,
+    composes,
+    /* a guest gets no ticket for the actor: it reads frame views, or the room sends it frames' HTML */
+    actorReads: false,
+    frameViews,
+    sent,
+  })
 }
 
 export function roomSession(upgradeReq: http.IncomingMessage) {
@@ -175,6 +176,7 @@ export async function joinRoom(
     return
   }
   joining.add(ws)
+  if (msg.maxEventBytes !== undefined) limitMessages(ws, msg.maxEventBytes)
   /* the canvas stays in memory while the join reads; once joined, its room keeps it (store.setRoomOpen) */
   let release: (() => void) | undefined
   try {
@@ -283,8 +285,36 @@ export async function joinRoom(
     }
     const silent = !!(session.session as { impersonatedBy?: string | null }).impersonatedBy
     const sent: SentFrames = new Map()
-    if (!composes && !frameViews) rememberTokens(canvas)
     const opened = canvasForInit(canvas, opens, { composes, sent, canvasId: canvas.id, frameViews }, ready)
+    const others = [...room(msg.canvasId)].filter((c) => c.ws !== ws && !c.silent).map((c) => c.presence)
+    const agents = agentsInRoom(msg.canvasId)
+    const initSent = send(ws, {
+      type: 'init',
+      canvas: {
+        ...opened.canvas,
+        role,
+        approver: approver && !silent,
+        landingPageId: landingPageOf(canvas),
+        team: teamOfCanvas(canvas),
+        frameStatuses: actions.frameStatusesFor(canvas.id),
+      },
+      loadedPageIds: opened.loadedPageIds,
+      ...(actorReads ? { actorReads: true as const } : {}),
+      ...(frameViews ? { frameViews: { mode: frameViews, version: 1 as const } } : {}),
+      presences: [...others, ...agents],
+      /* read when the Activity tab opens (GET /api/canvases/:id/activity); empty for a browser
+         from before that, which shows the lines from here on */
+      activity: [],
+      tasks,
+      feedback,
+      comments,
+      decisions: actions.getDecisions(msg.canvasId),
+      proposals: actions.getProposals(msg.canvasId),
+      selfColor: presence.color,
+      serverBuild: BUILD_ID,
+    })
+    if (!initSent) return
+    if (!composes && !frameViews) rememberTokens(canvas)
     joinConnection({
       ws,
       canvasId: msg.canvasId,
@@ -310,33 +340,6 @@ export async function joinRoom(
         { canvasId: msg.canvasId, userId: session.user.id, clientId: presence.clientId },
         NOTHING_SELECTED,
       )
-    const others = [...room(msg.canvasId)].filter((c) => c.ws !== ws && !c.silent).map((c) => c.presence)
-    const agents = agentsInRoom(msg.canvasId)
-    send(ws, {
-      type: 'init',
-      canvas: {
-        ...opened.canvas,
-        role,
-        approver: approver && !silent,
-        landingPageId: landingPageOf(canvas),
-        team: teamOfCanvas(canvas),
-        frameStatuses: actions.frameStatusesFor(canvas.id),
-      },
-      loadedPageIds: opened.loadedPageIds,
-      ...(actorReads ? { actorReads: true as const } : {}),
-      ...(frameViews ? { frameViews: { mode: frameViews, version: 1 as const } } : {}),
-      presences: [...others, ...agents],
-      /* read when the Activity tab opens (GET /api/canvases/:id/activity); empty for a browser
-         from before that, which shows the lines from here on */
-      activity: [],
-      tasks,
-      feedback,
-      comments,
-      decisions: actions.getDecisions(msg.canvasId),
-      proposals: actions.getProposals(msg.canvasId),
-      selfColor: presence.color,
-      serverBuild: BUILD_ID,
-    })
     /* An admin looking at a canvas must not act on it. Announcing presence
        would impersonate the owner in the room; maybePlay would have the
        demo agent perform on an untouched signup canvas; the card kick would
