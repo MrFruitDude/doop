@@ -12,6 +12,13 @@
 
 * **release:** check fork callers after a clean upstream merge ([6df4997](https://github.com/MrFruitDude/doop/commit/6df499752b5b6145ac49fd824459717aa25ac1e0))
 
+### Refactors
+
+* **canvas:** read and write task feedback in postgres ([doop-design/doop#1133](https://github.com/doop-design/doop/pull/1133)) ([a1fbfb0](https://github.com/doop-design/doop/commit/a1fbfb0df95065e58084f7c9b572e1016cb643d2))
+* **canvas:** read agent tasks from postgres ([doop-design/doop#1134](https://github.com/doop-design/doop/pull/1134)) ([3844b63](https://github.com/doop-design/doop/commit/3844b63b513aade10cbfe029cd3b1013b1a832ee))
+* **agents:** keep agent statuses and import progress in postgres only ([doop-design/doop#1135](https://github.com/doop-design/doop/pull/1135)) ([276899e](https://github.com/doop-design/doop/commit/276899ec16fbc0efc134d56278d410184efef154))
+
+
 ## [0.55.2](https://github.com/MrFruitDude/doop/compare/v0.55.1...v0.55.2) (2026-12-28)
 
 
