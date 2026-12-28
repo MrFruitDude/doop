@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.54.15](https://github.com/MrFruitDude/doop/compare/v0.54.14...v0.54.15) (2026-12-28)
+
+
+### Bug Fixes
+
+* **canvas:** keep people's and agents' edits from overwriting each other (doop-design/doop[#1107](https://github.com/MrFruitDude/doop/issues/1107)) ([df7aeee](https://github.com/MrFruitDude/doop/commit/df7aeeea05c04b8a5521b3bbd1869b22824e1974))
+* **sync:** keep the guide in its budget and the feedback subject Zoop ([4616154](https://github.com/MrFruitDude/doop/commit/4616154618ef1dfd063c2ec0a6eaa4eed6e7b5e5))
+* **sync:** let a frame write carry its layout guides ([a01fbd5](https://github.com/MrFruitDude/doop/commit/a01fbd5381c88cf7ea2b23fcd6013b1ea7658a8a))
+
+
+### Performance
+
+* **canvas:** read an actor canvas's frames from its actor ([#1103](https://github.com/MrFruitDude/doop/issues/1103)) ([93452b4](https://github.com/MrFruitDude/doop/commit/93452b491f40e1fc1e0ba4ffd98ae954419e231f))
+* **canvas:** read an actor canvas's frames from its actor (doop-design/doop[#1103](https://github.com/MrFruitDude/doop/issues/1103)) ([df7aeee](https://github.com/MrFruitDude/doop/commit/df7aeeea05c04b8a5521b3bbd1869b22824e1974))
+
 ## [0.54.14](https://github.com/MrFruitDude/doop/compare/v0.54.13...v0.54.14) (2026-12-28)
 
 
