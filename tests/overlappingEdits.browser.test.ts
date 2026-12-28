@@ -128,7 +128,11 @@ describe.skipIf(!findBrowserPath())('a person and an agent in one frame', { time
   /** opens the text at a point of the frame with a double-click, a word of it selected */
   async function openText(x: number, y: number) {
     const point = await at(x, y)
-    await page.mouse.click(point.x, point.y, { count: 2 })
+    /* a double-click goes in a level while there is one to go into, and opens the text once there is none */
+    for (let level = 0; level < 4; level++) {
+      await page.mouse.click(point.x, point.y, { count: 2 })
+      if (await page.waitForSelector('[data-editing-outline]', { timeout: 1500 }).catch(() => null)) break
+    }
     const doc = await editingFrame(page, 'Card')
     await doc.waitForFunction(() => getSelection()?.toString().length)
     return doc
@@ -146,10 +150,13 @@ describe.skipIf(!findBrowserPath())('a person and an agent in one frame', { time
     )
   }
 
+  /* the editor's shortcuts take Cmd on a Mac and Ctrl elsewhere */
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
   async function chord(key: 'z' | 'b' | 'i') {
-    await page.keyboard.down('Control')
-    await page.keyboard.press(key)
-    await page.keyboard.up('Control')
+    await page.keyboard.down(mod)
+    /* headless Chrome on a Mac runs no editing command for a shortcut by itself: the open text's own undo is asked */
+    await page.keyboard.press(key, mod === 'Meta' && key === 'z' ? { commands: ['undo'] } : {})
+    await page.keyboard.up(mod)
   }
   const undo = () => chord('z')
 
