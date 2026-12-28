@@ -6,12 +6,13 @@ import { canvases, tasks, slackInstallations, slackSessions } from '../../db/sch
 import { isBanned } from '../../accounts/auth.ts'
 import { store } from '../../canvas/store.ts'
 import * as actions from '../../canvas/actions.ts'
+import * as persist from '../../db/persist.ts'
 import { consumeResidentTask, refundResidentTask } from '../../workspaces/allowance.ts'
 import { pickModel } from '../../models/agentModel.ts'
 import { DEFAULT_ROLE_ID } from '../../../shared/agents.ts'
 import type { AgentTask, Canvas } from '../../../shared/types.ts'
 import { getInstallation, publicOrigin, type Installation } from './oauth.ts'
-import { announceTeamCanvas, DesignHomeError, designHome, whoOpens } from '../../workspaces/designHome.ts'
+import { announceTeamCanvas, DesignHomeError, designHome, whoOpensCanvas } from '../../workspaces/designHome.ts'
 import { postedMessage, postToResponseUrl, slackApi, SlackError } from './client.ts'
 import { buildPrompt, plainText, titleFor } from './prompt.ts'
 
@@ -132,7 +133,8 @@ const openLink = (id: string) => `<${canvasUrl(id)}|Open design in Doop>`
  *  may reach it. */
 async function resultFrameId(session: Session): Promise<string | undefined> {
   if (!session.canvasId || !session.taskId) return undefined
-  const card = await actions.task(session.canvasId, session.taskId)
+  const card = await persist.readTask(session.canvasId, session.taskId)
+  await store.open(session.canvasId)
   return [...(card?.frameIds ?? [])].reverse().find((id) => !!store.getFrame(id))
 }
 
@@ -209,7 +211,7 @@ async function resultMessage(session: Session): Promise<Message> {
     elements: [
       {
         type: 'mrkdwn',
-        text: `${await whoOpens(session.canvasId ? store.getCanvas(session.canvasId)?.workspaceId : undefined)} Mention @Doop in this thread to ask for changes.`,
+        text: `${await whoOpensCanvas(session.canvasId)} Mention @Doop in this thread to ask for changes.`,
       },
     ],
   })
@@ -396,12 +398,12 @@ async function processSession(session: Session) {
       return
     }
     if (session.status === 'running' && session.canvasId && session.taskId) {
-      const card = await actions.task(session.canvasId, session.taskId)
+      const card = await persist.readTask(session.canvasId, session.taskId)
       // The run's hour starts at dispatch: a request may queue behind the concurrency limit for longer.
       const finished =
         !!card?.failedAt ||
         !!card?.endedAt ||
-        !store.getCanvas(session.canvasId) ||
+        !(await store.open(session.canvasId)) ||
         Date.now() - (card?.startedAt ?? session.updatedAt) > RUN_TIMEOUT_MS
       // The result carries the link itself, so a finished card never waits on the link update.
       if (!session.linked && !finished) {

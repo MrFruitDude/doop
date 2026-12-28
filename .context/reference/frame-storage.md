@@ -384,7 +384,7 @@ page: [INDEX.md](INDEX.md).
   holds every route until its response closes, as do `requireCanvas` and `requireFrame`; MCP tools and the agent API
   hold through `withArgsCanvases` (a call that names only `frame_id` / `frame_ids` finds their canvas with
   `openFrame`), agent runs and jobs through `hold` / `withCanvas` (a resident sweep, an automation step, a Slack
-  follow-up or an import open their canvas first; a task change opens it itself). `list_canvases` counts the
+  follow-up or an import open their canvas first; a card's change opens it itself). `list_canvases` counts the
   style guides of a canvas not in memory from the table (`persist.guidelineCounts`) rather than opening it. A room
   `join` opens its canvas and holds it while it reads, and from then on the room keeps it (a canvas with anyone in
   its room is never dropped), so the room's other messages read it from memory. The public frame image (`/i/`) and
@@ -393,7 +393,7 @@ page: [INDEX.md](INDEX.md).
   an agent's font upload, and a library's update everywhere for each canvas it reaches. Those that need only a
   canvas's metadata take the copy in memory when there is one, and open only one that is not (an open reads an actor
   canvas's content, which fails while its actor is away). The Live Activities timer opens none: it reads the names of
-  canvases not in memory from their rows (`readCanvasNames`) and their tasks from the table (`tasksOf`), so a canvas
+  canvases not in memory from their rows (`readCanvasNames`) and their tasks from the table (`readTasks`), so a canvas
   with a task left unfinished still leaves memory. Tests: `canvasOnDemand.server.test.ts` (a route opens a dropped
   canvas, by its id and by a frame's; a room joins one; Home lists one with its frames and preview; a canvas opens its
   dropped workspace library, and an import its dropped source; a restart boots with no canvas in memory and opens one), `canvasOnDemandAgents.server.test.ts` (MCP calls on a
