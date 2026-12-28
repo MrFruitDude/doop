@@ -108,6 +108,7 @@
     { "idx": 92, "version": "7", "when": 1797578052277, "tag": "0045_onboarding_profiles", "breakpoints": true },
     { "idx": 93, "version": "7", "when": 1797578052278, "tag": "0064_canvas_content_store", "breakpoints": true },
     { "idx": 94, "version": "7", "when": 1798024495995, "tag": "0089_component_refs", "breakpoints": true },
-    { "idx": 95, "version": "7", "when": 1798033821342, "tag": "0090_content_safety", "breakpoints": true }
+    { "idx": 95, "version": "7", "when": 1798033821342, "tag": "0090_content_safety", "breakpoints": true },
+    { "idx": 96, "version": "7", "when": 1798472687169, "tag": "0091_stripe_tables", "breakpoints": true }
   ]
 }
