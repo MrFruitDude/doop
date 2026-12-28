@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.54.16](https://github.com/MrFruitDude/doop/compare/v0.54.15...v0.54.16) (2026-12-28)
+
+
+### Bug Fixes
+
+* **sync:** read the fork's team lists from postgres ([3a4a1df](https://github.com/MrFruitDude/doop/commit/3a4a1df6e046a65c641318762ddf60a5c5e79fde))
+* **sync:** wait for the skill toolkit permission check ([187ff9b](https://github.com/MrFruitDude/doop/commit/187ff9b769aa483d1437590b73ddbd6ef68b42a4))
+* **workspaces:** store a workspace's settings before answering ([#1119](https://github.com/MrFruitDude/doop/issues/1119)) ([86410f8](https://github.com/MrFruitDude/doop/commit/86410f8a1df818e3d356b1b20a6c1221b2b973ab))
+* **workspaces:** store a workspace's settings before answering (doop-design/doop[#1119](https://github.com/MrFruitDude/doop/issues/1119)) ([394f8f5](https://github.com/MrFruitDude/doop/commit/394f8f52738436ada1c9d9a7c9d04cef36777fb6))
+
+
+### Documentation
+
+* **plans:** list what the server still reads from memory ([#1120](https://github.com/MrFruitDude/doop/issues/1120)) ([06ecb66](https://github.com/MrFruitDude/doop/commit/06ecb6667d66c32e82063611aad81304344e01c7))
+* **plans:** list what the server still reads from memory (doop-design/doop[#1120](https://github.com/MrFruitDude/doop/issues/1120)) ([394f8f5](https://github.com/MrFruitDude/doop/commit/394f8f52738436ada1c9d9a7c9d04cef36777fb6))
+
 ## [0.54.15](https://github.com/MrFruitDude/doop/compare/v0.54.14...v0.54.15) (2026-12-28)
 
 
