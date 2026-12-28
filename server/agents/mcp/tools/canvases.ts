@@ -4,7 +4,9 @@ import { z } from 'zod'
 import { store } from '../../../canvas/store.ts'
 import { TOOL_SHAPES } from '../../agentToolShapes.ts'
 import { canvasesFor, folderAccess, folderRoleFor, mayFileIn } from '../../../workspaces/access.ts'
+import { workspaceActive } from '../../../workspaces/workspaceBilling.ts'
 import * as workspaces from '../../../workspaces/workspaces.ts'
+import { isWorkspaceMember, workspaceRolesOf } from '../../../workspaces/workspaceMembers.ts'
 import * as folders from '../../../workspaces/folders.ts'
 import * as persist from '../../../db/persist.ts'
 import { canvasOverview, FULL_LISTING_MAX, isCompactCanvasView } from '../../canvasOverview.ts'
@@ -69,7 +71,9 @@ export function registerCanvasTools(server: McpServer, ctx: ToolContext): void {
       },
     },
     async ({ workspace_id }) => {
-      const ids = workspaces.workspaceIdsFor(ownerId ?? '').filter((id) => !workspace_id || id === workspace_id)
+      const ids = [...(await workspaceRolesOf(ownerId ?? '')).keys()].filter(
+        (id) => !workspace_id || id === workspace_id,
+      )
       const [theirs, ofThem] = await Promise.all([folderAccess(ownerId), folders.foldersIn(ids)])
       return text(
         ids.flatMap((id) =>
@@ -139,7 +143,7 @@ export function registerCanvasTools(server: McpServer, ctx: ToolContext): void {
         return err(`no folder with id ${folder_id}`)
       if (folder && workspace_id && folder.workspaceId !== workspace_id)
         return err(`folder ${folder.id} is not in workspace ${workspace_id}`)
-      const home = workspace_id || folder ? null : workspaces.personalCanvasHome(ownerId ?? '')
+      const home = workspace_id || folder ? null : await workspaces.personalCanvasHome(ownerId ?? '')
       if (home === 'ambiguous')
         return err(
           'your workspaces keep every canvas (no personal canvases): pass workspace_id to say which one this goes in (list_workspaces lists them)',
@@ -147,8 +151,8 @@ export function registerCanvasTools(server: McpServer, ctx: ToolContext): void {
       const workspaceId = workspace_id ?? folder?.workspaceId ?? home?.workspaceId
       if (workspaceId) {
         const ws = workspaces.getWorkspace(workspaceId)
-        if (!ws || !workspaces.isWorkspaceMember(ws.id, ownerId)) return err(`no workspace with id ${workspaceId}`)
-        if (!workspaces.isActive(ws))
+        if (!ws || !(await isWorkspaceMember(ws.id, ownerId))) return err(`no workspace with id ${workspaceId}`)
+        if (!(await workspaceActive(ws.id)))
           return err(`workspace "${ws.name}" needs a Team plan before canvases can be added`)
       }
       if (folder && !(await mayFileIn(ownerId, folder.workspaceId, folder.id)))

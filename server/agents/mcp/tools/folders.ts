@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { MAX_FOLDER_DEPTH, MAX_FOLDER_NAME, folderRoleAllows } from '../../../../shared/folders.ts'
-import type { WorkspaceRole } from '../../../../shared/types.ts'
 import { canManageCanvas, canManageFolder, folderAccess, folderRoleFor, mayFileIn } from '../../../workspaces/access.ts'
 import { copyHome, moveCanvasWorkspace } from '../../../canvas/canvasPlacement.ts'
 import * as actions from '../../../canvas/actions.ts'
@@ -9,8 +8,9 @@ import { countFolderCanvases } from '../../../canvas/canvasRows.ts'
 import * as folders from '../../../workspaces/folders.ts'
 import { afterCommit, checkpoint } from '../../../db/writes/journal.ts'
 import { store } from '../../../canvas/store.ts'
-import * as userEvents from '../../../http/userEvents.ts'
 import * as workspaces from '../../../workspaces/workspaces.ts'
+import { isWorkspaceMember, tellMembers, workspaceRolesOf } from '../../../workspaces/workspaceMembers.ts'
+import { mayGrow, readBillings } from '../../../workspaces/workspaceBilling.ts'
 import type { ToolContext } from '../context.ts'
 import { err, text } from '../responses.ts'
 
@@ -24,12 +24,6 @@ const ONLY_WHEN_ASKED =
 const WHO_MANAGES = 'a top-level folder takes a workspace admin, a subfolder someone who may edit in it'
 
 const NOT_SIGNED_IN = 'this connection is not signed in to a Doop account'
-
-/** The account's role in a workspace it belongs to. */
-function roleIn(workspaceId: string, userId: string): WorkspaceRole {
-  if (workspaces.hasRole(workspaceId, userId, 'owner')) return 'owner'
-  return workspaces.hasRole(workspaceId, userId, 'admin') ? 'admin' : 'member'
-}
 
 /** MCP `list_workspaces`, `create_folder`, `update_folder`, `delete_folder`, `duplicate_canvas`, `move_canvas` and
  *  `delete_canvas`: organising a workspace the way its dashboard does, under
@@ -70,20 +64,22 @@ export function registerFolderTools(server: McpServer, ctx: ToolContext): void {
     },
     async () => {
       if (!ownerId) return err(NOT_SIGNED_IN)
-      const theirs = await folderAccess(ownerId)
-      const ids = workspaces.workspaceIdsFor(ownerId)
+      const [theirs, roles] = await Promise.all([folderAccess(ownerId), workspaceRolesOf(ownerId)])
+      const ids = [...roles.keys()]
       /* one query for every workspace's folders, counted per workspace below */
-      const theirFolders = (await folders.foldersIn(ids)).filter((folder) => theirs.role(folder.id))
+      const [allFolders, billings] = await Promise.all([folders.foldersIn(ids), readBillings(ids)])
+      const theirFolders = allFolders.filter((folder) => theirs.role(folder.id))
       return text(
         ids.flatMap((id) => {
           const ws = workspaces.getWorkspace(id)
-          if (!ws) return []
+          const billing = billings.get(id)
+          if (!ws || !billing) return []
           return [
             {
               id: ws.id,
               name: ws.name,
-              role: roleIn(ws.id, ownerId),
-              can_add_canvases: workspaces.isActive(ws),
+              role: roles.get(id),
+              can_add_canvases: mayGrow(billing),
               keeps_every_canvas: ws.personalCanvases === 'off',
               /* only the folders this account may open: a private folder's existence is its people's business */
               folder_count: theirFolders.filter((folder) => folder.workspaceId === ws.id).length,
@@ -115,7 +111,7 @@ export function registerFolderTools(server: McpServer, ctx: ToolContext): void {
       const workspaceId = workspaceArg || parent?.workspaceId
       if (!workspaceId) return err('pass workspace_id for a top-level folder, or parent_id for a subfolder')
       const ws = workspaces.getWorkspace(workspaceId)
-      if (!ws || !workspaces.isWorkspaceMember(ws.id, ownerId)) return err(`no workspace with id ${workspaceId}`)
+      if (!ws || !(await isWorkspaceMember(ws.id, ownerId))) return err(`no workspace with id ${workspaceId}`)
       if (parent) {
         if (parent.workspaceId !== ws.id) return err(`folder ${parent.id} is not in workspace ${ws.id}`)
         if (!folderRoleAllows(await folderRoleFor(ownerId, parent.id), 'edit'))
@@ -269,7 +265,7 @@ export function registerFolderTools(server: McpServer, ctx: ToolContext): void {
             : "this account cannot add canvases to the workspace's top level",
         )
       if (!(await store.setFolder(canvas.id, folder?.id))) return err('the canvas could not be moved')
-      afterCommit(() => userEvents.notifyUsers(workspaces.workspaceMemberIds(workspaceId), { type: 'canvases' }))
+      afterCommit(() => void tellMembers(workspaceId))
       return moved()
     },
   )

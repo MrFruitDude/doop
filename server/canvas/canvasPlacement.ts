@@ -4,15 +4,17 @@ import { afterCommit } from '../db/writes/journal.ts'
 import { sharingClosed } from '../realtime/access.ts'
 import { store } from './store.ts'
 import * as workspaces from '../workspaces/workspaces.ts'
+import { isWorkspaceMember } from '../workspaces/workspaceMembers.ts'
+import { workspaceActive } from '../workspaces/workspaceBilling.ts'
 
 type Place = { workspaceId?: string; folderId?: string }
 /** Why a canvas cannot go somewhere, and the status to say it with. */
 export type PlaceRefusal = { status: number; error: string; message?: string; workspaceId?: string }
 
-function workspaceRefusal(userId: string, workspaceId: string): PlaceRefusal | undefined {
+async function workspaceRefusal(userId: string, workspaceId: string): Promise<PlaceRefusal | undefined> {
   const ws = workspaces.getWorkspace(workspaceId)
-  if (!ws || !workspaces.isWorkspaceMember(ws.id, userId)) return { status: 404, error: 'workspace not found' }
-  if (!workspaces.isActive(ws))
+  if (!ws || !(await isWorkspaceMember(ws.id, userId))) return { status: 404, error: 'workspace not found' }
+  if (!(await workspaceActive(ws.id)))
     return {
       status: 402,
       error: 'workspace_plan_required',
@@ -21,15 +23,15 @@ function workspaceRefusal(userId: string, workspaceId: string): PlaceRefusal | u
     }
 }
 
-export function newCanvasHome(userId: string, workspaceId?: string): Place | PlaceRefusal {
-  const home = workspaceId ? { workspaceId } : workspaces.personalCanvasHome(userId)
+export async function newCanvasHome(userId: string, workspaceId?: string): Promise<Place | PlaceRefusal> {
+  const home = workspaceId ? { workspaceId } : await workspaces.personalCanvasHome(userId)
   if (home === 'ambiguous')
     return {
       status: 400,
       error: 'personal_canvases_off',
       message: 'your workspaces keep every canvas: say which workspace this one goes in',
     }
-  return home ? (workspaceRefusal(userId, home.workspaceId) ?? home) : {}
+  return home ? ((await workspaceRefusal(userId, home.workspaceId)) ?? home) : {}
 }
 
 /** Keep a copy beside its source whenever the copier may add there. */
@@ -37,12 +39,12 @@ export async function copyHome(userId: string, source: Canvas): Promise<Place | 
   if (!(await hasDurableCanvasAccess(userId, source))) return { status: 403, error: 'access denied' }
   const { workspaceId, folderId } = source
   const ws = workspaceId && workspaces.getWorkspace(workspaceId)
-  if (ws && workspaces.isActive(ws) && (await mayFileIn(userId, ws.id, folderId)))
+  if (ws && (await workspaceActive(ws.id)) && (await mayFileIn(userId, ws.id, folderId)))
     return { workspaceId: ws.id, folderId }
   /* A canvas invitation does not grant permission to copy a restricted folder's
      contents to the workspace root. Only a private copy is safe here. */
   if (folderId) {
-    if (workspaces.personalCanvasHome(userId) !== null)
+    if ((await workspaces.personalCanvasHome(userId)) !== null)
       return {
         status: 403,
         error: 'folder_copy_refused',
@@ -72,7 +74,7 @@ export async function moveCanvasWorkspace(
       }
   } else {
     if (canvas.ownerId !== userId) return { status: 403, error: 'only the canvas owner can move it into a workspace' }
-    const refusal = workspaceRefusal(userId, target)
+    const refusal = await workspaceRefusal(userId, target)
     if (refusal) return refusal
   }
   const closed =
