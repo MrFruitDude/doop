@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.54.14](https://github.com/MrFruitDude/doop/compare/v0.54.13...v0.54.14) (2026-12-28)
+
+
+### Refactors
+
+* **server:** give each area of the server its own folder ([doop-design/doop#1116](https://github.com/doop-design/doop/pull/1116))
+* **lint:** keep the areas of server/ apart ([doop-design/doop#1117](https://github.com/doop-design/doop/pull/1117))
+
+### Documentation
+
+* **release:** say how a sync of hidden-type commits still ships ([bf2cd79](https://github.com/MrFruitDude/doop/commit/bf2cd7974ed164ae818e8415b83a711b467712f8))
+
 ## [0.54.13](https://github.com/MrFruitDude/doop/compare/v0.54.12...v0.54.13) (2026-12-28)
 
 
