@@ -14,6 +14,7 @@ import {
 
 vi.mock('../server/workspaces/workspaces.ts', () => ({
   getWorkspace: vi.fn(),
+  workspaceNames: vi.fn(),
   personalCanvasHome: vi.fn(),
 }))
 vi.mock('../server/workspaces/access.ts', () => ({ folderAccess: vi.fn() }))
@@ -34,10 +35,13 @@ beforeEach(() => {
   vi.clearAllMocks()
   teams = []
   vi.mocked(workspaceRolesOf).mockImplementation(async () => new Map(teams.map((team) => [team.id, 'member'])))
-  vi.mocked(workspaces.getWorkspace).mockImplementation((id) => {
+  vi.mocked(workspaces.getWorkspace).mockImplementation(async (id) => {
     const team = teams.find((t) => t.id === id)
     return team ? ({ id: team.id, name: team.name } as workspaces.WorkspaceRecord) : undefined
   })
+  vi.mocked(workspaces.workspaceNames).mockImplementation(
+    async (ids) => new Map(teams.filter((team) => ids.includes(team.id)).map((team) => [team.id, team.name])),
+  )
   vi.mocked(readBillings).mockImplementation(
     async (ids) =>
       new Map(
@@ -135,10 +139,10 @@ describe('the Integrations page', () => {
 })
 
 describe('who opens the canvas', () => {
-  it('names the team, or says only the installer has it', () => {
+  it('names the team, or says only the installer has it', async () => {
     given(lumo)
-    expect(whoOpens('lumo')).toBe('The canvas is in the Lumo team on Doop, so its members can open it.')
-    expect(whoOpens(undefined)).toMatch(/^The canvas belongs to the Doop installer/)
+    expect(await whoOpens('lumo')).toBe('The canvas is in the Lumo team on Doop, so its members can open it.')
+    expect(await whoOpens(undefined)).toMatch(/^The canvas belongs to the Doop installer/)
   })
 
   it('tells the team’s members a canvas arrived, and nobody for a personal one', async () => {
