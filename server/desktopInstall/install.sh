@@ -4,7 +4,7 @@
 #   curl -fsSL __DOOP_SERVER__/install.sh | sh
 #
 # The app opens that server and updates itself from its releases, so this runs once. Run it again to repair or
-# reinstall. Served by server/desktopDownloads.ts, which fills in the server's address.
+# reinstall. Served by server/http/routes/desktopDownloads.ts, which fills in the server's address.
 set -eu
 
 SERVER='__DOOP_SERVER__'

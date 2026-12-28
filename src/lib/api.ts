@@ -230,7 +230,7 @@ export interface AgentKeyInfo {
 
 /** An MCP client this person authorized over OAuth (Claude Code, Cursor…)
  *  that still holds a live token. */
-/** Another Doop account linked here (server/linkedAccounts.ts): never its token. */
+/** Another Doop account linked here (server/accounts/linkedAccounts.ts): never its token. */
 export interface LinkedAccountInfo {
   id: string
   server: string
@@ -447,10 +447,10 @@ export interface ImageModels {
 }
 
 /** A picture an image operation reads: an /a/ asset on this origin, or an element of a frame on the canvas
- *  (its `data-doop-id`). The client's copy of server/imageOps.ts's `ImageInput`. */
+ *  (its `data-doop-id`). The client's copy of server/agents/imageOps.ts's `ImageInput`. */
 type ImageOpInput = { url: string } | { frameId: string; elementId: string }
 
-/** One image operation, as POST /api/canvases/:id/image-ops takes it (server/imageOpsRoutes.ts). */
+/** One image operation, as POST /api/canvases/:id/image-ops takes it (server/agents/routes/imageOpsRoutes.ts). */
 export type ImageOpRequest =
   | {
       kind: 'edit'
@@ -717,7 +717,7 @@ async function sendAgain<T>(
  *  meanwhile is answered as committed, never written twice, so a caller hears no failure for an edit that landed. */
 const sendUnderRequestId = <T>(send: () => Promise<T>) => sendAgain(send, RETRY.underRequestId, () => true)
 
-/** A write the server had no time for (`RetryLaterError`, server/retryLater.ts). The `Retry-After` is what says that
+/** A write the server had no time for (`RetryLaterError`, server/lib/retryLater.ts). The `Retry-After` is what says that
  *  nothing was written: a 503 without one may come from a proxy, after the write landed. */
 const sendWhileBusy = <T>(send: () => Promise<T>, stands?: () => boolean) =>
   sendAgain(send, RETRY.whileBusy, ({ retryAfterS }) => retryAfterS !== undefined, stands)
@@ -914,7 +914,7 @@ export const api = {
   createAgentKey: (name: string) =>
     req<AgentKeyInfo & { secret: string }>('/api/agent-keys', { method: 'POST', body: JSON.stringify({ name }) }),
   deleteAgentKey: (keyId: string) => req(`/api/agent-keys/${keyId}`, { method: 'DELETE' }),
-  /* other Doop accounts linked here, so one MCP connection reaches them (server/linkedAccounts.ts) */
+  /* other Doop accounts linked here, so one MCP connection reaches them (server/accounts/linkedAccounts.ts) */
   listLinkedAccounts: () => req<{ accounts: LinkedAccountInfo[] }>('/api/linked-accounts'),
   startLinkedAccount: (server: string) =>
     req<{ authorizeUrl: string }>('/api/linked-accounts', { method: 'POST', body: JSON.stringify({ server }) }),

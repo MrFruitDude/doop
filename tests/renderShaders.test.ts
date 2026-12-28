@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildShaders } from '../scripts/build-shaders.mjs'
-import { findBrowserPath, renderFrame } from '../server/screenshot.ts'
-import { store } from '../server/store.ts'
+import { findBrowserPath, renderFrame } from '../server/render/screenshot.ts'
+import { store } from '../server/canvas/store.ts'
 import type { Frame } from '../shared/types.ts'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
 
@@ -15,7 +15,7 @@ store.init([{ id: 'shader-canvas', name: 'Shaders', createdAt: 0, updatedAt: 0, 
 
 /* A server render (screenshots, /i/, thumbnails, exports) of a frame with a shader: the renderer loads the
    loader from /shaders/ as one of its own assets and waits for every shader to draw, frozen at its frame, before
-   it captures (server/renderShaders.ts). */
+   it captures (server/render/renderShaders.ts). */
 
 let server: http.Server
 let dir = ''

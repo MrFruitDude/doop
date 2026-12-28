@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { safeCss, sanitizeSvgDocument } from '../server/svgSanitize.ts'
+import { safeCss, sanitizeSvgDocument } from '../server/assets/svgSanitize.ts'
 
 /**
- * The design result is markup from outside Doop that lands inline in a frame (server/svgSanitize.ts): it is
+ * The design result is markup from outside Doop that lands inline in a frame (server/assets/svgSanitize.ts): it is
  * rebuilt from an allowlist, so what lands can draw and nothing more. Each case is a way past a regex filter.
  */
 

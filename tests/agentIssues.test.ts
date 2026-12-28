@@ -6,8 +6,8 @@ import {
   PAPERCUT_LABEL,
   summaryOf,
   type PapercutReport,
-} from '../server/agentIssues.ts'
-import { rateLimiter } from '../server/rateLimit.ts'
+} from '../server/agents/agentIssues.ts'
+import { rateLimiter } from '../server/http/rateLimit.ts'
 
 interface FakeIssue {
   number: number

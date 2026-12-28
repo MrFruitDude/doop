@@ -6,7 +6,7 @@ page: [INDEX.md](INDEX.md).
 
 ## Operations
 
-- Server-side renderer (`server/renderBrowser.ts`, used by `server/screenshot.ts`): every headless
+- Server-side renderer (`server/render/renderBrowser.ts`, used by `server/render/screenshot.ts`): every headless
   Chromium page (frame images, MCP screenshots, the resident's checks, PDF
   exports, website imports) goes through one gate of `RENDER_CONCURRENCY` pages (default 4;
   background thumbnails get at most 2, a waiting agent goes before a waiting thumbnail), a bounded
@@ -28,7 +28,7 @@ page: [INDEX.md](INDEX.md).
   hour (it drains its open pages first and no longer counts toward the pool), and a local one is
   closed after `RENDER_IDLE_CLOSE_MS` (2 min) with no page open, freeing its memory (0 keeps it;
   the next render launches it again). An MCP write that is usually followed by a screenshot warms it (`warmRenderer`,
-  `WARMS_RENDERER` in `server/toolLoads.ts`): launched, or kept from its idle close, while the agent reads the
+  `WARMS_RENDERER` in `server/agents/toolLoads.ts`): launched, or kept from its idle close, while the agent reads the
   answer, since a cold launch was most of a first screenshot (p95 3.5 s, 0.7 s warm). DevTools commands time out
   at 60s, not 180s.
   The server's own Chrome loads a frame's `/a/`, `/icons/` and `/photos/` from where the server listens
@@ -38,11 +38,11 @@ page: [INDEX.md](INDEX.md).
   navigation timeout (a screenshot 8.4s, `fit_to_content` refused), and 0.5s after. A loopback
   `BETTER_AUTH_URL` and a remote browser keep the address as it is. Tests: the `redirectAllowed` case in
   `publicUrl.test.ts`.
-  Screenshots are capped at 50M device px (`server/renderLimits.ts`; MCP says when it cropped).
+  Screenshots are capped at 50M device px (`server/lib/renderLimits.ts`; MCP says when it cropped).
   With `RENDER_QUICK_SCREENSHOTS` and Cloudflare Browser Run as the remote browser
   (`REMOTE_BROWSER_ISOLATED` set), a whole-frame render (`renderFrame`: `/i/`, the screenshot tool,
   thumbnails, exports that compare images) is one request to Cloudflare's screenshot endpoint
-  instead of a page on a session (`server/quickScreenshot.ts`): a session bills while it is open,
+  instead of a page on a session (`server/render/quickScreenshot.ts`): a session bills while it is open,
   idle or not, and the endpoint bills the browser time of each request. The document carries a
   script that marks `<html>` once it has loaded and its fonts have settled, and the endpoint waits
   for that mark. Layer exports, inspection, fitting, component previews, PDF export and imports
@@ -57,7 +57,7 @@ page: [INDEX.md](INDEX.md).
   after its final resize both use `finishAnimationsInPage`. Only finishing an animation waits for
   another paint, up to six passes for chained reveals. Loops, paused animations, script timers and
   scroll animations stay as authored. Tests: `screenshotAnimations.chrome.test.ts`.
-  Every render waits for its fonts before capturing (`settleFonts` in `server/renderFonts.ts`,
+  Every render waits for its fonts before capturing (`settleFonts` in `server/render/renderFonts.ts`,
   for `/i/`, MCP screenshots, inspection and PDF export): `load` does not cover a face from a
   linked stylesheet (a frame's Google Fonts link), which layout requests only after it, so the
   page is laid out to start those loads and `document.fonts.ready` is awaited, at most 5s, before
@@ -76,7 +76,7 @@ page: [INDEX.md](INDEX.md).
   browser cannot reach our private network (a hosted provider): it then fetches public URLs itself
   instead of through `guardPublicPageRequests`' DNS-pinned proxy; never set it for a self-hosted
   renderer.
-- Render workers (`server/renderWorkers.ts`, `cli/doop-render-worker.ts`, built to
+- Render workers (`server/lib/renderWorkers.ts`, `cli/doop-render-worker.ts`, built to
   `public/cli/doop-render-worker.mjs` by `bun run build:render-worker` and served at
   `/cli/doop-render-worker.mjs`): another machine lends the server its Chrome, so a small host renders
   without running a browser. Only the Chrome process moves; every line of render code stays on the
@@ -101,7 +101,7 @@ page: [INDEX.md](INDEX.md).
   through the DNS-pinned public proxy, so the worker's own network is never reached and private
   addresses are refused as for the server's Chrome. Trust: a worker sees every frame it renders,
   on every canvas, so it signs in with the operator's token, never a person's key. What a worker's
-  page fetches through the server is kept (`server/renderFetchCache.ts`): GETs of our own assets and of
+  page fetches through the server is kept (`server/render/renderFetchCache.ts`): GETs of our own assets and of
   Google Fonts, by URL and the browser's user agent (Google Fonts answers each browser its own
   stylesheet), for their `max-age` (`immutable` counts as a day, nothing longer), at most 48 MiB and 8 MiB
   an entry, never a `no-store`, `no-cache`, `Set-Cookie` or `Vary: *` answer; counts in
@@ -128,8 +128,8 @@ page: [INDEX.md](INDEX.md).
   lobby-only ping), one requested later 1.2s on the server's own Chrome; the worker is back two
   seconds after it wakes. Tests: `renderWorker.test.ts`, `renderWorker.server.test.ts` (a real worker and
   Chrome), the worker cases in `publicUrl.test.ts`.
-- Stall watchdog (`server/stallWatchdog.ts`, watcher thread `server/stallWatcher.mjs`): every
-  operation (`server/workBudget.ts` opens one per HTTP request, MCP or resident tool call and queued
+- Stall watchdog (`server/ops/stallWatchdog.ts`, watcher thread `server/ops/stallWatcher.mjs`): every
+  operation (`server/canvas/workBudget.ts` opens one per HTTP request, MCP or resident tool call and queued
   frame) is written into a `SharedArrayBuffer` when it begins and cleared when it ends, and the main
   thread stamps a heartbeat there every 500 ms. A `worker_threads` watcher logs one `[stall]` line
   naming the operations in flight once the heartbeat is older than `STALL_LOG_MS` (5 s), and past
@@ -144,12 +144,12 @@ page: [INDEX.md](INDEX.md).
   a collection answers only when it is back in JavaScript, and the line says so; a lost resume would leave the
   thread stopped until `STALL_EXIT_MS` ends it. A garbage collection that paused the process for
   `GC_PAUSE_LOG_MS` (1 s; 0 never) is logged when it ends, `[gc] a major collection paused the process for 3,210 ms`
-  (`server/gcPauses.ts`). `[slow-op]` lines file any operation over `SLOW_OP_LOG_MS` (2 s) with the worst
+  (`server/ops/gcPauses.ts`). `[slow-op]` lines file any operation over `SLOW_OP_LOG_MS` (2 s) with the worst
   event-loop delay (`monitorEventLoopDelay`) while it ran; event streams are left out. A room `join` and
   `page:load` are named in both too (`room join`, with the frame count when the whole canvas is sent), though their
   parsing stays unscoped work. Tests:
   `stallWatchdog.test.ts`.
-- Memory log line (`server/memoryLog.ts`): every `MEMORY_LOG_MS` (5 min in production, off
+- Memory log line (`server/ops/memoryLog.ts`): every `MEMORY_LOG_MS` (5 min in production, off
   elsewhere; 0 switches it off) the server reports these counters.
   - Memory: V8 heap used and resident set size as `process.memoryUsage()` reads them (between
     collections, so the heap swings by a few hundred MB), the canvases in the store, those with any
@@ -165,7 +165,7 @@ page: [INDEX.md](INDEX.md).
     and the most queries waiting for one at any once-a-second look since the last line, with the
     share of samples with waiting queries. Left out on PGlite, which has no pool.
     `sockets` is the room WebSockets open.
-- Heap jumps (`server/heapJumps.ts`, read on the stall watchdog's 500 ms heartbeat): the server
+- Heap jumps (`server/ops/heapJumps.ts`, read on the stall watchdog's 500 ms heartbeat): the server
   keeps the lowest heap of the last minute, and once the heap is `HEAP_JUMP_LOG_MB` (1024 in
   production, off elsewhere; 0 switches it off) above it logs the increase, elapsed time and affected memory spaces,
   naming the operations in flight as the `[stall]` line does. Large objects are a few huge strings or
@@ -207,7 +207,7 @@ page: [INDEX.md](INDEX.md).
   a `commit` is sent only when all before it was answered, so what the server has given up on never lands later. The
   limits on Postgres's side are set in each transaction, which also holds behind PgBouncer; a read has only the 25 s.
   Migrations run on a connection of their own without any. Tests: `dbPoolErrors.test.ts`.
-- Rate limits (`server/rateLimit.ts`): every per-account or per-IP budget (MCP uploads, searches,
+- Rate limits (`server/http/rateLimit.ts`): every per-account or per-IP budget (MCP uploads, searches,
   image generation and imports, PDF exports, `/i/` renders, custom-provider probes, product and
   agent feedback, ingest, the import routes, CLI device sign-ins) is a `rateLimiter({ limit, windowMs })`: a sliding
   window in this process's memory, where a refused take uses nothing and keys whose window has
@@ -310,7 +310,7 @@ page: [INDEX.md](INDEX.md).
     it is measured alone, from after its setup (writes settled, garbage collected) to before the
     delete. "cold open" is the copy opened as the editor opens it. "agent update_component Icon,
     until settled" measures a change to Icon's markup until the server's component
-    work queue (`server/propagation.ts`) is empty, which the probe's `/idle` reports, so the
+    work queue (`server/canvas/frames/propagation.ts`) is empty, which the probe's `/idle` reports, so the
     background re-rendering of every frame using Icon is in the row. "agent burst" is an
     `edit_frame_html` to each of the 20 screens, sent at once. "agent get_frame" reads the 84-icon
     frame short and with `expand_components`. "browser save" is `PATCH /api/frames/:id` with that

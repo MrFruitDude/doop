@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { landImageResult } from '../server/imageLanding.ts'
-import type { ImageOpResult } from '../server/imageOps.ts'
+import { landImageResult } from '../server/agents/imageLanding.ts'
+import type { ImageOpResult } from '../server/agents/imageOps.ts'
 
 /**
  * Landing an image operation's result where the picture was (.context/specs/ai-image-editing.md, Landing): the

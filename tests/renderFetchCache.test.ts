@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cachedFetch, clearRenderFetchCache, keepFor, renderFetchCacheStatus } from '../server/renderFetchCache.ts'
+import {
+  cachedFetch,
+  clearRenderFetchCache,
+  keepFor,
+  renderFetchCacheStatus,
+} from '../server/render/renderFetchCache.ts'
 
-/* What a render worker's pages fetch again and again, kept in memory (server/renderFetchCache.ts). */
+/* What a render worker's pages fetch again and again, kept in memory (server/render/renderFetchCache.ts). */
 
 const font = (cacheControl: string, status = 200) =>
   new Response('woff2 bytes', { status, headers: { 'cache-control': cacheControl, 'content-type': 'font/woff2' } })

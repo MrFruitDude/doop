@@ -257,14 +257,14 @@ page: [INDEX.md](INDEX.md).
   each element's shadow root, so nothing reaches the light DOM, keeps at most two shaders of a document moving and
   the rest as still images, and pauses frames parked off screen and past six moving frames a canvas
   (`doop:parked`, `src/lib/shaderMotion.ts`). `withShaderScript` (`shared/shaderMarkup.ts`) keeps the head script on
-  every write; renders wait on `settleShaders` (`server/renderShaders.ts`) and client exports put each shader's
+  every write; renders wait on `settleShaders` (`server/render/renderShaders.ts`) and client exports put each shader's
   picture in the copy (`paintShaders` in the runtime's serializer). The catalog (`shared/shaderCatalog.ts`) is
   generated from the library's definitions by `scripts/generate-shader-catalog.mjs`. Agents: `list_shaders`,
-  `set_shader` (`server/shaderTools.ts`, shared handlers), guide topic `shaders`, `SHADERS:` write notes. Editor:
+  `set_shader` (`server/agents/shaderTools.ts`, shared handlers), guide topic `shaders`, `SHADERS:` write notes. Editor:
   the Design panel's Shader section (`ShaderSection.tsx`). Agents write their own with `create_shader`
   (`shared/customShaders.ts`): GLSL ES 3.00 for the library's `ShaderMount`, kept in the head of each frame using it
   as a `<script type="x-shader/x-fragment" data-doop-shader-def>`, compiled first in the server's Chrome
-  (`server/shaderCheck.ts`, the compiler's words when it fails), copied into another frame by `set_shader`. Tests:
+  (`server/render/shaderCheck.ts`, the compiler's words when it fails), copied into another frame by `set_shader`. Tests:
   `customShaders.test.ts`, `shaderCheck.test.ts`, `shaders.test.ts`, `shaderCatalog.test.ts`,
   `shaderTools.test.ts`, `shaderSection.test.tsx`, `shaderMotion.test.ts`, `renderShaders.test.ts`,
   `shaders.browser.test.ts`, `shaderContexts.browser.test.ts`.
@@ -282,7 +282,7 @@ page: [INDEX.md](INDEX.md).
   is turned back into design px (`unrotatePoint`, `frameDesignPoint` for the element move hook and the
   path editor's `frameTurnMatrix`) before the runtime is probed; the frame's own grips pull along
   its axes with the far corner held still (`keepAnchorTurned`) and do not snap while turned. MCP `update_frame`
-  takes `rotation` through `server/pageTools.ts` (normalisation and page validation), and
+  takes `rotation` through `server/canvas/pageTools.ts` (normalisation and page validation), and
   `get_canvas` lists it when set; copy, paste and duplicate
   (`frameClipboard.ts`) carry it. A drawing dragged in, out of or between turned frames lands
   through `turnedDropRect` (its centre carried through each frame's turn), and a turn whose frame,

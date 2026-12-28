@@ -37,7 +37,7 @@ vi.mock('../server/launch/google.ts', () => ({
   googleEmail: async () => 'simon@team.com',
   GOOGLE_CLOUD_SCOPE: 'cloud',
 }))
-vi.mock('../server/mailer.ts', () => ({
+vi.mock('../server/ops/mailer.ts', () => ({
   sendMail: vi.fn(async (mail: { to: string; subject: string }) => void mails.push(mail)),
 }))
 

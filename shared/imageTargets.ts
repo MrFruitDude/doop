@@ -4,7 +4,7 @@ import type { ImageOpKind } from './modelMenu.ts'
 export type PictureKind = 'img' | 'background' | 'svg'
 
 /**
- * The image operations whose result can land on a picture of this kind, in place of it (server/imageLanding.ts):
+ * The image operations whose result can land on a picture of this kind, in place of it (server/agents/imageLanding.ts):
  * an <img> takes all of them; a CSS background takes those that give back one picture; an inline <svg> none, since a
  * raster result cannot replace vector markup in place. The editor offers only these, and the server refuses the rest
  * before any model call.

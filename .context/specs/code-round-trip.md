@@ -12,12 +12,12 @@ agent writes the change back.
 ## What Doop has today
 
 - A running app reaches a canvas through the sync snippet (`public/doop-sync.js`), which keeps `data-*` attributes
-  when it serializes the page, and through the GitHub import (`server/githubRecon.ts`), which sketches screens from
+  when it serializes the page, and through the GitHub import (`server/integrations/githubRecon.ts`), which sketches screens from
   a repository. Neither knows which source file an element came from.
 - Frames have versions (`updatedAt`, [frame-versions.md](frame-versions.md)) and elements have stable ids
   (`data-doop-id`), so a change between two versions can be named element by element.
 - `ready_for_dev` ([frame-approval.md](frame-approval.md)) is the person saying a frame is the design to build.
-- The Storybook import already compares a main with its story pixel by pixel (`server/storybook/fidelity.ts`).
+- The Storybook import already compares a main with its story pixel by pixel (`server/integrations/storybook/fidelity.ts`).
 
 ## The loop
 
@@ -40,8 +40,8 @@ agent writes the change back.
    read right after sees it, and deleting the frame or the canvas deletes it after; a canvas copy does not take it.
    It records the code state it matches (`code_ref`, migration 0083; item 2 below). A frame menu action for people is
    not built yet.
-3. **What changed (built).** MCP `get_code_changes(frame_id)` (view access, read only; `server/mcpCodeChanges.ts`)
-   diffs the baseline against the frame now (`server/codeChanges.ts`, pure). Markup, not computed styles: a change
+3. **What changed (built).** MCP `get_code_changes(frame_id)` (view access, read only; `server/agents/mcpCodeChanges.ts`)
+   diffs the baseline against the frame now (`server/agents/codeChanges.ts`, pure). Markup, not computed styles: a change
    made through a rule is reported as that rule and through a token as that token, which is how the code is written.
    Elements are paired level by level (the longest common subsequence of each sibling list, by tag and source, ids
    only telling two apart when both have one, since an id stamped for a comment is not a new element; a list too long for that table, thousands of rows, is
@@ -141,7 +141,7 @@ Built in this order, each step usable alone (sizes S, M, L):
    (or path and words), the rules and the tokens, and what to do next; `--json` is the whole answer. `doop apply
    <frame> --done` sets the baseline with the commit and dirty flag of the checkout it runs in
    (`cli/codeCommit.ts`). No baseline yet is an error that says to run `--done` when the frame matches the code. The
-   guide topic `code` (`CODE_GUIDE` in `server/guide.ts`, also `doop guide code`) is the loop from the coding
+   guide topic `code` (`CODE_GUIDE` in `server/agents/guide.ts`, also `doop guide code`) is the loop from the coding
    agent's side: setup, baseline, changes, writing in the codebase's idiom, the built frame, moving the baseline.
 4. **Element to source in the editor (S). Built.** An element's menu has Open in editor and Copy source location
    when it, or its nearest ancestor, carries a stamp (`src/lib/sourceLink.ts`, `shared/sourceLocation.ts`). Open asks
@@ -151,7 +151,7 @@ Built in this order, each step usable alone (sizes S, M, L):
    path, and hands it to Vite's own `/__open-in-editor`, so the editor is the one the person runs (or
    `LAUNCH_EDITOR`). Anywhere else, or when the dev server cannot, the location is copied and the notice says why. The
    selection is readable by the person's agent: the browser tells the room what is selected (`selection`), the room
-   keeps it per connection and tells nobody else (`server/roomSelections.ts`), and MCP `get_selection` answers the
+   keeps it per connection and tells nobody else (`server/canvas/roomSelections.ts`), and MCP `get_selection` answers the
    frames and elements the agent's own account has picked, each element with its tag, words, `elementId`, source and
    a markup excerpt.
 5. **PR block and frame to PR link (S). Built.** MCP `get_pr_block` answers the markdown for the PR's description
@@ -172,7 +172,7 @@ Built in this order, each step usable alone (sizes S, M, L):
    difference counts, and a diff image, for the agent's self-check and for CI.
 7. **`doop visual-check` and a GitHub Action (M).** Each tracked frame's preview capture against its signed-off frame
    (design fidelity) and, optionally, against main's last capture (regression), as a report and a PR comment.
-8. **A check a person's approval turns green (M).** The GitHub App can only read today (`server/github.ts`): checks,
+8. **A check a person's approval turns green (M).** The GitHub App can only read today (`server/integrations/github.ts`): checks,
    statuses and pull request write permissions, and approving a difference on the frame posts success.
 9. **Automations on GitHub events (S/M).** A PR opened runs the check; a PR merged moves the baselines.
 10. **Rebuild a capture from the codebase's components (M).** Captured regions become `<doop-use>` instances of

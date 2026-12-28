@@ -1,4 +1,4 @@
-import { bootstrapEnv } from './bootstrapEnv.ts'
+import { bootstrapEnv } from './lib/bootstrapEnv.ts'
 
 /* The first import of server/index.ts: fills process.env from the server's own data/instance.env (its secrets, and
    what its launch code was answered with) before server/env.ts parses it. A top-level await, so nothing after this

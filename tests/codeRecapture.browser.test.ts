@@ -4,7 +4,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { HTTPResponse, Page } from 'puppeteer-core'
 import type { Frame } from '../shared/types.ts'
 import { openSourceUrl, parseSourceStamp } from '../shared/sourceLocation.ts'
-import { findBrowserPath } from '../server/screenshot'
+import { findBrowserPath } from '../server/render/screenshot'
 import { fixtureUrl, pagePerTest } from './browser'
 import { Client, startServer, type Server } from './harness'
 

@@ -10,7 +10,7 @@ import { Input } from '../ui/input'
 import { errorNoteCls } from './notes'
 
 /* the built-in skill this source runs, and the toolkit it ships in
-   (server/builtinSkills.ts) */
+   (server/workspaces/builtinSkills.ts) */
 const TASTE_SKILL = 'extract-taste'
 const TASTE_TOOLKIT = 'brand'
 

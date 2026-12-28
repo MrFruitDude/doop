@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { assetUrl, feedUrl } from '../server/desktopDownloads.ts'
+import { assetUrl, feedUrl } from '../server/http/routes/desktopDownloads.ts'
 import { startServer, type Server } from './harness.ts'
 
-/* The desktop app a server hands out (server/desktopDownloads.ts): with DESKTOP_RELEASES_REPO, its own download
+/* The desktop app a server hands out (server/http/routes/desktopDownloads.ts): with DESKTOP_RELEASES_REPO, its own download
    page, install scripts and installer redirects; without, everything goes on to doop.design as before. */
 
 const FEED = {

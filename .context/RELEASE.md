@@ -129,7 +129,7 @@ volume copy, compresses afterwards, opens the database in each archive with the 
 restores, and copies archives and the instance's env and compose files to another machine over ssh;
 `scripts/self-host/doop-backup-check.sh` runs there and opens an `ops-alert` issue when the newest copy is stale.
 `.github/workflows/uptime.yml` (on with the `UPTIME_URL` variable) checks `/healthz` every 10 minutes from GitHub,
-including that the version it answers (`server/health.ts`) has caught up with the newest release.
+including that the version it answers (`server/ops/health.ts`) has caught up with the newest release.
 
 From a checkout, self-hosting is still
 `docker compose up` (`docker-compose.yml` + `Dockerfile`) - builds the app image locally, runs it

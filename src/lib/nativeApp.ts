@@ -10,7 +10,7 @@ import { isDesktopShell } from './shell'
 export type NativeAppPlatform = 'macos' | 'windows' | 'linux' | 'ios'
 
 /* on this server, like DOWNLOAD_URL in siteLinks.ts: /download/* answers with the newest installer of the desktop
-   app built for this server, or sends the request on to doop.design's (server/desktopDownloads.ts) */
+   app built for this server, or sends the request on to doop.design's (server/http/routes/desktopDownloads.ts) */
 export const APP_STORE_URL = `https://apps.apple.com/us/app/doop-design/id${IOS_APP_ID}`
 const INSTALLERS: Record<Exclude<NativeAppPlatform, 'ios'>, string> = {
   /* the download page, whose one-line install needs no Gatekeeper approval, unlike a downloaded .dmg */

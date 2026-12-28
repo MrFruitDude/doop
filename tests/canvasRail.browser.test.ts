@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { findBrowserPath } from '../server/screenshot'
+import { findBrowserPath } from '../server/render/screenshot'
 import { openBrowser, serveBuilt } from './browser'
 import { freePort, startServer } from './harness'
 

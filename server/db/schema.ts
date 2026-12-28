@@ -13,7 +13,7 @@ import {
   customType,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import { open, seal } from '../secretBox.ts'
+import { open, seal } from '../ops/secretBox.ts'
 import type { ActorKind, CanvasGuide, CanvasPageInfo, FrameApproval } from '../../shared/types.ts'
 import type { LayoutGuide } from '../../shared/layoutGuides.ts'
 import type { StoredCodeRef } from '../../shared/codeRef.ts'
@@ -37,7 +37,7 @@ import type {
 } from '../../shared/components.ts'
 
 /** A credential kept on a user's behalf: sealed on write and opened on read
- *  (server/secretBox.ts), so call sites see plaintext and the row does not.
+ *  (server/ops/secretBox.ts), so call sites see plaintext and the row does not.
  *  Never filter on one: every write seals with a fresh IV, so equal secrets
  *  store as different strings. */
 const sealedText = customType<{ data: string; driverData: string }>({
@@ -110,8 +110,8 @@ export const canvases = pgTable(
      *  workspace's top level */
     folderId: text('folder_id'),
     /** 'actor': frames, components, their revisions and design tokens live in the canvas's
-     *  actor, and this database holds none of them (server/actorFrames.ts,
-     *  server/actorContent.ts); null: the frames, components, component_revisions and
+     *  actor, and this database holds none of them (server/canvas/actor/actorFrames.ts,
+     *  server/canvas/actor/actorContent.ts); null: the frames, components, component_revisions and
      *  design_tokens tables */
     frameStore: text('frame_store'),
     /** A fresh token on each access change until the actor confirms it closed its sockets. */
@@ -122,7 +122,7 @@ export const canvases = pgTable(
      *  thumbnail"); null = none picked */
     thumbnailFrameId: text('thumbnail_frame_id'),
     /** the frame dashboards preview: the picked thumbnail, else the first suitable frame
-     *  on the first nonempty page (server/store.ts `refreshPreview`); kept
+     *  on the first nonempty page (server/canvas/store.ts `refreshPreview`); kept
      *  here so a canvas lists its preview without its frames' HTML. '' = worked
      *  out, nothing to show; null = not worked out yet (the most recently edited
      *  frame stands in) */
@@ -131,7 +131,7 @@ export const canvases = pgTable(
     updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
   },
   /* the access lists find a person's, a workspace's and the link-opened canvases by these
-     (server/accessReads.ts); `updated_at` stays unindexed so a canvas's saves remain HOT updates */
+     (server/workspaces/accessReads.ts); `updated_at` stays unindexed so a canvas's saves remain HOT updates */
   (t) => [
     index('canvases_owner_idx').on(t.ownerId),
     index('canvases_workspace_idx').on(t.workspaceId),
@@ -155,7 +155,7 @@ export const actorTicketHolders = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.canvasId] }), index('actor_ticket_canvas_idx').on(t.canvasId)],
 )
 
-/** Per-user feature flags (server/featureFlags.ts): a row turns `flag` on for
+/** Per-user feature flags (server/accounts/featureFlags.ts): a row turns `flag` on for
  *  `user_id`; no row is off. Changed with `bun run flags`, read every 30s. */
 export const featureFlags = pgTable(
   'feature_flags',
@@ -169,7 +169,7 @@ export const featureFlags = pgTable(
 
 /** canvas-actors: a deleted canvas whose actor has not yet confirmed it
  *  dropped its frames and closed its sockets. Retried until it does, at
- *  boot too (server/actorFrames.ts `resumeActorCleanups`). */
+ *  boot too (server/canvas/actor/actorFrames.ts `resumeActorCleanups`). */
 export const actorCleanups = pgTable('actor_cleanups', {
   canvasId: text('canvas_id').primaryKey(),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
@@ -291,7 +291,7 @@ export const canvasMembers = pgTable(
   (t) => [primaryKey({ columns: [t.canvasId, t.userId] })],
 )
 
-/** A folder in a workspace (shared/folders.ts, server/folders.ts). Who may
+/** A folder in a workspace (shared/folders.ts, server/workspaces/folders.ts). Who may
  *  open the canvases in it is set on its top-level folder: `access` for the
  *  workspace's other members plus folder_grants; a subfolder follows its
  *  top-level folder and stores no access of its own. */
@@ -403,7 +403,7 @@ export const frames = pgTable(
     /** column, row and grid guides drawn over the frame (shared/layoutGuides.ts); null = none */
     layoutGuides: jsonb('layout_guides').$type<LayoutGuide[]>(),
     approval: jsonb('approval').$type<FrameApproval>(),
-    /** What the frame's stored HTML says of it, written with it (server/storedText.ts): its length
+    /** What the frame's stored HTML says of it, written with it (server/canvas/frames/storedText.ts): its length
      *  (0 for a blank one), its own colors and fonts, the page it is synced from. True, with its
      *  `component_refs`, while `outline_at` is `updated_at`: a frame saved by a release without
      *  these moves only the second. Null: not known until the frame's next save. */
@@ -576,7 +576,7 @@ export const agentKeys = pgTable(
   (t) => [index('agent_keys_user_idx').on(t.userId), uniqueIndex('agent_keys_hash_idx').on(t.secretHash)],
 )
 
-/** Macs that sign in with Touch ID (server/touchId.ts). The desktop app keeps the device
+/** Macs that sign in with Touch ID (server/accounts/routes/touchId.ts). The desktop app keeps the device
  *  secret in its own keychain item and trades it for a sign-in ticket after Touch ID; only
  *  the secret's sha256 lives here. Removing the row ends that Mac's Touch ID sign-in. */
 export const touchIdDevices = pgTable(
@@ -595,7 +595,7 @@ export const touchIdDevices = pgTable(
 )
 
 /** Another Doop account a person linked here, so one MCP connection reaches
- *  it (server/linkedAccounts.ts): an OAuth grant on that account's own server,
+ *  it (server/accounts/linkedAccounts.ts): an OAuth grant on that account's own server,
  *  this server its client. Tokens are sealed at rest. */
 export const linkedAccounts = pgTable(
   'linked_accounts',
@@ -628,7 +628,7 @@ export const linkedAccounts = pgTable(
  *  server-side; API responses carry connection metadata only. Revocation =
  *  row deletion (plus uninstalling the app / revoking the PAT on GitHub).
  *  Frames imported through a connection carry a marker meta in their HTML
- *  (see server/github.ts), same provenance pattern as design-sync frames —
+ *  (see server/integrations/github.ts), same provenance pattern as design-sync frames —
  *  no frame column. */
 export const githubConnections = pgTable(
   'github_connections',
@@ -783,7 +783,7 @@ export const assets = pgTable(
     uploadedBy: text('uploaded_by').notNull(),
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),
     /** what the picture shows, written once by a small vision model
-     *  (server/imageDescriptions.ts) so agents reading the canvas know;
+     *  (server/assets/imageDescriptions.ts) so agents reading the canvas know;
      *  null until described, and for good after three failed attempts */
     description: text('description'),
     describedAt: bigint('described_at', { mode: 'number' }),
@@ -883,7 +883,7 @@ export const skills = pgTable(
 
 /** The built-in skill toolkits (shared/skillToolkits.ts) a workspace or a
  *  person has added: a row turns the toolkit's skills on for that scope's
- *  canvases. The skills' text ships with the server (server/builtinSkills.ts),
+ *  canvases. The skills' text ships with the server (server/workspaces/builtinSkills.ts),
  *  so nothing but the choice is stored. `scope` as in `skills`. */
 export const skillToolkits = pgTable(
   'skill_toolkits',
@@ -998,7 +998,7 @@ export const componentRevisions = pgTable(
 /** What a workspace library has published: one snapshot per component of a
  *  library canvas. A canvas is a library while it has rows here, and serves the
  *  workspace it is in at that moment (read from the canvas, not stored). Small
- *  and read on frame writes, so mirrored in memory (server/componentLibrary.ts). */
+ *  and read on frame writes, so mirrored in memory (server/canvas/components/componentLibrary.ts). */
 export const libraryComponents = pgTable(
   'library_components',
   {
@@ -1192,7 +1192,7 @@ export const agentDefaults = pgTable('agent_defaults', {
 })
 
 /* The curated background library behind search_backgrounds
-   (server/backgrounds.ts). Bytes live in object storage under bg/<id>.webp
+   (server/assets/backgrounds.ts). Bytes live in object storage under bg/<id>.webp
    and bg/<id>-t.webp; this row is everything the search ranks on. */
 export const backgrounds = pgTable('backgrounds', {
   id: text('id').primaryKey(),
@@ -1390,7 +1390,7 @@ export const imagePrefs = pgTable('image_prefs', {
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
 })
 
-/** Where an AI-made picture came from (server/imageOps.ts): the operation, the model, the prompt and the
+/** Where an AI-made picture came from (server/agents/imageOps.ts): the operation, the model, the prompt and the
  *  pictures it worked on. Doop re-encodes results to WebP, which drops Google's Content Credentials, so this row
  *  is the record. `interaction_id` lets the next edit of the picture continue Google's conversation instead of
  *  sending the picture again. */
@@ -1407,7 +1407,7 @@ export const imageGenerations = pgTable(
     payerId: text('payer_id'),
     billedTo: text('billed_to').notNull(),
     usage: jsonb('usage').$type<{ input?: number; output?: number; thought?: number }>(),
-    /** this picture's share of what the call cost, worked out from `usage` (server/imageBudget.ts) */
+    /** this picture's share of what the call cost, worked out from `usage` (server/workspaces/imageBudget.ts) */
     costUsd: doublePrecision('cost_usd').notNull().default(0),
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   },
@@ -1427,7 +1427,7 @@ export const linearInstallations = pgTable('linear_installations', {
   refreshToken: sealedText('refresh_token').notNull(),
   expiresAt: bigint('expires_at', { mode: 'number' }).notNull(),
   connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
-  /** the team the agent's designs go in; null follows the installer's own rule (server/designHome.ts) */
+  /** the team the agent's designs go in; null follows the installer's own rule (server/workspaces/designHome.ts) */
   workspaceId: text('workspace_id'),
 })
 
@@ -1472,7 +1472,7 @@ export const slackInstallations = pgTable('slack_installations', {
   name: text('name').notNull(),
   botToken: sealedText('bot_token').notNull(),
   connectedAt: bigint('connected_at', { mode: 'number' }).notNull(),
-  /** the team the agent's designs go in; null follows the installer's own rule (server/designHome.ts) */
+  /** the team the agent's designs go in; null follows the installer's own rule (server/workspaces/designHome.ts) */
   workspaceId: text('workspace_id'),
 })
 

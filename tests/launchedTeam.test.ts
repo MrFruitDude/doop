@@ -8,16 +8,16 @@ import { stubEnv, unstubAllEnvs } from './envStub.ts'
  */
 
 const pending = new Set<string>()
-vi.mock('../server/workspaces.ts', () => ({
+vi.mock('../server/workspaces/workspaces.ts', () => ({
   hasPendingInvite: async (email: string) => pending.has(email),
   createWorkspace: vi.fn(),
 }))
-vi.mock('../server/instanceSettings.ts', () => ({
+vi.mock('../server/accounts/instanceSettings.ts', () => ({
   getInstanceSettings: () => ({ defaultWorkspaceId: null }),
   updateInstanceSettings: vi.fn(),
 }))
 
-const { assertLaunchedSignup, hasJoinLink, mayJoinTeam } = await import('../server/launchedTeam.ts')
+const { assertLaunchedSignup, hasJoinLink, mayJoinTeam } = await import('../server/accounts/launchedTeam.ts')
 
 beforeEach(() => {
   pending.clear()

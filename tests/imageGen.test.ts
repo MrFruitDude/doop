@@ -8,25 +8,25 @@ import { stubEnv, unstubAllEnvs } from './envStub.ts'
  * image is pulled out of the stream — without ever calling OpenAI.
  */
 
-vi.mock('../server/modelAccounts.ts', () => ({
+vi.mock('../server/models/modelAccounts.ts', () => ({
   getAccounts: vi.fn(),
   withFreshToken: vi.fn((account: unknown) => Promise.resolve(account)),
 }))
 
 /* the image-model preference lives in the DB; tests pick per-case */
 /* the team the server's image key pays for (IMAGE_SERVER_KEY_WORKSPACES) */
-vi.mock('../server/workspaces.ts', () => ({
+vi.mock('../server/workspaces/workspaces.ts', () => ({
   workspaceIdsFor: (userId: string) => (userId === 'teammate' || userId === 'drawer' ? ['ws_lumo'] : []),
   getWorkspace: (id: string) => (id === 'ws_lumo' ? { id, name: 'Lumo' } : undefined),
 }))
 
-vi.mock('../server/imagePrefs.ts', () => ({
+vi.mock('../server/agents/imagePrefs.ts', () => ({
   getImagePref: vi.fn(() => Promise.resolve(undefined)),
 }))
 
-import { getAccounts } from '../server/modelAccounts.ts'
-import { getImagePref } from '../server/imagePrefs.ts'
-import { _internal, generateImage, generatorFor, imageModelAvailability } from '../server/imageGen.ts'
+import { getAccounts } from '../server/models/modelAccounts.ts'
+import { getImagePref } from '../server/agents/imagePrefs.ts'
+import { _internal, generateImage, generatorFor, imageModelAvailability } from '../server/agents/imageGen.ts'
 import sharp from 'sharp'
 
 const mockedGetAccounts = vi.mocked(getAccounts)

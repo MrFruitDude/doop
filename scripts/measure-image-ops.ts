@@ -1,5 +1,5 @@
 /**
- * Every image operation once, end to end through server/imageOps.ts and the edit_image tool, on a real key, with
+ * Every image operation once, end to end through server/agents/imageOps.ts and the edit_image tool, on a real key, with
  * the time each took, the tokens it used and what it stored. Not shipped and not in CI: it spends money (about
  * $0.50 a run). The plan's step 23 (.context/plans/ai-image-editing.md).
  *
@@ -17,10 +17,10 @@ if (process.env.GEMINI_API_KEY_FILE && !process.env.GEMINI_API_KEY)
   process.env.GEMINI_API_KEY = readFileSync(process.env.GEMINI_API_KEY_FILE, 'utf8').trim()
 
 const { initDb } = await import('../server/db/index.ts')
-const { store } = await import('../server/store.ts')
-const { createAsset } = await import('../server/assets.ts')
-const { runImageOp } = await import('../server/imageOps.ts')
-const { editImageTool } = await import('../server/imageTools.ts')
+const { store } = await import('../server/canvas/store.ts')
+const { createAsset } = await import('../server/assets/assets.ts')
+const { runImageOp } = await import('../server/agents/imageOps.ts')
+const { editImageTool } = await import('../server/agents/imageTools.ts')
 const { env } = await import('../server/env.ts')
 
 await initDb()

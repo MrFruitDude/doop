@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_SKILL_BODY, MAX_SKILL_DESCRIPTION, parseSkillInput } from '../shared/skills.ts'
-import { SKILL_TOOLKITS } from '../server/builtinSkills.ts'
-import { RESIDENT_TOOL_NAMES } from '../server/resident.ts'
+import { SKILL_TOOLKITS } from '../server/workspaces/builtinSkills.ts'
+import { RESIDENT_TOOL_NAMES } from '../server/agents/resident.ts'
 
 const skills = SKILL_TOOLKITS.flatMap((toolkit) => toolkit.skills)
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { findBrowserPath } from '../server/screenshot.ts'
-import { digestText, measureFrame } from '../server/styleMeasure.ts'
-import { store } from '../server/store.ts'
+import { findBrowserPath } from '../server/render/screenshot.ts'
+import { digestText, measureFrame } from '../server/agents/styleMeasure.ts'
+import { store } from '../server/canvas/store.ts'
 import type { Frame } from '../shared/types.ts'
 
 /* the frames' canvas in memory, as the entry point that renders them opens it */

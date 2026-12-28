@@ -23,7 +23,7 @@ through their local MCP servers; the server only lands what it is sent.
 2. **Send**: MCP `import_board`. A large document goes through an upload ticket (`local_file`:
    `curl -T board.json <url>`, `kind: 'board'`, `MAX_BOARD_BYTES`), so it never passes through the
    agent's context; a small one may be sent inline as `document`.
-3. **Land** (`server/boardImport.ts`): tokens (`create-tokens`, one write; a name the canvas has
+3. **Land** (`server/agents/boardImport.ts`): tokens (`create-tokens`, one write; a name the canvas has
    keeps its value and is reported in `tokensKept`), images (`createAsset`), each frame its own
    `create-frame` through `landImportFrame` (a refused frame is that frame's failure), then the
    frames with prototype links written again once every frame has its canvas id, then the flow

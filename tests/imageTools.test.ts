@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ImageOp, ImageOpResult } from '../server/imageOps.ts'
+import type { ImageOp, ImageOpResult } from '../server/agents/imageOps.ts'
 
 /**
- * edit_image and generate_image as both agent surfaces run them (server/imageTools.ts): the request read into an
+ * edit_image and generate_image as both agent surfaces run them (server/agents/imageTools.ts): the request read into an
  * operation, a long one run as a job the agent can wait on again, and `apply` writing the result into the frame
  * through runCanvasWrite with the element's id kept. The operation itself is a stub (tests/imageOps.test.ts covers
  * it).
@@ -15,31 +15,31 @@ const mocks = vi.hoisted(() => ({
   captured: [] as { event: string; props: Record<string, unknown> }[],
 }))
 
-vi.mock('../server/imageOps.ts', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../server/imageOps.ts')>()
+vi.mock('../server/agents/imageOps.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../server/agents/imageOps.ts')>()
   return { ...original, runImageOp: (op: ImageOp, context: { signal?: AbortSignal }) => mocks.run(op, context) }
 })
-vi.mock('../server/canvasWrites.ts', () => ({ runCanvasWrite: (...args: unknown[]) => mocks.write(...args) }))
-vi.mock('../server/store.ts', () => ({
+vi.mock('../server/canvas/canvasWrites.ts', () => ({ runCanvasWrite: (...args: unknown[]) => mocks.write(...args) }))
+vi.mock('../server/canvas/store.ts', () => ({
   store: {
     loadForFrames: async () => undefined,
     getFrame: (id: string) => mocks.frames.get(id),
   },
 }))
-vi.mock('../server/actions.ts', () => ({
+vi.mock('../server/canvas/actions.ts', () => ({
   resolveActor: (raw: { name: string }) => ({ name: raw.name, kind: 'agent', color: '#000' }),
   startProgressTask: async () => ({ id: 'task-1' }),
   advanceProgressTask: async () => undefined,
   heartbeatAgent: () => undefined,
   finishProgressTask: async () => undefined,
 }))
-vi.mock('../server/featureEvents.ts', () => ({
+vi.mock('../server/ops/featureEvents.ts', () => ({
   captureFeature: (_user: string, event: string, _via: string, props: Record<string, unknown>) =>
     void mocks.captured.push({ event, props }),
 }))
 
-import { editImageTool, editOp, generateImageTool } from '../server/imageTools.ts'
-import { _internal } from '../server/imageJobs.ts'
+import { editImageTool, editOp, generateImageTool } from '../server/agents/imageTools.ts'
+import { _internal } from '../server/agents/imageJobs.ts'
 
 const actor = { name: 'Claude', kind: 'agent' as const, color: '#000' }
 const context = { canvasId: 'c1', payerId: 'u1', actor, surface: 'mcp' as const, via: 'mcp' as const }

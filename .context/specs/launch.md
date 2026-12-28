@@ -32,7 +32,7 @@ is the canvas "Launch a team server · onboarding sketch" on Lumo's server (`/c/
 ## What makes it keyless
 
 - **Secrets**: a team server with no `BETTER_AUTH_SECRET` or `SECRETS_ENCRYPTION_KEYS` makes them on first start and
-  keeps them in `data/instance.env` (0600) beside its database (`server/bootstrapEnv.ts`, the first import of
+  keeps them in `data/instance.env` (0600) beside its database (`server/lib/bootstrapEnv.ts`, the first import of
   `server/index.ts`, so it runs before `server/env.ts` parses). Values already in the environment win.
 - **Configuration**: the claim (`POST /api/launch/claim` with the code, once) answers the variables the team server
   needs (`BETTER_AUTH_URL`, `DOOP_TEAM_NAME`, `ADMIN_EMAILS`, `SIGNUP_EMAIL_DOMAINS`, the `OIDC_*` of its sign-in

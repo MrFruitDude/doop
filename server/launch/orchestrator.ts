@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { env } from '../env.ts'
-import { sendMail } from '../mailer.ts'
+import { sendMail } from '../ops/mailer.ts'
 import type { LaunchStep } from '../../shared/launch.ts'
 import { Cloudflare, cloudflareConfig, sharedHostname, type CloudflareConfig } from './cloudflare.ts'
 import { issueRelayClient } from './relay.ts'

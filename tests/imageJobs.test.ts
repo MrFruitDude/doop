@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ImageOpResult } from '../server/imageOps.ts'
+import type { ImageOpResult } from '../server/agents/imageOps.ts'
 
 /**
- * Long image operations as jobs (server/imageJobs.ts): a task the worker keeps alive, a landing that happens once
+ * Long image operations as jobs (server/agents/imageJobs.ts): a task the worker keeps alive, a landing that happens once
  * inside an operation, cancel that cannot race the commit, and a payer limit that a failed start does not eat.
  */
 
@@ -15,11 +15,11 @@ const mocks = vi.hoisted(() => ({
   operations: [] as string[],
 }))
 
-vi.mock('../server/imageOps.ts', () => ({
+vi.mock('../server/agents/imageOps.ts', () => ({
   IMAGE_OP_NAMES: { layers: 'Splitting into layers', design: 'Making editable' },
   runImageOp: (...args: unknown[]) => mocks.run(...args),
 }))
-vi.mock('../server/actions.ts', () => ({
+vi.mock('../server/canvas/actions.ts', () => ({
   resolveActor: (raw: { name: string; owner?: string }) => ({
     name: raw.name,
     owner: raw.owner,
@@ -31,7 +31,7 @@ vi.mock('../server/actions.ts', () => ({
   finishProgressTask: (...args: unknown[]) => mocks.finish(...args),
   heartbeatAgent: (...args: unknown[]) => mocks.heartbeat(...args),
 }))
-vi.mock('../server/workBudget.ts', () => ({
+vi.mock('../server/canvas/workBudget.ts', () => ({
   runOperation: (name: string, _canvas: string, work: () => unknown) => {
     mocks.operations.push(name)
     return work()
@@ -45,7 +45,7 @@ import {
   imageJobView,
   startImageJob,
   waitForImageJob,
-} from '../server/imageJobs.ts'
+} from '../server/agents/imageJobs.ts'
 
 const result = {
   kind: 'layers',

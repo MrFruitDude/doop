@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import * as workspaces from '../server/workspaces.ts'
-import { folderAccess } from '../server/access.ts'
-import { notifyUsers } from '../server/userEvents.ts'
+import * as workspaces from '../server/workspaces/workspaces.ts'
+import { folderAccess } from '../server/workspaces/access.ts'
+import { notifyUsers } from '../server/http/userEvents.ts'
 import {
   announceTeamCanvas,
   designHome,
@@ -9,17 +9,17 @@ import {
   designsStatus,
   validPick,
   whoOpens,
-} from '../server/designHome.ts'
+} from '../server/workspaces/designHome.ts'
 
-vi.mock('../server/workspaces.ts', () => ({
+vi.mock('../server/workspaces/workspaces.ts', () => ({
   workspaceIdsFor: vi.fn(),
   getWorkspace: vi.fn(),
   isActive: vi.fn(),
   personalCanvasHome: vi.fn(),
   workspaceMemberIds: vi.fn(),
 }))
-vi.mock('../server/access.ts', () => ({ folderAccess: vi.fn() }))
-vi.mock('../server/userEvents.ts', () => ({ notifyUsers: vi.fn() }))
+vi.mock('../server/workspaces/access.ts', () => ({ folderAccess: vi.fn() }))
+vi.mock('../server/http/userEvents.ts', () => ({ notifyUsers: vi.fn() }))
 
 type Team = { id: string; name: string; active: boolean; files: boolean; keepsAll?: boolean }
 let teams: Team[] = []

@@ -28,7 +28,7 @@ import { FALLBACK_LOCALE, LOCALES } from '../shared/locales.ts'
  * `.env.example` is the human-facing documentation; tests/env.test.ts checks
  * that every key declared here is listed there.
  *
- * The Gemini cloud worker (server/geminiCloudWorkerMain.ts) is a separate
+ * The Gemini cloud worker (server/models/geminiCloudWorkerMain.ts) is a separate
  * process with its own three variables and does not load this schema.
  */
 
@@ -57,7 +57,7 @@ export interface SecretKey {
 }
 
 /** `id:base64,id:base64` — 32-byte AES keys, the first one active, the rest
- *  kept only to open values sealed before a rotation (server/secretBox.ts). */
+ *  kept only to open values sealed before a rotation (server/ops/secretBox.ts). */
 const secretKeys = makeExactValidator<SecretKey[]>((input) => {
   const keys = input
     .split(',')
@@ -110,7 +110,7 @@ const schema = {
   PORT: port({ default: 4400 }),
   HOST: str({ default: undefined }),
   /* the GitHub repository whose desktop-v* releases this server hands out (/download, /install.sh,
-     /install.ps1; server/desktopDownloads.ts). Unset: the download links go to doop.design */
+     /install.ps1; server/http/routes/desktopDownloads.ts). Unset: the download links go to doop.design */
   DESKTOP_RELEASES_REPO: githubRepo({ default: undefined }),
   /* the interface language for anyone who has not picked one in Settings */
   DEFAULT_LOCALE: str({ choices: LOCALES, default: FALLBACK_LOCALE }),
@@ -136,7 +136,7 @@ const schema = {
   DATABASE_URL: str({ default: undefined }),
   /* PGlite's buffer cache. Postgres zeroes it at start, so all of it is resident from boot: its
      default 128MB was most of a small server's memory, and the rows Doop reads stay in memory
-     anyway (server/store.ts) */
+     anyway (server/canvas/store.ts) */
   PGLITE_SHARED_BUFFERS: str({ default: '16MB' }),
 
   /* ---------------------------------------------------------- auth */
@@ -187,7 +187,7 @@ const schema = {
   EMAIL_FROM: str({ default: 'doop <no-reply@localhost>' }),
   /** where the app's Feedback button sends a person's note; unset = no button */
   FEEDBACK_EMAIL: str({ default: undefined }),
-  /** `owner/repo` that agents' report_issue papercuts are filed on as GitHub issues (server/agentIssues.ts); unset = off */
+  /** `owner/repo` that agents' report_issue papercuts are filed on as GitHub issues (server/agents/agentIssues.ts); unset = off */
   AGENT_ISSUES_REPO: str({ default: undefined }),
   /** a token that may create and comment on issues there (a fine-grained PAT with Issues: read and write) */
   AGENT_ISSUES_GITHUB_TOKEN: str({ default: undefined }),
@@ -200,7 +200,7 @@ const schema = {
 
   /* ------------------------------------------- launched team servers */
   /* A server a launch host started (.context/specs/launch.md): where to claim its configuration, once, on its first
-     start (server/bootstrapEnv.ts writes the answer to data/instance.env; the variables below come from there) */
+     start (server/lib/bootstrapEnv.ts writes the answer to data/instance.env; the variables below come from there) */
   DOOP_LAUNCH_URL: origin({ default: undefined }),
   DOOP_LAUNCH_CODE: str({ default: undefined }),
   /** when this server claimed its launch code; set by the claim, never by hand */
@@ -215,7 +215,7 @@ const schema = {
   DOOP_LAUNCH_EMAIL_SIGNUP: bool({ default: false }),
   /** `launch` sends this server's mail through its launch host (POST /api/launch/relay/mail) */
   DOOP_MAIL_RELAY: str({ choices: ['launch'], default: undefined }),
-  /** a Cloudflare Tunnel run token: the server starts cloudflared with it (server/tunnel.ts) */
+  /** a Cloudflare Tunnel run token: the server starts cloudflared with it (server/ops/tunnel.ts) */
   TUNNEL_TOKEN: str({ default: undefined }),
 
   /* --------------------------------------------------- launch host */
@@ -259,7 +259,7 @@ const schema = {
   DOOP_DEFER_COMPONENT_PROPAGATION: bool({ default: false }),
   /* temporary kill switch: false stores every frame with its component stylesheets and
      token block written in, as before lean storage, and token changes rewrite frames again.
-     Reads compose either way (server/frameCompose.ts). To be removed once lean storage
+     Reads compose either way (server/canvas/frames/frameCompose.ts). To be removed once lean storage
      has run in production */
   DOOP_LEAN_FRAME_STORAGE: bool({ default: true }),
   /* for tests: serve POST /test/settle-writes, so a test awaits the database writes the
@@ -269,17 +269,17 @@ const schema = {
   DOOP_TEST_HOOKS: bool({ default: false }),
   /* what one operation (a request, a tool call, one frame of the propagation queue) may
      hand the component engine's HTML parser, and how long it may spend in it
-     (server/workBudget.ts); 0 lifts a limit */
+     (server/canvas/workBudget.ts); 0 lifts a limit */
   DOOP_WORK_BUDGET_PARSE_MB: nonNegativeInt({ default: 96 }),
   DOOP_WORK_BUDGET_MS: nonNegativeInt({ default: 2000 }),
-  /* what a store write outside any write boundary does (server/journal.ts): nothing, a
+  /* what a store write outside any write boundary does (server/db/writes/journal.ts): nothing, a
      logged line per kind of write, or a thrown error. Unset: 'warn' in development, 'off'
      in production and under test (the integration harness sets 'throw'). */
   DOOP_WRITE_BOUNDARY: str({ choices: ['', 'off', 'warn', 'throw'], default: '' }),
   /* what a pass that writes out many frames in one turn of the event loop does
-     (server/writeOutGuard.ts): a logged line per place, or a thrown error (the integration harness) */
+     (server/canvas/frames/writeOutGuard.ts): a logged line per place, or a thrown error (the integration harness) */
   DOOP_WRITE_OUT_GUARD: str({ choices: ['warn', 'throw'], default: 'warn' }),
-  /* the stall watchdog (server/stallWatchdog.ts): a watcher thread logs the operations in
+  /* the stall watchdog (server/ops/stallWatchdog.ts): a watcher thread logs the operations in
      flight once the event loop has not answered for STALL_LOG_MS, and ends the process
      (for the supervisor to restart it) after STALL_EXIT_MS; an operation that took
      SLOW_OP_LOG_MS is logged when it finishes. 0 switches one off. The exit is off
@@ -352,7 +352,7 @@ const schema = {
      are reached only over public addresses unless PRIVATE_HOSTS is on, for a
      self-hosted instance whose models run on its own network. PRIVATE_HOSTS also
      admits a Linear-compatible server (Tangent) on that network as a Linear
-     connection's address (server/linear/client.ts) */
+     connection's address (server/integrations/linear/client.ts) */
   DOOP_CUSTOM_PROVIDERS: bool({ default: true }),
   DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS: bool({ default: false }),
 
@@ -363,7 +363,7 @@ const schema = {
   ARK_API_KEY: str({ default: undefined }),
   ARK_IMAGES_URL: str({ default: 'https://ark.ap-southeast.bytepluses.com/api/v3/images/generations' }),
   GEMINI_MODELS_URL: str({ default: 'https://generativelanguage.googleapis.com/v1beta/models' }),
-  /* every Gemini image model runs on the Interactions API (server/geminiImages.ts); the revision is pinned so a
+  /* every Gemini image model runs on the Interactions API (server/models/geminiImages.ts); the revision is pinned so a
      change of Google's is a commit here */
   GEMINI_INTERACTIONS_URL: str({ default: 'https://generativelanguage.googleapis.com/v1beta/interactions' }),
   GEMINI_API_REVISION: str({ default: '2026-05-20' }),
@@ -382,7 +382,7 @@ const schema = {
      these workspaces (ids or names), whatever else they connected, and nobody else */
   IMAGE_SERVER_KEY_WORKSPACES: list({ default: [] }),
   /* the most the server's image keys may spend in a calendar month (UTC), in dollars; unset = no limit
-     (server/imageBudget.ts) */
+     (server/workspaces/imageBudget.ts) */
   IMAGE_SERVER_BUDGET_USD: dollars({ default: undefined }),
   /* what the budget counts, in dollars per million tokens: Google's Nano Banana prices */
   IMAGE_PRICE_INPUT_PER_M: dollars({ default: 1.5 }),
@@ -456,7 +456,7 @@ const schema = {
      through the DNS-pinned proxy. Never set it for a self-hosted renderer */
   REMOTE_BROWSER_ISOLATED: bool({ default: false }),
   /* lets render workers (cli/doop-render-worker.ts) lend this server their Chrome, signed in with
-     this secret; unset, no worker can connect (server/renderWorkers.ts) */
+     this secret; unset, no worker can connect (server/lib/renderWorkers.ts) */
   RENDER_WORKER_TOKEN: str({ default: undefined }),
 
   /* ------------------------------------------------------ analytics */
@@ -479,14 +479,14 @@ const schema = {
   MCP_IMPORTS_PER_MIN: perMinute({ default: 5 }),
   SYNC_INGESTS_PER_MIN: perMinute({ default: 30 }),
   PREVIEW_RENDERS_PER_MIN: perMinute({ default: 12 }),
-  /* image descriptions (server/imageDescriptions.ts): a day's budget per
+  /* image descriptions (server/assets/imageDescriptions.ts): a day's budget per
      canvas, and how many describe calls run at once */
   DESCRIBE_PER_CANVAS_PER_DAY: nonNegativeInt({ default: 200 }),
   DESCRIBE_CONCURRENCY: perMinute({ default: 2 }),
   DESCRIBE_RETRY_MS: nonNegativeInt({ default: 30_000 }),
   /* how long a canvas nobody uses keeps its frame HTML in memory (store.ts) */
   CANVAS_IDLE_MS: nonNegativeInt({ default: 10 * 60_000 }),
-  /* how often the server logs its memory and what it has loaded (server/memoryLog.ts); 0 never,
+  /* how often the server logs its memory and what it has loaded (server/ops/memoryLog.ts); 0 never,
      the default outside production */
   MEMORY_LOG_MS: nonNegativeInt({ default: 5 * 60_000, devDefault: 0 }),
   SYNC_PAGE_INTERVAL_MS: nonNegativeInt({ default: 30_000 }),

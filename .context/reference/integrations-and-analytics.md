@@ -6,7 +6,7 @@ page: [INDEX.md](INDEX.md).
 
 ## Integrations
 
-- PostHog integration (`server/posthog/`, `src/integrations/posthog/`, spec in
+- PostHog integration (`server/integrations/posthog/`, `src/integrations/posthog/`, spec in
   `.context/specs/posthog-integration.md`): a per-user personal API key (US/EU cloud or a public
   self-hosted address; `POSTHOG_ALLOW_PRIVATE_HOSTS` for private ones) reads HogQL with bound
   values. Agents get `get_page_insights` and `list_posthog_pages` (resident runs only when the
@@ -21,7 +21,7 @@ page: [INDEX.md](INDEX.md).
   strictly above the threshold and no run started during the selected window, including manual runs.
   Both put the reading into the brief of every later agent step. See
   [PostHog automations](../specs/posthog-integration.md#automations) for failures and manual runs.
-- Automations (`shared/automations.ts`, `server/automations.ts`) support schedules, PostHog watches
+- Automations (`shared/automations.ts`, `server/integrations/automations.ts`) support schedules, PostHog watches
   and approval triggers scoped to one canvas. The five-second worker groups up to ten signed-off
   frames per run. `automation_approvals` retains dispatch receipts independently of the
   pruned run log. Run state stores the approved source identities, frozen steps, current
@@ -34,7 +34,7 @@ page: [INDEX.md](INDEX.md).
   The worker queues independent workflows with concurrency four and keeps discovering work
   while integrations await I/O. Receipt lookup is batched. Later agent briefs include earlier
   draft-result links and completion summaries, so localization can build on generated sizes.
-- Where Slack's and Linear's designs go (`server/designHome.ts`, `shared/designHome.ts`): a mention in Slack or an
+- Where Slack's and Linear's designs go (`server/workspaces/designHome.ts`, `shared/designHome.ts`): a mention in Slack or an
   issue delegated in Linear makes a canvas owned by the installer, filed in the team the installer picked
   on the Integrations page ("Designs go to", `DesignsHomeField` in `src/integrations/ui.tsx`; `workspace_id` on
   `slack_installations` and `linear_installations`, migration 0075; `PUT /api/integrations/<slack|linear>/designs`
@@ -59,7 +59,7 @@ page: [INDEX.md](INDEX.md).
   connection can name a server of its own (Tangent, github.com/MrFruitDude/open-source-linear-alternative, which
   answers Linear's GraphQL at `/graphql`): the card's "Use a Linear-compatible server" field, stored as
   `integrations.api_url` (migration 0084, null for the server's `LINEAR_API_URL`; `linearApiUrl` in
-  `server/linear/connection.ts` adds `/graphql` to a bare origin, reported as `keyServer` in the status). Its
+  `server/integrations/linear/connection.ts` adds `/graphql` to a bare origin, reported as `keyServer` in the status). Its
   queries go through `customProviderFetch` (public https, pinned DNS, no redirects; private hosts only with
   `DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS`), and `list_linear_issues`, `get_linear_issue`, the teams list and
   automation issues use it; the agent install and delegated sessions stay on the server-wide settings. Checked
@@ -76,7 +76,7 @@ page: [INDEX.md](INDEX.md).
 ## Analytics
 
 - Feature usage events: a feature an agent can reach reports from the server through
-  `captureFeature` (`server/featureEvents.ts`) at the REST route, MCP tool and resident tool, on the
+  `captureFeature` (`server/ops/featureEvents.ts`) at the REST route, MCP tool and resident tool, on the
   signed-in user, the agent's connecting user or the resident run's requester, with `via` (`ui`,
   `mcp`, `resident`, `automation`): `tokens_changed`, `token_themes_set`, `page_background_changed`,
   `prototype_start_set`, `frame_version_restored`. Browser events use posthog-js. Picking an
@@ -97,7 +97,7 @@ page: [INDEX.md](INDEX.md).
   quick clicks on a checklist row or a labelled switch also count as a rage click. The PostHog dashboard "Rage
   clicks" therefore counts only rage clicks backed by three or more distinct autocaptured clicks, per week and per
   control (aria-label, else text, else icon).
-- Error reports (`server/errorReports.ts`, `src/lib/apiFailures.ts`, `shared/routePattern.ts`): unexpected
+- Error reports (`server/ops/errorReports.ts`, `src/lib/apiFailures.ts`, `shared/routePattern.ts`): unexpected
   failures go to PostHog as well as to stdout. With no PostHog key both sides only log.
   - Server: `reportError(error, { where, req?, userId?, canvasId?, status?, handled? })` writes one log line
     (`[error] <where> <METHOD> <route> user=<id> canvas=<id>` and the error) and sends PostHog error tracking an
@@ -117,7 +117,7 @@ page: [INDEX.md](INDEX.md).
     `ClaimOutcomeUnknownError`, `AbortError`; `NotSaved` and `AccessNotSaved` neither, whose cause was reported where the
     write failed. One error (same `where`, name and message) is sent once per five
     minutes, and at most 60 reports a minute leave the process; the log line is written every time.
-  - `where` values: `route.unhandled` (the last error handler, `routeErrorAnswer` in `server/http.ts`: every
+  - `where` values: `route.unhandled` (the last error handler, `routeErrorAnswer` in `server/http/http.ts`: every
     route without a catch of its own), `process.unhandled_rejection`, `pages.duplicate`, `canvas.duplicate`,
     `canvas.people`, `community.copy`, `render` (frame images, screenshots, PDF export),
     `assets.read`, `backgrounds.read`, `avatar.upload`, `fonts.upload`, `fonts.delete`,
@@ -149,6 +149,6 @@ page: [INDEX.md](INDEX.md).
   `desktop_app_platform` (`macos` / `windows` / `linux`) and `desktop_app_version` on every event
   (`src/lib/posthog.ts`); the iOS app sends its own through posthog-ios (`ios/Doop/Analytics.swift`,
   `$lib = posthog-ios`, `ios_app: true`, named `$screen`s), with the token from the public
-  `GET /api/analytics-config` (`analyticsConfig` in `server/analytics.ts`: `VITE_POSTHOG_KEY`, else
+  `GET /api/analytics-config` (`analyticsConfig` in `server/ops/analytics.ts`: `VITE_POSTHOG_KEY`, else
   `POSTHOG_KEY`, else null and the app sends nothing) and through that server's `/relay`.
   `$os = iOS` without `$lib = posthog-ios` is mobile Safari. Tests: `analyticsConfig.fast.test.ts`.

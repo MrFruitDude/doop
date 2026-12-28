@@ -4,10 +4,10 @@ import type { drizzle as pgliteDrizzle } from 'drizzle-orm/pglite'
 import { eq } from 'drizzle-orm'
 import { db } from '../server/db/index.ts'
 import * as t from '../server/db/schema.ts'
-import { store } from '../server/store.ts'
+import { store } from '../server/canvas/store.ts'
 import { IMAGE_MODELS } from '../shared/modelMenu.ts'
-import type { Generator, ImageModelCall } from '../server/imageGen.ts'
-import { UnknownInteractionError, type GeminiImageAnswer } from '../server/geminiImages.ts'
+import type { Generator, ImageModelCall } from '../server/agents/imageGen.ts'
+import { UnknownInteractionError, type GeminiImageAnswer } from '../server/models/geminiImages.ts'
 import {
   _internal,
   cleanDesignSvg,
@@ -16,7 +16,7 @@ import {
   maskOfBox,
   resolveImageInput,
   runImageOp,
-} from '../server/imageOps.ts'
+} from '../server/agents/imageOps.ts'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
 import { env } from '../server/env.ts'
 
@@ -46,13 +46,13 @@ vi.mock('../server/db/persist.ts', () => ({
   /* a canvas this test never made has no row */
   readCanvas: async () => undefined,
 }))
-vi.mock('../server/storage.ts', () => ({
+vi.mock('../server/assets/storage.ts', () => ({
   storageMode: 'disk',
   putObject: async (key: string, buf: Buffer) => void mocks.objects.set(key, buf),
   getObject: async (key: string) => mocks.objects.get(key) ?? null,
 }))
-vi.mock('../server/imageGen.ts', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../server/imageGen.ts')>()
+vi.mock('../server/agents/imageGen.ts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../server/agents/imageGen.ts')>()
   return { ...original, generatorFor: () => Promise.resolve(mocks.generator()) }
 })
 
@@ -90,7 +90,7 @@ beforeAll(async () => {
   const { migrate } = await import('drizzle-orm/pglite/migrator')
   await migrate(db as unknown as ReturnType<typeof pgliteDrizzle>, { migrationsFolder: 'server/db/migrations' })
   source = await solid(64, 48, '#2050a0')
-  const { createAsset } = await import('../server/assets.ts')
+  const { createAsset } = await import('../server/assets/assets.ts')
   const asset = await createAsset(source, { canvasId, uploadedBy: 'alice' })
   sourceId = asset.id
   sourceUrl = `${env.BETTER_AUTH_URL}/a/${asset.id}.${asset.ext}`
@@ -146,7 +146,7 @@ describe('inputs', () => {
   })
 
   it('rasterises an SVG to PNG', async () => {
-    const { createAsset } = await import('../server/assets.ts')
+    const { createAsset } = await import('../server/assets/assets.ts')
     const svg = await createAsset(
       Buffer.from(
         '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="red"/></svg>',
@@ -232,7 +232,7 @@ describe('each kind', () => {
   })
 
   it('scales a large base down for a mask edit and composites back at full size', async () => {
-    const { createAsset } = await import('../server/assets.ts')
+    const { createAsset } = await import('../server/assets/assets.ts')
     const big = await createAsset(await solid(3000, 1000, '#2050a0'), { canvasId, uploadedBy: 'alice' })
     mocks.call.mockResolvedValue(reply([{ bytes: await solid(2048, 683, '#ff0000') }]))
     const result = await runImageOp(
@@ -336,7 +336,7 @@ describe('the server’s budget and exact pixels', () => {
   })
 
   it('stores a masked edit losslessly: every pixel outside the region is the original’s', async () => {
-    const { createAsset } = await import('../server/assets.ts')
+    const { createAsset } = await import('../server/assets/assets.ts')
     const noise = Buffer.alloc(40 * 30 * 3)
     for (let i = 0; i < noise.length; i++) noise[i] = (i * 37) % 251
     const patterned = await sharp(noise, { raw: { width: 40, height: 30, channels: 3 } })
@@ -366,7 +366,7 @@ describe('the server’s budget and exact pixels', () => {
   })
 
   it('refuses an empty region before any call', async () => {
-    const { createAsset } = await import('../server/assets.ts')
+    const { createAsset } = await import('../server/assets/assets.ts')
     const mask = await createAsset(await solid(64, 48, '#000000'), { canvasId, uploadedBy: 'alice' })
     await expect(
       runImageOp(

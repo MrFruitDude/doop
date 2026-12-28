@@ -6,7 +6,7 @@ import { z } from 'zod'
  * document, plus the images they use and the prototype links between them.
  * A source adapter (scripts/board-import/) reads the tool and writes this;
  * `shared/boardHtml.ts` turns a layer tree into frame HTML; the server lands
- * the frames (server/boardImport.ts). Spec: .context/specs/board-import.md.
+ * the frames (server/agents/boardImport.ts). Spec: .context/specs/board-import.md.
  *
  * Geometry is in the source's px. A layer's `x`/`y` are relative to its
  * parent layer's box (a frame's to the board's origin); `transform`, when a

@@ -15,7 +15,7 @@ import { LinkIcon, UnplugIcon } from './ui/icons'
 /**
  * The "Other Zoop accounts" card of /settings?pane=keys: the person's accounts
  * on other servers linked here, so one MCP connection reaches them all
- * (server/linkedAccounts.ts). Linking opens that server's own sign-in and
+ * (server/accounts/linkedAccounts.ts). Linking opens that server's own sign-in and
  * consent page, in the system browser from the desktop app, and comes back
  * to a page that says it worked; the list reads itself again when this
  * window is focused. In the desktop app, the window's other signed-in

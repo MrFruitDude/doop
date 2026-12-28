@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentModel } from '../server/agentModel.ts'
+import type { AgentModel } from '../server/models/agentModel.ts'
 
 vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 
-const actions = await import('../server/actions.ts')
-const { store } = await import('../server/store.ts')
-const { execTool, newRunState } = await import('../server/resident.ts')
-const { findBrowserPath } = await import('../server/screenshot.ts')
+const actions = await import('../server/canvas/actions.ts')
+const { store } = await import('../server/canvas/store.ts')
+const { execTool, newRunState } = await import('../server/agents/resident.ts')
+const { findBrowserPath } = await import('../server/render/screenshot.ts')
 const { DEFAULT_ROLE_ID, roleName } = await import('../shared/agents.ts')
 
 const actor = () => actions.resolveActor({ name: roleName(DEFAULT_ROLE_ID), kind: 'agent' })

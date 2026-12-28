@@ -1,4 +1,4 @@
-/** What `get_code_changes` answers (server/codeChanges.ts): a frame's design against its code baseline, element by
+/** What `get_code_changes` answers (server/agents/codeChanges.ts): a frame's design against its code baseline, element by
  *  element. Shared with the doop CLI's `apply`, which prints it as a brief. */
 
 export interface PropertyChange {

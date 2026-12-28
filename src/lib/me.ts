@@ -16,7 +16,7 @@ export interface Me {
   billing: boolean
   /** whether this server takes feedback notes; without it no Feedback button */
   feedback?: boolean
-  /** whether the sign-in email can be changed here (server/emailChange.ts):
+  /** whether the sign-in email can be changed here (server/accounts/emailChange.ts):
    *  false on a production server with no SMTP, where its links reach nobody */
   emailChange?: boolean
   /** this instance's team name (null: unnamed) and the other teams' servers to

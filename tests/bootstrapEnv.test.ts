@@ -2,7 +2,13 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { ClaimRefused, bootstrapEnv, claimLaunch, formatInstanceEnv, parseInstanceEnv } from '../server/bootstrapEnv.ts'
+import {
+  ClaimRefused,
+  bootstrapEnv,
+  claimLaunch,
+  formatInstanceEnv,
+  parseInstanceEnv,
+} from '../server/lib/bootstrapEnv.ts'
 
 /**
  * A server keeps its own secrets and its launch's answer in data/instance.env, so it needs no environment file:

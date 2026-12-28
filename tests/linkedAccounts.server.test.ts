@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, startServer, type Server } from './harness.ts'
 
 /*
- * Linked accounts (server/linkedAccounts.ts, server/mcpLinked.ts) between two real servers:
+ * Linked accounts (server/accounts/linkedAccounts.ts, server/agents/mcpLinked.ts) between two real servers:
  * Alice has an account on A and one on B. She links B's to A through B's own OAuth consent
  * page, and one MCP connection to A (an agent key) then reaches both: list_accounts says so,
  * list_canvases covers B's canvases, a call about a canvas on B goes there by itself, and

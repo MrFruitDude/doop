@@ -15,17 +15,17 @@ not the MCP describe block), 16-17, 20-23, 13-14 in code without their own test 
 Deviations and what is left:
 
 - The GPT Image and Seedream rows are generate-only (no keys to test their edit paths). `generateImage` in
-  `server/imageGen.ts` has no production caller left (both tools go through `runImageOp`); its tests still pin
+  `server/agents/imageGen.ts` has no production caller left (both tools go through `runImageOp`); its tests still pin
   the generators, so it stays until those move.
 - Google Cloud is the server's key only (`GOOGLE_CLOUD_PROJECT` with a service account or application-default
   credentials); a per-person `vertex` connection in Settings is not built.
 - Added beyond the spec: who the server's image key pays for can be one team (`IMAGE_SERVER_KEY_WORKSPACES`), and
-  what it may spend a month is capped (`IMAGE_SERVER_BUDGET_USD`, `server/imageBudget.ts`, cost from the token
+  what it may spend a month is capped (`IMAGE_SERVER_BUDGET_USD`, `server/workspaces/imageBudget.ts`, cost from the token
   counts at Google's prices, recorded per result in `image_generations.cost_usd`, shown in Admin).
-- Agents' and the editor's results are landed by the server (`server/imageLanding.ts`), only on the picture the
+- Agents' and the editor's results are landed by the server (`server/agents/imageLanding.ts`), only on the picture the
   operation read, carrying every attribute of the element; the editor adopts the written frame with an undo record
   of the HTML the server landed onto. A design lands as inline SVG (rebuilt from an allowlist,
-  `server/svgSanitize.ts`, its style scoped to it), not through `importSvgInBrowser`, and "Make editable" on an
+  `server/assets/svgSanitize.ts`, its style scoped to it), not through `importSvgInBrowser`, and "Make editable" on an
   already-landed SVG is not offered.
 - A greyed image action says why once, under the layer menu's image submenu; the registry has no per-row reason.
 - `image_generations` rows go with `purgeUserData` (by payer), not with `deleteWorkspace`: they key on assets and
@@ -64,7 +64,7 @@ Deviations and what is left:
    mask before the call; (d) every `image` block of every `model_output` step comes back, in order, with its mime;
    (e) a bad key is a `ModelAuthError`; (f) a prose-only answer throws with the text, as today; (g) the timeout is
    300s for layers and design, 120s otherwise; (h) the thought step's signature is never kept. Fixtures are
-   trimmed answers recorded by the probe. Add `server/geminiImages.ts`, `GEMINI_INTERACTIONS_URL` and
+   trimmed answers recorded by the probe. Add `server/models/geminiImages.ts`, `GEMINI_INTERACTIONS_URL` and
    `GEMINI_API_REVISION` to `server/env.ts` and `.env.example`.
    4b. **Google Cloud.** Same test file: with a Vertex target the request goes to
    `…/projects/{project}/locations/global/interactions` with a Bearer token minted from a service account (the JWT
@@ -84,7 +84,7 @@ Deviations and what is left:
 6. **Inputs.** `tests/imageInputs.test.ts`: an `/a/` URL reads the asset; a `/photos/` URL reads the hosted copy; a
    frame + element id resolves the `<img src>` and a CSS `background-image`; an SVG is rasterised to PNG; any
    other host is refused with "upload it with upload_asset first"; more than 14 references are refused. Add
-   `resolveImageInput` to `server/imageOps.ts`.
+   `resolveImageInput` to `server/agents/imageOps.ts`.
 7. **runImageOp.** `tests/imageOps.test.ts`, the generator stubbed: (a) each kind reaches the generator with its
    inputs; (b) a kind the chosen model cannot do refuses naming a model that can, and calls nothing; (c) a region
    box becomes a mask at the base's size; (d) a base over 2K is scaled for a mask edit and the result composited
@@ -92,7 +92,7 @@ Deviations and what is left:
    offset; (f) a design's embedded `data:` rasters become assets, the SVG passes the sanitizer and a Google Fonts `@import`
    of a roster family becomes the family name; (g) a result
    over the cap is refused with its size; (h) `generateImage` still answers as before (it now calls
-   `runImageOp`). Implement `server/imageOps.ts`; `generateImage` becomes a wrapper.
+   `runImageOp`). Implement `server/agents/imageOps.ts`; `generateImage` becomes a wrapper.
 8. **Provenance.** Same file: a result writes an `image_generations` row with its parents, model, prompt, payer and
    interaction id; editing that asset again passes `previous_interaction_id`, and when Google answers it unknown the
    picture is sent instead. Schema in `server/db/schema.ts`, `npx drizzle-kit generate` → `0074_image_generations`,
@@ -105,23 +105,23 @@ Deviations and what is left:
 10. **Image jobs.** `tests/imageJobs.test.ts`: a long op returns a job id at once; the job shows as a task on its
     canvas and ends done with its assets or failed with the reason; cancel aborts the provider call and ends the
     task; two jobs on one canvas run in order and the per-account limit counts both; a job alive at a restart is
-    failed at boot; the room gets `image-job` messages. Implement `server/imageJobs.ts` on the task store, the
-    Storybook import job as the model (`server/storybook/`).
+    failed at boot; the room gets `image-job` messages. Implement `server/agents/imageJobs.ts` on the task store, the
+    Storybook import job as the model (`server/integrations/storybook/`).
 
 ## Phase 4 — agents
 
 11. **Shapes.** `tests/agentToolParity.test.ts`: `edit_image` exists on both surfaces with the same parameters,
     bounds and requiredness; `generate_image`'s new parameters likewise; `aspect` reads the old words. Add both to
-    `server/agentToolShapes.ts` and `SHARED_PARAMETERS` in `server/resident.ts`.
+    `server/agents/agentToolShapes.ts` and `SHARED_PARAMETERS` in `server/agents/resident.ts`.
 12. **MCP.** `tests/mcp-tools.test.ts`, a describe block: `edit_image` returns the URL, size and a preview for edit
     and cutout; a long mode returns a `job_id` and a call with it waits and then answers; `apply: true` writes the
     frame through `runCanvasWrite` (the element keeps its id, one version); a frame on another canvas is refused;
-    the generation limit counts both tools. Register the tool in `server/mcp.ts` beside `generate_image`.
+    the generation limit counts both tools. Register the tool in `server/agents/mcp.ts` beside `generate_image`.
 13. **Resident.** `tests/residentImages.test.ts`: the resident calls `edit_image` through `checkedInput`; all image
     calls count against `MAX_IMAGES_PER_RUN`; a long op waits inside the run up to its time limit. Add the case in
-    `server/resident.ts`.
+    `server/agents/resident.ts`.
 14. **Guide.** `tests/imageGuidance.test.ts`: the images topic, the MCP tool descriptions and the resident prompt
-    name each mode and when to use it. Edit `server/guide.ts` and the resident's imagery paragraph.
+    name each mode and when to use it. Edit `server/agents/guide.ts` and the resident's imagery paragraph.
 
 ## Phase 5 — editor
 

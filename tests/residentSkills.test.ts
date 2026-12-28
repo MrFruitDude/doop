@@ -41,10 +41,10 @@ vi.mock('../server/db/index.ts', async (original) => {
   }
 })
 
-const actions = await import('../server/actions.ts')
-const { hydrateSkills, skillsForCanvas } = await import('../server/skills.ts')
-const { toolkitById } = await import('../server/builtinSkills.ts')
-const { requestedSkillsPrompt } = await import('../server/resident.ts')
+const actions = await import('../server/canvas/actions.ts')
+const { hydrateSkills, skillsForCanvas } = await import('../server/workspaces/skills.ts')
+const { toolkitById } = await import('../server/workspaces/builtinSkills.ts')
+const { requestedSkillsPrompt } = await import('../server/agents/resident.ts')
 
 const CANVAS = 'canvas-1'
 const ours = { workspaceId: 'ours', ownerId: 'alice' }

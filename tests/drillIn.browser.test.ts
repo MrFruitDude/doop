@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findBrowserPath } from '../server/screenshot'
+import { findBrowserPath } from '../server/render/screenshot'
 import { drawingPage, layerFrame, page, pickLayer, saved, seedFrames, visibleDrawing } from './drawingPage'
 
 /* a card holding two rows, each a box placed by hand:

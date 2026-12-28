@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codeChanges } from '../server/codeChanges.ts'
+import { codeChanges } from '../server/agents/codeChanges.ts'
 
 const page = (body: string, head = '') => `<!doctype html><html><head>${head}</head><body>${body}</body></html>`
 const snap = (html: string, tokens: { name: string; value: string; themes?: Record<string, string> }[] = []) => ({

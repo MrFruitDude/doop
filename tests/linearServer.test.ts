@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
-import { linearServer } from '../server/linear/server.ts'
+import { linearServer } from '../server/integrations/linear/server.ts'
 
 afterEach(() => unstubAllEnvs())
 

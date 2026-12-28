@@ -1,15 +1,15 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildMcpServer } from '../server/mcp.ts'
-import { editShader, listShaders } from '../server/shaderTools.ts'
-import { store } from '../server/store.ts'
+import { buildMcpServer } from '../server/agents/mcp.ts'
+import { editShader, listShaders } from '../server/agents/shaderTools.ts'
+import { store } from '../server/canvas/store.ts'
 import { SHADER_SCRIPT_URL } from '../shared/shaderMarkup.ts'
 import { SHADER_CATALOG, parseShaderParams } from '../shared/shaders.ts'
 import type { Canvas, Frame } from '../shared/types.ts'
 
 /* persistence is mocked: the tool's effect on the in-memory canvas is the contract */
-vi.mock('../server/accessReads.ts', () => import('./memoryAccess.ts'))
+vi.mock('../server/workspaces/accessReads.ts', () => import('./memoryAccess.ts'))
 vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 
 const HERO = `<!doctype html><html><head><title>t</title></head><body>

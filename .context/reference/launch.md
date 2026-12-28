@@ -6,8 +6,8 @@ page: [INDEX.md](INDEX.md).
 
 ## Launch host
 
-- Launch a team server (`.context/specs/launch.md`, `server/launch/`, `server/bootstrapEnv.ts`, `server/tunnel.ts`,
-  `server/launchedTeam.ts`, `src/pages/Launch.tsx`): a server with `DOOP_LAUNCH_HOST` serves `/launch`, six screens
+- Launch a team server (`.context/specs/launch.md`, `server/launch/`, `server/lib/bootstrapEnv.ts`, `server/ops/tunnel.ts`,
+  `server/accounts/launchedTeam.ts`, `src/pages/Launch.tsx`): a server with `DOOP_LAUNCH_HOST` serves `/launch`, six screens
   (team, where it runs, address, sign-in and invites, launching, ready) that start a team's own server with one sign-in
   and no keys. The launch host keeps `launches` (migration 0081), makes one remotely managed Cloudflare Tunnel and the
   name `<slug><LAUNCH_NAME_SUFFIX>.<LAUNCH_SHARED_DOMAIN>` per team on its own Cloudflare account (`LAUNCH_CLOUDFLARE_*`;
@@ -22,7 +22,7 @@ page: [INDEX.md](INDEX.md).
   `server/index.ts`); the image carries `cloudflared`, started with `TUNNEL_TOKEN`. Sign-in is the launch host's own
   OpenID provider (the MCP one): each team server is an `oauth_client` with `skip_consent`, its secret handed over in
   the claim and kept here only as a hash, so "Continue with Google or Microsoft" needs no OAuth client per team; the
-  team server decides who joins (`server/launchedTeam.ts`: the admin, the join domain, invites, the `/join/<code>`
+  team server decides who joins (`server/accounts/launchedTeam.ts`: the admin, the join domain, invites, the `/join/<code>`
   link) and goes straight to the relay unless email and password are on. Mail goes through
   `POST /api/launch/relay/mail` (`DOOP_MAIL_RELAY=launch`), sent in the team's name or from the admin's Gmail.
 - New team: with a launch host (this one, or another named by `DOOP_LAUNCHER_URL`), New team first asks where the

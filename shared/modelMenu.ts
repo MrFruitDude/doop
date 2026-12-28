@@ -4,7 +4,7 @@
  * fetched from provider catalogs: every entry here has been judged fit for
  * design work, and the `vision` flag is what gates degraded no-screenshot
  * runs, so it must be deliberate, not scraped. Where a provider publishes a
- * catalog (server/modelCatalog.ts) these entries become the recommendations
+ * catalog (server/models/modelCatalog.ts) these entries become the recommendations
  * at the top of it rather than the whole menu.
  */
 
@@ -280,7 +280,7 @@ export const DEFAULT_LECHAT_MODEL = 'mistral-large-4-0'
  * The image-model registry. `provider` names the credential family that can
  * run it — imageGen resolves a generator per provider (user account first,
  * then a server key). Adding a model later is one entry here, plus a new
- * generator in server/imageGen.ts only if it introduces a new provider.
+ * generator in server/agents/imageGen.ts only if it introduces a new provider.
  *
  * `openai` runs on a ChatGPT subscription or an OpenAI key; `openai-api` on an
  * OpenAI key only. The ChatGPT (Codex) backend ignores the image tool's
@@ -301,7 +301,7 @@ export const IMAGE_OP_KINDS: readonly ImageOpKind[] = ['generate', 'edit', 'cuto
 /** The most reference images one call takes (Nano Banana 3: 10 objects and 4 characters). */
 export const MAX_IMAGE_REFERENCES = 14
 
-/** The operations that take a minute or more: they run as jobs (server/imageJobs.ts). */
+/** The operations that take a minute or more: they run as jobs (server/agents/imageJobs.ts). */
 export const LONG_IMAGE_OPS: ReadonlySet<ImageOpKind> = new Set(['layers', 'design'])
 
 /** The ratios Nano Banana 3 draws at, from the API's own refusal (spike, 2026-12-08). */
@@ -360,7 +360,7 @@ const DRAWS_ONLY: ImageCapabilities = {
 }
 
 /** What a custom provider's gateway can do with a catalogue model: draw from a prompt, through its
- *  /images/generations, and nothing more (server/imageGen.ts; the editor greys the rest). */
+ *  /images/generations, and nothing more (server/agents/imageGen.ts; the editor greys the rest). */
 export const GATEWAY_CAPABILITIES: ImageCapabilities = { ...DRAWS_ONLY }
 
 const NANO_BANANA_3: ImageCapabilities = {
@@ -525,7 +525,7 @@ export function imageModelsFor(kind: ImageOpKind): ImageModelOption[] {
 /** One place for "what do we call this account kind" — Settings, meter lines. */
 /** Claude API (a user's Anthropic key): full ids, which the Messages API
  *  wants; the aliases in shared/localAgent.ts are Claude Code's, not the
- *  API's. The live catalog (server/modelCatalog.ts) adds newer ones. */
+ *  API's. The live catalog (server/models/modelCatalog.ts) adds newer ones. */
 export const ANTHROPIC_MODELS: ModelOption[] = [
   {
     id: 'claude-fable-5-1',

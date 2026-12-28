@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import sharp from 'sharp'
 import WebSocket from 'ws'
 import { envFlag, startWorker } from '../cli/doop-render-worker.ts'
-import { findBrowserPath } from '../server/screenshot.ts'
+import { findBrowserPath } from '../server/render/screenshot.ts'
 import type { Canvas, Frame } from '../shared/types'
 import { Client, startServer, type Server } from './harness.ts'
 

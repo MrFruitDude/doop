@@ -24,7 +24,7 @@ const api = `http://localhost:${apiPort}`
      binds a mock into modules a later file would import as they are); lint holds it to that
      (scripts/lint-fast-tests.mjs).
    - *.chrome.test.ts (chrome-unit) starts Chromium through the server's renderer
-     (server/screenshot.ts), in the test's own process. Their own project, so a run (or a CI shard)
+     (server/render/screenshot.ts), in the test's own process. Their own project, so a run (or a CI shard)
      of the other unit projects needs no browser installed. */
 const notTests = ['**/node_modules/**', '**/.claude/**']
 const serverTests = '{tests,addons/tests}/**/*.server.test.{ts,tsx}'
@@ -128,7 +128,7 @@ export default defineConfig({
       /* frame images only — a bare '/i' prefix would swallow /integrations */
       '/i/': { target: api },
       '/a/': { target: api },
-      /* hosted icon and photo copies (server/iconProxy.ts, server/photoProxy.ts): without these the
+      /* hosted icon and photo copies (server/assets/iconProxy.ts, server/assets/photoProxy.ts): without these the
          dev server answers the app's HTML, and frames and their renders show them broken */
       '/icons/': { target: api },
       '/photos/': { target: api },
@@ -140,7 +140,7 @@ export default defineConfig({
       '/editor/whoami': { target: api },
       '/editor/sign-out': { target: api },
       /* the doop CLI's sign-in exchange and device polls; /cli/connect and /cli/device are the app's pages */
-      /* the desktop app's download page and install scripts (server/desktopDownloads.ts) */
+      /* the desktop app's download page and install scripts (server/http/routes/desktopDownloads.ts) */
       '/download': { target: api },
       '/install.sh': { target: api },
       '/install.ps1': { target: api },

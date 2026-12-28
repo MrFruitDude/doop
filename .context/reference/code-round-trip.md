@@ -11,11 +11,11 @@ page: [INDEX.md](INDEX.md).
   `@babel/parser` and `magic-string` into the CLI package's `vite.mjs`) stamps every host JSX element of their app
   with `data-doop-source="<file>:<line>:<col>"` on the dev server, which the sync snippet carries into a frame. MCP
   `set_code_baseline` stores the frame's HTML and the canvas's tokens (`code_baselines`, migration 0082, on the
-  frame's version queue) and `get_code_changes` diffs against it (`server/codeChanges.ts`): per element by source,
+  frame's version queue) and `get_code_changes` diffs against it (`server/agents/codeChanges.ts`): per element by source,
   occurrence and nearest stamped ancestor, as inline CSS, classes, attributes and text; the app's stylesheet rules;
-  tokens per theme; never Doop's own bookkeeping. The person's agent's tools only (`server/mcpCodeChanges.ts`).
+  tokens per theme; never Doop's own bookkeeping. The person's agent's tools only (`server/agents/mcpCodeChanges.ts`).
 - Recapture: once a synced screen's frame has a baseline, a stamped capture of it (the dev server's) lands in a built
-  frame below the design, at any age, and never over it (`landBuiltCapture` in `server/ingest.ts`; marked with a
+  frame below the design, at any age, and never over it (`landBuiltCapture` in `server/imports/ingest.ts`; marked with a
   `doop-sync-built` meta naming the design frame, so the app's screens, their count and the flow map pass it by;
   its own 5s floor). Before a baseline, a stamped capture never rewrites a frame someone else has written since
   (`updatedBy` is no longer the key's). Every other capture keeps the freeze. On a stamped page the snippet treats a
@@ -47,8 +47,8 @@ page: [INDEX.md](INDEX.md).
   location and says why.
 - A person's selection reaches their own agent: the browser sends `selection` (frames, and the picked elements'
   positional paths, capped) to the room, which keeps it per connection outside the broadcast presence
-  (`server/roomSelections.ts`, a signed-in tab only) and forgets it with the socket; MCP `get_selection`
-  (`server/mcpSelection.ts`) resolves it for the agent of the same account, each element with its tag, words,
+  (`server/canvas/roomSelections.ts`, a signed-in tab only) and forgets it with the socket; MCP `get_selection`
+  (`server/agents/mcpSelection.ts`) resolves it for the agent of the same account, each element with its tag, words,
   `elementId`, source and a markup excerpt, and says when the canvas is not open rather than "nothing selected".
 - The pull request (`shared/prBlock.ts`, `shared/pullRequest.ts`): MCP `get_pr_block` answers the markdown for its
   description (a `<!-- doop frame=… canvas=… -->` marker, the frame's link, the design and built frame as images to
@@ -68,7 +68,7 @@ page: [INDEX.md](INDEX.md).
 
 ## Tango
 
-- Tango (`.context/specs/tango.md`, guide topic `tango` in `server/guide.ts`): a person's agent
+- Tango (`.context/specs/tango.md`, guide topic `tango` in `server/agents/guide.ts`): a person's agent
   with Doop's and Tango's MCP servers round-trips frames through Tango, a Mac prototyping app,
   to tune motion, then carries the changes back as tokens, frame edits and component updates. No
   server code: Tango's server is local to the person's Mac. Springs come back as a `linear()`
