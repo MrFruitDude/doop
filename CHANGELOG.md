@@ -5,16 +5,19 @@
 
 ### Features
 
-* **android:** prepare the native app for Google Play ([#1039](https://github.com/MrFruitDude/doop/issues/1039)) ([832bc8b](https://github.com/MrFruitDude/doop/commit/832bc8b5fabc486f59e1145cea87373e87de8de9))
-* **android:** prepare the native app for Google Play (doop-design/doop[#1039](https://github.com/MrFruitDude/doop/issues/1039)) ([7ab443d](https://github.com/MrFruitDude/doop/commit/7ab443da2595dbb4bfaa36b80794468c7d6f503a))
-* **server:** support Android safety reports and room limits ([#1037](https://github.com/MrFruitDude/doop/issues/1037)) ([f3060f1](https://github.com/MrFruitDude/doop/commit/f3060f1299a34655ef3c4b19e8e5323332f7c79a))
-* **server:** support Android safety reports and room limits (doop-design/doop[#1037](https://github.com/MrFruitDude/doop/issues/1037)) ([7ab443d](https://github.com/MrFruitDude/doop/commit/7ab443da2595dbb4bfaa36b80794468c7d6f503a))
+* **android:** prepare the native app for Google Play ([doop-design/doop#1039](https://github.com/doop-design/doop/pull/1039)) ([7ab443d](https://github.com/MrFruitDude/doop/commit/7ab443da2595dbb4bfaa36b80794468c7d6f503a))
+* **server:** support Android safety reports and room limits ([doop-design/doop#1037](https://github.com/doop-design/doop/pull/1037)) ([7ab443d](https://github.com/MrFruitDude/doop/commit/7ab443da2595dbb4bfaa36b80794468c7d6f503a))
 
 
 ### Bug Fixes
 
-* **realtime:** tell open tabs of a stored change although the request fails later (doop-design/doop[#1125](https://github.com/MrFruitDude/doop/issues/1125)) ([da85fe0](https://github.com/MrFruitDude/doop/commit/da85fe08b4a6c0e5f6cb8914942b097e713d290b))
+* **realtime:** tell open tabs of a stored change although the request fails later ([doop-design/doop#1125](https://github.com/doop-design/doop/pull/1125)) ([da85fe0](https://github.com/MrFruitDude/doop/commit/da85fe08b4a6c0e5f6cb8914942b097e713d290b))
 * **sync:** read team names and records from postgres in fork code ([812730d](https://github.com/MrFruitDude/doop/commit/812730d9ca2d9f2e99191dd7be4c7a2d263a9ee1))
+
+### Code Refactoring
+
+* **canvas:** read a canvas's frame statuses from postgres ([doop-design/doop#1123](https://github.com/doop-design/doop/pull/1123)) ([da85fe0](https://github.com/MrFruitDude/doop/commit/da85fe08b4a6c0e5f6cb8914942b097e713d290b))
+* **workspaces:** read a workspace's name and settings from postgres ([doop-design/doop#1124](https://github.com/doop-design/doop/pull/1124)) ([da85fe0](https://github.com/MrFruitDude/doop/commit/da85fe08b4a6c0e5f6cb8914942b097e713d290b))
 
 ## [0.54.16](https://github.com/MrFruitDude/doop/compare/v0.54.15...v0.54.16) (2026-12-28)
 
