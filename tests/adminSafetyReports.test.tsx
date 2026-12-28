@@ -23,6 +23,8 @@ vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 vi.mock('../src/components/AppRail', () => ({
   AppRail: ({ children }: { children?: ReactNode }) => <aside>{children}</aside>,
   RailFooter: () => null,
+  /* the fork's Admin page puts its title in the rail's top (RailTop) */
+  RailTop: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   railLayout: '',
 }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
