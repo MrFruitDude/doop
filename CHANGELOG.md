@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.55.3](https://github.com/MrFruitDude/doop/compare/v0.55.2...v0.55.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **sync:** say who opens an integration's canvas from its stored row ([9090375](https://github.com/MrFruitDude/doop/commit/90903755dcd84a968e6279a528171bab484b719a))
+
+
+### Documentation
+
+* **release:** check fork callers after a clean upstream merge ([6df4997](https://github.com/MrFruitDude/doop/commit/6df499752b5b6145ac49fd824459717aa25ac1e0))
+
 ## [0.55.2](https://github.com/MrFruitDude/doop/compare/v0.55.1...v0.55.2) (2026-12-28)
 
 
