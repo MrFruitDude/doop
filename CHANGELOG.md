@@ -5,13 +5,16 @@
 
 ### Bug Fixes
 
-* **billing:** close the open checkout pages of a deleted workspace ([#1128](https://github.com/MrFruitDude/doop/issues/1128)) ([4b14206](https://github.com/MrFruitDude/doop/commit/4b14206dffb074feae75f6809d33fea7a703f378))
-* **billing:** close the open checkout pages of a deleted workspace (doop-design/doop[#1128](https://github.com/MrFruitDude/doop/issues/1128)) ([0270cde](https://github.com/MrFruitDude/doop/commit/0270cde804e25c5282752a3a090c7cca1e917886))
+* **billing:** close the open checkout pages of a deleted workspace ([doop-design/doop#1128](https://github.com/doop-design/doop/pull/1128)) ([0270cde](https://github.com/MrFruitDude/doop/commit/0270cde804e25c5282752a3a090c7cca1e917886))
 
 
 ### Documentation
 
-* **context:** halve what every session loads and fix dead doc links (doop-design/doop[#1127](https://github.com/MrFruitDude/doop/issues/1127)) ([0270cde](https://github.com/MrFruitDude/doop/commit/0270cde804e25c5282752a3a090c7cca1e917886))
+* **context:** halve what every session loads and fix dead doc links ([doop-design/doop#1127](https://github.com/doop-design/doop/pull/1127)) ([0270cde](https://github.com/MrFruitDude/doop/commit/0270cde804e25c5282752a3a090c7cca1e917886))
+
+### Code Refactoring
+
+* **billing:** keep subscriptions in tables of their own ([doop-design/doop#1126](https://github.com/doop-design/doop/pull/1126)) ([0270cde](https://github.com/MrFruitDude/doop/commit/0270cde804e25c5282752a3a090c7cca1e917886))
 
 ## [0.55.0](https://github.com/MrFruitDude/doop/compare/v0.54.16...v0.55.0) (2026-12-28)
 
