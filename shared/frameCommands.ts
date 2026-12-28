@@ -147,7 +147,21 @@ export type { FrameFields } from './frameFields.ts'
 
 /** What a write may change of a frame (actions.updateFrame). */
 export type FramePatchFields = Partial<
-  Pick<Frame, 'name' | 'pageId' | 'x' | 'y' | 'width' | 'height' | 'html' | 'hidden' | 'locked' | 'z' | 'rotation'>
+  Pick<
+    Frame,
+    | 'name'
+    | 'pageId'
+    | 'x'
+    | 'y'
+    | 'width'
+    | 'height'
+    | 'html'
+    | 'hidden'
+    | 'locked'
+    | 'z'
+    | 'rotation'
+    | 'layoutGuides'
+  >
 >
 
 /** A new frame (actions.createFrame): on the canvas's first page unless `pageId` names one. */
@@ -545,8 +559,23 @@ const FIELD_KINDS = {
   locked: 'boolean',
   z: 'number',
   rotation: 'number',
+  /* checked whole where it arrives (layoutGuidesSchema, shared/api/frames.ts) */
+  layoutGuides: 'list',
 } as const
-const PATCH_FIELDS = ['name', 'pageId', 'x', 'y', 'width', 'height', 'html', 'hidden', 'locked', 'z', 'rotation']
+const PATCH_FIELDS = [
+  'name',
+  'pageId',
+  'x',
+  'y',
+  'width',
+  'height',
+  'html',
+  'hidden',
+  'locked',
+  'z',
+  'rotation',
+  'layoutGuides',
+]
 
 /** Each field of `fields` one of `allowed`, of its kind (a number finite), or absent. */
 function checkFields(fields: Record<string, unknown>, allowed: readonly string[], what: string) {
@@ -554,6 +583,10 @@ function checkFields(fields: Record<string, unknown>, allowed: readonly string[]
     if (!allowed.includes(key)) throw new InvalidCommandError(`${what} has no field ${key}`)
     if (value === undefined) continue
     const kind = FIELD_KINDS[key as keyof typeof FIELD_KINDS]
+    if (kind === 'list') {
+      if (!Array.isArray(value)) throw new InvalidCommandError(`${what}.${key} is not a list`)
+      continue
+    }
     if (typeof value !== kind || (kind === 'number' && !Number.isFinite(value)))
       throw new InvalidCommandError(`${what}.${key} is not a ${kind === 'number' ? 'finite number' : kind}`)
   }
