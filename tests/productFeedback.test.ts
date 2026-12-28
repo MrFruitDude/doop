@@ -65,7 +65,7 @@ describe('POST /api/product-feedback', () => {
     expect(mocks.sendMail).toHaveBeenCalledWith({
       to: 'team@doop.example.com',
       replyTo: 'alice@example.com',
-      subject: 'Doop feedback from Alice',
+      subject: 'Zoop feedback from Alice',
       text: 'The pen tool is great\n\n--\nAlice <alice@example.com>\nPage: /c/abc',
     })
   })
