@@ -5,6 +5,7 @@ import { env } from './env.ts'
 import { db } from './db/index.ts'
 import * as t from './db/schema.ts'
 import * as assets from './assets.ts'
+import { keep } from './journal.ts'
 import { store } from './store.ts'
 import { hostedPhoto } from './photoProxy.ts'
 import { hostedIconSvg } from './iconProxy.ts'
@@ -268,13 +269,13 @@ export async function resolveImageInput(
   const { bytes, assetId, shown } = read
   const sniffed = assets.sniffMime(bytes)
   if (!sniffed) throw new ImageOpError('that file is not a picture')
-  const keep = sniffed === 'image/png' || sniffed === 'image/jpeg' || sniffed === 'image/webp'
-  const image = keep ? sharp(bytes) : sharp(bytes, { density: 144 }).png()
-  const out = keep ? bytes : await image.toBuffer()
+  const asIs = sniffed === 'image/png' || sniffed === 'image/jpeg' || sniffed === 'image/webp'
+  const image = asIs ? sharp(bytes) : sharp(bytes, { density: 144 }).png()
+  const out = asIs ? bytes : await image.toBuffer()
   const meta = await sharp(out).metadata()
   return {
     bytes: out,
-    mime: keep ? sniffed : 'image/png',
+    mime: asIs ? sniffed : 'image/png',
     width: meta.width ?? 0,
     height: meta.height ?? 0,
     ...(assetId ? { assetId } : {}),
@@ -493,6 +494,8 @@ async function storeRaster(
   const webp = await (
     options.lossless ? image.webp({ lossless: true }) : image.webp({ quality: 88, alphaQuality: 100 })
   ).toBuffer()
+  /* the picture asked for, paid for already: stored whatever happens to other changes */
+  keep()
   const asset = await assets.createAsset(
     webp,
     { canvasId: context.canvasId, ownerId: context.payerId, uploadedBy: context.uploadedBy },
@@ -773,6 +776,7 @@ async function perform(
       if (assets.sniffMime(bytes) !== mime) throw new ImageOpError(`Expected ${mime} from the image provider`)
       const dimensions = await checkedImage(bytes)
       const preview = await previewOf(bytes)
+      keep()
       const asset = await assets.createAsset(
         bytes,
         { canvasId: context.canvasId, ownerId: context.payerId, uploadedBy: context.uploadedBy },
@@ -986,6 +990,7 @@ async function perform(
       )
       base.notes.push(...notes)
       const svgBytes = Buffer.from(svg)
+      keep()
       const svgAsset = await assets.createAsset(
         svgBytes,
         { canvasId: context.canvasId, ownerId: context.payerId, uploadedBy: context.uploadedBy },

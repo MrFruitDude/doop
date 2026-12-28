@@ -2,12 +2,12 @@ import { colorAlphaOf } from './cssValues'
 import { colorsIn, compareTallies, replaceColorIn, wholeVar } from './colorValues'
 import { isLocked, styleTarget } from './dom'
 import { postEdited } from './edit'
-import { cssPath } from './geometry'
 import { holdStill, releaseStill } from './sheets'
 import { flushStyleSave } from './styles'
 import { patchStyle } from './inlineStyle'
 import type { SelectionColor, SelectionColors } from '../lib/frameBridge'
 import { DOOP_ATTR } from '../../shared/doopAttrs'
+import { elementPath } from '../../shared/elementPath'
 
 /* Selection colors: every colour painted inside the picked layers
    (fills, text, borders, outlines, shadows, gradient stops, SVG fill and
@@ -197,7 +197,7 @@ function tally(selectors: unknown[]): { tallies: Map<string, Tally>; descendants
         if (!entry.layers.has(el)) {
           entry.layers.add(el)
           entry.color.count++
-          if (entry.color.selectors.length < MAX_SELECTORS) entry.color.selectors.push(cssPath(el))
+          if (entry.color.selectors.length < MAX_SELECTORS) entry.color.selectors.push(elementPath(el))
         }
         if (!picked) descendants = true
       }

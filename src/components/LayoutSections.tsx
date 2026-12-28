@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import {
   editPickedLayers,
+  inspectLayers,
   type ElementInfo,
   type GeometryEdit,
   type PickedLayerEdit,
@@ -204,11 +205,7 @@ export function AbsolutePositionToggle({ frameId, selection }: { frameId: string
   const placed = commonValue(selection, (el) => el.position === 'absolute')
   const toggle = async (on: boolean) => {
     const selectors = picks.split('\n').filter(Boolean)
-    const layers = await editPickedLayers(
-      frameId,
-      selectors.map((selector) => ({ selector })),
-      'read',
-    )
+    const layers = await inspectLayers(frameId, selectors)
     if (!layers?.length) return
     const targets = layers.map(({ selector, info }): PickedLayerEdit => {
       if (!on) {
