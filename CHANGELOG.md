@@ -9,6 +9,12 @@
 * **sync:** keep the guide in its budget and the feedback subject Zoop ([4616154](https://github.com/MrFruitDude/doop/commit/4616154618ef1dfd063c2ec0a6eaa4eed6e7b5e5))
 * **sync:** let a frame write carry its layout guides ([a01fbd5](https://github.com/MrFruitDude/doop/commit/a01fbd5381c88cf7ea2b23fcd6013b1ea7658a8a))
 
+### Code Refactoring
+
+* **api:** define each route's request and answer once, for server and web client ([doop-design/doop#1108](https://github.com/doop-design/doop/pull/1108)) ([df7aeee](https://github.com/MrFruitDude/doop/commit/df7aeeea05c04b8a5521b3bbd1869b22824e1974))
+* **canvas:** run frame and token writes through one function on server and actor ([doop-design/doop#1104](https://github.com/doop-design/doop/pull/1104)) ([df7aeee](https://github.com/MrFruitDude/doop/commit/df7aeeea05c04b8a5521b3bbd1869b22824e1974))
+* hold each folder to one file naming style ([doop-design/doop#1118](https://github.com/doop-design/doop/pull/1118)) ([df7aeee](https://github.com/MrFruitDude/doop/commit/df7aeeea05c04b8a5521b3bbd1869b22824e1974))
+
 
 ### Performance
 
