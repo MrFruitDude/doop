@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentModel } from '../server/models/agentModel.ts'
+import { storedComments } from './support/persistStandIn.ts'
 
 vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 
@@ -71,7 +72,7 @@ describe('blind_review', () => {
       /* nothing but the picture and one question: no brief, no canvas */
       expect(seen[0]!.messages).toHaveLength(1)
       expect(seen[0]!.messages[0]!.content.map((block) => block.type)).toEqual(['image', 'text'])
-      const posted = (await actions.comments(canvasId)).find((comment) => comment.frameId === frameId)!
+      const posted = storedComments.find((comment) => comment.canvasId === canvasId && comment.frameId === frameId)!
       expect(posted.text).toContain('Blind review')
       expect(posted.text).not.toContain('@doop')
       expect(posted.forAgent).toBeUndefined()
