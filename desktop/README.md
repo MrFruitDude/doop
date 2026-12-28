@@ -104,7 +104,7 @@ What it changes against the official app:
 
 On a Mac with Touch ID, Settings → Your account → Touch ID turns on "Sign in
 with Touch ID on this Mac", and the sign-in screen then offers **Continue with
-Touch ID** (`src-tauri/src/touch_id.rs`, `server/touchId.ts`,
+Touch ID** (`src-tauri/src/touch_id.rs`, `server/accounts/routes/touchId.ts`,
 `shared/touchId.ts`). Turning it on, the page asks the server for a one-minute
 ticket and the shell, after Touch ID, trades it for a device key it keeps in
 its own keychain item (`design.doop.desktop.touch-id`, one per server). Signing

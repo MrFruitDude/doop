@@ -19,7 +19,7 @@ export const MAX_CUSTOM_PARAMS = 16
 export const MAX_SHADER_COLORS = 10
 
 /** One shader element of a document as the frame's loader reports it (`doopShaders.report()`): the server's
- *  compile check reads it (server/shaderCheck.ts). */
+ *  compile check reads it (server/render/shaderCheck.ts). */
 export interface ShaderReport {
   shader: string
   ok: boolean

@@ -129,7 +129,7 @@ page: [INDEX.md](INDEX.md).
   (`listedCanvasesFor`; how in accounts-and-billing.md, "Where access is read"), its name, last change, frame
   count and preview from the server's copy, and adds `people` (owner, then members) for the tiles' avatar stacks
   and the agents and open tasks of each (`agentWorkOf`, agents.md). The other counts and lists of canvases read
-  the rows too (`server/canvasRows.ts`): the Community gallery (`GET /api/community`; its columns, `published_at`,
+  the rows too (`server/canvas/canvasRows.ts`): the Community gallery (`GET /api/community`; its columns, `published_at`,
   `description` and `category`, are written only by a listing change, `PUT`/`DELETE /api/canvases/:id/publish`
   through `persist.writeCanvasListing`, and by closing a workspace's sharing, never by a content save: stored before
   memory changes, refused with a 503 `access_not_saved` when Postgres does not take it, like an access change), Admin's canvas index, stats and per-account counts, a
@@ -186,7 +186,7 @@ page: [INDEX.md](INDEX.md).
   blink its rows out, and fades only when collapsed or expanded. Home warms the Workspace page's
   detail while a workspace's canvases are in view (`src/lib/workspaceCache.ts`), so its panes draw on
   the first frame instead of a skeleton; the page refetches on arrival.
-- Desktop downloads (`server/desktopDownloads.ts`, `server/desktopInstall/`): with `DESKTOP_RELEASES_REPO`
+- Desktop downloads (`server/http/routes/desktopDownloads.ts`, `server/desktopInstall/`): with `DESKTOP_RELEASES_REPO`
   (`owner/repo`) a server hands out the desktop app that repository releases, the one built to open it
   (desktop/README.md, "A fork's own releases"): `/download` (a page with the one-line installs and the installers),
   `/download/:asset` (`mac`, `mac-app`, `windows`, `linux`, `linux-deb`, `linux-rpm`: a redirect to that file of the

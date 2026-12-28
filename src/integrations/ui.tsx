@@ -104,7 +104,7 @@ export function DisconnectItem({ onSelect }: { onSelect(): void }) {
 /* Radio values cannot be empty: the personal space rides as this. */
 const PERSONAL = 'personal'
 
-/** Where an agent integration's designs go (`server/designHome.ts`), as a fact
+/** Where an agent integration's designs go (`server/workspaces/designHome.ts`), as a fact
  *  badge that opens the choice: a team the installer may add canvases to, or
  *  their personal space when allowed. Nothing to choose, nothing shown. */
 export function DesignsHomeFact({

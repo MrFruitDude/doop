@@ -1,5 +1,5 @@
 /**
- * Touch ID sign-in on the desktop app (server/touchId.ts, desktop/src-tauri/src/touch_id.rs).
+ * Touch ID sign-in on the desktop app (server/accounts/routes/touchId.ts, desktop/src-tauri/src/touch_id.rs).
  *
  * A Mac that turns it on holds a device secret in the app's own keychain item; the server
  * keeps only its hash. Signing in, the app checks Touch ID, trades the secret for a

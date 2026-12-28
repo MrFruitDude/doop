@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { boardLayout, placement } from '../server/boardLayout.ts'
+import { boardLayout, placement } from '../server/agents/boardLayout.ts'
 import type { Canvas, Frame } from '../shared/types.ts'
 
 const frame = (id: string, patch: Partial<Frame> = {}) =>

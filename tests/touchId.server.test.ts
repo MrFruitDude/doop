@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, startServer, type Server } from './harness.ts'
 
-/* Touch ID sign-in on the desktop app (server/touchId.ts) against the real server: the
+/* Touch ID sign-in on the desktop app (server/accounts/routes/touchId.ts) against the real server: the
    signed-in page's enrollment ticket, the shell's trade of it for a device secret, the
    secret's sign-in ticket, the session the sign-in path gives, and turning it off. */
 

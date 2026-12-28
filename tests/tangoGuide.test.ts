@@ -1,6 +1,6 @@
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
-import { guideFor, TANGO_SPRING_CSS } from '../server/guide.ts'
+import { guideFor, TANGO_SPRING_CSS } from '../server/agents/guide.ts'
 
 /* The "tango" guide topic hands agents a function to turn a Tango spring into a CSS transition.
    These run the very text the guide prints, so what an agent copies is what is checked. */

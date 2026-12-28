@@ -26,7 +26,7 @@ export interface Skill {
   body: string
   createdAt: number
   updatedAt: number
-  /** Shipped with Zoop in a toolkit (server/builtinSkills.ts), not written by the team. */
+  /** Shipped with Zoop in a toolkit (server/workspaces/builtinSkills.ts), not written by the team. */
   builtin?: boolean
 }
 

@@ -13,8 +13,8 @@ import {
   UnknownInteractionError,
   vertexToken,
   type ServiceAccount,
-} from '../server/geminiImages.ts'
-import { ModelAuthError } from '../server/openaiAgent.ts'
+} from '../server/models/geminiImages.ts'
+import { ModelAuthError } from '../server/models/openaiAgent.ts'
 
 /**
  * The Interactions client every Gemini image model runs on (.context/specs/ai-image-editing.md, Transport): the

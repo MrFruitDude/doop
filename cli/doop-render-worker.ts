@@ -17,7 +17,7 @@
  *
  * Trust: the worker sees the HTML of every frame it renders. It signs in with the operator's
  * `RENDER_WORKER_TOKEN` (here `DOOP_RENDER_WORKER_TOKEN`), never a person's key: run it only on machines
- * the operator trusts. Server side: `server/renderWorkers.ts`.
+ * the operator trusts. Server side: `server/lib/renderWorkers.ts`.
  *
  * One file with no dependencies (Node 22 or newer for its WebSocket), served by Doop at
  * `/cli/doop-render-worker.mjs`.
@@ -60,7 +60,7 @@ Options:
   -h, --help            this text`
 
 /* puppeteer-core 25's defaultArgs({ headless: true }) and the server's own flags (`launchBrowser` in
-   server/screenshot.ts), so a page renders here as it would on the server */
+   server/render/screenshot.ts), so a page renders here as it would on the server */
 const CHROME_FLAGS = [
   '--allow-pre-commit-input',
   '--disable-background-networking',

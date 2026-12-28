@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { IMMUTABLE, REVALIDATE, staticCacheControl } from '../server/staticCache.ts'
+import { IMMUTABLE, REVALIDATE, staticCacheControl } from '../server/http/staticCache.ts'
 import { shouldReload } from '../src/lib/staleBundle.ts'
 
 describe('staticCacheControl', () => {

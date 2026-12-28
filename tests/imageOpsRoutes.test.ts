@@ -4,7 +4,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 /**
- * The editor's image routes (server/imageOpsRoutes.ts): the edit role runs an operation, a viewer is refused, the
+ * The editor's image routes (server/agents/routes/imageOpsRoutes.ts): the edit role runs an operation, a viewer is refused, the
  * per-person limit answers 429 with Retry-After, a long operation answers its job, and a job is read and
  * cancelled on its own canvas only. The operations are stubs.
  */
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   cancel: vi.fn(async (job: { state: string }) => void (job.state = 'cancelled')),
 }))
 
-vi.mock('../server/imageTools.ts', () => ({
+vi.mock('../server/agents/imageTools.ts', () => ({
   runEditorImageOp: (...args: unknown[]) => mocks.run(...args),
   imageJobById: (canvasId: string, id: string) => {
     const job = mocks.jobs.get(id)
@@ -24,12 +24,12 @@ vi.mock('../server/imageTools.ts', () => ({
   imageJobView: (job: { id: string; state: string }) => ({ id: job.id, state: job.state }),
   cancelImageJob: mocks.cancel,
 }))
-vi.mock('../server/actions.ts', () => ({
+vi.mock('../server/canvas/actions.ts', () => ({
   resolveActor: (raw: { name: string }) => ({ name: raw.name, kind: 'user', color: '#000' }),
 }))
 
 import { stubEnv } from './envStub.ts'
-import { imageOpsRouter, parseImageOp } from '../server/imageOpsRoutes.ts'
+import { imageOpsRouter, parseImageOp } from '../server/agents/routes/imageOpsRoutes.ts'
 
 let server: Server
 let origin: string
@@ -116,7 +116,7 @@ describe('POST /image-ops', () => {
   })
 
   it('answers a refusal as 400 with the fix', async () => {
-    const { ImageOpError } = await import('../server/imageOps.ts')
+    const { ImageOpError } = await import('../server/agents/imageOps.ts')
     mocks.run.mockRejectedValue(new ImageOpError('Split into layers needs Nano Banana 3'))
     const res = await call('POST', '/api/canvases/c1/image-ops', { op: cutout }, 'frank')
     expect(res.status).toBe(400)

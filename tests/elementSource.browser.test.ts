@@ -10,7 +10,7 @@ import { createServer as createViteServer, type ViteDevServer } from 'vite'
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import doopSource from '../cli/doop-vite.ts'
-import { findBrowserPath } from '../server/screenshot'
+import { findBrowserPath } from '../server/render/screenshot'
 import { pagePerTest, serveBuilt, screenshotPath, type BuiltServer } from './browser'
 import { freePort, startServer, type Server } from './harness'
 

@@ -16,7 +16,7 @@ reports what changed with those sources, which the agent writes back with `set_t
 `edit_frame_html` and `update_component`.
 
 Everything Doop owns is in the guide topic `get_guide({ topic: "tango" })` (`TANGO` in
-`server/guide.ts`): the source forms, tokens as `value` patches, components, HTML/CSS to Tango
+`server/agents/guide.ts`): the source forms, tokens as `value` patches, components, HTML/CSS to Tango
 views, states and motion, prototype links to flows both ways, and carrying each kind of change
 back. Tango's own manual for its side is its `get_reference` (topics `core`, `sketch`).
 

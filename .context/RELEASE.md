@@ -80,6 +80,9 @@ The rules (`scripts/upstream-sync.ts`):
   release has had yet (`node scripts/upstream-sync.ts notes`; `(#n)` becomes `(doop-design/doop#n)`).
   release-please reads each as a change of its own. Without them it never releases a sync: it walks
   history newest first and stops at the last release, and upstream's commits are older than that.
+  A note of a hidden type (`refactor`, `build`, `chore`, `ci`, `test`) cuts no release. When such a sync
+  changes what the server image runs, as upstream's move of `server/` into area folders did, the sync PR
+  also carries a `docs` or `fix` commit of its own, so the release that ships it is cut.
 - iOS. The fork ships no iOS app, so `release-please-config.json` leaves out upstream's `ios` package
   (keep it out when a sync brings it back): with it, release-please would open "release ios" PRs whose
   merge asks `ios-release.yml` for an App Review submission the fork has no Apple secrets for. The
@@ -129,7 +132,7 @@ volume copy, compresses afterwards, opens the database in each archive with the 
 restores, and copies archives and the instance's env and compose files to another machine over ssh;
 `scripts/self-host/doop-backup-check.sh` runs there and opens an `ops-alert` issue when the newest copy is stale.
 `.github/workflows/uptime.yml` (on with the `UPTIME_URL` variable) checks `/healthz` every 10 minutes from GitHub,
-including that the version it answers (`server/health.ts`) has caught up with the newest release.
+including that the version it answers (`server/ops/health.ts`) has caught up with the newest release.
 
 From a checkout, self-hosting is still
 `docker compose up` (`docker-compose.yml` + `Dockerfile`) - builds the app image locally, runs it

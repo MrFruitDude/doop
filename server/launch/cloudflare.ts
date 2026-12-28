@@ -4,7 +4,7 @@ import { env } from '../env.ts'
  * The launch host's side of a team's address, on its own Cloudflare account (LAUNCH_CLOUDFLARE_*): one remotely
  * managed tunnel per team, its shared name `<slug><suffix>.<shared domain>` routed to it, and for a team that brings
  * its own domain a Cloudflare for SaaS custom hostname on the shared zone, which the team points at the shared name
- * with one CNAME. The team server runs cloudflared with the tunnel's token (server/tunnel.ts).
+ * with one CNAME. The team server runs cloudflared with the tunnel's token (server/ops/tunnel.ts).
  *
  * The token needs: Account · Cloudflare Tunnel · Edit, Zone · DNS · Edit and Zone · SSL and Certificates · Edit (custom
  * hostnames) on the shared zone.

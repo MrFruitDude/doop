@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { companyDomain, slugify, validHostname } from '../shared/launch.ts'
-import { fromWithName } from '../server/mailer.ts'
+import { fromWithName } from '../server/ops/mailer.ts'
 import { gmailRaw } from '../server/launch/google.ts'
 import { launchView, setStep, stepsFor } from '../server/launch/store.ts'
 import type { LaunchRow } from '../server/launch/types.ts'

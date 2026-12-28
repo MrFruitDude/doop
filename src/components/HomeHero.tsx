@@ -73,7 +73,7 @@ export interface HeroActions {
 
 /** a chip either fills the composer with a brief or runs an action. A chip
  *  whose brief asks for a built-in skill names the toolkit that skill ships
- *  in (server/builtinSkills.ts), so the box can offer to add it. */
+ *  in (server/workspaces/builtinSkills.ts), so the box can offer to add it. */
 interface Chip {
   id: string
   label: PlainMessageKey

@@ -25,7 +25,7 @@ import { Textarea } from './ui/textarea'
  * A team's skills as a settings card: instructions written once and asked
  * for with `/handle` in a request. `workspaceId` picks a workspace's (on its
  * canvases); without it the card manages the person's own. It ends with the
- * toolkits that ship with Zoop (server/builtinSkills.ts), added with one click.
+ * toolkits that ship with Zoop (server/workspaces/builtinSkills.ts), added with one click.
  */
 export function Skills({ workspaceId }: { workspaceId?: string }) {
   const t = useT()

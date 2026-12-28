@@ -1,6 +1,6 @@
 # AI image editing (Nano Banana 3)
 
-Doop draws images today (`generate_image`, `server/imageGen.ts`): a text prompt in, one picture out, placed by the
+Doop draws images today (`generate_image`, `server/agents/imageGen.ts`): a text prompt in, one picture out, placed by the
 agent as an `<img>`. This spec turns that into image work a designer can do on the canvas: edit a picture in place,
 cut a subject out, split a flat picture into layers, turn a flat design into an editable one with live text, and
 upscale, from the editor and from agents alike. Google's Nano Banana 3 (`gemini-nano-banana-3`, released 2026-12-08)
@@ -55,7 +55,7 @@ read). Every call answered.
 ## Paying for it with a Google AI subscription
 
 Not for this feature. Unlike ChatGPT, whose subscription Doop signs in to through the Codex backend
-(`withFreshToken` in `server/modelAccounts.ts`), Google has no sign-in that bills a third-party app's Gemini API
+(`withFreshToken` in `server/models/modelAccounts.ts`), Google has no sign-in that bills a third-party app's Gemini API
 calls to a Google AI Pro or Ultra plan:
 
 - "There is no official way for a third-party application to call the Gemini API using an end user's Google AI Pro
@@ -132,7 +132,7 @@ interface ImageCapabilities {
 - Nano Banana 2 (`gemini-3.1-flash-image`): edit and references (to verify on Interactions); no mask, background,
   layers, design or upscale.
 - GPT Image API models: edit and mask through `/v1/images/edits`, transparent background (to verify per model).
-  The ChatGPT subscription path refuses `background: transparent` (`server/imageGen.ts`), so it gets
+  The ChatGPT subscription path refuses `background: transparent` (`server/agents/imageGen.ts`), so it gets
   `background: false`. Seedream: references (to verify).
 - A custom provider's image model inherits its catalogue entry's capabilities only for `generate` (its gateway is
   an `/images/generations` endpoint); everything else is off for it.
@@ -142,7 +142,7 @@ Settings → Doop Agent → Image model"), never run on another model: the exist
 quietly swapped or billed elsewhere (`generatorFor`) holds for every operation. The editor greys the action out
 with the same sentence as its tooltip.
 
-## Transport (`server/geminiImages.ts`)
+## Transport (`server/models/geminiImages.ts`)
 
 - Every Gemini image model runs on the Interactions API: `POST {GEMINI_INTERACTIONS_URL}` (default
   `https://generativelanguage.googleapis.com/v1beta/interactions`) with `x-goog-api-key` and
@@ -170,7 +170,7 @@ with the same sentence as its tooltip.
   fixtures).
 - Timeouts: 120s for generate, edit, cutout and upscale (8K took 38s); 300s for layers and design.
 
-## Operations (`server/imageOps.ts`)
+## Operations (`server/agents/imageOps.ts`)
 
 One entry, `runImageOp(payerId, op)`, for the editor's route, MCP and the resident. `generateImage` becomes its
 `generate` case, so every caller keeps working.
@@ -205,7 +205,7 @@ type ImageOp =
   (`sharp().trim()`) and returned with its offset, layer 0 (the filled-in background) whole. They are named by
   asking the model for a short label per layer in the same call (to verify), else "Background", "Layer 1", ….
 - **Design** results are taken apart on the server: each `<image>` `data:` URI becomes an `/a/` asset (frames refuse
-  inline `data:`, `server/inlineData.ts`), the SVG is sanitised (no scripts or handlers, as SVG import does), and the
+  inline `data:`, `server/canvas/frames/inlineData.ts`), the SVG is sanitised (no scripts or handlers, as SVG import does), and the
   Google Fonts `@import` is replaced by the family name when it is on the hosted roster (`WEB_FONTS`), so
   `withWebFontLinks` loads it as for any frame; a family off the roster falls back to its generic and is said. The
   stored result is the cleaned SVG.
@@ -224,7 +224,7 @@ type ImageOp =
 ## Long operations
 
 `layers` and `design` take 50-65 seconds. They run as image jobs, the way Storybook import runs
-(`server/storybook/mcpTool.ts`): a job per request in memory, shown on the canvas as a task in Recent tasks
+(`server/integrations/storybook/mcpTool.ts`): a job per request in memory, shown on the canvas as a task in Recent tasks
 ("Splitting Hero into layers"), cancellable, its result landed when it finishes and broadcast to the room. A job the
 process loses on restart is marked failed at boot. Everything else answers in the call (under 40 seconds in the
 spike, 8K included).
@@ -269,7 +269,7 @@ spike, 8K included).
 - Billed to the signed-in person (`generatorFor(userId)`); rate limited per account (`rateLimiter`, 10 a minute,
   `IMAGE_OPS_PER_MIN`).
 
-## Agent tools (`server/agentToolShapes.ts`, MCP and resident)
+## Agent tools (`server/agents/agentToolShapes.ts`, MCP and resident)
 
 - `generate_image` gains `size`, `background` (`auto` | `transparent` | `opaque`), `references` (≤14 image URLs from
   this origin) and ratio strings for `aspect` (`square` / `landscape` / `portrait` read as 1:1 / 3:2 / 2:3).

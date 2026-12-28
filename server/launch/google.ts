@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import { account } from '../db/auth-schema.ts'
-import { auth } from '../auth.ts'
+import { auth } from '../accounts/auth.ts'
 
 /**
  * A launch host person's Google access beyond signing in: the Cloud scope the Google Cloud target deploys with and the

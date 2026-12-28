@@ -1,20 +1,20 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildMcpServer } from '../server/mcp.ts'
-import { checkShaderDef, editShader, listShaders, canvasShaders } from '../server/shaderTools.ts'
-import { store } from '../server/store.ts'
+import { buildMcpServer } from '../server/agents/mcp.ts'
+import { checkShaderDef, editShader, listShaders, canvasShaders } from '../server/agents/shaderTools.ts'
+import { store } from '../server/canvas/store.ts'
 import { customUniforms, parseShaderMeta } from '../shared/customShaders.ts'
 import { shaderDefTags, withShaderDef, withoutShaderScript } from '../shared/shaderMarkup.ts'
 import { findShader, frameShaders, shaderCode, shaderNotes } from '../shared/shaders.ts'
 import type { Canvas, Frame } from '../shared/types.ts'
 
 /* persistence is mocked: the tool's effect on the in-memory canvas is the contract */
-vi.mock('../server/accessReads.ts', () => import('./memoryAccess.ts'))
+vi.mock('../server/workspaces/accessReads.ts', () => import('./memoryAccess.ts'))
 vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 /* the compile check is the browser test's (customShaders.browser.test.ts): here it answers what it is told */
 const check = vi.hoisted(() => ({ result: { ok: true, checked: true, notes: [] as string[] } as unknown }))
-vi.mock('../server/shaderCheck.ts', () => ({ checkShaderInChrome: async () => check.result }))
+vi.mock('../server/render/shaderCheck.ts', () => ({ checkShaderInChrome: async () => check.result }))
 
 const GLSL = `#version 300 es
 precision mediump float;

@@ -7,10 +7,10 @@ Doop Agent like any skill (see [skills.md](skills.md)); two tools were added for
 
 ## Toolkits
 
-- A toolkit is a set of built-in skills: `SKILL_TOOLKITS` in `server/builtinSkills.ts`, each skill's text a
+- A toolkit is a set of built-in skills: `SKILL_TOOLKITS` in `server/workspaces/builtinSkills.ts`, each skill's text a
   string there, so every server runs the version it shipped with. One toolkit for now, `brand` ("Brand toolkit").
 - A scope (`ws:<id>` or `user:<id>`, as skills) adds a toolkit; nothing is copied. `skill_toolkits` (migration 0086) holds `(scope, toolkit)`, mirrored in memory by `hydrateSkills`, written through the scope's queue
-  (`setToolkitAdded` in `server/skills.ts`), dropped with the scope (`dropScope`).
+  (`setToolkitAdded` in `server/workspaces/skills.ts`), dropped with the scope (`dropScope`).
 - `skillsForCanvas` is the scope's own skills, then the added toolkits' skills whose handle no own skill takes:
   a team skill of the same handle shadows the built-in one. Built-ins carry `builtin: true`.
 - `GET /api/skills` stays the team's own skills only (the card edits those). `GET /api/skills/toolkits` lists every
@@ -46,14 +46,14 @@ Doop Agent like any skill (see [skills.md](skills.md)); two tools were added for
 
 ## Tools
 
-- `measure_style` (MCP and the resident, `TOOL_SHAPES.measure_style`, `server/styleMeasure.ts`): `url` or
+- `measure_style` (MCP and the resident, `TOOL_SHAPES.measure_style`, `server/agents/styleMeasure.ts`): `url` or
   `frame_id`. A URL is read in the passive preview `import_webpage` lands (`importPage`'s `inspectPreview`), a
   frame in a render page (`onRenderedFrame`). The digest (ported from extract-taste's `measure.mjs`, MIT notice in
   the file) tallies type by characters, ink, fills by area, borders, radii, shadows, gradients, filters, spacing,
   max widths, transitions, animations, keyframes in use and not, root variables, fonts and the share of the first
   screen drawn by canvas or video. Hover: up to four first-screen actions, transitions held, computed styles read
   at rest and hovered. Answered as text; MCP's URL reads share the search rate limit.
-- `blind_review` (resident only, `server/blindReview.ts`): renders the frame and asks the run's own model, with no
+- `blind_review` (resident only, `server/agents/blindReview.ts`): renders the frame and asks the run's own model, with no
   brief, canvas or conversation, five questions (what business, for whom, what it costs, what is remembered, what
   looks generic). The answers are posted as the agent's comment on the frame (`addElementComment` with kind
   `agent`, agent mentions stripped, so nothing queues) and returned. A run on a desktop connection or a blind model

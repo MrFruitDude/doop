@@ -364,7 +364,7 @@ page: [INDEX.md](INDEX.md).
   `PUT /api/canvases/:id/page-dividers` (`{ pageIds, slots }`, a 409 with the list when `pageIds` is stale) lays
   them out, and a page-list save may carry `dividers` for its own new list (a page dragged between two dividers;
   undo and redo of a page-list step whose list is again the one it left). Agents set both with `set_page_look`, one
-  shared tool for MCP and the Doop Agent (`TOOL_SHAPES`, `setPageLook` in `server/pageTools.ts`): a page's `icon`,
+  shared tool for MCP and the Doop Agent (`TOOL_SHAPES`, `setPageLook` in `server/canvas/pageTools.ts`): a page's `icon`,
   its `dividers_above`, and on the last page `dividers_below`; `get_canvas` reads them back. In the panel, a page's
   menu has Add divider (right below it) and a Page icon submenu (Page, then the icons in four groups, each named,
   the current one checked); a divider's menu has Duplicate divider and Delete divider; pages and dividers drag
@@ -472,7 +472,7 @@ page: [INDEX.md](INDEX.md).
   selected; with one selected, or an element picked in it, only the links into and out of it, as
   Figma does); MCP has `get_prototype` and
   `set_prototype_start`. `tests/prototype.browser.test.ts` drives the player in Chromium.
-- MCP and the Doop Agent share the `get_prototype` reader (`server/prototypeIndex.ts`). It snapshots
+- MCP and the Doop Agent share the `get_prototype` reader (`server/canvas/prototypeIndex.ts`). It snapshots
   frame order, names, flow starts and documents in one turn. One worker expands compact instances
   and scans changed documents in batches. A 16 MiB cache holds up to 8,192 encoded scan results
   keyed by the loaded document, including negative results. A rerender or reload gets a new key.

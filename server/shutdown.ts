@@ -1,13 +1,13 @@
-import { flushSignals } from './glassray.ts'
+import { flushSignals } from './agents/glassray.ts'
 import { env } from './env.ts'
 import type http from 'node:http'
 import type express from 'express'
 import type { WebSocketServer } from 'ws'
-import { store } from './store.ts'
+import { store } from './canvas/store.ts'
 import { closeDb } from './db/index.ts'
 import * as persist from './db/persist.ts'
-import { stopTunnel } from './tunnel.ts'
-import { closeRenderWorkers } from './renderWorkers.ts'
+import { stopTunnel } from './ops/tunnel.ts'
+import { closeRenderWorkers } from './lib/renderWorkers.ts'
 
 export function installShutdown() {
   /* Shutdown (a deploy's SIGTERM): stop taking connections and requests, let the requests already

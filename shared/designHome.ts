@@ -1,5 +1,5 @@
 /** Where Slack and Linear put the canvases they make for their installer
- *  (`server/designHome.ts`). */
+ *  (`server/workspaces/designHome.ts`). */
 export interface DesignHomes {
   /** teams the installer may file a new canvas in */
   teams: { id: string; name: string }[]

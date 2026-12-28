@@ -10,10 +10,10 @@ import {
   imageBudgetStatus,
   monthStart,
   reserveServerImageSpend,
-} from '../server/imageBudget.ts'
+} from '../server/workspaces/imageBudget.ts'
 
 /**
- * The monthly limit on what the server's own image keys spend (server/imageBudget.ts): cost from the token counts
+ * The monthly limit on what the server's own image keys spend (server/workspaces/imageBudget.ts): cost from the token counts
  * at Google's prices, the month's spend from the recorded results, and a refusal once a call could pass the limit.
  */
 

@@ -174,15 +174,15 @@ The loader (`window.doopShaders`):
   `runCanvasWrite` `write-frame` at the version read (`ifUpdatedAt`; a frame changed meanwhile is
   refused with "call set_shader again"). Only what differs from the shader's default is stored.
   Answers the element's shader as stored and the `code` for the person's codebase
-  (`<MeshGradient … />`). The logic is `server/shaderTools.ts` (`editShader`, parse5 by source
-  offset), the handlers `server/sharedToolHandlers.ts`. A Doop Agent run counts the frame as changed
+  (`<MeshGradient … />`). The logic is `server/agents/shaderTools.ts` (`editShader`, parse5 by source
+  offset), the handlers `server/agents/sharedToolHandlers.ts`. A Doop Agent run counts the frame as changed
   (`changedFrames` on the shared outcome), so it must look at it before it finishes.
   `shader_set` goes to PostHog through `captureFeature`.
 - **Writes report shaders they cannot draw.** `componentWriteNotes` (every frame write's notes on
   both surfaces, `edit_frame_html` and stream ends included) adds `shaderNotes`, one `SHADERS:` line:
   an unknown shader, parameters that do not parse or check, a shader on an element that cannot hold
   one, an image filter without its picture.
-- **Guide topic `shaders`** (`server/guide.ts`): when a shader suits (a hero, a card's ground, a
+- **Guide topic `shaders`** (`server/agents/guide.ts`): when a shader suits (a hero, a card's ground, a
   texture over a photo), how to set one, the fallback background, the cost of many moving shaders
   on one page, the attributes, and the export to code. MCP `create_frame`'s description, the main
   guide's topic list and the images topic point at it. The Doop Agent has no guide, so its two
@@ -194,8 +194,8 @@ The loader (`window.doopShaders`):
 ## Custom shaders
 
 An agent writes a shader when the catalog has nothing near what it needs (`create_shader`, MCP and the
-Doop Agent, shared handler). `shared/customShaders.ts` reads one; `server/shaderTools.ts`
-(`checkShaderDef`) checks it; `server/shaderCheck.ts` compiles it.
+Doop Agent, shared handler). `shared/customShaders.ts` reads one; `server/agents/shaderTools.ts`
+(`checkShaderDef`) checks it; `server/render/shaderCheck.ts` compiles it.
 
 - **In the frame.** The definition lives in the head of each frame that uses it, so a frame stays
   self-contained (exports, the server's renders, copies, the CLI's files):

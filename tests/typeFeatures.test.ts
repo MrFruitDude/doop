@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { readFontDetails } from '../server/fontFile'
+import { readFontDetails } from '../server/assets/fontFile'
 import {
   axisValue,
   css2Axes,

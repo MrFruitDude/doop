@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/index.ts'
 import { oauthClient } from '../db/auth-schema.ts'
-import { storedToken } from '../mcpOAuth.ts'
+import { storedToken } from '../accounts/mcpOAuth.ts'
 
 /**
  * Sign-in for every team server a launch host started (.context/specs/launch.md, What makes it keyless): the launch
@@ -16,7 +16,7 @@ import { storedToken } from '../mcpOAuth.ts'
 
 const RELAY_SCOPES = ['openid', 'email', 'profile']
 
-/** Where the team server's generic OIDC sign-in comes back to (server/mcpOAuth.ts `ssoRedirectUri`). */
+/** Where the team server's generic OIDC sign-in comes back to (server/accounts/mcpOAuth.ts `ssoRedirectUri`). */
 function relayRedirectUri(origin: string): string {
   return `${origin}/api/auth/oauth2/callback/oidc`
 }

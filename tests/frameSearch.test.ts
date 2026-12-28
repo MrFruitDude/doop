@@ -3,14 +3,14 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /* access reads from the server's memory: there is no database here */
-vi.mock('../server/accessReads.ts', () => import('./memoryAccess.ts'))
+vi.mock('../server/workspaces/accessReads.ts', () => import('./memoryAccess.ts'))
 vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 
-const { buildMcpServer } = await import('../server/mcp.ts')
-const { execTool, newRunState } = await import('../server/resident.ts')
-const { store } = await import('../server/store.ts')
-const propagation = await import('../server/propagation.ts')
-const { resolveActor, setFrameApproval } = await import('../server/actions.ts')
+const { buildMcpServer } = await import('../server/agents/mcp.ts')
+const { execTool, newRunState } = await import('../server/agents/resident.ts')
+const { store } = await import('../server/canvas/store.ts')
+const propagation = await import('../server/canvas/frames/propagation.ts')
+const { resolveActor, setFrameApproval } = await import('../server/canvas/actions.ts')
 const { DEFAULT_ROLE_ID, roleName } = await import('../shared/agents.ts')
 
 const OWNER = 'owner-1'

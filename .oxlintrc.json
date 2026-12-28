@@ -228,19 +228,20 @@
       "jsPlugins": ["./scripts/lint-import-boundaries.mjs"],
       "rules": {
         "boundaries/layers": "error",
+        "boundaries/server-areas": "error",
         "import/no-cycle": "error"
       }
     },
     {
       // Every environment variable is declared once in server/env.ts, typed and validated at boot; the rest of the
       // server reads `env.X` from there. The Gemini cloud worker is its own process with its own three variables;
-      // server/bootstrapEnv.ts fills process.env from the server's own data/instance.env before env.ts parses it.
+      // server/lib/bootstrapEnv.ts fills process.env from the server's own data/instance.env before env.ts parses it.
       "files": ["server/**/*.ts"],
       "excludeFiles": [
         "server/env.ts",
-        "server/bootstrapEnv.ts",
-        "server/geminiCloudWorker.ts",
-        "server/geminiCloudWorkerMain.ts"
+        "server/lib/bootstrapEnv.ts",
+        "server/models/geminiCloudWorker.ts",
+        "server/models/geminiCloudWorkerMain.ts"
       ],
       "jsPlugins": [{ "name": "eslint-js", "specifier": "oxlint-plugin-eslint" }],
       "rules": {

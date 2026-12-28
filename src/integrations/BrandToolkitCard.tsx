@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button'
 import { AppIcon } from '../components/ui/brand-mark'
 import { Fact, IntegrationCard } from './ui'
 
-/* the toolkit this card adds (server/builtinSkills.ts) */
+/* the toolkit this card adds (server/workspaces/builtinSkills.ts) */
 const TOOLKIT = 'brand'
 
 /**

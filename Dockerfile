@@ -46,7 +46,7 @@ RUN apt-get update \
     fonts-liberation fonts-dejavu-core fonts-noto-color-emoji ghostscript \
   && rm -rf /var/lib/apt/lists/*
 
-# cloudflared, for a launched team server's address (server/tunnel.ts starts it when TUNNEL_TOKEN is set):
+# cloudflared, for a launched team server's address (server/ops/tunnel.ts starts it when TUNNEL_TOKEN is set):
 # the server dials out to Cloudflare, so a laptop or a VM needs no open port. Pinned and checked by digest.
 ARG TARGETARCH
 ARG CLOUDFLARED_VERSION=2025.11.1

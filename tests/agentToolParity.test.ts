@@ -2,11 +2,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { TOOL_SHAPES, type ToolShape } from '../server/agentToolShapes.ts'
-import { COMPONENT_TOOL_NAMES } from '../server/componentTools.ts'
+import { TOOL_SHAPES, type ToolShape } from '../server/agents/agentToolShapes.ts'
+import { COMPONENT_TOOL_NAMES } from '../server/agents/componentTools.ts'
 import { optionalMcpTools } from '../server/optionalExtensions.ts'
-import { buildMcpServer } from '../server/mcp.ts'
-import { RESIDENT_TOOL_NAMES, RESIDENT_TOOLS } from '../server/resident.ts'
+import { buildMcpServer } from '../server/agents/mcp.ts'
+import { RESIDENT_TOOL_NAMES, RESIDENT_TOOLS } from '../server/agents/resident.ts'
 
 vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 
@@ -52,7 +52,7 @@ const BY_CONTEXT = [
   'import_board',
   /* outbound webhooks are set up only when the person asks their own agent;
      the resident is started by comments, the very text a hook must not be
-     talked into by (server/mcp/tools/webhooks.ts) */
+     talked into by (server/agents/mcp/tools/webhooks.ts) */
   'create_webhook',
   'list_webhooks',
   'test_webhook',
@@ -83,7 +83,7 @@ const MISSING = [
   'import_storybook',
   'sync_storybook',
   /* a canvas-wide write is the person's own agent's, asked for in their words; a resident run must look at
-     every frame it changed before it finishes (server/changeChecks.ts), which dozens of frames at once defeats */
+     every frame it changed before it finishes (server/agents/changeChecks.ts), which dozens of frames at once defeats */
   'replace_in_frames',
 ]
 
@@ -92,7 +92,7 @@ const MISSING = [
 
 /** What an MCP agent passes on every call and a resident never needs: it names its canvas and
  *  itself (a resident run is scoped to its canvas and named by its role), and which of its
- *  person's linked accounts to act as (server/mcpLinked.ts; a resident runs on its canvas's server). */
+ *  person's linked accounts to act as (server/agents/mcpLinked.ts; a resident runs on its canvas's server). */
 const MCP_CALL_CONTEXT = ['canvas_id', 'agent_name', 'account']
 
 /** Parameters of a shared tool that one surface takes on purpose, and why. */
@@ -107,7 +107,7 @@ const PARAM_DIFFERENCES: Record<string, { mcp?: string[]; resident?: string[] }>
      pipeline stages; an MCP import is always a source frame to compare against */
   import_webpage: { resident: ['as_reference'] },
   /* a run works on its own canvas and names one only to read another (READS_ELSEWHERE in
-     server/resident.ts); MCP names its canvas on every call */
+     server/agents/resident.ts); MCP names its canvas on every call */
   get_canvas: { resident: ['canvas_id'] },
   get_tokens: { resident: ['canvas_id'] },
 }

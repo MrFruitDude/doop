@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { signupRoute } from '../server/auth.ts'
+import { signupRoute } from '../server/accounts/auth.ts'
 
 /* Which sign-ups the invite-only switch (Admin → Sign-in) covers: the form and every social
    provider, whose accounts anyone can have, but not the instance's own SSO. The refusal itself is

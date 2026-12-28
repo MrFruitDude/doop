@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 /* The render worker (cli/doop-render-worker.ts) as one dependency-free file Doop serves at
-   /cli/doop-render-worker.mjs, for a machine that lends the server its Chrome (server/renderWorkers.ts). */
+   /cli/doop-render-worker.mjs, for a machine that lends the server its Chrome (server/lib/renderWorkers.ts). */
 const out = new URL('../public/cli/', import.meta.url)
 await mkdir(out, { recursive: true })
 await build({

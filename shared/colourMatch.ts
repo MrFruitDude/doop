@@ -1,6 +1,6 @@
 /**
  * One colour however it is written: `#f4e8eb`, `#F4E8EB`, `#fe8` (short), `#f4e8eb99` (with alpha), `rgb(244 232 235)`,
- * `rgb(244, 232, 235)` and `rgba(244,232,235,.6)`. Used by find_in_frames and replace_in_frames (server/frameSearch.ts)
+ * `rgb(244, 232, 235)` and `rgba(244,232,235,.6)`. Used by find_in_frames and replace_in_frames (server/canvas/frames/frameSearch.ts)
  * to find every spelling of a colour in frame HTML. hsl(), named colours and color-mix() are not read.
  */
 

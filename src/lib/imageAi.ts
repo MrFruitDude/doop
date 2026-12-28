@@ -27,7 +27,7 @@ import { useStore } from './store'
 /** The operations the editor runs on a picture (generating a new one is not one of them). */
 export type EditorImageKind = 'edit' | 'cutout' | 'layers' | 'design' | 'upscale'
 
-/** How a frame element shows a picture, as server/imageOps.ts reads it. */
+/** How a frame element shows a picture, as server/agents/imageOps.ts reads it. */
 export type PictureKind = 'img' | 'background' | 'svg'
 
 export interface PickedPicture {
@@ -38,7 +38,7 @@ export interface PickedPicture {
   elementId?: string
 }
 
-/** The first url(…) of a CSS background in a style attribute (server/imageOps.ts's `backgroundUrlOf`). */
+/** The first url(…) of a CSS background in a style attribute (server/agents/imageOps.ts's `backgroundUrlOf`). */
 const BACKGROUND_URL = /background(?:-image)?\s*:[^;]*?url\(\s*(['"]?)([^'")]+)\1\s*\)/i
 
 /** What the element at `selector` in a frame's HTML is as a picture, or null when it is not one. */
