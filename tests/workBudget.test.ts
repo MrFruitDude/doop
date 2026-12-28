@@ -92,7 +92,7 @@ describe('the work budget', () => {
     stubEnv('DOOP_WORK_BUDGET_PARSE_MB', '1')
     const before = snapshot(canvas.id)
     const saves = vi.spyOn(store, 'saveComponent')
-    const frameWrites = vi.spyOn(store, 'updateFrame')
+    const frameWrites = vi.spyOn(store, 'keepFrame')
     /* a changed main in a frame big enough that preparing it parses more than the limit */
     const html = framed(mainFrame.id)
       .replace('class="btn"', 'class="btn big"')
@@ -207,7 +207,12 @@ describe('the work budget', () => {
 
     const response = (await client.callTool({
       name: 'set_frame_html',
-      arguments: { frame_id: mainFrame.id, html, agent_name: 'Tester' },
+      arguments: {
+        frame_id: mainFrame.id,
+        html,
+        version: String(store.getFrame(mainFrame.id)!.updatedAt),
+        agent_name: 'Tester',
+      },
     })) as { content: { text?: string }[]; isError?: boolean }
     expect(response.isError).toBe(true)
     const text = response.content.map((block) => block.text ?? '').join('\n')

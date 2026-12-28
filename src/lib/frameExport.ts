@@ -7,6 +7,7 @@ import { inspectElement } from './frameBridge'
 import { composeFrame } from './frameCompose'
 import { clipToFrame, cropRaster, frameSvg, rasterizeFrame, type ClipRect } from './frameRaster'
 import { useSyncExternalStore } from 'react'
+import { urlOf } from './apiUrl'
 import { useStore, type NoticeDetails } from './store'
 import { t } from './i18n'
 import {
@@ -49,11 +50,8 @@ function frameExportUrl(frame: Frame, format: RasterFormat, scale = DEFAULT_EXPO
   return `/i/${frame.id}.${format}?scale=${scale}&download`
 }
 
-/** Frames of one canvas as one multi-page PDF, a page per frame in the order given. */
-function framesPdfUrl(canvasId: string, frames: readonly Frame[]): string {
-  const ids = frames.map((frame) => encodeURIComponent(frame.id)).join(',')
-  return `/api/canvases/${encodeURIComponent(canvasId)}/export.pdf?frames=${ids}`
-}
+/** Frames as a PDF's `frames`: a page for each, in the order given. */
+const idsOf = (frames: readonly Frame[]) => frames.map((frame) => frame.id).join(',')
 
 /** The server names the file; fall back to `fallback` if the header is
  *  missing or unreadable. */
@@ -422,7 +420,11 @@ export async function downloadExportRows(
     const results: Fetched[] = []
     for (const row of rows) {
       if (row.format === 'pdf' && !element) {
-        const fetched = await fetchFile(framesPdfUrl(frame.canvasId, [frame]), 'PDF', '')
+        const fetched = await fetchFile(
+          urlOf('GET /api/canvases/:id/export.pdf', { id: frame.canvasId, query: { frames: idsOf([frame]) } }),
+          'PDF',
+          '',
+        )
         results.push(fetched.ok ? { ...fetched, fileName: exportFileName(exportName(frame), row, 1) } : fetched)
       } else {
         results.push(await fetchExport(frame, elementFormat(row.format), row.scale, element, row.suffix))
@@ -460,7 +462,8 @@ export async function downloadFramesPdf(canvasId: string, frames: readonly Frame
         )
       const fallback = `${(frames.length === 1 && first.name) || 'frames'}.pdf`
       const timeoutMs = Math.max(EXPORT_TIMEOUT_MS, pdfRenderBudgetMs(frames.length))
-      return exportOutcome(fetchFile(framesPdfUrl(canvasId, frames), 'PDF', fallback, timeoutMs))
+      const url = urlOf('GET /api/canvases/:id/export.pdf', { id: canvasId, query: { frames: idsOf(frames) } })
+      return exportOutcome(fetchFile(url, 'PDF', fallback, timeoutMs))
     },
   )
   report(outcome.text, outcome.warnings, outcome.downloads)
@@ -476,10 +479,11 @@ export interface PrintPdfOptions {
 
 /** Frames of one canvas as one print-ready CMYK PDF/X (server/render/printExport.ts). */
 function framesPrintPdfUrl(canvasId: string, frames: readonly Frame[], options: PrintPdfOptions): string {
-  const ids = frames.map((frame) => encodeURIComponent(frame.id)).join(',')
-  const profile = options.profile ? `&profile=${encodeURIComponent(options.profile)}` : ''
-  const query = `frames=${ids}&bleed=${options.bleedMm}&marks=${options.cropMarks ? 1 : 0}&pdfx=${options.pdfx}${profile}`
-  return `/api/canvases/${encodeURIComponent(canvasId)}/export-print.pdf?${query}`
+  const { bleedMm: bleed, cropMarks, pdfx, profile } = options
+  return urlOf('GET /api/canvases/:id/export-print.pdf', {
+    id: canvasId,
+    query: { frames: idsOf(frames), bleed, marks: cropMarks ? '1' : '0', pdfx, profile },
+  })
 }
 
 /** The print PDF downloaded and reported like the PDF export; its preflight lands in the toast's warnings. */

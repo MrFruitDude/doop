@@ -441,6 +441,7 @@ export function roomMessageNeeds(msg: ClientMessage): CanvasRole {
     case 'viewport':
       return 'view'
     case 'editing':
+    case 'typing':
     case 'frame:drag':
       return 'edit'
     default:

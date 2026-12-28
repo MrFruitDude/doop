@@ -1,7 +1,8 @@
 import { connectIntegration } from '../../lib/integrationConnect'
 import { useState } from 'react'
 import type { ClientIntegration, SettingsCardProps } from '../index'
-import { ApiError, req, type IntegrationsStatus } from '../../lib/api'
+import type { IntegrationsStatus } from '../../../shared/api/integrations'
+import { ApiError, call } from '../../lib/api'
 import { Button } from '../../components/ui/button'
 import { HashIcon } from '../../components/ui/icons'
 import { CardError, CardMenu, DesignsHomeFact, DisconnectItem, Fact, IntegrationCard, NotSetUpFact } from '../ui'
@@ -96,6 +97,6 @@ export const slackIntegration: ClientIntegration = {
   Tile: SlackTile,
   SettingsCard: SlackSettingsCard,
   isConnected: (status) => statusOf(status).connected,
-  disconnect: () => req<IntegrationsStatus>('/api/integrations/slack', { method: 'DELETE' }),
+  disconnect: () => call('DELETE /api/integrations/slack'),
   disconnectCopy: 'automations.slackDisconnectCopy',
 }

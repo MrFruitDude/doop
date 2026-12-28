@@ -5,7 +5,7 @@ export interface ActorTypes {
 interface $CanvasActorContract {
     Metadata: SocketMetadata
     Incoming: FrameCommand
-    Outgoing: FramesIndex | FramesRead | EditError | EditAnswer
+    Outgoing: FramesIndex | FramesRead | ViewsRead | EditError | EditAnswer
     State: {
         committed: FramesEvent | null
     }
@@ -300,11 +300,30 @@ type ActorToken = {
     updatedAt: number
     token: Json
 }
+type ActorView =
+    | {
+          frameId: string
+          kind: "missing" | "unavailable" | "too-large"
+      }
+    | {
+          frameId: string
+          updatedAt: number
+          kind: "source"
+          source: string
+          digest: string
+      }
+    | {
+          frameId: string
+          updatedAt: number
+          kind: "expanded"
+          html: string
+      }
 type Attribution = {
     name: string
     kind: "user" | "agent"
     color: string
     clientId?: string
+    tab?: string
 }
 type BrowserEditDone = {
     reply: EditAnswer | EditError
@@ -418,6 +437,7 @@ type DryRunCommand =
           frameId: string
           input: DryRunNewFrame
           by: string
+          agent?: boolean
           inline?: InlineSurface
           keepInline?: boolean
       } & DryRunLibraryFields)
@@ -426,6 +446,7 @@ type DryRunCommand =
           frameId: string
           patch: DryRunFramePatch
           by: string
+          agent?: boolean
           replace?: boolean
           ifUpdatedAt?: number
           inline?: InlineSurface
@@ -437,7 +458,17 @@ type DryRunCommand =
           find: string
           replace: string
           by: string
+          agent?: boolean
           inline: InlineSurface
+      } & DryRunLibraryFields)
+    | ({
+          type: "edit-element"
+          frameId: string
+          element: string
+          html: string
+          was?: string
+          by: string
+          agent?: boolean
       } & DryRunLibraryFields)
     | DryRunTokenCommand
     | DryRunFrameMetaCommand
@@ -758,6 +789,7 @@ type DryRunFrameMetaCommand =
           like?: string
           streaming: boolean
           elementId?: string
+          ifUpdatedAt?: number
       } & DryRunLibraryFields)
     | ({
           type: "stamp-element-ids"
@@ -984,6 +1016,11 @@ type DryRunRefusal =
     | {
           kind: "supplied"
       }
+    /** an element edit (shared/elementEdit.ts `ElementLeft`) */
+    | {
+          kind: "element"
+          left: "gone" | "changed" | "malformed"
+      }
     /** a token theme list (or its renames) refused as asked, nothing written */
     | {
           kind: "themes"
@@ -1010,10 +1047,15 @@ type DryRunRefusal =
           kind: "component"
           message: string
       }
-    /** an agent's write refused for what it would leave behind (shared/writeRefusal.ts) */
+    /** an agent's write refused for what it would leave behind, or for a stream open into the frame: `abandoned`,
+     *  where that is all that stands in its way (shared/writeRefusal.ts) */
     | {
           kind: "refused"
           message: string
+          abandoned?: {
+              frameId: string
+              lastActivity: number
+          }
       }
     /** names the canvas does not have that a workspace library may publish: the server resolves
      *  them (server/canvas/components/libraryAttachment.ts) and sends the command again with what they resolve to
@@ -1123,6 +1165,7 @@ type DryRunStreamCommand =
           actor: DryRunStreamWriter
           start?: boolean
           done?: boolean
+          ifUpdatedAt?: number
           inline?: InlineSurface
           stream?: DryRunStream | null
       } & DryRunLibraryFields)
@@ -1277,6 +1320,12 @@ type FrameCommand =
           ids: string[]
       }
     | {
+          type: "views"
+          readId: string
+          ids: string[]
+          whole?: true
+      }
+    | {
           type: "edit"
           frameId: string
           patch: ActorEditPatch
@@ -1416,6 +1465,13 @@ type SocketMetadata = {
     by: Attribution
     readOnly: boolean
     accessVersion: number
+}
+type ViewsRead = {
+    type: "views-read"
+    readId: string
+    views: ActorView[]
+    /** the read failed: nothing was answered */
+    error?: string
 }
 type WriteRefusal = {
     kind: "request"

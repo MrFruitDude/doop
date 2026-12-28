@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { awsStackName, awsTarget, quickCreateUrl } from '../server/launch/targets/aws.ts'
-import { awsTemplate } from '../server/launch/targets/aws-template.ts'
+import { awsTemplate } from '../server/launch/targets/awsTemplate.ts'
 import type { DeployContext, LaunchRow } from '../server/launch/types.ts'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
 

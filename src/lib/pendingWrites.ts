@@ -6,7 +6,10 @@
    only in this page until then. Polls that run all the time are left out:
    they carry no change of the person's. */
 
-const IGNORED_PATHS = new Set(['/api/local-agent/poll'])
+import type { ApiRouteKey } from '../../shared/api'
+
+const POLL = 'POST /api/local-agent/poll' satisfies ApiRouteKey
+const IGNORED_PATHS = new Set([POLL.slice(POLL.indexOf('/'))])
 
 let inFlight = 0
 const failed = new Set<string>()

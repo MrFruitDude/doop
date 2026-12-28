@@ -1,5 +1,5 @@
 import { brotliDecompressSync, inflateSync } from 'node:zlib'
-import type { FontFormat, FontStyle } from '../../shared/fonts.ts'
+import type { FontDetails, FontFormat, FontStyle } from '../../shared/fonts.ts'
 
 /**
  * Reads what a font library needs from an uploaded file: its format (from the
@@ -230,14 +230,6 @@ export function readFontFile(buf: Buffer): FontFileInfo {
   const family = (names.get(16) ?? names.get(1) ?? '').replace(/\s+/g, ' ').slice(0, 100)
   if (!family) fail('the font has no valid family name — try another font file')
   return { format, ...FORMATS[format], family, weight: weightOf(tables), style: italicOf(tables) ? 'italic' : 'normal' }
-}
-
-/** What the Design panel's Font features and Variable axes controls need
- *  from a library face: its variation axes (from `fvar`) and the OpenType
- *  feature tags its layout tables carry (`GSUB` and `GPOS`). */
-export interface FontDetails {
-  axes: { tag: string; min: number; default: number; max: number }[]
-  features: string[]
 }
 
 const DETAIL_TABLES = new Set(['fvar', 'GSUB', 'GPOS'])

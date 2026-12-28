@@ -27,9 +27,25 @@ vi.mock('../server/agents/imageTools.ts', () => ({
 vi.mock('../server/canvas/actions.ts', () => ({
   resolveActor: (raw: { name: string }) => ({ name: raw.name, kind: 'user', color: '#000' }),
 }))
+/* the canvas gate, without a store: a viewer is turned away as requireCanvas would */
+vi.mock('../server/http/middleware/gates.ts', () => ({
+  canvas: () => ({
+    admit: (req: { user: { id: string; name: string }; params: { id: string } }, res: express.Response) => {
+      if (req.user.id === 'viewer') {
+        res.status(403).json({ error: 'view only' })
+        return null
+      }
+      return { canvas: { id: req.params.id }, user: req.user, actor: { name: req.user.name, kind: 'user' } }
+    },
+  }),
+}))
+vi.mock('../server/http/middleware/canvasLoading.ts', () => {
+  const through = (_req: unknown, _res: unknown, next: () => void) => next()
+  return { loadCanvasContent: through, loadImageOpFrames: through }
+})
 
 import { stubEnv } from './envStub.ts'
-import { imageOpsRouter, parseImageOp } from '../server/agents/routes/imageOpsRoutes.ts'
+import { mountImageOpRoutes, parseImageOp } from '../server/agents/routes/imageOpsRoutes.ts'
 
 let server: Server
 let origin: string
@@ -41,18 +57,7 @@ beforeAll(async () => {
     req.user = { id: String(req.headers['x-user'] ?? 'alice'), name: 'Alice' } as typeof req.user
     next()
   })
-  const requireCanvas = async (req: express.Request, res: express.Response, canvasId: string) => {
-    if (req.user!.id === 'viewer') {
-      res.status(403).json({ error: 'view only' })
-      return null
-    }
-    return { id: canvasId } as never
-  }
-  const writeRoute =
-    (handler: (req: express.Request<{ id: string }>, res: express.Response) => Promise<unknown>) =>
-    (req: express.Request<{ id: string }>, res: express.Response, next: express.NextFunction) =>
-      void handler(req, res).catch(next)
-  app.use('/api/canvases/:id', imageOpsRouter(requireCanvas, writeRoute))
+  mountImageOpRoutes(app)
   await new Promise<void>((resolve, reject) => {
     server = app.listen(0, '127.0.0.1', (error) => (error ? reject(error) : resolve()))
   })

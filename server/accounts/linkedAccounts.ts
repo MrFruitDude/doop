@@ -32,6 +32,7 @@ import { linkedAccounts } from '../db/schema.ts'
 import { env } from '../env.ts'
 import { MCP_SCOPES } from './mcpOAuth.ts'
 import { fetchPinnedPublicUrl, parsePublicHttpUrl } from '../lib/publicUrl.ts'
+import type { LinkedAccountView } from '../../shared/api/linkedAccounts.ts'
 
 /** How long a person has to approve a link on the other server. */
 const LINK_TTL_MS = 15 * 60_000
@@ -55,15 +56,6 @@ export interface LinkedAccount {
   /** ms since the epoch; null when the token does not say */
   expiresAt: number | null
   remoteUserId: string
-  name: string
-  email: string
-  createdAt: number
-}
-
-/** What a person and an agent see of a link: never a token. */
-export interface LinkedAccountView {
-  id: string
-  server: string
   name: string
   email: string
   createdAt: number

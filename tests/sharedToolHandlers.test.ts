@@ -132,14 +132,10 @@ describe('MCP status across a pause', () => {
 
   it('keeps the announcement through a pause between streamed edits and the end of the stream', async () => {
     await overMcp('set_status', { status })
-    for (const done of [false, true]) {
+    const version = String(store.getFrame(frameId)!.updatedAt)
+    for (const chunk of [{ start: true, version }, { done: true }]) {
       await vi.advanceTimersByTimeAsync(65_000)
-      const result = await write('append_frame_html', {
-        frame_id: frameId,
-        html_chunk: '<p>Pricing</p>',
-        start: !done,
-        done,
-      })
+      const result = await write('append_frame_html', { frame_id: frameId, html_chunk: '<p>Pricing</p>', ...chunk })
       expect(result).not.toContain('set_status')
       expect(live()).toBe(status)
     }
@@ -177,6 +173,12 @@ describe('an MCP agent and the Doop Agent get the same answer from a shared tool
     expect(mcp).toEqual({ error: true, body: "Couldn't save that change. Try again." })
     expect(run).toEqual(mcp)
     expect(rename).toHaveBeenCalledTimes(2)
+  })
+
+  it('edit_frame_html with nothing to find', async () => {
+    const { mcp, run } = await both('edit_frame_html', { frame_id: frameId, old_str: '', new_str: html })
+    expect(mcp).toEqual({ error: true, body: 'old_str must be a non-empty exact HTML string' })
+    expect(run).toEqual(mcp)
   })
 
   it('create_canvas_page', async () => {

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { navigate } from '../lib/navigate'
+import { ApiError, call } from '../lib/api'
+import { urlOf } from '../lib/apiUrl'
+import type { RouteBody } from '../../shared/api'
 import { authClient } from '../lib/auth'
 import { cn } from '@/lib/utils'
 import { Button } from '../components/ui/button'
@@ -67,17 +70,15 @@ const STEP_LABELS: Record<LaunchStep['id'], (target: LaunchTarget | null) => str
   admin: () => 'You as admin',
 }
 
-async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  const res = await fetch(`/api/launch${path}`, {
-    method: init?.method ?? 'GET',
-    headers: init?.body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
-    credentials: 'same-origin',
-  })
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string; needs?: string }
-  if (!res.ok)
-    throw Object.assign(new Error(body.error ?? `Something went wrong (${res.status})`), { needs: body.needs })
-  return body
+/** A launch route's answer; a refusal becomes an Error with its text, and `needs` when it names a sign-in. */
+async function launchApi<T>(send: Promise<T>): Promise<T> {
+  try {
+    return await send
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    const body = error.body as { error?: string; needs?: string }
+    throw Object.assign(new Error(body.error ?? `Something went wrong (${error.status})`), { needs: body.needs })
+  }
 }
 
 function TargetLogo({ id }: { id: LaunchTarget }) {
@@ -177,8 +178,8 @@ function TeamScreen({ email, onCreated }: { email: string; onCreated: (launch: L
     setBusy(true)
     setError(null)
     try {
-      const launch = await api<LaunchView>('', { method: 'POST', body: { teamName: name } })
-      onCreated(await api<LaunchView>(`/${launch.id}`, { method: 'PATCH', body: { joinByDomain } }))
+      const launch = await launchApi(call('POST /api/launch', { body: { teamName: name } }))
+      onCreated(await launchApi(call('PATCH /api/launch/:id', { id: launch.id, body: { joinByDomain } })))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setBusy(false)
@@ -275,7 +276,7 @@ function HostScreen({
   useEffect(() => {
     if (!needsSignIn) return
     let gone = false
-    api<{ account: string | null }>(`/${launch.id}/access`)
+    launchApi(call('GET /api/launch/:id/access', { id: launch.id }))
       .then((access) => !gone && setRead({ key, account: access.account }))
       .catch(() => !gone && setRead({ key, account: null }))
     return () => {
@@ -291,7 +292,8 @@ function HostScreen({
         scopes: [GOOGLE_CLOUD_SCOPE],
         callbackURL: `/launch/${launch.id}?step=host`,
       })
-    else if (target?.access === 'railway') window.location.href = `/api/launch/${launch.id}/connect`
+    else if (target?.access === 'railway')
+      window.location.href = urlOf('GET /api/launch/:id/connect', { id: launch.id })
   }
   const ready = !!target && (!needsSignIn || !!account)
   return (
@@ -482,7 +484,7 @@ function SignInScreen({
     setBusy(true)
     setError(null)
     try {
-      onLaunched(await api<LaunchView>(`/${launch.id}/start`, { method: 'POST' }))
+      onLaunched(await launchApi(call('POST /api/launch/:id/start', { id: launch.id })))
     } catch (e) {
       const needs = (e as { needs?: string }).needs
       /* one more Google consent, then this screen again */
@@ -580,7 +582,7 @@ function LaunchingScreen({ launch, onChange }: { launch: LaunchView; onChange: (
   const retry = async () => {
     setBusy(true)
     try {
-      onChange(await api<LaunchView>(`/${launch.id}/start`, { method: 'POST' }))
+      onChange(await launchApi(call('POST /api/launch/:id/start', { id: launch.id })))
     } finally {
       setBusy(false)
     }
@@ -621,7 +623,7 @@ function LaunchingScreen({ launch, onChange }: { launch: LaunchView; onChange: (
           <Button
             disabled={launch.notify}
             onClick={() =>
-              void api<LaunchView>(`/${launch.id}`, { method: 'PATCH', body: { notify: true } }).then(onChange)
+              void launchApi(call('PATCH /api/launch/:id', { id: launch.id, body: { notify: true } })).then(onChange)
             }
           >
             {launch.notify ? `We'll email ${launch.adminEmail}` : 'Email me instead'}
@@ -703,7 +705,7 @@ export function Launch({ email, launchId }: { email: string; launchId: string | 
   const step = (new URLSearchParams(window.location.search).get('step') ?? 'host') as DraftStep
 
   useEffect(() => {
-    api<{ config: LaunchConfig }>('')
+    launchApi(call('GET /api/launch'))
       .then((list) => setConfig(list.config))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
   }, [])
@@ -714,7 +716,7 @@ export function Launch({ email, launchId }: { email: string; launchId: string | 
     if (!launchId) return
     let gone = false
     const read = () =>
-      api<LaunchView>(`/${launchId}`)
+      launchApi(call('GET /api/launch/:id', { id: launchId }))
         .then((next) => !gone && setLaunch(next))
         .catch((e: unknown) => !gone && setError(e instanceof Error ? e.message : String(e)))
     void read()
@@ -728,7 +730,11 @@ export function Launch({ email, launchId }: { email: string; launchId: string | 
   const update = useCallback(
     async (patch: Record<string, unknown>) => {
       if (!launch) return
-      setLaunch(await api<LaunchView>(`/${launch.id}`, { method: 'PATCH', body: patch }))
+      setLaunch(
+        await launchApi(
+          call('PATCH /api/launch/:id', { id: launch.id, body: patch as RouteBody<'PATCH /api/launch/:id'> }),
+        ),
+      )
     },
     [launch],
   )

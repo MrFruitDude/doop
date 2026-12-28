@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import type { ImageModelStatus } from '../lib/api'
+import type { ImageModelStatus } from '../../shared/api/agentSettings'
 import {
   canRunImageOp,
   IMAGE_MODELS,
@@ -14,7 +14,7 @@ import { useT, type PlainMessageKey } from '../lib/i18n'
 import { AvailableRow, ConnectionSection, ModelSelect } from './ConnectionTable'
 import { CustomProviderForm } from './CustomProviderForm'
 import { Button } from './ui/button'
-import type { CustomProviderInput } from '../lib/api'
+import type { CustomProviderInput } from '../../shared/api/modelAccounts'
 import { Pressable } from './ui/pressable'
 import { AppIcon } from './ui/brand-mark'
 import { CheckIcon } from './ui/icons'

@@ -6,9 +6,9 @@ import {
   MAX_SKILL_DESCRIPTION,
   MAX_SKILLS,
   type Skill,
-  type SkillInput,
   type SkillToolkitView,
 } from '../../shared/skills'
+import type { SkillInput } from '../../shared/api/skills'
 import { ConfirmDialog } from './ui/alert-dialog'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'

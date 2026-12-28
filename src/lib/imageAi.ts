@@ -9,7 +9,8 @@ import {
   type UpscaleSize,
 } from '../../shared/modelMenu'
 import { landableOps } from '../../shared/imageTargets'
-import { api, errorMessage, type ImageJob, type ImageModelStatus, type ImageOpRequest } from './api'
+import { api, errorMessage, type ImageJob, type ImageOpRequest } from './api'
+import type { ImageModelStatus } from '../../shared/api/agentSettings'
 import { pickedLayers, selectedFrames } from './actions/edits'
 import { recordUpdate } from './history'
 import { getLocale, t } from './i18n'

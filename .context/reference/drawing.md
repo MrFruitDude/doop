@@ -253,7 +253,7 @@ page: [INDEX.md](INDEX.md).
   `data-doop-shader="mesh-gradient"` and `data-doop-shader-params='{…}'` (the library's own parameter names; colours
   may be `var(--token)`). `bun run build:shaders` (`scripts/build-shaders.mjs`, part of `dev` and `build`) writes
   `public/shaders/`: the loader (`src/frame-shaders/loader.ts`, `window.doopShaders`) and one script per shader, the
-  library's React wrapper run without React (`scripts/paperShaders.mjs`), served at `/shaders/`. The loader draws in
+  library's React wrapper run without React (`scripts/paper-shaders.mjs`), served at `/shaders/`. The loader draws in
   each element's shadow root, so nothing reaches the light DOM, keeps at most two shaders of a document moving and
   the rest as still images, and pauses frames parked off screen and past six moving frames a canvas
   (`doop:parked`, `src/lib/shaderMotion.ts`). `withShaderScript` (`shared/shaderMarkup.ts`) keeps the head script on

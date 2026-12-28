@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { PAPER_SHADERS, presetsExport, reactStandIn, shaderId } from './paperShaders.mjs'
+import { PAPER_SHADERS, presetsExport, reactStandIn, shaderId } from './paper-shaders.mjs'
 
 /*
  * Writes shared/shaderCatalog.ts (.context/specs/shaders.md): every shader's name, description, parameters

@@ -39,6 +39,7 @@ import { mountCanvasMemberRoutes } from './workspaces/routes/canvasMembers.ts'
 import { mountGithubRoutes } from './integrations/routes/github.ts'
 import { mountDesignRoutes } from './canvas/routes/designTokens.ts'
 import { mountPageRoutes } from './canvas/routes/pages.ts'
+import { mountFrameElementRoutes } from './canvas/routes/frameElements.ts'
 import { mountFrameEditRoutes, mountFrameHistoryRoutes } from './canvas/routes/frames.ts'
 import { mountComponentRoutes } from './canvas/routes/components.ts'
 import { mountCommentRoutes } from './canvas/routes/comments.ts'
@@ -53,9 +54,8 @@ import {
 } from './accounts/routes/linkedAccountRoutes.ts'
 import { mountDesktopDownloadRoutes } from './http/routes/desktopDownloads.ts'
 import { launchRouter } from './launch/routes.ts'
-import { imageOpsRouter } from './agents/routes/imageOpsRoutes.ts'
-import { loadCanvasContent, loadImageOpFrames, mountCanvasLoading } from './http/middleware/canvasLoading.ts'
-import { requireCanvas } from './http/middleware/canvasAccess.ts'
+import { mountImageOpRoutes } from './agents/routes/imageOpsRoutes.ts'
+import { mountCanvasLoading } from './http/middleware/canvasLoading.ts'
 import { health } from './ops/health.ts'
 
 /** Register the HTTP routes in dispatch order. Hosted routes are installed by
@@ -117,7 +117,7 @@ export function createApp(trackRequests: express.RequestHandler): express.Expres
   /* an OAuth redirect begun in the desktop app lands in the system browser,
      whose session (if any) is not the app's: relay it back to the app before
      the gate looks at that session (shared/desktopConnect.ts) */
-  app.get('/api/integrations/:provider/callback', relayDesktopCallback)
+  app.use('/api/integrations/:provider/callback', relayDesktopCallback)
   app.use('/api/live-activities', logLiveActivityRequests)
   mountFrameViewRoutes(app)
   app.use('/api', requireSession)
@@ -139,7 +139,8 @@ export function createApp(trackRequests: express.RequestHandler): express.Expres
   app.use('/api/fonts', fontsRouter)
   app.use('/api/agents', customAgentsRouter)
   app.use('/api/skills', skillsRouter)
-  if (env.DOOP_LAUNCH_HOST) app.use('/api/launch', launchRouter)
+  /* a launch host's wizard; a 404 on any other server */
+  app.use('/api/launch', launchRouter)
   mountCanvasResourceRoutes(app)
   app.use('/api/admin', adminRouter)
   app.use('/api/community', communityRouter)
@@ -160,21 +161,14 @@ export function createApp(trackRequests: express.RequestHandler): express.Expres
   mountCanvasAssetRoutes(app)
   mountPageRoutes(app)
   mountFrameEditRoutes(app)
+  mountFrameElementRoutes(app)
 
   mountComponentRoutes(app)
   mountFrameHistoryRoutes(app)
   mountCommentRoutes(app)
 
-  /* AI image operations from the editor: edit, cut out, split, make editable, upscale (server/agents/routes/imageOpsRoutes.ts);
-     an image job is read and cancelled from memory, and the frame it lands in is loaded when it lands */
-  app.post('/api/canvases/:id/image-ops', loadImageOpFrames)
-  app.use('/api/canvases/:id/image-jobs', loadCanvasContent)
-  app.use(
-    '/api/canvases/:id',
-    imageOpsRouter(requireCanvas, (handler) => (req, res, next) => {
-      handler(req, res).catch(next)
-    }),
-  )
+  /* AI image operations from the editor: edit, cut out, split, make editable, upscale (server/agents/routes/imageOpsRoutes.ts) */
+  mountImageOpRoutes(app)
 
   mountImportRoutes(app)
   mountCardRoutes(app)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_SKILL_BODY, MAX_SKILL_DESCRIPTION, parseSkillInput } from '../shared/skills.ts'
+import { MAX_SKILL_BODY, MAX_SKILL_DESCRIPTION } from '../shared/skills.ts'
+import { skillRoutes } from '../shared/api/skills.ts'
 import { SKILL_TOOLKITS } from '../server/workspaces/builtinSkills.ts'
 import { RESIDENT_TOOL_NAMES } from '../server/agents/resident.ts'
 
@@ -15,7 +16,7 @@ describe('the toolkits that ship with Zoop', () => {
     for (const skill of skills) {
       expect(skill.body.length).toBeLessThanOrEqual(MAX_SKILL_BODY)
       expect(skill.description.length).toBeLessThanOrEqual(MAX_SKILL_DESCRIPTION)
-      expect(parseSkillInput(skill)).toMatchObject({ ok: true })
+      expect(skillRoutes['POST /api/skills'].body.safeParse(skill).success).toBe(true)
     }
   })
 

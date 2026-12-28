@@ -13,7 +13,6 @@ import {
   type ServerMessage,
   type TaskFeedback,
 } from '../../../shared/types.ts'
-import type { AgentBrand } from '../../../shared/agentBrand.ts'
 import { emitCanvasEvent, type CanvasEvent } from '../events.ts'
 import { frameAsItStands } from '../frames/frameHtml.ts'
 import { rememberFields } from '../ownChange.ts'
@@ -38,6 +37,15 @@ export function wire(b: Broadcast, t: AgentTouch, rooms: () => Iterable<string> 
   agentTouch = t
   openRooms = rooms
 }
+
+let purgeThumb: (frameId: string) => void = () => {}
+
+export function purgeThumbsThrough(purge: typeof purgeThumb) {
+  purgeThumb = purge
+}
+
+/** A frame's stored thumbnail (server/render/thumbs.ts) goes once the change to the frame is stored. */
+export const dropThumb = (frameId: string) => afterCommit(() => purgeThumb(frameId))
 
 /* Effects leave the process after commit, once its rows are stored. A refused write drops them
    and restores in-memory state through the undo helpers below. Agent heartbeats
@@ -165,7 +173,7 @@ export const logActivity = atomic(function logActivity(
 
 export function resolveActor(
   raw:
-    | { name?: string; kind?: string; clientId?: string; owner?: string; brand?: AgentBrand; agentKey?: string }
+    | (Partial<Pick<Actor, 'name' | 'clientId' | 'tab' | 'owner' | 'brand' | 'agentKey'>> & { kind?: string })
     | undefined,
 ): Actor {
   const kind = raw?.kind === 'agent' ? 'agent' : raw?.kind === 'user' ? 'user' : 'agent'
@@ -175,6 +183,7 @@ export function resolveActor(
     kind,
     color: colorFor(name),
     clientId: raw?.clientId,
+    ...(raw?.tab ? { tab: raw.tab } : {}),
     owner: raw?.owner,
     brand: raw?.brand,
     ...(kind === 'agent' && raw?.agentKey ? { agentKey: raw.agentKey } : {}),

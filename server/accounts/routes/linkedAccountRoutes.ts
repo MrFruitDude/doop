@@ -1,4 +1,5 @@
-import type { Express, Request, Response } from 'express'
+import type { Express } from 'express'
+import { anyone, refuse, routesOn, SENT, signedIn } from '../../http/apiRoute.ts'
 import { env } from '../../env.ts'
 import { LinkError, finishLink, listLinks, startLink, unlink, viewOf } from '../linkedAccounts.ts'
 import { rateLimiter } from '../../http/rateLimit.ts'
@@ -27,16 +28,14 @@ function page(title: string, line: string): string {
 }
 
 export function mountLinkedAccountPublicRoutes(app: Express): void {
-  app.get(CALLBACK_PATH, async (req: Request, res: Response) => {
-    const state = typeof req.query.state === 'string' ? req.query.state : ''
-    const code = typeof req.query.code === 'string' ? req.query.code : ''
+  routesOn(app)('GET /api/linked-accounts/callback', anyone, async ({ query: { state, code }, res }) => {
     res.set('cache-control', 'no-store')
     if (!state || !code) {
       res
         .status(400)
         .type('html')
         .send(page('The account was not linked', 'The other server did not approve the link.'))
-      return
+      return SENT
     }
     try {
       const link = await finishLink(state, code)
@@ -53,42 +52,34 @@ export function mountLinkedAccountPublicRoutes(app: Express): void {
       const reason = error instanceof LinkError ? error.message : 'Something went wrong. Try again from Settings.'
       res.status(400).type('html').send(page('The account was not linked', reason))
     }
+    return SENT
   })
 }
 
 export function mountLinkedAccountSessionRoutes(app: Express): void {
-  app.get('/api/linked-accounts', async (req: Request, res: Response) => {
-    res.json({ accounts: (await listLinks(req.user!.id)).map(viewOf) })
-  })
+  const on = routesOn(app)
 
-  app.post('/api/linked-accounts', async (req: Request, res: Response) => {
-    const userId = req.user!.id
-    const server = typeof req.body?.server === 'string' ? req.body.server : ''
-    if (!server.trim()) {
-      res.status(400).json({ error: 'Give the address of the server your other account is on.' })
-      return
-    }
-    if (!starts.take(userId)) {
-      res.status(429).json({ error: 'Too many links started. Try again in a few minutes.' })
-      return
-    }
+  on('GET /api/linked-accounts', signedIn, async ({ user }) => ({ accounts: (await listLinks(user.id)).map(viewOf) }))
+
+  on('POST /api/linked-accounts', signedIn, async ({ user, body }) => {
+    if (!body.server.trim()) return refuse(400, 'Give the address of the server your other account is on.')
+    if (!starts.take(user.id)) return refuse(429, 'Too many links started. Try again in a few minutes.')
     const host = new URL(env.BETTER_AUTH_URL).host
     try {
       const { authorizeUrl } = await startLink(
-        userId,
-        server,
+        user.id,
+        body.server,
         `${env.BETTER_AUTH_URL}${CALLBACK_PATH}`,
-        `Zoop on ${host}${req.user!.email ? ` (${req.user!.email})` : ''}`,
+        `Zoop on ${host}${user.email ? ` (${user.email})` : ''}`,
       )
-      res.json({ authorizeUrl })
+      return { authorizeUrl }
     } catch (error) {
-      if (error instanceof LinkError) res.status(400).json({ error: error.message })
-      else throw error
+      if (error instanceof LinkError) return refuse(400, error.message)
+      throw error
     }
   })
 
-  app.delete('/api/linked-accounts/:id', async (req: Request, res: Response) => {
-    const gone = await unlink(req.user!.id, String(req.params.id))
-    res.status(gone ? 204 : 404).end()
-  })
+  on('DELETE /api/linked-accounts/:id', signedIn, async ({ user, params }) =>
+    (await unlink(user.id, params.id)) ? undefined : refuse(404, 'not found'),
+  )
 }

@@ -11,6 +11,7 @@ import { savesSettled } from './history'
 import { useLocalAgent } from './localAgent'
 import { pendingWrites } from './pendingWrites'
 import { useStore } from './store'
+import { urlOf } from './apiUrl'
 import { useCamera } from './camera'
 import { restartToUpdate } from './desktopUpdate'
 import { clearResumeNote, resumeNote, saveResumeNote } from './updateResume'
@@ -71,7 +72,10 @@ async function historySettles(): Promise<boolean> {
 
 async function serverAnswers(): Promise<boolean> {
   try {
-    const res = await fetch('/api/locale-config', { cache: 'no-store', signal: AbortSignal.timeout(SERVER_TIMEOUT_MS) })
+    const res = await fetch(urlOf('GET /api/locale-config', {}), {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
+    })
     return res.ok
   } catch {
     return false

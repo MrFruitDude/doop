@@ -193,3 +193,11 @@ export function familyWeights(library: readonly CustomFont[], family: string): s
   }
   return [...weights].sort((a, b) => a - b).map(String)
 }
+
+/** What the Design panel's Font features and Variable axes controls need
+ *  from a library face: its variation axes (from `fvar`) and the OpenType
+ *  feature tags its layout tables carry (`GSUB` and `GPOS`). */
+export interface FontDetails {
+  axes: { tag: string; min: number; default: number; max: number }[]
+  features: string[]
+}

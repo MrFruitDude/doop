@@ -6,7 +6,7 @@ import { canvasPages } from '../../../shared/pages.ts'
 import type { Actor, CanvasGuide } from '../../../shared/types.ts'
 import type { PageIconName } from '../../../shared/pageLook.ts'
 import { broadcast, emitEvent, logActivity, touch } from './effects.ts'
-import { deleteFrame } from './frames.ts'
+import { deleteFrame } from './frameDetails.ts'
 
 /* ------------------------------------------------------------------ */
 
