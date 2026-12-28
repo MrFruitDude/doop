@@ -15,6 +15,7 @@ import {
 } from '../accounts/linkedAccounts.ts'
 import { store } from '../canvas/store.ts'
 import * as workspaces from '../workspaces/workspaces.ts'
+import { workspaceRolesOf } from '../workspaces/workspaceMembers.ts'
 
 /**
  * One MCP connection, every Doop account the person linked
@@ -193,7 +194,7 @@ export function routeLinkedAccounts(server: McpServer, userId: string | undefine
     },
     async (): Promise<CallToolResult> => {
       if (!userId) return text('Error: this connection is not signed in to a Doop account', true) as CallToolResult
-      const teams = workspaces.workspaceIdsFor(userId).flatMap((id) => {
+      const teams = [...(await workspaceRolesOf(userId)).keys()].flatMap((id) => {
         const ws = workspaces.getWorkspace(id)
         return ws ? [{ id: ws.id, name: ws.name }] : []
       })

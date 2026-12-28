@@ -16,8 +16,11 @@ vi.mock('../server/models/modelAccounts.ts', () => ({
 /* the image-model preference lives in the DB; tests pick per-case */
 /* the team the server's image key pays for (IMAGE_SERVER_KEY_WORKSPACES) */
 vi.mock('../server/workspaces/workspaces.ts', () => ({
-  workspaceIdsFor: (userId: string) => (userId === 'teammate' || userId === 'drawer' ? ['ws_lumo'] : []),
   getWorkspace: (id: string) => (id === 'ws_lumo' ? { id, name: 'Lumo' } : undefined),
+}))
+vi.mock('../server/workspaces/workspaceMembers.ts', () => ({
+  workspaceRolesOf: async (userId: string) =>
+    new Map(userId === 'teammate' || userId === 'drawer' ? [['ws_lumo', 'member']] : []),
 }))
 
 vi.mock('../server/agents/imagePrefs.ts', () => ({

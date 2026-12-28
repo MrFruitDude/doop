@@ -244,7 +244,7 @@ async function dispatch(session: Session) {
     })
     if (!committed) return
     store.init([canvas])
-    announceTeamCanvas(canvas.workspaceId)
+    void announceTeamCanvas(canvas.workspaceId)
     await actions.publishQueuedCard(canvas.id, card)
     const [latest] = await db.select().from(linearSessions).where(eq(linearSessions.id, session.id))
     if (latest?.status !== 'running') {
