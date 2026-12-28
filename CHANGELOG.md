@@ -5,8 +5,7 @@
 
 ### Bug Fixes
 
-* **server:** store a change in postgres before answering and before others see it ([#1113](https://github.com/MrFruitDude/doop/issues/1113)) ([d918492](https://github.com/MrFruitDude/doop/commit/d9184926fc2667971dbd383ea1ef2be05aea5447))
-* **server:** store a change in postgres before answering and before others see it (doop-design/doop[#1113](https://github.com/MrFruitDude/doop/issues/1113)) ([06e6ba7](https://github.com/MrFruitDude/doop/commit/06e6ba7989e08e3c44ed8c43e8bea8d2db39e557))
+* **server:** store a change in postgres before answering and before others see it ([doop-design/doop#1113](https://github.com/doop-design/doop/pull/1113)) ([06e6ba7](https://github.com/MrFruitDude/doop/commit/06e6ba7989e08e3c44ed8c43e8bea8d2db39e557))
 * **sync:** give the fork's tests upstream's persist stand-in and image generator ([409a340](https://github.com/MrFruitDude/doop/commit/409a340cb5fa1bfaf052b9d1ec242a03be88ddff))
 
 ## [0.54.12](https://github.com/MrFruitDude/doop/compare/v0.54.11...v0.54.12) (2026-12-27)
