@@ -126,16 +126,9 @@ export async function listToolkits(scope: AgentScope, userId: string): Promise<S
   return SKILL_TOOLKITS.map((toolkit) => ({ ...toolkit, skills: [...toolkit.skills], added: added.has(toolkit.id) }))
 }
 
-/** Add a toolkit to a scope or take it away; false when no toolkit has that id or the person may no longer change
- *  the scope. Adding twice is fine. */
-export async function setToolkitAdded(
-  scope: AgentScope,
-  userId: string,
-  id: string,
-  added: boolean,
-  allowed: () => Promise<boolean>,
-): Promise<boolean> {
-  if (!toolkitById(id) || !(await allowed())) return false
+/** Add a toolkit to a scope or take it away; false when no toolkit has that id. Adding twice is fine. */
+export async function setToolkitAdded(scope: AgentScope, userId: string, id: string, added: boolean): Promise<boolean> {
+  if (!toolkitById(id)) return false
   const key = scopeKey(scope, userId)
   const thisOne = and(eq(t.skillToolkits.scope, key), eq(t.skillToolkits.toolkit, id))
   if (added)
