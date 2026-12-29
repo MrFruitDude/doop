@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.55.5](https://github.com/MrFruitDude/doop/compare/v0.55.4...v0.55.5) (2026-12-29)
+
+
+### Bug Fixes
+
+* **sync:** await the agent roster and drop the library gate's allowed check ([72377a1](https://github.com/MrFruitDude/doop/commit/72377a198de23754e7b18a9724eed1ef78e50e11))
+* **sync:** give the fork's MCP tool tests the shipped agent roster ([248640c](https://github.com/MrFruitDude/doop/commit/248640cfab7cd1d5a1756af1681cfcfe98159b2d))
+
+### Refactors
+
+* **billing:** take the old billing columns of workspaces out of the schema ([doop-design/doop#1149](https://github.com/doop-design/doop/pull/1149)) ([336cc7a](https://github.com/MrFruitDude/doop/commit/336cc7ae1c90cd4433ac23731b562d6313d6c12e))
+* **workspaces:** read and write custom agents in postgres only ([doop-design/doop#1148](https://github.com/doop-design/doop/pull/1148)) ([336cc7a](https://github.com/MrFruitDude/doop/commit/336cc7ae1c90cd4433ac23731b562d6313d6c12e))
+
+
 ## [0.55.4](https://github.com/MrFruitDude/doop/compare/v0.55.3...v0.55.4) (2026-12-29)
 
 
