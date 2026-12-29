@@ -21,6 +21,7 @@ import { consumeResidentTask } from '../server/workspaces/allowance.ts'
 import { isBanned } from '../server/accounts/auth.ts'
 import { announceTeamCanvas, DesignHomeError, designHome } from '../server/workspaces/designHome.ts'
 import { finishCard } from './support/cards.ts'
+import { addPeople } from './support/people.ts'
 
 vi.mock('../server/db/index.ts', async () => {
   // Real Postgres semantics, without starting a model or hitting Slack.
@@ -93,6 +94,7 @@ function eventBody(overrides: Record<string, unknown> = {}) {
 }
 
 beforeAll(async () => {
+  await addPeople(userId, 'stranger', 'other-owner')
   const app = express()
   app.use('/webhooks/slack', slackWebhookRouter())
   webhookServer = app.listen(0)

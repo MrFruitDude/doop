@@ -8,39 +8,35 @@ import {
   deleteMemberships,
   readCanvasesOnlyFor,
 } from '../db/persist.ts'
-import {
-  imageGenerations,
-  linearOAuthStates,
-  liveActivities,
-  liveActivityStarters,
-  onboardingProfiles,
-  slackOAuthStates,
-  touchIdDevices,
-} from '../db/schema.ts'
+import { imageGenerations, touchIdDevices } from '../db/schema.ts'
 import { dropPersonalAgents } from '../workspaces/customAgents.ts'
 import { dropPersonalSkills } from '../workspaces/skills.ts'
 import { store } from '../canvas/store.ts'
 import { removeMember as leaveWorkspace, workspaceRolesOf } from '../workspaces/workspaceMembers.ts'
 
 /**
- * Everything a user owns or belongs to, before better-auth removes the user
- * row (App Store rule 5.1.1(v) requires in-app account deletion). Canvases only
- * the user could reach are deleted; canvases shared with other people or living
- * in a workspace stay with them, with the user removed from the member list.
+ * What a user owns or belongs to, before better-auth removes the user row (App
+ * Store rule 5.1.1(v) requires in-app account deletion). Postgres removes with
+ * that row all that is theirs alone, by foreign keys: keys, connections,
+ * webhooks, preferences. The fork's own tables (pictures paid for, Touch ID devices, linked accounts)
+ * have no such key and are deleted here. Canvases only the user could reach are deleted;
+ * canvases shared with other people or living in a workspace stay with them,
+ * with the user removed from the member list.
  */
 export async function purgeUserData(userId: string): Promise<{ deletedCanvases: number }> {
   /* The agent installations go first: left behind, a Slack or Linear
      installation keeps its bot token, keeps queueing work billed to the
      vanished account, and blocks anyone else from connecting that workspace.
-     Both job modules import auth.ts, which imports this module — hence lazy. */
-  const [slack, linear] = await Promise.all([
+     Automations go here too, to end their cards on canvases that stay.
+     All three modules import auth.ts, which imports this module — hence lazy. */
+  const [slack, linear, automations] = await Promise.all([
     import('../integrations/slack/jobs.ts'),
     import('../integrations/linear/jobs.ts'),
+    import('../integrations/automations.ts'),
   ])
   await slack.disconnectAgent(userId)
   await linear.disconnectAgent(userId)
-  await db.delete(slackOAuthStates).where(eq(slackOAuthStates.userId, userId))
-  await db.delete(linearOAuthStates).where(eq(linearOAuthStates.userId, userId))
+  await automations.deleteAutomationsOf(userId)
   /* which canvases, and the invites, as Postgres has them: each is changed there first, awaited,
      then the copy this server holds follows (its viewers are told, its actor sockets close) */
   let deletedCanvases = 0
@@ -54,13 +50,10 @@ export async function purgeUserData(userId: string): Promise<{ deletedCanvases: 
   }
   for (const canvasId of await accessWrite(deleteMemberships(userId))) store.memberRemoved(canvasId, userId)
   for (const workspaceId of (await workspaceRolesOf(userId)).keys()) await leaveWorkspace(workspaceId, userId)
-  await db.delete(liveActivities).where(eq(liveActivities.userId, userId))
-  await db.delete(liveActivityStarters).where(eq(liveActivityStarters.userId, userId))
-  /* the prompts of the pictures they paid for; the pictures stay with the canvases using them */
-  await db.delete(imageGenerations).where(eq(imageGenerations.payerId, userId))
-  await db.delete(onboardingProfiles).where(eq(onboardingProfiles.userId, userId))
   await dropPersonalAgents(userId)
   await dropPersonalSkills(userId)
+  /* the prompts of the pictures they paid for; the pictures stay with the canvases using them */
+  await db.delete(imageGenerations).where(eq(imageGenerations.payerId, userId))
   await db.delete(touchIdDevices).where(eq(touchIdDevices.userId, userId))
   /* the accounts they linked on other servers: their grants there are ended too (best effort) */
   const { dropLinkedAccounts } = await import('./linkedAccounts.ts')

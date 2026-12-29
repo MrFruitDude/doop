@@ -1,7 +1,7 @@
 import { awaited, swallow, stopRetryDelays, writeCounts, waitForWrites } from './writes/lifecycle.ts'
 import { componentCount, componentWritePending, pendingComponentWrites } from './writes/componentQueue.ts'
 import { forgetRevisionsFiled, noteStored } from './writes/componentRows.ts'
-import { canvasColumns, holdFolder, insertColumns, insertCopiedFrames } from './writes/canvasRow.ts'
+import { canvasColumns, insertColumns, insertCopiedFrames, pendingActorRevoke } from './writes/canvasRow.ts'
 import type { RowBatch } from './writes/rowBatch.ts'
 import {
   queueVersionWrite,
@@ -38,10 +38,10 @@ import {
 } from 'drizzle-orm'
 import { answered } from './guardedPool.ts'
 import { db, type Db } from './index.ts'
-import { pendingActorRevoke } from '../workspaces/accessReads.ts'
 import { fileActorOutline } from '../canvas/actor/actorBackend.ts'
 import { noteActorCanvases } from '../canvas/actor/actorFrames.ts'
 import { backendNamed, backendOf } from '../canvas/canvasBackend.ts'
+import { setPublication } from './publication.ts'
 import { committing, forgetOwed, inCanvasOrder } from './writes/commitQueue.ts'
 import * as t from './schema.ts'
 import { agentKeyOf } from '../../shared/agentIdentity.ts'
@@ -123,7 +123,7 @@ export async function writeCanvasAccess(
   change: CanvasAccessChange,
 ): Promise<{ linkClosed: boolean; unlisted: boolean; token: string | null }> {
   return db.transaction(async (tx) => {
-    /* rows are locked workspace, folder, canvas: the order a workspace's sharing policy takes
+    /* rows are locked workspace, then canvas: the order a workspace's sharing policy takes
        its row and its canvases' in (server/workspaces/workspaces.ts `setLinkSharing`), so the two never
        wait on each other. Which workspace is read first, without a lock */
     const [filed] = await tx
@@ -139,9 +139,6 @@ export async function writeCanvasAccess(
           .where(eq(t.workspaces.id, workspaceId))
           .for('share')
       : []
-    /* a folder it is filed in is held too: one deleted meanwhile takes no canvas
-       (server/workspaces/folders.ts `deleteFolder` takes the same row) */
-    if (change.folderId) await holdFolder(tx, change.folderId)
     const [row] = await tx
       .select({ workspaceId: t.canvases.workspaceId, linkAccess: t.canvases.linkAccess })
       .from(t.canvases)
@@ -186,18 +183,12 @@ export async function claimCanvasRow(canvasId: string, ownerId: string): Promise
  *  every canvas a request can see has a row to decide its access from. */
 export function insertCanvas(c: Canvas): Promise<void> {
   noteActorSettings(c)
-  return awaited(insertCanvasRow(insertColumns(c)))
+  return awaited(insertCanvasIn(db, c))
 }
 
-/* a canvas made in a folder holds the folder's row as a move into it does (`writeCanvasAccess`),
-   so one deleted since the request checked it takes no canvas */
-async function insertCanvasRow(row: ReturnType<typeof insertColumns>): Promise<void> {
-  const { folderId } = row
-  if (!folderId) return void (await db.insert(t.canvases).values(row))
-  await db.transaction(async (tx) => {
-    await holdFolder(tx, folderId)
-    await tx.insert(t.canvases).values(row)
-  })
+/** The same in the caller's transaction, beside rows of its own. */
+export async function insertCanvasIn(tx: Pick<Db, 'insert'>, c: Canvas): Promise<void> {
+  await tx.insert(t.canvases).values(insertColumns(c))
 }
 
 /** List a canvas in the Community gallery or describe it again (keeping its first listing date),
@@ -410,9 +401,14 @@ export function deleteLibraryComponent(rows: RowBatch, canvasId: string, id: str
   rows.drop(t.libraryComponents, { canvasId, id })
 }
 
-export async function loadLibraryComponents(): Promise<LibraryComponent[]> {
-  const rows = await db.select().from(t.libraryComponents).orderBy(t.libraryComponents.name)
-  return rows.map(({ code, nested, ...row }) => ({ ...row, ...(code ? { code } : {}), ...(nested ? { nested } : {}) }))
+/** The canvases of a workspace that have published a library. */
+export async function libraryCanvasIds(workspaceId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ id: t.canvases.id })
+    .from(t.canvases)
+    .innerJoin(t.libraryComponents, eq(t.libraryComponents.canvasId, t.canvases.id))
+    .where(eq(t.canvases.workspaceId, workspaceId))
+  return rows.map((row) => row.id)
 }
 
 export function saveGuideline(rows: RowBatch, canvasId: string, doc: GuidelineDoc) {
@@ -1041,6 +1037,19 @@ async function changeWorkIn(
   }
   tried.tasks = changed
   return { stored: changed, now: changed }
+}
+
+/** Store a new card in the caller's transaction, beside the row that waits for it (Slack, Linear, automations). */
+export async function insertCardIn(tx: Pick<Db, 'insert'>, canvasId: string, card: AgentTask): Promise<void> {
+  await tx.insert(t.tasks).values(storable(taskRow(canvasId, card)))
+}
+
+/** Fail the cards among these that are still open, in the caller's transaction. */
+export async function failCardsIn(tx: Pick<Db, 'update'>, ids: string[], failureReason: string): Promise<void> {
+  await tx
+    .update(t.tasks)
+    .set({ failedAt: Date.now(), failureReason })
+    .where(and(inArray(t.tasks.id, ids), isNull(t.tasks.endedAt)))
 }
 
 async function landed(tx: WorkTx, transaction: string): Promise<boolean> {
@@ -1748,10 +1757,11 @@ export async function anyCanvas(): Promise<boolean> {
   return row !== undefined
 }
 
-/** One canvas: its row, its frames without their HTML, members, components, tokens and guidelines.
+/** One canvas: its row, its frames without their HTML, members, components, tokens, guidelines and
+ *  what it has published (publication.ts).
  *  What `store.open` reads for a canvas that is not in memory. Undefined when it has no row. */
 export async function readCanvas(canvasId: string): Promise<Canvas | undefined> {
-  const [[c], frameRows, guidelineRows, componentRows, tokenRows, memberRows] = await Promise.all([
+  const [[c], frameRows, guidelineRows, componentRows, tokenRows, memberRows, libraryRows] = await Promise.all([
     db.select().from(t.canvases).where(eq(t.canvases.id, canvasId)),
     /* every column but html: frame HTML is most of the database and loads
        per canvas when something needs it (store.load) */
@@ -1764,6 +1774,11 @@ export async function readCanvas(canvasId: string): Promise<Canvas | undefined> 
       .where(eq(t.designTokens.canvasId, canvasId))
       .orderBy(t.designTokens.order, t.designTokens.name),
     db.select().from(t.canvasMembers).where(eq(t.canvasMembers.canvasId, canvasId)).orderBy(t.canvasMembers.addedAt),
+    db
+      .select()
+      .from(t.libraryComponents)
+      .where(eq(t.libraryComponents.canvasId, canvasId))
+      .orderBy(t.libraryComponents.name),
   ])
 
   if (!c) return undefined
@@ -1818,6 +1833,14 @@ export async function readCanvas(canvasId: string): Promise<Canvas | undefined> 
     noteStored(read)
     ;(canvas.components ??= []).push(read)
   }
+  setPublication(
+    canvas,
+    libraryRows.map(({ code, nested, ...row }) => ({
+      ...row,
+      ...(code ? { code } : {}),
+      ...(nested ? { nested } : {}),
+    })),
+  )
   for (const g of guidelineRows) {
     ;(canvas.guidelines ??= []).push({
       name: g.name,

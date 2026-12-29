@@ -3,7 +3,7 @@ import { reportError } from '../ops/errorReports.ts'
 import { env } from '../env.ts'
 import express from 'express'
 import { provided, refuse, routesOn, signedIn } from '../http/apiRoute.ts'
-import { and, asc, desc, eq, inArray, isNotNull, or } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { nanoid } from 'nanoid'
 import { db } from '../db/index.ts'
 import * as t from '../db/schema.ts'
@@ -17,25 +17,29 @@ import { mayGrow, readBilling, readBillings, workspaceActive, type WorkspaceBill
 import {
   acceptInvite,
   addMember,
+  createInvite,
+  deleteInvite,
+  insertMember,
+  listInvites,
   listMembers,
   memberRole,
   removeMember,
   roleAtLeast,
   setRole,
   tellMembers,
+  workspaceMemberIds,
   workspaceRolesOf,
 } from './workspaceMembers.ts'
 import { mailerConfigured, sendMail } from '../ops/mailer.ts'
-import { forgetWorkspaceFonts } from '../assets/fontLibrary.ts'
 import { notifyUsers } from '../http/userEvents.ts'
 import * as folders from './folders.ts'
-import { accessWrite, forgetPeopleAccess, pendingActorRevoke } from './accessReads.ts'
+import { accessWrite, forgetPeopleAccess } from './accessReads.ts'
+import { closeSharingIn, leaveWorkspaceIn } from '../db/writes/canvasRow.ts'
 import { mustSave, NotSaved } from '../db/writes/notSaved.ts'
 import { countWorkspaceCanvases } from '../canvas/canvasRows.ts'
 import { avatarUrl } from '../../shared/avatar.ts'
 import { storeFaceImage } from '../accounts/avatars.ts'
 import { isWorkspaceActive } from '../../shared/billing.ts'
-import { isWorkspaceRole } from '../../shared/types.ts'
 import { DEFAULT_FRAME_STATUSES, parseFrameStatuses, type FrameStatus } from '../../shared/frameStatuses.ts'
 import type { ApprovalPolicy, PersonalCanvasPolicy } from '../../shared/folders.ts'
 import { messageOf } from '../http/http.ts'
@@ -43,7 +47,6 @@ import type {
   LibraryPublishPolicy,
   LinkSharingPolicy,
   WorkspaceDetail,
-  WorkspaceInvite,
   WorkspaceRole,
   WorkspaceSummary,
 } from '../../shared/types.ts'
@@ -230,9 +233,7 @@ export async function createWorkspace(name: string, ownerId: string): Promise<Wo
         .insert(t.workspaces)
         .values({ id: nanoid(10), name, ownerId, createdAt: now, updatedAt: now })
         .returning()
-      await tx
-        .insert(t.workspaceMembers)
-        .values({ workspaceId: made!.id, userId: ownerId, role: 'owner', addedBy: ownerId, addedAt: now })
+      await insertMember(tx, { workspaceId: made!.id, userId: ownerId, role: 'owner', addedBy: ownerId })
       return made!
     }),
   )
@@ -282,13 +283,6 @@ export function onCanvasSharingClosed(listener: (canvasId: string) => void) {
   sharingClosed = listener
 }
 
-/** What makes a canvas private: no share link, no gallery listing. */
-const PRIVATE = { linkAccess: null, publishedAt: null, description: null, category: null }
-
-/** The canvases of a workspace shared by link or listed in the gallery. */
-const sharedOrListedIn = (workspaceId: string) =>
-  and(eq(t.canvases.workspaceId, workspaceId), or(isNotNull(t.canvases.linkAccess), isNotNull(t.canvases.publishedAt)))
-
 /** Allow or stop sharing the workspace's canvases beyond the team. Stopping
  *  makes every canvas in it private at once: its share link goes back to no
  *  access and it leaves the Community gallery, so allowing sharing again
@@ -303,16 +297,15 @@ async function setLinkSharing(id: string, linkSharing: LinkSharingPolicy): Promi
     db.transaction(async (tx) => {
       await tx.update(t.workspaces).set({ linkSharing, updatedAt: Date.now() }).where(eq(t.workspaces.id, id))
       if (linkSharing === 'allowed') return undefined
-      const ids = { id: t.canvases.id }
-      const closed = await tx.update(t.canvases).set(PRIVATE).where(sharedOrListedIn(id)).returning(ids)
-      const all = await tx.select(ids).from(t.canvases).where(eq(t.canvases.workspaceId, id))
+      const closed = await closeSharingIn(tx, id)
+      const all = await tx.select({ id: t.canvases.id }).from(t.canvases).where(eq(t.canvases.workspaceId, id))
       return { closed, all }
     }),
   )
   if (!canvases) return
   /* the server's copies of every canvas of it follow, a row made private by hand included */
   const held = store.closePublicSharing(canvases.all.map((row) => row.id))
-  const closed = [...new Set([...canvases.closed.map((row) => row.id), ...held])]
+  const closed = [...new Set([...canvases.closed, ...held])]
   for (const canvasId of closed) sharingClosed(canvasId)
   revokeActorAccess(...closed)
 }
@@ -335,18 +328,11 @@ async function deleteWorkspace(id: string): Promise<void> {
       /* the workspace's row first, then its canvases': the order every access write takes them
          in (server/db/persist.ts `writeCanvasAccess`), so the two never wait on each other */
       await tx.select({ id: t.workspaces.id }).from(t.workspaces).where(eq(t.workspaces.id, id)).for('update')
-      const canvases = await tx
-        .update(t.canvases)
-        .set({ workspaceId: null, folderId: null, pendingActorRevoke: pendingActorRevoke() })
-        .where(eq(t.canvases.workspaceId, id))
-        .returning({ id: t.canvases.id, token: t.canvases.pendingActorRevoke })
-      const people = await tx
-        .delete(t.workspaceMembers)
-        .where(eq(t.workspaceMembers.workspaceId, id))
-        .returning({ userId: t.workspaceMembers.userId })
+      const canvases = await leaveWorkspaceIn(tx, id)
+      const people = await workspaceMemberIds(id, tx)
       /* Postgres removes everything else it has with its row (`onDelete` in server/db/schema.ts) */
       await tx.delete(t.workspaces).where(eq(t.workspaces.id, id))
-      return { moved: canvases, former: people.map((person) => person.userId) }
+      return { moved: canvases, former: people }
     }),
   )
   /* The workspace query now finds nothing. A socket can outlive both eviction and restart. */
@@ -356,62 +342,11 @@ async function deleteWorkspace(id: string): Promise<void> {
      here that the server's copy files elsewhere */
   folders.accessChanged(id)
   notifyUsers(former, { type: 'canvases' })
-  await forgetWorkspaceFonts(id)
   /* each canvas now has its owner's personal team: its open room hears it once it has been
      decided again, so a former member never does (store.onAccessChanged, server/realtime/access.ts) */
 }
 
-/* ---- members ---- */
-
-/** A new account joins the instance's default workspace (Admin → Sign-in)
- *  as a member. Nothing to do without one, with one that cannot grow
- *  (billing), or for someone already in it. Called from sign-up and verification, which go on
- *  whatever fails here: they are left out, as for an inactive workspace. */
-export async function joinDefaultWorkspace(userId: string, workspaceId: string | null): Promise<void> {
-  if (!workspaceId) return
-  try {
-    const ws = await getWorkspace(workspaceId)
-    if (!ws) return
-    if (await workspaceActive(ws.id)) await addMember(ws.id, userId, 'member', ws.ownerId)
-    else console.warn(`[workspaces] default workspace ${ws.name} is inactive — ${userId} not added`)
-  } catch (error) {
-    console.error(`[workspaces] ${userId} could not join the default workspace ${workspaceId}`, error)
-  }
-}
-
 /* ---- invites for people without an account ---- */
-
-async function createInvite(workspaceId: string, email: string, role: WorkspaceRole, invitedBy: string) {
-  const invite = { id: nanoid(12), workspaceId, email, role, invitedBy, createdAt: Date.now() }
-  await db
-    .insert(t.workspaceInvites)
-    .values(invite)
-    .onConflictDoUpdate({
-      target: [t.workspaceInvites.workspaceId, t.workspaceInvites.email],
-      set: { role, invitedBy, createdAt: invite.createdAt },
-    })
-  return invite
-}
-
-async function listInvites(workspaceId: string): Promise<WorkspaceInvite[]> {
-  const rows = await db
-    .select({
-      id: t.workspaceInvites.id,
-      email: t.workspaceInvites.email,
-      role: t.workspaceInvites.role,
-      invitedByName: authSchema.user.name,
-      createdAt: t.workspaceInvites.createdAt,
-    })
-    .from(t.workspaceInvites)
-    .leftJoin(authSchema.user, eq(authSchema.user.id, t.workspaceInvites.invitedBy))
-    .where(eq(t.workspaceInvites.workspaceId, workspaceId))
-    .orderBy(desc(t.workspaceInvites.createdAt))
-  return rows.map((row) => ({
-    ...row,
-    role: isWorkspaceRole(row.role) ? row.role : 'member',
-    invitedByName: row.invitedByName ?? 'someone',
-  }))
-}
 
 /** Invites can only be honoured for an address someone has proven they
  *  own. With a mailer that is email verification; without one nobody can
@@ -605,9 +540,7 @@ on('DELETE /api/workspaces/:id/members/:userId', workspace(), async ({ workspace
 })
 
 on('DELETE /api/workspaces/:id/invites/:inviteId', workspace('admin'), async ({ workspace: ws, params }) => {
-  await db
-    .delete(t.workspaceInvites)
-    .where(and(eq(t.workspaceInvites.workspaceId, ws.id), eq(t.workspaceInvites.id, params.inviteId)))
+  await deleteInvite(ws.id, params.inviteId)
   return { ok: true }
 })
 

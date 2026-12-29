@@ -58,7 +58,6 @@ export const POINTING_UP = {
     'canvas/actor/actorFrames',
     'canvas/canvasBackend',
     'canvas/frames/frameHtml',
-    'workspaces/accessReads',
   ],
   'db/writes/actorFrameRows': ['canvas/actor/actorFrames', 'canvas/frames/frameHtml'],
   'db/writes/canvasRow': ['canvas/frames/frameCopies', 'canvas/frames/frameSnapshot'],
@@ -87,7 +86,6 @@ export const POINTING_UP = {
   'workspaces/entitlements': ['canvas/store'],
   'workspaces/workspaces': [
     'accounts/avatars', // this fork's team picture
-    'assets/fontLibrary',
     'canvas/actor/actorFrames',
     'canvas/canvasRows',
     'canvas/store',

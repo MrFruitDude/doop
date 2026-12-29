@@ -7,6 +7,7 @@ import { nanoid } from 'nanoid'
 import { db } from '../db/index.ts'
 import { automationApprovals, automationRuns, automations, tasks } from '../db/schema.ts'
 import { detached } from '../db/writes/journal.ts'
+import * as persist from '../db/persist.ts'
 import { NO_PAGES, store } from '../canvas/store.ts'
 import * as actions from '../canvas/actions.ts'
 import * as allowance from '../workspaces/allowance.ts'
@@ -311,11 +312,12 @@ export async function updateAutomation(
 
 export async function deleteAutomation(ownerId: string, id: string): Promise<boolean> {
   const canceled = await db.transaction(async (tx) => {
-    const gone = await tx
-      .delete(automations)
+    const [owned] = await tx
+      .select({ id: automations.id })
+      .from(automations)
       .where(and(eq(automations.id, id), eq(automations.ownerId, ownerId)))
-      .returning({ id: automations.id })
-    if (!gone.length) return undefined
+      .for('update')
+    if (!owned) return undefined
     // This update serializes with queueAgent's task commit, so even a task
     // dispatched concurrently with deletion is included in cancellation.
     const active = await tx
@@ -323,8 +325,8 @@ export async function deleteAutomation(ownerId: string, id: string): Promise<boo
       .set({ status: 'failed', endedAt: Date.now() })
       .where(and(eq(automationRuns.automationId, id), eq(automationRuns.status, 'running')))
       .returning()
-    await tx.delete(automationRuns).where(eq(automationRuns.automationId, id))
-    await tx.delete(automationApprovals).where(eq(automationApprovals.automationId, id))
+    /* its runs and approval receipts go with it */
+    await tx.delete(automations).where(eq(automations.id, id))
     return active
   })
   if (!canceled) return false
@@ -334,6 +336,12 @@ export async function deleteAutomation(ownerId: string, id: string): Promise<boo
     await actions.failCard(step.canvasId, run.state.taskId, 'The automation was deleted')
   }
   return true
+}
+
+/** Those of an account being deleted, each with the card it has at work. */
+export async function deleteAutomationsOf(ownerId: string): Promise<void> {
+  const owned = await db.select({ id: automations.id }).from(automations).where(eq(automations.ownerId, ownerId))
+  for (const { id } of owned) await deleteAutomation(ownerId, id)
 }
 
 export async function listRuns(ownerId: string, id: string, before?: number): Promise<AutomationRun[] | undefined> {
@@ -505,18 +513,7 @@ async function queueAgent(
         )
         .returning({ id: automationRuns.id })
       if (!updated.length) throw new StepError('The automation was stopped')
-      await tx.insert(tasks).values({
-        id: card.id,
-        canvasId: step.canvasId,
-        agentName: card.agentName,
-        color: card.color,
-        status: card.status,
-        startedAt: card.startedAt,
-        queuedBy: card.queuedBy,
-        queuedByUserId: row.ownerId,
-        pipeline: pipeline.join(','),
-        stage: 0,
-      })
+      await persist.insertCardIn(tx, step.canvasId, card)
     })
     committed = true
     actions.publishQueuedCard(step.canvasId, card)
