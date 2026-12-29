@@ -5,11 +5,12 @@ import { canvasPages, framePageId, samePages } from '../../shared/pages'
 import type { CanvasPageInfo } from '../../shared/types'
 import { canEditOpenCanvas, useStore } from '../lib/store'
 import { savePages, duplicatePage, moveFramesToPage, setPageDividers, setPageIcon } from '../lib/pageEdits'
+import { tellEditFailed } from '../lib/tellEditFailed'
 import { beginMutation } from '../lib/editorMutation'
 import { copyPageLink } from '../lib/pageUrl'
 import { actionById } from '../lib/actions/registry'
 import { chordHint, firstChord } from '../lib/actions/chords'
-import { api, ApiError } from '../lib/api'
+import { api } from '../lib/api'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Pressable } from './ui/pressable'
@@ -99,8 +100,9 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
     setBusy(true)
     try {
       await moveFramesToPage(canvas, movableIds, pageId)
-    } catch {
-      if (isCurrent()) useStore.getState().pushNotice(t('panels.pagesMoveFailed'))
+    } catch (error) {
+      const says = t('panels.pagesMoveFailed')
+      tellEditFailed(says, { error, canvasId, says, shown: isCurrent() })
     } finally {
       setBusy(false)
     }
@@ -126,15 +128,7 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
         await savePages(current, next, selectId, dividers)
         return isCurrent()
       } catch (error) {
-        if (isCurrent()) {
-          useStore
-            .getState()
-            .pushNotice(
-              error instanceof ApiError && typeof error.body.error === 'string'
-                ? error.body.error
-                : t('panels.pagesSaveFailed'),
-            )
-        }
+        tellEditFailed(t('panels.pagesSaveFailed'), { error, canvasId, shown: isCurrent() })
         return false
       } finally {
         setBusy(false)
@@ -156,14 +150,11 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
       for (const id of deleting.ids)
         if (useStore.getState().canvas?.frames.some((f) => f.id === id)) state.removeFrame(id)
     } catch (error) {
-      if (useStore.getState().canvas?.id === canvas.id)
-        useStore
-          .getState()
-          .pushNotice(
-            error instanceof ApiError && typeof error.body.error === 'string'
-              ? error.body.error
-              : t('panels.pagesSaveFailed'),
-          )
+      tellEditFailed(t('panels.pagesSaveFailed'), {
+        error,
+        canvasId: canvas.id,
+        shown: useStore.getState().canvas?.id === canvas.id,
+      })
     } finally {
       setBusy(false)
     }
@@ -269,14 +260,7 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
       try {
         await duplicatePage(current, pageId)
       } catch (error) {
-        if (!isCurrent()) return
-        useStore
-          .getState()
-          .pushNotice(
-            error instanceof ApiError && typeof error.body.error === 'string'
-              ? error.body.error
-              : t('panels.pagesDuplicateFailed'),
-          )
+        tellEditFailed(t('panels.pagesDuplicateFailed'), { error, canvasId, shown: isCurrent() })
       } finally {
         setBusy(false)
       }
@@ -290,8 +274,12 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
   function changeIcon(pageId: string, icon: PageIconName | null) {
     const { canvas } = useStore.getState()
     if (canvas?.id !== canvasId) return
-    setPageIcon(canvas, pageId, icon).catch(() => {
-      if (useStore.getState().canvas?.id === canvasId) useStore.getState().pushNotice(t('panels.pagesLookFailed'))
+    setPageIcon(canvas, pageId, icon).catch((error: unknown) => {
+      tellEditFailed(t('panels.pagesLookFailed'), {
+        error,
+        canvasId,
+        shown: useStore.getState().canvas?.id === canvasId,
+      })
     })
   }
 
@@ -302,8 +290,12 @@ export function PagesPanel({ canvasId, onFind }: { canvasId: string; onFind: () 
       if (!current || current.id !== canvasId) return
       try {
         await setPageDividers(current, edit)
-      } catch {
-        if (useStore.getState().canvas?.id === canvasId) useStore.getState().pushNotice(t('panels.pagesLookFailed'))
+      } catch (error) {
+        tellEditFailed(t('panels.pagesLookFailed'), {
+          error,
+          canvasId,
+          shown: useStore.getState().canvas?.id === canvasId,
+        })
       }
     })
     saveQueue.current = task

@@ -911,7 +911,8 @@ export function useElementMove(frame: Frame, session: FrameSession, layoutZoom: 
         pickedHere = selected ? pickedSelectors(pickedFrom) : []
       }
       const ready = prepareCaptureStyles(frame.html)
-      if (ready && !(await ready.then(() => true).catch(captureLoadFailed))) return undefined
+      if (ready && !(await ready.then(() => true).catch((error: unknown) => captureLoadFailed(error, frame.canvasId))))
+        return undefined
       if (!(await session.show())) return undefined
       /* a copy is made of a layer, a drawing included, by the layer move */
       return frame.html.includes(DOOP_ATTR.drawing) && !duplicating

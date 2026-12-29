@@ -20,6 +20,7 @@ import { elementExportTarget, elementHtml, elementSource, isElementHidden, isEle
 import { copySourceLocation, openSourceInEditor, readElementSource, shortSourceLabel } from '../lib/sourceLink'
 import { MOD_KEY } from '../lib/keys'
 import { canEditOpenCanvas, pickedSelectors, useStore } from '../lib/store'
+import { tellEditFailed } from '../lib/tellEditFailed'
 import { useT } from '../lib/i18n'
 import { saveInstanceChange } from '../lib/propertyEdits'
 import {
@@ -124,7 +125,7 @@ function ElementMenuItems({ frame: shown, selector, hit, onExport }: ElementItem
       }
       // A live placement with an ambiguous path cannot safely fall back
       // to an unconditional instance write.
-      return state.pushNotice(t('components.changeFailed'))
+      return tellEditFailed(t('components.changeFailed'), { frameId: frame.id })
     }
     return changeInstance(frame, action === 'reset' ? { instanceId, reset: true } : { instanceId, detach: true })
   }

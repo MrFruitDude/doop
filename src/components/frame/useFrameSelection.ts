@@ -8,6 +8,7 @@ import { hasLocalEdit } from '../../lib/localEdits'
 import { holdSelection, pickedIn, pickedSelectors, useStore } from '../../lib/store'
 import { designOffset } from './coordinates'
 import { useSessionState } from './useFrameSession'
+import { tellEditFailed } from '../../lib/tellEditFailed'
 
 type Point = { x: number; y: number }
 
@@ -71,7 +72,7 @@ export function useFrameSelection({ frame, session, selected, openThread, resizi
         if (seen) return
         /* The live document decides what a link or a Layers row names, nodes its scripts made or removed included. */
         s.setInspectorOpen(true)
-        s.pushNotice(translate('stage.elementGone'))
+        tellEditFailed(translate('stage.elementGone'), { frameId: frame.id })
       }),
     [session, frame.id, picked],
   )
