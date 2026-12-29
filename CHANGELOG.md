@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.55.4](https://github.com/MrFruitDude/doop/compare/v0.55.3...v0.55.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **editor:** keep a press during a zoom's swap when chrome finds it around the stage ([doop-design/doop#1147](https://github.com/doop-design/doop/pull/1147)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **editor:** keep frames clickable right after a zoom ([doop-design/doop#1138](https://github.com/doop-design/doop/pull/1138)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **workspaces:** have postgres remove everything a workspace has with it ([doop-design/doop#1144](https://github.com/doop-design/doop/pull/1144)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+
+
+### Documentation
+
+* **context:** ask changes to remove the code they replace ([doop-design/doop#1143](https://github.com/doop-design/doop/pull/1143)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+
+
+### Refactors
+
+* **agents:** have a run hear which of its cards ended ([doop-design/doop#1136](https://github.com/doop-design/doop/pull/1136)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **canvas:** keep tasks given to agents in postgres only ([doop-design/doop#1137](https://github.com/doop-design/doop/pull/1137)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* remove what is left of the old board ([doop-design/doop#1140](https://github.com/doop-design/doop/pull/1140)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **components:** take the retired history column out of the schema ([doop-design/doop#1142](https://github.com/doop-design/doop/pull/1142)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **workspaces:** read and write skills in postgres only ([doop-design/doop#1146](https://github.com/doop-design/doop/pull/1146)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+
+
 ## [0.55.3](https://github.com/MrFruitDude/doop/compare/v0.55.2...v0.55.3) (2026-12-28)
 
 
