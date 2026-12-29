@@ -17,7 +17,6 @@ import {
   fetchRepoFile,
   fetchTreePaths,
   getConnection,
-  githubFrameMarker,
   markSynced,
   wrapGeneratedHtml,
   wrapRepoHtml,
@@ -25,6 +24,8 @@ import {
 } from './github.ts'
 import type Anthropic from '@anthropic-ai/sdk'
 import { inlineDataRefusal } from '../canvas/frames/inlineData.ts'
+import { fromGithub } from '../canvas/frames/importMarker.ts'
+import { frameImportedFrom } from '../canvas/frames/storedText.ts'
 import type { Actor, AgentTask, Frame, RepoScreenRef } from '../../shared/types.ts'
 
 /**
@@ -394,11 +395,11 @@ const ROW_WIDTH = 3200
  *  grid is derived from the frames on the canvas, not remembered, so it
  *  survives restarts and frames finishing in any order. */
 export function nextRepoFramePosition(
-  frames: Pick<Frame, 'x' | 'y' | 'width' | 'height' | 'html'>[],
+  frames: readonly Frame[],
   connectionId: string,
   width: number,
 ): { x: number; y: number } {
-  const siblings = frames.filter((f) => githubFrameMarker(f.html)?.connectionId === connectionId)
+  const siblings = frames.filter((f) => frameImportedFrom(f) === fromGithub(connectionId))
   if (!siblings.length) {
     const rightmost = frames.reduce((right, f) => Math.max(right, f.x + f.width), 0)
     return { x: frames.length ? rightmost + GAP : 120, y: 120 }

@@ -729,6 +729,13 @@
       "when": 1798558142681,
       "tag": "0104_fork_account_foreign_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798558142682,
+      "tag": "0098_frame_imported_from",
+      "breakpoints": true
     }
   ]
 }
