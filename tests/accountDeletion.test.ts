@@ -71,8 +71,8 @@ it('deletes the canvases nobody else can reach, and takes the user off the rest'
   expect(rig.workspaces.get('ws1')?.has('alice')).toBe(false)
   expect(rig.workspaces.get('ws1')?.has('bob')).toBe(true)
   // the person's own custom agents and their changes to the built-in ones, their own skills and toolkits,
-  // the Macs that sign in with Touch ID, the provenance of the pictures they paid for
-  expect(rig.dbDeletes).toBe(6)
+  // the provenance of the pictures they paid for
+  expect(rig.dbDeletes).toBe(5)
 })
 
 it('disconnects the Slack and Linear agents, so no installation outlives its installer', async () => {

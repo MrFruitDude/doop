@@ -8,7 +8,7 @@ import {
   deleteMemberships,
   readCanvasesOnlyFor,
 } from '../db/persist.ts'
-import { imageGenerations, touchIdDevices } from '../db/schema.ts'
+import { imageGenerations } from '../db/schema.ts'
 import { dropPersonalAgents } from '../workspaces/customAgents.ts'
 import { dropPersonalSkills } from '../workspaces/skills.ts'
 import { store } from '../canvas/store.ts'
@@ -18,8 +18,9 @@ import { removeMember as leaveWorkspace, workspaceRolesOf } from '../workspaces/
  * What a user owns or belongs to, before better-auth removes the user row (App
  * Store rule 5.1.1(v) requires in-app account deletion). Postgres removes with
  * that row all that is theirs alone, by foreign keys: keys, connections,
- * webhooks, preferences. The fork's own tables (pictures paid for, Touch ID devices, linked accounts)
- * have no such key and are deleted here. Canvases only the user could reach are deleted;
+ * webhooks, preferences, and the fork's Touch ID devices, linked accounts and
+ * launches (0104). The prompts of pictures they paid for name them as payer,
+ * with no key, and go here. Canvases only the user could reach are deleted;
  * canvases shared with other people or living in a workspace stay with them,
  * with the user removed from the member list.
  */
@@ -54,8 +55,8 @@ export async function purgeUserData(userId: string): Promise<{ deletedCanvases: 
   await dropPersonalSkills(userId)
   /* the prompts of the pictures they paid for; the pictures stay with the canvases using them */
   await db.delete(imageGenerations).where(eq(imageGenerations.payerId, userId))
-  await db.delete(touchIdDevices).where(eq(touchIdDevices.userId, userId))
-  /* the accounts they linked on other servers: their grants there are ended too (best effort) */
+  /* the accounts they linked on other servers: their grants there are ended first (best effort), while the rows
+     that hold them are still there */
   const { dropLinkedAccounts } = await import('./linkedAccounts.ts')
   await dropLinkedAccounts(userId)
   return { deletedCanvases }

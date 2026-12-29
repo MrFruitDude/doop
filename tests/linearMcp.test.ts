@@ -20,7 +20,7 @@ let upstream: Server
 let revoked = false
 
 beforeAll(async () => {
-  await addPeople('alice', 'bob')
+  await addPeople('alice', 'bob', 'carol')
   upstream = createServer((req, res) => {
     let raw = ''
     req.on('data', (chunk) => {

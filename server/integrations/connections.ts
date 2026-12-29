@@ -23,7 +23,15 @@ export async function saveConnection(
     Partial<Pick<Connection, 'refreshToken' | 'expiresAt' | 'apiBase' | 'apiUrl'>>,
 ): Promise<void> {
   const now = Date.now()
-  const values = { refreshToken: null, expiresAt: null, apiBase: null, apiUrl: null, ...connection, connectedAt: now, updatedAt: now }
+  const values = {
+    refreshToken: null,
+    expiresAt: null,
+    apiBase: null,
+    apiUrl: null,
+    ...connection,
+    connectedAt: now,
+    updatedAt: now,
+  }
   await db
     .insert(integrations)
     .values({ id: nanoid(8), userId, provider, ...values })

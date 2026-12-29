@@ -630,7 +630,7 @@ export const touchIdDevices = pgTable(
   'touch_id_devices',
   {
     id: text('id').primaryKey(),
-    userId: text('user_id').notNull(),
+    userId: ownedBy('user_id'),
     /** the Mac's name, as its app reported it */
     name: text('name').notNull(),
     /** sha256 hex of the device secret */
@@ -648,7 +648,7 @@ export const linkedAccounts = pgTable(
   'linked_accounts',
   {
     id: text('id').primaryKey(),
-    userId: text('user_id').notNull(),
+    userId: ownedBy('user_id'),
     /** the other server's origin */
     origin: text('origin').notNull(),
     /** this server's client id there */
@@ -1632,7 +1632,7 @@ export const launches = pgTable(
   {
     id: text('id').primaryKey(),
     /** the launch host account that started it, the team's first admin */
-    ownerId: text('owner_id').notNull(),
+    ownerId: ownedBy('owner_id'),
     teamName: text('team_name').notNull(),
     /** the shared address's label; unique across launches */
     slug: text('slug').notNull(),
