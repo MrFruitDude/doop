@@ -13,7 +13,8 @@ import { consumeResidentTask, refundResidentTask } from '../../workspaces/allowa
 import { pickModel } from '../../models/agentModel.ts'
 import { DEFAULT_ROLE_ID } from '../../../shared/agents.ts'
 import type { AgentTask, Canvas } from '../../../shared/types.ts'
-import { agentToken, publicOrigin } from './oauth.ts'
+import { agentToken, getInstallation, publicOrigin } from './oauth.ts'
+import { announceTeamCanvas, DesignHomeError, designHome, whoOpensCanvas } from '../../workspaces/designHome.ts'
 import { LinearError, linearQuery } from './client.ts'
 
 type Session = typeof linearSessions.$inferSelect
@@ -174,11 +175,13 @@ async function dispatch(session: Session) {
     gate = await consumeResidentTask(session.userId)
     if (!gate.ok)
       throw new Error('Connect a model account in Doop Settings or restore your task allowance, then delegate again.')
+    const place = await designHome(session.userId, (await getInstallation(session.userId))?.workspaceId ?? null)
     const now = Date.now()
     const canvas: Canvas = {
       id: nanoid(10),
       name: session.title,
       ownerId: session.userId,
+      ...place,
       createdAt: now,
       updatedAt: now,
       frames: [],
@@ -224,6 +227,7 @@ async function dispatch(session: Session) {
     })
     if (!committed) return
     store.init([canvas])
+    void announceTeamCanvas(canvas.workspaceId)
     actions.publishQueuedCard(canvas.id, card)
     const [latest] = await db.select().from(linearSessions).where(eq(linearSessions.id, session.id))
     if (latest?.status !== 'running') {
@@ -238,7 +242,7 @@ async function dispatch(session: Session) {
       .set({
         status: 'failed',
         error:
-          error instanceof LinearError
+          error instanceof LinearError || error instanceof DesignHomeError
             ? error.message
             : error instanceof Error && /^(Connect|Delegate|The Doop account)/.test(error.message)
               ? error.message
@@ -334,7 +338,7 @@ async function processSession(session: Session) {
         session,
         session.status === 'complete' ? 'response' : 'error',
         session.status === 'complete'
-          ? `The design is ready for review. ${link}\n\nThe canvas belongs to the Doop installer; they can invite collaborators or enable link sharing.`
+          ? `The design is ready for review. ${link}\n\n${await whoOpensCanvas(session.canvasId)}`
           : `${session.error || 'The design was stopped.'} ${link}`,
       )
       await db.update(linearSessions).set({ reported: true }).where(eq(linearSessions.id, session.id))

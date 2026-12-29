@@ -11,7 +11,8 @@ import { consumeResidentTask, refundResidentTask } from '../../workspaces/allowa
 import { pickModel } from '../../models/agentModel.ts'
 import { DEFAULT_ROLE_ID } from '../../../shared/agents.ts'
 import type { AgentTask, Canvas } from '../../../shared/types.ts'
-import { publicOrigin, type Installation } from './oauth.ts'
+import { getInstallation, publicOrigin, type Installation } from './oauth.ts'
+import { announceTeamCanvas, DesignHomeError, designHome, whoOpensCanvas } from '../../workspaces/designHome.ts'
 import { postedMessage, postToResponseUrl, slackApi, SlackError } from './client.ts'
 import { buildPrompt, plainText, titleFor } from './prompt.ts'
 
@@ -210,7 +211,7 @@ async function resultMessage(session: Session): Promise<Message> {
     elements: [
       {
         type: 'mrkdwn',
-        text: 'The canvas belongs to the Doop installer; they can invite collaborators or enable link sharing. Mention @Doop in this thread to ask for changes.',
+        text: `${await whoOpensCanvas(session.canvasId)} Mention @Doop in this thread to ask for changes.`,
       },
     ],
   })
@@ -261,10 +262,14 @@ async function dispatch(session: Session) {
     const existing = session.followUp && session.canvasId ? await store.open(session.canvasId) : undefined
     if (session.followUp && (!existing || existing.ownerId !== session.userId))
       throw new Error('The design canvas for this thread is gone. Start a new request with @Doop.')
+    const place = existing
+      ? {}
+      : await designHome(session.userId, (await getInstallation(session.userId))?.workspaceId ?? null)
     const canvas: Canvas = existing ?? {
       id: nanoid(10),
       name: session.title,
       ownerId: session.userId,
+      ...place,
       createdAt: now,
       updatedAt: now,
       frames: [],
@@ -299,7 +304,10 @@ async function dispatch(session: Session) {
       return true
     })
     if (!committed) return
-    if (!existing) store.init([canvas])
+    if (!existing) {
+      store.init([canvas])
+      void announceTeamCanvas(canvas.workspaceId)
+    }
     actions.publishQueuedCard(canvas.id, card)
     const [latest] = await db.select().from(slackSessions).where(eq(slackSessions.id, session.id))
     if (latest?.status !== 'running') {
@@ -314,7 +322,7 @@ async function dispatch(session: Session) {
       .set({
         status: 'failed',
         error:
-          error instanceof SlackError
+          error instanceof SlackError || error instanceof DesignHomeError
             ? error.message
             : error instanceof Error && /^(Connect|The design canvas|The Doop account)/.test(error.message)
               ? error.message
