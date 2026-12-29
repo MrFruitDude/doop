@@ -47,7 +47,7 @@ export function ImportModal({
   onDone: (frameIds: string[], failedCount: number) => void
   /** an integration's import runs on as a task: frames land while the canvas is open */
   onImporting: (frameCount: number) => void
-  /** a repo import queues cards on the board instead of landing frames */
+  /** a repo import queues cards instead of landing frames */
   onQueued: (cardCount: number, runner: GithubImportRunner) => void
   /** "Style from a site" queued its /extract-taste card */
   onTasteQueued: () => void
@@ -213,7 +213,7 @@ export function ImportModal({
         return
       }
       if (!result.cards.length) {
-        setError(result.rejected.length ? t('canvas.errScreensGone') : t('canvas.errAlreadyOnBoard'))
+        setError(result.rejected.length ? t('canvas.errScreensGone') : t('canvas.errAlreadyQueued'))
         setBusy(null)
         return
       }
