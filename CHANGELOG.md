@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.57.0](https://github.com/MrFruitDude/doop/compare/v0.56.0...v0.57.0) (2026-12-29)
+
+
+### Features
+
+* **canvas:** report edits that did not go through ([doop-design/doop#1132](https://github.com/doop-design/doop/pull/1132)) ([2502fee](https://github.com/MrFruitDude/doop/commit/2502fee032f144caf6360d39e5eb9b2f4ce51594))
+
 ## [0.56.0](https://github.com/MrFruitDude/doop/compare/v0.55.5...v0.56.0) (2026-12-29)
 
 
