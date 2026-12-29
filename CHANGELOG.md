@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.56.0](https://github.com/MrFruitDude/doop/compare/v0.55.5...v0.56.0) (2026-12-29)
+
+
+### Features
+
+* **imports:** keep where a frame was imported from on its row ([doop-design/doop#1169](https://github.com/doop-design/doop/pull/1169)) ([b5e825a](https://github.com/MrFruitDude/doop/commit/b5e825a59d86c3bd75fc49d68e56f9838ee1e7a5))
+
+
+### Bug Fixes
+
+* **accounts:** have postgres remove everything an account has with it ([doop-design/doop#1150](https://github.com/doop-design/doop/pull/1150)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **assets:** find a canvas's font library without the fonts module ([doop-design/doop#1166](https://github.com/doop-design/doop/pull/1166)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **editor:** save the color a quick drag in the picker ends on ([doop-design/doop#1159](https://github.com/doop-design/doop/pull/1159)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **sync:** await instance settings in the fork's sign-up checks ([4058e58](https://github.com/MrFruitDude/doop/commit/4058e58384f88e04b105ea8157504f4ecf496cff))
+* **sync:** keep the fork's team canvases in the Slack and Linear jobs ([9d6afc1](https://github.com/MrFruitDude/doop/commit/9d6afc1a421f8786efc69b7c161928219826c62d))
+* **sync:** key the fork's account tables to the account, as upstream [doop-design/doop#1150](https://github.com/doop-design/doop/pull/1150) did ([d08ba66](https://github.com/MrFruitDude/doop/commit/d08ba660e505b74d607f2f72e223f325f5ab2182))
+* **workspaces:** refuse a canvas in a workspace that is gone ([doop-design/doop#1162](https://github.com/doop-design/doop/pull/1162)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+
+
+### Performance
+
+* **imports:** look for imported frames in the stored text ([doop-design/doop#1168](https://github.com/doop-design/doop/pull/1168)) ([b5e825a](https://github.com/MrFruitDude/doop/commit/b5e825a59d86c3bd75fc49d68e56f9838ee1e7a5))
+
+
+### Refactors
+
+* **integrations:** read and write webhooks in postgres only ([doop-design/doop#1151](https://github.com/doop-design/doop/pull/1151)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **canvas:** take every step of a stream on the worker ([doop-design/doop#1152](https://github.com/doop-design/doop/pull/1152)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **integrations:** share the queries for a person's connections ([doop-design/doop#1153](https://github.com/doop-design/doop/pull/1153)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **canvas:** change component instances on the worker only ([doop-design/doop#1154](https://github.com/doop-design/doop/pull/1154)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **accounts:** read and write the instance settings in postgres only ([doop-design/doop#1156](https://github.com/doop-design/doop/pull/1156)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **assets:** read backgrounds from postgres ([doop-design/doop#1157](https://github.com/doop-design/doop/pull/1157)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **integrations:** store cards and canvases the way everything else does ([doop-design/doop#1158](https://github.com/doop-design/doop/pull/1158)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **canvas:** make, change and restore components on the worker only ([doop-design/doop#1160](https://github.com/doop-design/doop/pull/1160)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **workspaces:** change a canvas's row in one file ([doop-design/doop#1161](https://github.com/doop-design/doop/pull/1161)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **workspaces:** change members and invites in one file ([doop-design/doop#1163](https://github.com/doop-design/doop/pull/1163)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **canvas:** restore versions and find elements on the worker only ([doop-design/doop#1164](https://github.com/doop-design/doop/pull/1164)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **assets:** read fonts from postgres ([doop-design/doop#1165](https://github.com/doop-design/doop/pull/1165)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **components:** read a library with its canvas ([doop-design/doop#1167](https://github.com/doop-design/doop/pull/1167)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+
+
 ## [0.55.5](https://github.com/MrFruitDude/doop/compare/v0.55.4...v0.55.5) (2026-12-29)
 
 
