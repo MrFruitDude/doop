@@ -30,14 +30,14 @@ on('DELETE /api/skills/:handle', library, async ({ scope, user, params }) =>
    takes it away */
 on('GET /api/skills/toolkits', library, ({ scope, user }) => listToolkits(scope, user.id))
 
-on('PUT /api/skills/toolkits/:id', library, async ({ scope, allowed, user, params }) =>
-  (await setToolkitAdded(scope, user.id, params.id, true, allowed))
+on('PUT /api/skills/toolkits/:id', library, async ({ scope, user, params }) =>
+  (await setToolkitAdded(scope, user.id, params.id, true))
     ? listToolkits(scope, user.id)
     : refuse(404, 'toolkit not found'),
 )
 
-on('DELETE /api/skills/toolkits/:id', library, async ({ scope, allowed, user, params }) =>
-  (await setToolkitAdded(scope, user.id, params.id, false, allowed))
+on('DELETE /api/skills/toolkits/:id', library, async ({ scope, user, params }) =>
+  (await setToolkitAdded(scope, user.id, params.id, false))
     ? listToolkits(scope, user.id)
     : refuse(404, 'toolkit not found'),
 )

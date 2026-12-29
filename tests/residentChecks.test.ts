@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({ pickModel: vi.fn() }))
 
 /* access reads from the server's memory: there is no database here */
 vi.mock('../server/workspaces/accessReads.ts', () => import('./memoryAccess.ts'))
+vi.mock('../server/workspaces/customAgents.ts', () => import('./support/shippedAgents.ts'))
 vi.mock('../server/agents/agentFeedback.ts', () => ({
   recordAgentFeedback: async () => ({ ok: true, id: 'report' }),
   feedbackNote: () => 'Thanks — the Doop team reads these. Carry on with your task.',

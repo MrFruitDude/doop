@@ -561,7 +561,7 @@ export async function runResidentTool(
         if (!runState.reviewer) return fail(BLIND_REVIEW_UNAVAILABLE)
         const answers = await blindReview(runState.reviewer, await renderFrame(f, 1), runState.signal)
         /* the answers are another model's words: no agent @mention in them may queue work */
-        const note = withoutAgentMentions(answers, actions.canvasRoster(canvasId), [])
+        const note = withoutAgentMentions(answers, await actions.canvasRoster(canvasId), [])
         await actions.addElementComment(
           f.id,
           { x: 16, y: 16, text: `Blind review (a model that saw only this frame):\n\n${note}` },
