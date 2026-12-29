@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.56.0](https://github.com/MrFruitDude/doop/compare/v0.55.5...v0.56.0) (2026-12-29)
+
+
+### Features
+
+* **imports:** keep where a frame was imported from on its row ([#1169](https://github.com/MrFruitDude/doop/issues/1169)) ([8a0a7e2](https://github.com/MrFruitDude/doop/commit/8a0a7e2c66fa2ce9af0f9b78cb3f38add2bc61d7))
+* **imports:** keep where a frame was imported from on its row (doop-design/doop[#1169](https://github.com/MrFruitDude/doop/issues/1169)) ([b5e825a](https://github.com/MrFruitDude/doop/commit/b5e825a59d86c3bd75fc49d68e56f9838ee1e7a5))
+
+
+### Bug Fixes
+
+* **accounts:** have postgres remove everything an account has with it (doop-design/doop[#1150](https://github.com/MrFruitDude/doop/issues/1150)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **assets:** find a canvas's font library without the fonts module ([#1166](https://github.com/MrFruitDude/doop/issues/1166)) ([10ab30e](https://github.com/MrFruitDude/doop/commit/10ab30e85421e8999fa969aee51453e8252770b5))
+* **assets:** find a canvas's font library without the fonts module (doop-design/doop[#1166](https://github.com/MrFruitDude/doop/issues/1166)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **editor:** save the color a quick drag in the picker ends on (doop-design/doop[#1159](https://github.com/MrFruitDude/doop/issues/1159)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+* **sync:** await instance settings in the fork's sign-up checks ([4058e58](https://github.com/MrFruitDude/doop/commit/4058e58384f88e04b105ea8157504f4ecf496cff))
+* **sync:** keep the fork's team canvases in the Slack and Linear jobs ([9d6afc1](https://github.com/MrFruitDude/doop/commit/9d6afc1a421f8786efc69b7c161928219826c62d))
+* **sync:** key the fork's account tables to the account, as upstream [#1150](https://github.com/MrFruitDude/doop/issues/1150) did ([d08ba66](https://github.com/MrFruitDude/doop/commit/d08ba660e505b74d607f2f72e223f325f5ab2182))
+* **workspaces:** refuse a canvas in a workspace that is gone (doop-design/doop[#1162](https://github.com/MrFruitDude/doop/issues/1162)) ([f9632e8](https://github.com/MrFruitDude/doop/commit/f9632e8a126163d95fc4659fc1ba25bd835526f8))
+
+
+### Performance
+
+* **imports:** look for imported frames in the stored text ([#1168](https://github.com/MrFruitDude/doop/issues/1168)) ([68e628c](https://github.com/MrFruitDude/doop/commit/68e628c600b8084cb2c8661272e278765ebf0595))
+* **imports:** look for imported frames in the stored text (doop-design/doop[#1168](https://github.com/MrFruitDude/doop/issues/1168)) ([b5e825a](https://github.com/MrFruitDude/doop/commit/b5e825a59d86c3bd75fc49d68e56f9838ee1e7a5))
+
 ## [0.55.5](https://github.com/MrFruitDude/doop/compare/v0.55.4...v0.55.5) (2026-12-29)
 
 
