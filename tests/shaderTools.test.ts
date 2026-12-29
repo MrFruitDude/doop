@@ -10,6 +10,7 @@ import type { Canvas, Frame } from '../shared/types.ts'
 
 /* persistence is mocked: the tool's effect on the in-memory canvas is the contract */
 vi.mock('../server/workspaces/accessReads.ts', () => import('./memoryAccess.ts'))
+vi.mock('../server/workspaces/customAgents.ts', () => import('./support/shippedAgents.ts'))
 vi.mock('../server/db/persist.ts', async () => (await import('./support/persistStandIn.ts')).persistStandIn())
 
 const HERO = `<!doctype html><html><head><title>t</title></head><body>
