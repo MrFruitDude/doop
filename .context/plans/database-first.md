@@ -17,18 +17,11 @@ change made in the database, only after a restart, and a table loaded at start g
 | What                                        | Where                                                                   | Package |
 | ------------------------------------------- | ----------------------------------------------------------------------- | ------- |
 | Custom agents, changes to the built-in ones | `server/workspaces/customAgents.ts`                                     | G       |
-| Skills                                      | `server/workspaces/skills.ts`                                           | G       |
 | Webhooks                                    | `hooks` in `server/integrations/webhooks.ts`                            | G       |
 | Instance settings (one row)                 | `server/accounts/instanceSettings.ts`                                   | G       |
 | Backgrounds                                 | `catalog` in `server/assets/backgrounds.ts`                             | G       |
 | Fonts                                       | `server/assets/fontLibrary.ts`; read on every frame write               | H       |
 | Published library components                | `published` in `server/canvas/components/componentLibrary.ts`; the same | H       |
-
-### Read from memory: one canvas, while it is in use
-
-| What        | Where                              | Package |
-| ----------- | ---------------------------------- | ------- |
-| Agent tasks | `server/canvas/actions/taskLog.ts` | C       |
 
 ### Belongs in memory
 
@@ -43,12 +36,14 @@ change made in the database, only after a restart, and a table loaded at start g
 - **D.** So are comments, decisions, tasks, feedback, tokens, style guides, library listings and the canvas row: they
   go to Postgres with the operation that made them ([canvas-writes.md](../reference/canvas-writes.md)).
 - **E.** Folders and groups are read from Postgres.
-- **A2.** So is what a workspace pays for, from tables of its own (`server/workspaces/workspaceBilling.ts`). Left: drop
-  the old billing columns of `workspaces`, one release later.
+- **A2.** So is what a workspace pays for, from tables of its own (`server/workspaces/workspaceBilling.ts`). Left: its
+  old columns ([below](#columns-to-drop)).
 - **B.** So are comments (`server/canvas/actions/comments.ts`), decisions and suggested rules (`memory.ts` beside it).
-- **C, feedback.** So is the feedback on agent tasks (`server/canvas/actions/feedback.ts`).
-- **F, reading.** So are workspaces, their settings and their members (`server/workspaces/workspaces.ts`,
+- **C.** So are agent tasks, cards and the feedback on them (`tasks.ts`, `cards.ts` and `feedback.ts` beside it).
+- **F.** So are workspaces, their settings and their members (`server/workspaces/workspaces.ts`,
   `workspaceMembers.ts`). An open canvas holds what it needs of its workspace (`server/canvas/heldWorkspaces.ts`).
+  Deleting a workspace removes all it has with its row, by foreign keys.
+- **G, in part.** So are skills (`server/workspaces/skills.ts`).
 
 ## Rules for every package
 
@@ -76,26 +71,11 @@ change made in the database, only after a restart, and a table loaded at start g
 
 ## Packages
 
-### C. Agent tasks (large)
-
-- **Problem:** `taskLog.ts` keeps an open canvas's cards in memory to change them there, and claims are settled in memory.
-- **Done:** whoever only looks at tasks reads Postgres, and statuses and the progress of jobs are changed there.
-- **Do:** the changes of cards, as comments and feedback do them. Claiming a card is one `UPDATE … WHERE`.
-- **Files:** `server/canvas/actions/taskLog.ts`, `tasks.ts`, `cards.ts`, `work.ts`, `server/agents/resident.ts`,
-  the task part of `persist.ts`.
-- **Tests:** `tasksOnDemand`.
-
-### F. Deleting a workspace (small)
-
-- **Problem:** its fonts, agents, skills and folders are removed after its transaction, so a failure leaves some behind.
-- **Do:** foreign keys, so Postgres removes them with the workspace.
-- **Tests:** `workspaces`.
-
 ### G. The small lists (small, one pull request each)
 
-- **Problem:** custom agents, skills, webhooks, instance settings and backgrounds are loaded whole at start.
+- **Problem:** custom agents, webhooks, instance settings and backgrounds are loaded whole at start.
 - **Do:** a query by scope, canvas or id where they are asked for. Their writes are stored first already.
-- **Watch:** agents and skills are read on every comment, card and resident run, so measure one before and after.
+- **Watch:** agents are read on every comment, card and resident run, so measure one before and after.
 - **Tests:** the server test of each.
 
 ### H. Fonts and library components (medium)
@@ -110,9 +90,19 @@ change made in the database, only after a restart, and a table loaded at start g
 
 | Wave | Packages | Why then                                               |
 | ---- | -------- | ------------------------------------------------------ |
-| 1    | C, F     | C is the largest; F is small                           |
-| 2    | G        | its lists do not depend on each other                  |
-| 3    | H        | holds what a canvas needs, as `heldWorkspaces.ts` does |
+| 1    | G        | its lists do not depend on each other                  |
+| 2    | H        | holds what a canvas needs, as `heldWorkspaces.ts` does |
+
+## Columns to drop
+
+An insert names every column in `schema.ts`, used or not, so dropping one breaks the server that still runs during a
+deploy, and a rollback. It takes two releases: first out of `schema.ts`, with a migration that leaves the column in the
+database, then `DROP COLUMN`. A column without a default needs one in the first step.
+
+| Column                                                       | Now                             |
+| ------------------------------------------------------------ | ------------------------------- |
+| `components.history`                                         | out of `schema.ts` since `0093` |
+| `workspaces`, from `status` to `billingEventAt` (see `0091`) | still in `schema.ts`            |
 
 ## Queries in one place
 

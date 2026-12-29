@@ -64,7 +64,7 @@ export function mountCanvasResourceRoutes(app: express.Express): void {
     const mine = workspaceId ? await isWorkspaceMember(workspaceId, user.id) : ownerId === user.id
     const scope: AgentScope = workspaceId ? { workspaceId } : { personal: true }
     return {
-      skills: skillsForCanvas(canvas).map(({ handle, description, builtin }) => ({
+      skills: (await skillsForCanvas(canvas)).map(({ handle, description, builtin }) => ({
         handle,
         description,
         ...(builtin ? { builtin } : {}),

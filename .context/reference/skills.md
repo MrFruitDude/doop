@@ -28,10 +28,8 @@ can be asked for any of its skills.
 ## Storage and API
 
 - Table `skills` (`server/workspaces/skills.ts`), `scope` keyed `ws:<id>` or `user:<id>` as in `custom_agents`, with a
-  unique index on scope and handle. Every resident run reads them, so they are mirrored in memory at boot. A write goes
-  to the database before the mirror, and one scope's writes run one at a time and check again there that the person may
-  still make them. It copies the shape of `customAgents.ts` on purpose: two small modules read more plainly than one
-  generic one.
+  unique index on scope and handle. They are read from Postgres where they are asked for: by a run only when its
+  requests name a `/handle`. A write Postgres refuses changes nothing and answers 503 `not_saved`.
 - `skillsForCanvas(canvas)` gives the workspace's skills, or the owner's on a personal canvas. Deleting a workspace or
   an account deletes its skills.
 - `/api/skills` (`server/workspaces/routes/skills.ts`): `GET`, `POST`, and `PATCH` and `DELETE` on `/:handle`, with
@@ -98,8 +96,9 @@ Doop Agent like any skill (see [skills.md](skills.md)); two tools were added for
 
 - A toolkit is a set of built-in skills: `SKILL_TOOLKITS` in `server/workspaces/builtinSkills.ts`, each skill's text a
   string there, so every server runs the version it shipped with. One toolkit for now, `brand` ("Brand toolkit").
-- A scope (`ws:<id>` or `user:<id>`, as skills) adds a toolkit; nothing is copied. `skill_toolkits` (migration 0086) holds `(scope, toolkit)`, mirrored in memory by `hydrateSkills`, written through the scope's queue
-  (`setToolkitAdded` in `server/workspaces/skills.ts`), dropped with the scope (`dropScope`).
+- A scope (`ws:<id>` or `user:<id>`, as skills) adds a toolkit; nothing is copied. `skill_toolkits` (migration 0086) holds `(scope, toolkit)`, read from Postgres wherever a
+  canvas's skills are (`setToolkitAdded` in `server/workspaces/skills.ts` writes it). A workspace's rows go with it by
+  foreign key (migration 0100), an account's with `dropPersonalSkills`.
 - `skillsForCanvas` is the scope's own skills, then the added toolkits' skills whose handle no own skill takes:
   a team skill of the same handle shadows the built-in one. Built-ins carry `builtin: true`.
 - `GET /api/skills` stays the team's own skills only (the card edits those). `GET /api/skills/toolkits` lists every
