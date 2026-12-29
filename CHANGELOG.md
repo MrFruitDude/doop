@@ -5,18 +5,24 @@
 
 ### Bug Fixes
 
-* **editor:** keep a press during a zoom's swap when chrome finds it around the stage ([#1147](https://github.com/MrFruitDude/doop/issues/1147)) ([593e09b](https://github.com/MrFruitDude/doop/commit/593e09b2b349a23e0d95bf30d17ac0b770c1ae24))
-* **editor:** keep a press during a zoom's swap when chrome finds it around the stage (doop-design/doop[#1147](https://github.com/MrFruitDude/doop/issues/1147)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
-* **editor:** keep frames clickable right after a zoom ([#1138](https://github.com/MrFruitDude/doop/issues/1138)) ([51ce333](https://github.com/MrFruitDude/doop/commit/51ce333937620c4c627f9f9d17864a1268b23da3))
-* **editor:** keep frames clickable right after a zoom (doop-design/doop[#1138](https://github.com/MrFruitDude/doop/issues/1138)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
-* **workspaces:** have postgres remove everything a workspace has with it ([#1144](https://github.com/MrFruitDude/doop/issues/1144)) ([5c6414d](https://github.com/MrFruitDude/doop/commit/5c6414d305c59fae495c950994346b7c47b12319))
-* **workspaces:** have postgres remove everything a workspace has with it (doop-design/doop[#1144](https://github.com/MrFruitDude/doop/issues/1144)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **editor:** keep a press during a zoom's swap when chrome finds it around the stage ([doop-design/doop#1147](https://github.com/doop-design/doop/pull/1147)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **editor:** keep frames clickable right after a zoom ([doop-design/doop#1138](https://github.com/doop-design/doop/pull/1138)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **workspaces:** have postgres remove everything a workspace has with it ([doop-design/doop#1144](https://github.com/doop-design/doop/pull/1144)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
 
 
 ### Documentation
 
-* **context:** ask changes to remove the code they replace ([#1143](https://github.com/MrFruitDude/doop/issues/1143)) ([3bacb91](https://github.com/MrFruitDude/doop/commit/3bacb910ef23821371be961f0b9b9f4344751578))
-* **context:** ask changes to remove the code they replace (doop-design/doop[#1143](https://github.com/MrFruitDude/doop/issues/1143)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **context:** ask changes to remove the code they replace ([doop-design/doop#1143](https://github.com/doop-design/doop/pull/1143)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+
+
+### Refactors
+
+* **agents:** have a run hear which of its cards ended ([doop-design/doop#1136](https://github.com/doop-design/doop/pull/1136)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **canvas:** keep tasks given to agents in postgres only ([doop-design/doop#1137](https://github.com/doop-design/doop/pull/1137)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* remove what is left of the old board ([doop-design/doop#1140](https://github.com/doop-design/doop/pull/1140)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **components:** take the retired history column out of the schema ([doop-design/doop#1142](https://github.com/doop-design/doop/pull/1142)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+* **workspaces:** read and write skills in postgres only ([doop-design/doop#1146](https://github.com/doop-design/doop/pull/1146)) ([35882fd](https://github.com/MrFruitDude/doop/commit/35882fd93792954f17542d77ab5ce83714017f2b))
+
 
 ## [0.55.3](https://github.com/MrFruitDude/doop/compare/v0.55.2...v0.55.3) (2026-12-28)
 
