@@ -3,6 +3,7 @@ import type { WireComponentDef } from '../shared/components'
 import type { DesignToken } from '../shared/designTokens'
 import type { CanvasLibrary } from '../shared/api/components.ts'
 import type { AgentTask, Canvas, CanvasPageInfo, ElementComment, Frame, Presence } from '../shared/types'
+import type { EditFailure } from '../src/lib/editFailures'
 import { fixtureUrl } from './browser'
 
 declare global {
@@ -34,6 +35,8 @@ declare global {
         viewport: { x: number; y: number; zoom: number }
         frames: { id: string; x: number; y: number }[]
       }
+      /** the failed edits reported so far, as analytics would get them */
+      editFailures: EditFailure[]
       /** a pan to the right that takes effect at once, where a wheel's waits for the next animation frame */
       pan: (x: number) => void
     }
