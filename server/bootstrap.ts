@@ -1,15 +1,11 @@
 import { env } from './env.ts'
 import { resumeActorCleanups } from './canvas/actor/actorBackend.ts'
-import { hydrateLibraries } from './canvas/components/componentLibrary.ts'
-import * as webhooks from './integrations/webhooks.ts'
-import { hydrateFonts } from './assets/fonts.ts'
 import { initAuth, syncAdmins } from './accounts/auth.ts'
-import { hydrateInstanceSettings } from './accounts/instanceSettings.ts'
 import * as billing from './workspaces/billing.ts'
 import { reportMissingKey } from './workspaces/workspaceBilling.ts'
 import { initDb } from './db/index.ts'
 import * as persist from './db/persist.ts'
-import * as backgrounds from './assets/backgrounds.ts'
+import { seedBackgrounds } from './assets/backgrounds.ts'
 import { seed } from './canvas/seed.ts'
 import { serverTierInfo } from './models/agentModel.ts'
 import { serverImageGenEnabled } from './agents/imageGen.ts'
@@ -18,7 +14,7 @@ import { featureFlags } from './accounts/featureFlags.ts'
 export async function bootstrap(): Promise<persist.Hydrated> {
   /* boot: connect the DB, hydrate memory, import pre-DB store.json once */
   await initDb()
-  await backgrounds.initBackgrounds()
+  await seedBackgrounds()
   initAuth()
   await syncAdmins() // ADMIN_EMAILS -> user.role, for accounts that already exist
   if (env.DURABLE_ACTORS_CONTROL_PLANE_URL) await featureFlags.start() // canvas-actors: who gets an actor for the canvases they make
@@ -32,10 +28,6 @@ export async function bootstrap(): Promise<persist.Hydrated> {
   const firstRun = !(await persist.anyCanvas())
   const imported = firstRun && (await persist.importLegacyJson()) !== null
   if (imported) data = await persist.hydrate()
-  await hydrateInstanceSettings() // the sign-in policy, read on every signup
-  await webhooks.hydrateWebhooks()
-  await hydrateFonts() // before the first request: frame writes add the faces they use
-  await hydrateLibraries() // and the workspace library components they name
   billing.reportBillingConfig()
   await reportMissingKey()
   /* before any canvas's tasks are read: what the last process left half done ends visibly */

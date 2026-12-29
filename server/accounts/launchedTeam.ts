@@ -80,7 +80,7 @@ export async function assertLaunchedSignup(
 export async function setUpLaunchedTeam(user: { id: string; email: string }, ssoConfigured: boolean): Promise<void> {
   if (!isLaunchedTeam()) return
   const admin = env.ADMIN_EMAILS.some((address) => address.toLowerCase() === user.email.toLowerCase())
-  if (!admin || getInstanceSettings().defaultWorkspaceId) return
+  if (!admin || (await getInstanceSettings()).defaultWorkspaceId) return
   const workspace = await createWorkspace(env.DOOP_TEAM_NAME ?? 'Team', user.id)
   const refusal = await updateInstanceSettings(
     { defaultWorkspaceId: workspace.id, emailPasswordSignup: env.DOOP_LAUNCH_EMAIL_SIGNUP },

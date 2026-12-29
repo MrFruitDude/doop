@@ -22,8 +22,10 @@ it('upgrades an existing OSS database, running the Figma migration it skipped la
     }
     const db = drizzle(client)
     await migrate(db, { migrationsFolder: baseline })
+    /* a person who exists: 0096 removes what an account deleted earlier left behind */
     await client.exec(
-      "INSERT INTO local_agent_preferences (user_id, enabled, model) VALUES ('existing-user', true, 'default')",
+      "INSERT INTO \"user\" (id, name, email) VALUES ('existing-user', 'Existing', 'existing@example.com');" +
+        "INSERT INTO local_agent_preferences (user_id, enabled, model) VALUES ('existing-user', true, 'default')",
     )
     await migrate(db, { migrationsFolder })
     await migrate(db, { migrationsFolder })

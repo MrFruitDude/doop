@@ -108,9 +108,9 @@ export function mountPublicAccountRoutes(app: express.Express): void {
 
   /* Is SSO configured, and what should the login button say? Static build
      shared across self-hosted deploys can't know this at build time. */
-  on('GET /api/oidc-config', anyone, () => {
+  on('GET /api/oidc-config', anyone, async () => {
     const providers = loginProvidersConfig()
-    return { ...providers, ...loginPolicy(providers.enabled) }
+    return { ...providers, ...(await loginPolicy(providers.enabled)) }
   })
 
   /* The interface language for visitors who have not picked one. The client

@@ -5,7 +5,14 @@ import { eq } from 'drizzle-orm'
 import express from 'express'
 import type { Server } from 'node:http'
 import { db } from '../server/db/index.ts'
-import { slackInstallations, slackOAuthStates, slackSessions, tasks, canvases } from '../server/db/schema.ts'
+import {
+  slackInstallations,
+  slackOAuthStates,
+  slackSessions,
+  tasks,
+  canvases,
+  workspaces,
+} from '../server/db/schema.ts'
 import { finishInstall, startInstall } from '../server/integrations/slack/oauth.ts'
 import { disconnectAgent, receiveRequest, tickSlack, type Inbound } from '../server/integrations/slack/jobs.ts'
 import { slackWebhookRouter, validSignature } from '../server/integrations/slack/webhook.ts'
@@ -21,6 +28,7 @@ import { consumeResidentTask } from '../server/workspaces/allowance.ts'
 import { isBanned } from '../server/accounts/auth.ts'
 import { announceTeamCanvas, DesignHomeError, designHome } from '../server/workspaces/designHome.ts'
 import { finishCard } from './support/cards.ts'
+import { addPeople } from './support/people.ts'
 
 vi.mock('../server/db/index.ts', async () => {
   // Real Postgres semantics, without starting a model or hitting Slack.
@@ -93,6 +101,9 @@ function eventBody(overrides: Record<string, unknown> = {}) {
 }
 
 beforeAll(async () => {
+  await addPeople(userId, 'stranger', 'other-owner')
+  /* the team the installer picks: a canvas is filed only in a workspace that exists */
+  await db.insert(workspaces).values({ id: 'ws-lumo', name: 'Lumo', ownerId: userId, createdAt: 1, updatedAt: 1 })
   const app = express()
   app.use('/webhooks/slack', slackWebhookRouter())
   webhookServer = app.listen(0)

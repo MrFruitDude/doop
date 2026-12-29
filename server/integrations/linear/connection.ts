@@ -1,11 +1,6 @@
-import { and, eq } from 'drizzle-orm'
-import { nanoid } from 'nanoid'
 import { z } from 'zod'
-import { db } from '../../db/index.ts'
-import { integrations } from '../../db/schema.ts'
+import { readConnection, removeConnection, saveConnection } from '../connections.ts'
 import { LinearError, linearQuery, type LinearEndpoint } from './client.ts'
-
-const owned = (userId: string) => and(eq(integrations.userId, userId), eq(integrations.provider, 'linear'))
 
 /** Linear's API, for an address naming Linear's app host: its GraphQL is not on linear.app. */
 const LINEAR_GRAPHQL = 'https://api.linear.app/graphql'
@@ -35,10 +30,7 @@ export function linearApiUrl(raw: string | undefined): string | null {
   return `${url.origin}${path || '/graphql'}`
 }
 
-export async function getConnection(userId: string) {
-  const [row] = await db.select().from(integrations).where(owned(userId))
-  return row
-}
+export const getConnection = (userId: string) => readConnection(userId, 'linear')
 
 /** Where a stored connection's queries go. */
 export function connectionEndpoint(row: { accessToken: string; apiUrl: string | null }): LinearEndpoint {
@@ -71,23 +63,8 @@ export async function connect(userId: string, token: string, serverUrl?: string)
       organization: z.object({ id: z.string(), name: z.string() }),
     }),
   )
-  const now = Date.now()
-  const values = {
-    accessToken,
-    apiUrl,
-    accountName: `${viewer.name} · ${organization.name}`,
-    accounts: [],
-    refreshToken: null,
-    expiresAt: null,
-    connectedAt: now,
-    updatedAt: now,
-  }
-  await db
-    .insert(integrations)
-    .values({ id: nanoid(8), userId, provider: 'linear', ...values })
-    .onConflictDoUpdate({ target: [integrations.userId, integrations.provider], set: values })
+  const accountName = `${viewer.name} · ${organization.name}`
+  await saveConnection(userId, 'linear', { accessToken, apiUrl, accountName, accounts: [] })
 }
 
-export async function disconnect(userId: string) {
-  await db.delete(integrations).where(owned(userId))
-}
+export const disconnect = (userId: string) => removeConnection(userId, 'linear')

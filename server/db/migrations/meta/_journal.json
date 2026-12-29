@@ -708,6 +708,34 @@
       "when": 1798542160599,
       "tag": "0095_workspace_billing_out_of_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798543162508,
+      "tag": "0096_account_foreign_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798552742846,
+      "tag": "0097_canvas_workspace_foreign_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798558142681,
+      "tag": "0104_fork_account_foreign_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798558142682,
+      "tag": "0098_frame_imported_from",
+      "breakpoints": true
     }
   ]
 }

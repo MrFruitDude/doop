@@ -13,10 +13,10 @@ import * as authSchema from '../db/authSchema.ts'
 import { store } from '../canvas/store.ts'
 import * as demo from '../canvas/demo.ts'
 import { mailerConfigured, sendMail } from '../ops/mailer.ts'
-import { acceptInvites, hasPendingInvite, joinDefaultWorkspace } from '../workspaces/workspaces.ts'
+import { acceptInvites, hasPendingInvite } from '../workspaces/workspaces.ts'
 import { assertLaunchedSignup, setUpLaunchedTeam } from './launchedTeam.ts'
 import { canvasesFor } from '../workspaces/access.ts'
-import { getInstanceSettings } from './instanceSettings.ts'
+import { getInstanceSettings, joinDefaultWorkspace } from './instanceSettings.ts'
 import { purgeUserData } from './accountDeletion.ts'
 import { mcpOAuthPlugins, ssoRedirectUri } from './mcpOAuth.ts'
 import { createHash } from 'node:crypto'
@@ -83,10 +83,6 @@ function mayPromote(user: { email: string; emailVerified: boolean }): boolean {
   if (user.emailVerified) return true
   if (mailerConfigured) return false // verification is possible — wait for it
   return !env.isProduction
-}
-
-function defaultWorkspaceId(): string | null {
-  return getInstanceSettings().defaultWorkspaceId
 }
 
 async function promote(userId: string, email: string): Promise<void> {
@@ -512,7 +508,7 @@ export function signupRoute(
  * Google for the first time is linked, not created, so it is never refused.
  */
 async function assertSignupOpen(email: string, route: ReturnType<typeof signupRoute>): Promise<void> {
-  if ((route !== 'email' && route !== 'social') || getInstanceSettings().emailPasswordSignup) return
+  if ((route !== 'email' && route !== 'social') || (await getInstanceSettings()).emailPasswordSignup) return
   if (await hasPendingInvite(email)) return
   throw new APIError('FORBIDDEN', {
     code: 'SIGNUP_DISABLED',
@@ -665,7 +661,7 @@ function buildAuth() {
         if (mayPromote({ email: user.email, emailVerified: true })) await promote(user.id, user.email)
         /* a verified address is the moment a workspace invite may be honoured */
         await acceptInvites(user.id, user.email)
-        await joinDefaultWorkspace(user.id, defaultWorkspaceId())
+        await joinDefaultWorkspace(user.id)
       },
       sendVerificationEmail: async ({ user, url, token }) => {
         /* the new address's link of an email change, where `user` already
@@ -758,7 +754,7 @@ function buildAuth() {
             /* the default workspace is a membership like an invite, so it
                waits for a proven address the same way; a provider sign-up
                (SSO, Google) arrives verified and joins at once */
-            if (!mailerConfigured || user.emailVerified) await joinDefaultWorkspace(user.id, defaultWorkspaceId())
+            if (!mailerConfigured || user.emailVerified) await joinDefaultWorkspace(user.id)
             /* The webhook integrations import auth.ts while registering their routes. */
             const { extensions } = await import('../extensions.ts')
             const { id, name, email } = user
