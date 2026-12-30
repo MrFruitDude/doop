@@ -25,7 +25,6 @@ import type { Actor, AgentTask } from '../../shared/types.ts'
 import { executeGuardedBatch } from './guardedBatch.ts'
 import { runRepoCards } from '../integrations/githubRecon.ts'
 import { retryModelTurn } from '../models/modelTurnRetry.ts'
-import { ToolFailures, signalsEnabled } from './glassray.ts'
 import { getConnection as getPostHogConnection } from '../integrations/posthog/connection.ts'
 import { crashReason, failureDetail } from './runFailure.ts'
 import {
@@ -103,7 +102,7 @@ export function onFeedback(canvasId: string) {
     return
   }
   detached(() => {
-    sweep(canvasId).catch((err) => console.error('[resident] sweep failed', err))
+    sweep(canvasId).catch((err: unknown) => console.error('[resident] sweep failed', err))
   })
 }
 
@@ -147,7 +146,7 @@ const MAX_CHECK_REMINDERS = 3
 type RunOutcome = 'ran' | 'idle' | 'no-model'
 
 const orNone = <T>(claim: Promise<T[]>): Promise<T[]> =>
-  claim.catch((error) => {
+  claim.catch((error: unknown) => {
     reportError(error, { where: 'resident claim' })
     return []
   })
@@ -225,8 +224,6 @@ async function runAgent(
     }
   }
 
-  /* set once the run has a state: what it tells Glassray on its way out, however it ends */
-  let sendSignals = () => {}
   try {
     await actions.setAgentStatus(canvasId, actor, comments.length > 0 ? 'Reading feedback…' : 'Picking up a card…')
 
@@ -341,22 +338,12 @@ async function runAgent(
       ...(payer ? { requesterId: payer } : {}),
       /* a run about a comment delivers on that comment's page */
       ...(comments[0] ? { placement: placementFor(comments[0], canvas) } : {}),
-      ...(signalsEnabled() && {
-        signals: {
-          failures: new ToolFailures(),
-          searchMisses: new Set<string>(),
-        },
-      }),
       automated,
       /* a desktop connection runs whole turns itself and cannot be asked one question */
       ...(!model.runHarness && model.vision !== false ? { reviewer: model } : {}),
       signal: abort.signal,
     })
     const missingWork = () => requireMutation && !deliveredWork(runState) && !runState.noChange?.answer
-    /* Send only distinct tool failures. Run cleanup must report them even after a crash. */
-    sendSignals = () => {
-      runState.signals?.failures.send({ canvasId, ...(runState.requesterId ? { userId: runState.requesterId } : {}) })
-    }
     let refused = false
     let crashed = false
     let staleAccount = false
@@ -698,7 +685,6 @@ async function runAgent(
       }
     }
   } finally {
-    sendSignals()
     clearInterval(heartbeat)
     /* clear the status — this completes the agent's task in the panel */
     await actions.setAgentStatus(canvasId, actor, '')

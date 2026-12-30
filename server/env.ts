@@ -447,15 +447,12 @@ const schema = {
   POSTHOG_INGEST_HOST: origin({ default: 'https://us.i.posthog.com' }),
   POSTHOG_ASSETS_HOST: origin({ default: 'https://us-assets.i.posthog.com' }),
 
-  /* Optional agent feedback and tool signals. */
-  GLASSRAY_API_KEY: str({ default: undefined }),
-  GLASSRAY_ENDPOINT: str({ default: undefined }),
-
   /* ---------------------------------------------------- backgrounds */
   BACKGROUNDS_ORIGIN: origin({ default: undefined }),
 
   /* ---------------------------------------------------- rate limits */
-  MCP_UPLOADS_PER_MIN: perMinute({ default: 15 }),
+  MCP_UPLOADS_PER_MIN: perMinute({ default: 120 }),
+  MCP_UPLOAD_MIB_PER_MIN: perMinute({ default: 512 }),
   MCP_SEARCHES_PER_MIN: perMinute({ default: 12 }),
   MCP_GENERATIONS_PER_MIN: perMinute({ default: 6 }),
   MCP_IMPORTS_PER_MIN: perMinute({ default: 5 }),

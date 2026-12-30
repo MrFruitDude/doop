@@ -573,6 +573,8 @@ export function createFrameSession(frameId: string, host: FrameHost) {
         return state.setState({ format: message.state ?? {} })
       case 'doop:active':
         return activated(message)
+      default:
+        return
     }
   }
 

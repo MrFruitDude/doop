@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { store } from '../../../canvas/store.ts'
 import { inspectFrameInstances } from '../../../canvas/frames/frameRead.ts'
-import { inspectInstances } from '../../../canvas/components/instanceInspection.ts'
+import { frameHtmlParameters, hasHtmlRange, htmlPortion, INSPECTION_CONFLICT } from '../../frameHtmlRead.ts'
 import { replacedVersion, TOOL_SHAPES } from '../../agentToolShapes.ts'
 import { runCanvasWrite } from '../../../canvas/canvasWrites.ts'
 import { FIT_NEEDS_HTML, updateFrameMetaWithFit } from '../../frameFit.ts'
@@ -103,11 +103,10 @@ export function registerFrameTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Get a frame and its HTML',
       description:
-        'Get a frame including its HTML, and the `version` to pass when you replace that HTML whole. Component instances come back as <doop-use> (see the Components section of the guide), and `instances` lists each with its id, props and overridden parts. Write them back the same way.',
+        'Get a frame including its HTML and the `version` to pass when replacing it. For a small edit, use query to find a label or offset and limit to read a page. These return only the requested HTML, positions and version. The full read also lists instances and their props. Keep the id on each <doop-use> when writing it back.',
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: {
-        frame_id: z.string(),
-        inspect_instances: inspectInstances.optional(),
+        ...frameHtmlParameters.shape,
         expand_components: z
           .boolean()
           .optional()
@@ -115,14 +114,21 @@ export function registerFrameTools(server: McpServer, ctx: ToolContext): void {
         agent_name: agentName.optional(),
       },
     },
-    async ({ frame_id, expand_components, agent_name, inspect_instances }) => {
+    async ({ frame_id, expand_components, agent_name, inspect_instances, ...range }) => {
       const f = await frameFor(frame_id, 'view')
       if (!f) return noFrame(frame_id)
       arrive(f.canvasId, agent_name)
       if (inspect_instances) {
+        if (hasHtmlRange(range)) return err(INSPECTION_CONFLICT)
         const read = await inspectFrameInstances(f, inspect_instances)
         if (read.error) return err(read.error)
         return withRepoCardsNotice(text(read), f.canvasId)
+      }
+      if (hasHtmlRange(range)) {
+        const { version, html } = await readDesign(f, { rendered: expand_components })
+        const part = htmlPortion(html, range)
+        if (part.error) return err(part.error)
+        return withRepoCardsNotice(text({ version, ...part }), f.canvasId)
       }
       const images = (await imagesForFrames([f.id])).get(f.id)
       const summary = frameSummary(f, images)
@@ -283,7 +289,7 @@ export function registerFrameEditTools(server: McpServer, ctx: ToolContext): voi
       if (!edited.ok) {
         if ('missing' in edited) return noFrame(frame_id)
         if ('unbalanced' in edited) return err(unbalancedProblem(edited.unbalanced, 'old_str', 'new_str'))
-        return err('inline' in edited ? edited.inline : frameEditProblem(edited.problem, 'old_str', 'get_frame'))
+        return err('inline' in edited ? edited.inline : frameEditProblem(edited.problem, old_str, 'get_frame'))
       }
       const frame = edited.frame
       return withPreview(

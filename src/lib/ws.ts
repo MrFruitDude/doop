@@ -1,3 +1,4 @@
+import { isRecord } from '../../shared/isRecord'
 import type { ClientMessage, Frame, ServerMessage, WireFrame } from '../../shared/types'
 import { isPeerViewport } from '../../shared/viewport'
 import { roleAllows } from '../../shared/canvasRole'
@@ -148,7 +149,10 @@ function open() {
     if (socket !== s) return
     let msg: ServerMessage
     try {
-      msg = JSON.parse(ev.data)
+      if (typeof ev.data !== 'string') return
+      const data: unknown = JSON.parse(ev.data)
+      if (!isRecord(data) || typeof data.type !== 'string') return
+      msg = data as ServerMessage
     } catch {
       return
     }
@@ -624,6 +628,9 @@ function handle(msg: ServerMessage) {
       /* the room only receives this for the canvas it's viewing */
       location.href = '/'
       break
+    case 'room:limits':
+    case 'asset:described':
+      return
     case 'activity':
       s.pushActivity(msg.item)
       break

@@ -1,3 +1,4 @@
+import { reportCaughtToolError } from '../diagnostics.ts'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { TOOL_SHAPES } from '../../agentToolShapes.ts'
@@ -6,7 +7,7 @@ import { viewWebsite } from '../../website.ts'
 import { MEASURE_STYLE_DESCRIPTION, measureFrame, measureUrl } from '../../styleMeasure.ts'
 import { createImportedWebpageFrame } from '../../../imports/webpageImport.ts'
 import { normalizeImportUrl } from '../../../imports/importer.ts'
-import { websiteAccessErrorMessage } from '../../../imports/websiteAccess.ts'
+import { WebsiteCaptureUnavailableError, websiteAccessErrorMessage } from '../../../imports/websiteAccess.ts'
 import { err, text, writtenFrame } from '../responses.ts'
 import { searches, imports } from '../rateLimits.ts'
 import { agentName, type ToolContext } from '../context.ts'
@@ -58,6 +59,7 @@ export function registerWebsiteTools(server: McpServer, ctx: ToolContext): void 
         }
         return result
       } catch (e) {
+        if (!(e instanceof WebsiteCaptureUnavailableError)) reportCaughtToolError(e)
         return err(
           websiteAccessErrorMessage(e, 'connected-agent') ?? (e instanceof Error ? e.message : 'website view failed'),
         )
@@ -158,6 +160,7 @@ export function registerWebsiteTools(server: McpServer, ctx: ToolContext): void 
       } catch (e) {
         /* a refused write fails the tool call, which undoes it */
         if (isImportWriteFailure(e)) throw e
+        if (!(e instanceof WebsiteCaptureUnavailableError)) reportCaughtToolError(e)
         return err(
           websiteAccessErrorMessage(e, 'connected-agent') ?? (e instanceof Error ? e.message : 'webpage import failed'),
         )

@@ -47,6 +47,7 @@ flowchart LR
 | Comments and replies                            | `comments`, pinned to an element (by its id in the frame HTML), a point on a frame or a point on the canvas                                       |
 | Components                                      | `components`, earlier states in `component_revisions`; on actor canvases, in the actor's database, the Postgres row without its content           |
 | Which components a frame uses                   | `component_refs`, written with the frame's HTML; on actor canvases, right after it                                                                |
+| Which components a template uses                | `component_dependencies` in the database holding the definition. Resolve direct references against current names and ids.                         |
 | Published library components                    | `library_components`: the snapshot other canvases of the workspace use                                                                            |
 | Design tokens                                   | `design_tokens`, the theme list on the canvas row; on actor canvases, only in the actor's database                                                |
 | Style guides                                    | `guidelines`, history in `guideline_versions`                                                                                                     |
@@ -159,20 +160,19 @@ component without its content, versions, comments, tasks and the rest.
 
 ## Third parties
 
-| Service                          | What Doop sends                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------- |
-| Stripe                           | One customer per workspace, its subscription and seats                          |
-| PostHog                          | Product events, person properties (email, name), web session replay             |
-| Resend (email)                   | Verification, invites, comment digests with comment text, feedback notes        |
-| Model providers                  | Agent prompts, frame HTML, screenshots, uploaded images to describe             |
-| Glassray                         | Signals about how people reacted to agent work, agent reports and tool failures |
-| Durable Actors                   | The canvas actor databases                                                      |
-| Bucket provider                  | Everything in object storage                                                    |
-| Remote browser (when configured) | Frame documents to render and pages to import                                   |
-| Iconify, Pexels, One Page Love   | Search queries and the files fetched                                            |
-| Linear, Slack, GitHub, Meta      | Agent progress and results, created issues, exported frames                     |
-| Apple push                       | Live Activity updates: canvas name, agent name and status                       |
-| User webhooks                    | Comment and frame events                                                        |
+| Service                          | What Doop sends                                                          |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| Stripe                           | One customer per workspace, its subscription and seats                   |
+| PostHog                          | Product events, person properties (email, name), web session replay      |
+| Resend (email)                   | Verification, invites, comment digests with comment text, feedback notes |
+| Model providers                  | Agent prompts, frame HTML, screenshots, uploaded images to describe      |
+| Durable Actors                   | The canvas actor databases                                               |
+| Bucket provider                  | Everything in object storage                                             |
+| Remote browser (when configured) | Frame documents to render and pages to import                            |
+| Iconify, Pexels, One Page Love   | Search queries and the files fetched                                     |
+| Linear, Slack, GitHub, Meta      | Agent progress and results, created issues, exported frames              |
+| Apple push                       | Live Activity updates: canvas name, agent name and status                |
+| User webhooks                    | Comment and frame events                                                 |
 
 ## Retention
 

@@ -365,7 +365,7 @@ function DashContent({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function DashTitle({ className, ...props }: React.ComponentProps<'h1'>) {
+function DashTitle({ className, children, ...props }: React.ComponentProps<'h1'>) {
   return (
     <h1
       data-slot="dash-title"
@@ -374,7 +374,9 @@ function DashTitle({ className, ...props }: React.ComponentProps<'h1'>) {
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </h1>
   )
 }
 
