@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.58.0](https://github.com/MrFruitDude/doop/compare/v0.57.1...v0.58.0) (2026-12-30)
+
+
+### Features
+
+* **canvas:** report a canvas that waits long for its live connection (doop-design/doop[#1203](https://github.com/MrFruitDude/doop/issues/1203)) ([d5599a5](https://github.com/MrFruitDude/doop/commit/d5599a54c0820c88c91c585f07361c239f158772))
+
+
+### Bug Fixes
+
+* **sync:** wait for the page to open before right-clicking in the source test ([a6402b0](https://github.com/MrFruitDude/doop/commit/a6402b08923aa55ef8c76c2c5dcec1e5c63d7792))
+
+
+### Documentation
+
+* **canvas:** prune redundant comments and correct style guide instructions (doop-design/doop[#1208](https://github.com/MrFruitDude/doop/issues/1208)) ([d5599a5](https://github.com/MrFruitDude/doop/commit/d5599a54c0820c88c91c585f07361c239f158772))
+* **server:** prune stale canvas store and schema comments (doop-design/doop[#1210](https://github.com/MrFruitDude/doop/issues/1210)) ([d5599a5](https://github.com/MrFruitDude/doop/commit/d5599a54c0820c88c91c585f07361c239f158772))
+
 ## [0.57.1](https://github.com/MrFruitDude/doop/compare/v0.57.0...v0.57.1) (2026-12-30)
 
 
