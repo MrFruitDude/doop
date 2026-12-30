@@ -559,7 +559,9 @@ export function createRenderer(deps: RendererDeps): Renderer {
     work: (page: Page) => Promise<T>,
     options: PageOptions = {},
   ): Promise<T> {
-    for (let attempt = 0; ; attempt++) {
+    let attempt = 0
+    for (;;) {
+      attempt++
       const handle = await openPage(options)
       let failure: unknown
       try {
@@ -569,7 +571,7 @@ export function createRenderer(deps: RendererDeps): Renderer {
       } finally {
         await handle.close()
       }
-      if (!isBrowserFailure(failure) || attempt > 0) throw failure
+      if (!isBrowserFailure(failure) || attempt > 1) throw failure
       const generation = findGeneration(handle.generation)
       const healthy = generation ? await checkHealth(generation, failure) : false
       /* a healthy browser means the frame itself is too slow: no retry */
