@@ -183,6 +183,7 @@ export const models: Catalog['models'] = {
   imageChatgptLatestBlurb: 'Текущая модель изображений ChatGPT. Обновляется OpenAI.',
   imageGpt15Blurb: 'Модель изображений OpenAI прошлого поколения.',
   imageGpt1MiniBlurb: 'Бюджетная модель OpenAI для эскизов и больших объёмов.',
+  imageNanoBanana21Blurb: 'Быстрая модель Google для 1K–4K и согласованных серий правок.',
   imageNanoBananaBlurb: 'Модель Google для фотореализма, правок и 4K.',
   imageNanoBanana3Blurb: 'Новейшая модель Google: правки на месте, вырезание, слои, редактируемые макеты, 8K.',
   imageFamilyNanoBanana: 'Nano Banana',

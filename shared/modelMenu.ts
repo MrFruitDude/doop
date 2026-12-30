@@ -430,6 +430,15 @@ export const IMAGE_MODELS: ImageModelOption[] = [
     capabilities: NANO_BANANA_3,
   },
   {
+    id: 'gemini-nano-banana-2.1',
+    name: 'Nano Banana 2.1',
+    family: 'Nano Banana',
+    blurb: 'High-efficiency Google image model — 1K–4K outputs and multi-turn consistency.',
+    provider: 'gemini',
+    /* the same edits, references and sizes as Nano Banana 2 */
+    capabilities: NANO_BANANA_2,
+  },
+  {
     id: 'gemini-3.1-flash-image',
     name: 'Nano Banana 2',
     family: 'Nano Banana',
