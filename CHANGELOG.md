@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.60.0](https://github.com/MrFruitDude/doop/compare/v0.59.2...v0.60.0) (2026-12-30)
+
+
+### Features
+
+* **mcp:** batch image upload tickets and check font limits before upload (doop-design/doop[#1264](https://github.com/MrFruitDude/doop/issues/1264)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **mcp:** find and page through frame HTML with get_frame (doop-design/doop[#1271](https://github.com/MrFruitDude/doop/issues/1271)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **ops:** add an opt-in independent availability and exit monitor ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+
+
+### Bug Fixes
+
+* **agents:** show current HTML after a missed frame edit (doop-design/doop[#1272](https://github.com/MrFruitDude/doop/issues/1272)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **components:** keep assigned enum values when options change (doop-design/doop[#1269](https://github.com/MrFruitDude/doop/issues/1269)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **deps:** align actor and S3 dependencies after the grouped update (doop-design/doop[#1270](https://github.com/MrFruitDude/doop/issues/1270)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **frames:** keep compact pages within the browser worker expansion budget (doop-design/doop[#1278](https://github.com/MrFruitDude/doop/issues/1278)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **ios:** give the current Live Activity status room to wrap (doop-design/doop[#1259](https://github.com/MrFruitDude/doop/issues/1259)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **mcp:** log request and tool failures and remove Glassray (doop-design/doop[#1268](https://github.com/MrFruitDude/doop/issues/1268)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **player:** scroll tall desktop frames in auto scaling (doop-design/doop[#1260](https://github.com/MrFruitDude/doop/issues/1260)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **sync:** hold the fork's own code to upstream's new lint rules ([1555f4c](https://github.com/MrFruitDude/doop/commit/1555f4c65263c41f1bb1301242504fba2bfd5164))
+* **sync:** report the fork's image tool failures like upstream's ([f70d8a2](https://github.com/MrFruitDude/doop/commit/f70d8a26f5a01e6d03b91a0a5c2e7377ba31ace6))
+
+
+### Performance
+
+* **components:** persist direct dependencies and actor frame references (doop-design/doop[#1275](https://github.com/MrFruitDude/doop/issues/1275)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+* **components:** skip unrelated frames when editing components and updating libraries (doop-design/doop[#1280](https://github.com/MrFruitDude/doop/issues/1280)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
+
 ## [0.59.2](https://github.com/MrFruitDude/doop/compare/v0.59.1...v0.59.2) (2026-12-30)
 
 
