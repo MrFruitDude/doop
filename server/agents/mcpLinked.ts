@@ -18,16 +18,13 @@ import * as workspaces from '../workspaces/workspaces.ts'
 import { workspaceRolesOf } from '../workspaces/workspaceMembers.ts'
 
 /**
- * One MCP connection, every Doop account the person linked
- * (server/accounts/linkedAccounts.ts). Every tool takes an optional `account`; a call
- * naming a linked account, or a canvas or frame this connection learned lives
- * on one, goes to that account's own server with its own grant, and its
- * answer comes back as that server gave it. `list_accounts` says where the
- * agent is and what else it reaches; `list_canvases` covers them all.
+ * One MCP connection, every Doop account the person linked (server/accounts/linkedAccounts.ts). Every tool takes an
+ * optional `account`; a call naming a linked account, or a canvas or frame this connection learned lives on one, goes
+ * to that account's own server with its own grant, and its answer comes back as that server gave it. `list_accounts`
+ * says where the agent is and what else it reaches; `list_canvases` covers them all.
  *
- * Installed before loadToolTargets (server/agents/toolLoads.ts), so it wraps the
- * outside of every tool: a call for another account never loads a canvas
- * here, and a call for this one is untouched.
+ * Installed before loadToolTargets (server/agents/toolLoads.ts), so it wraps the outside of every tool: a call for
+ * another account never loads a canvas here, and a call for this one is untouched.
  */
 
 /** What an agent passes as `account` for the connection's own account. */

@@ -7,19 +7,14 @@ import { ChevronRightIcon } from './icons'
 import { ErrorBoundary } from './error-boundary'
 import type { VariantProps } from 'class-variance-authority'
 
-/* Right-click menus on Radix: it owns the pointer anchor, the collision
-   flipping, focus (the menu takes it on open and hands it back on close),
-   arrow-key roving and typeahead — all of which the hand-rolled portal this
-   replaces did not have. The look comes from the same recipes as `Menu`, so
-   the canvas menus and the account menu stay one design.
+/* Right-click menus on Radix: it owns the pointer anchor, collision flipping, focus (taken on open, handed back on
+   close), arrow-key roving and typeahead. The look comes from the same recipes as `Menu`, so the canvas menus and
+   the account menu stay one design.
 
-   Content is portalled to the body, so it positions in screen coordinates and
-   the zoomed `.world` transform underneath never scales it.
-
-   Sized as 24px rows of 12px text inset 8px in a 4px pad, 6px
-   above and below a divider, spaced shortcut glyphs. It opens and highlights
-   with no animation or colour transition, so a right-click shows the menu
-   in the frame that handled it. */
+   Content is portalled to the body, so it positions in screen coordinates and the zoomed `.world` transform
+   underneath never scales it. Rows are 24px of 12px text inset 8px in a 4px pad, 6px above and below a divider. It
+   opens and highlights with no animation or colour transition, so a right-click shows the menu in the frame that
+   handled it. */
 
 const PANEL = 'z-[70] min-w-[180px] rounded-card bg-surface p-1 shadow-pop animate-none'
 

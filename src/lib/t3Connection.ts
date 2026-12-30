@@ -1,12 +1,9 @@
 /**
- * Connect AI → T3 Code. T3 Code keeps one MCP list per machine and hands it to
- * every agent it runs there (Claude, Codex, OpenCode and the rest); with its MCP
- * gateway on, T3 itself signs in to an HTTP server and keeps the token, so no
- * agent's config holds it. T3 has no link that adds a server, but it opens a
- * prompt in a new thread (`t3code://new?prompt=`, sent only when the person
- * presses Send), and its own agent can add the server on this machine and on
- * every machine linked with full access (`t3_mcp_server_update`, once per
- * `environmentId`). So Doop hands T3 that prompt.
+ * Connect AI → T3 Code. T3 Code keeps one MCP list per machine and hands it to every agent it runs there; with its
+ * MCP gateway on, T3 itself signs in to an HTTP server and keeps the token, so no agent's config holds it. T3 has no
+ * link that adds a server, but it opens a prompt in a new thread (`t3code://new?prompt=`, sent only when the person
+ * presses Send), and its own agent can add the server on this machine and every machine linked with full access
+ * (`t3_mcp_server_update`, once per `environmentId`). So Doop hands T3 that prompt.
  */
 
 /** T3's rule for a server's name: a lowercase letter, then letters, digits, `-` or `_`, at most 48. */

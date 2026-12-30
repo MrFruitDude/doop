@@ -1,16 +1,11 @@
 /**
- * The responses a render worker's pages ask for again and again, kept in memory.
+ * The responses a render worker's pages ask for again and again, kept in memory. A worker's Chrome fetches nothing
+ * itself: this server answers every request (`guardPublicPageRequests`, `loadFrameInto`'s `fetchAllowed`), and most
+ * are the same fonts, images and icons on every render: refetching them cost more CPU than the Chrome it offloads.
  *
- * A worker's Chrome fetches nothing itself: every request it makes is answered by this server
- * (`guardPublicPageRequests`, `loadFrameInto`'s `fetchAllowed`). Most of them are the same few files
- * on every render: a canvas's Google Fonts stylesheet and font files, its uploaded images, its icons.
- * Without a cache each render fetched them again (a DNS lookup and a TLS handshake to Google for every
- * font file), which made a render cost the server more CPU than the Chrome it no longer runs.
- *
- * Only what `loadFrameInto` allows is ever cached: this server's own `/a/`, `/icons/` and `/photos/`
- * files and Google Fonts, all public and the same for everyone, so `private` in their Cache-Control is
- * read as their max-age (Google marks its stylesheets private because they vary by browser, which the
- * key includes). A response is kept for its max-age (a day at most) and only when it was a whole 200.
+ * Only what `loadFrameInto` allows is cached: this server's `/a/`, `/icons/` and `/photos/` files and Google Fonts,
+ * all public, so `private` in their Cache-Control is read as their max-age (Google marks stylesheets private because
+ * they vary by browser, which the key includes). Only a whole 200 is kept, for its max-age and a day at most.
  */
 
 const MAX_BYTES = 48 * 1024 * 1024

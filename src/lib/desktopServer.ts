@@ -1,12 +1,9 @@
 /**
- * Which Doop server the desktop shell opens (desktop/src-tauri/src/server.rs).
- * The sign-in screen's server settings read it with `server_status` and change
- * it with `server_choose`: the shell checks the address answers as a Doop
- * server, asks the person in a native dialog about a new one and opens it
- * beside the window's other servers (desktop/src-tauri/src/sessions.rs).
- * Shells from before sessions restart onto it instead.
- * Shells advertise this with `__DOOP_SERVER_CHOOSE__`; browsers and older
- * shells never see the settings.
+ * Which Doop server the desktop shell opens (desktop/src-tauri/src/server.rs). The sign-in screen's server settings
+ * read it with `server_status` and change it with `server_choose`: the shell checks the address answers as a Doop
+ * server, asks the person in a native dialog about a new one and opens it beside the window's other servers
+ * (desktop/src-tauri/src/sessions.rs); shells from before sessions restart onto it instead. Shells advertise this
+ * with `__DOOP_SERVER_CHOOSE__`; browsers and older shells never see the settings.
  */
 
 export interface ServerStatus {

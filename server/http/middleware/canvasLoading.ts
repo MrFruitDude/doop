@@ -142,7 +142,7 @@ export const loadImageOpFrames = loadFirst(async (req) => {
     named?.op?.source,
     named?.op?.mask,
     named?.target,
-    ...(Array.isArray(named?.op?.references) ? named.op.references : []),
+    ...(Array.isArray(named?.op?.references) ? (named.op.references as unknown[]) : []),
   ]
   const ids = inputs.flatMap((input) => {
     const frameId = (input as { frameId?: unknown } | undefined)?.frameId

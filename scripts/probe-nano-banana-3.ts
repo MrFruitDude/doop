@@ -412,8 +412,8 @@ const round1 = await Promise.all([
 ])
 void round1
 
-const poster = (report['generate-poster'] && (await lastImage('poster'))) || undefined
-const scene = (report['generate-scene'] && (await lastImage('scene'))) || undefined
+const poster = report['generate-poster'] ? await lastImage('poster') : undefined
+const scene = report['generate-scene'] ? await lastImage('scene') : undefined
 
 async function lastImage(name: string): Promise<Image | undefined> {
   const entry = report[`generate-${name}`] as { images?: { file: string; mime: string }[] } | undefined

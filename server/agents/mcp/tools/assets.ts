@@ -157,7 +157,10 @@ export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
         const {
           tokens: [token],
           expiresAt,
-        } = assets.createUploadTickets({ canvasId: canvas_id, ownerId, uploadedBy: actor.name, kind: 'board', board }, 1)
+        } = assets.createUploadTickets(
+          { canvasId: canvas_id, ownerId, uploadedBy: actor.name, kind: 'board', board },
+          1,
+        )
         const upload_url = `${env.BETTER_AUTH_URL}/u/${token}`
         return text({
           ok: true,

@@ -5,17 +5,13 @@ import { sanitizeSvgDocument } from '../assets/svgSanitize.ts'
 import { env } from '../env.ts'
 
 /**
- * An image operation's result landed where the picture was, as one rewrite of the frame's HTML. The element keeps
- * every attribute it had (its id, alt, class, style, prototype wiring and the rest), so its comments, links,
- * interactions and crop stay; only the element's own markup is rewritten, by source offset, so nothing else in the
- * document is re-serialized. A result lands only on the picture it was made from: when the element shows another
- * picture by now (someone replaced it while the model worked), it is refused and the result stays an asset.
- *
- *  - edit, cutout, upscale: an <img> gets the new src (its srcset dropped: it named the old picture); a CSS
- *    background gets the new url(…). An upscale keeps the picture's display size.
- *  - layers: an <img> becomes a group in the same place, each layer an <img> placed by percentages of the picture.
- *  - design: an <img> becomes the design's SVG inline, so its text is live text in the frame; its <style> is
- *    scoped to it, so its rules reach nothing else in the frame.
+ * An image operation's result landed where the picture was, as one rewrite of the frame's HTML by source offset.
+ * The element keeps every attribute, so its comments, links, interactions and crop stay. A result lands only on the
+ * picture it was made from: if someone replaced it meanwhile, it is refused and the result stays an asset.
+ *  - edit, cutout, upscale: an <img> gets the new src (srcset dropped), a CSS background the new url(…); an upscale
+ *    keeps the display size.
+ *  - layers: an <img> becomes a group in its place, each layer an <img> placed by percentages of the picture.
+ *  - design: an <img> becomes the design's SVG inline with live text, its <style> scoped to it.
  */
 
 type Element = Tree.Element

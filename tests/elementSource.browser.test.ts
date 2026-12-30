@@ -136,7 +136,7 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
             body: JSON.stringify(body),
           })
           if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`)
-          return answer.json()
+          return answer.json() as Promise<unknown>
         }
         await post('/api/auth/sign-up/email', {
           name: 'Source Tester',
@@ -212,7 +212,7 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
           body: JSON.stringify(body),
         })
         if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`)
-        return answer.json()
+        return answer.json() as Promise<unknown>
       }
       await post('/api/auth/sign-up/email', {
         name: 'Remote Tester',

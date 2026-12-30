@@ -1,22 +1,10 @@
 /**
- * Render workers: another machine lends this server its Chrome.
- *
- * Every render (screenshots, `/i/` images, thumbnails, inspection, fitting, PDF export, website and
- * Storybook imports) still runs here, through the same renderer and the same code: only the Chrome
- * process, the part that takes the CPU and the memory, runs on the worker. A worker
- * (`cli/doop-render-worker.ts`) keeps one control socket open (the lobby). When the renderer needs a
- * browser, the server asks a worker in its lobby to start one; the worker starts a headless Chrome on a
- * DevTools pipe and opens a session socket for it, over which the server drives it exactly as it
- * drives a local Chrome. The browser's close ends the session and the worker's Chrome with it.
- *
- * With no worker connected, or when every worker fails to start one, the renderer falls back to the
- * browser it would have used anyway (`launch` in `server/render/screenshot.ts`), so nothing depends on a
- * worker being there.
- *
- * Trust: a worker sees the HTML of every frame it renders, on every canvas. Workers sign in with the
- * operator's `RENDER_WORKER_TOKEN`, never with a person's key, and belong on machines the operator
- * trusts. The page guard (`guardPublicPageRequests`) serves a worker's pages every request itself, so
- * the worker's Chrome reaches nothing on the worker's own network.
+ * Render workers: another machine lends this server its Chrome; every render still runs here through the same code.
+ * A worker (`cli/doop-render-worker.ts`) keeps a control socket open (the lobby); asked for a browser, it starts a
+ * headless Chrome on a DevTools pipe and opens a session socket the server drives like a local one, until the browser
+ * closes. With no worker, or when all fail, the renderer uses its usual browser (`launch` in render/screenshot.ts).
+ * Trust: a worker sees every frame it renders, so workers sign in with the operator's `RENDER_WORKER_TOKEN`, never a
+ * person's key. `guardPublicPageRequests` answers every request, so its Chrome reaches nothing on the worker's network.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
@@ -233,7 +221,7 @@ function joinLobby(ws: WebSocket, url: URL, socket: Duplex): void {
     /* the one thing a worker says in its lobby: that it could not start a browser */
     let message: { type?: string; session?: string; error?: string }
     try {
-      message = JSON.parse(data.toString())
+      message = JSON.parse(data.toString()) as { type?: string; session?: string; error?: string }
     } catch {
       return
     }

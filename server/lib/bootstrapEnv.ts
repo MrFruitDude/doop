@@ -3,16 +3,13 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import path from 'node:path'
 
 /**
- * What a server keeps about itself beside its database, so it needs no environment file of its own: the secrets
- * it made on its first start and, for a server a launch host started (.context/reference/launch.md), the configuration
+ * What a server keeps about itself beside its database, so it needs no environment file of its own: the secrets it
+ * made on its first start and, for a server a launch host started (.context/reference/launch.md), the configuration
  * its launch code was answered with. `data/instance.env`, KEY=VALUE lines, mode 0600.
  *
- * This module is the first import of server/index.ts and imports nothing of the server's, so it runs before
- * server/env.ts parses `process.env`. A variable the environment already sets always wins over the file: an
- * operator can still pin any value.
- *
- * It only acts when asked: in production with no secrets set, or with a launch code. A development run, the test
- * harness and every self-host that sets its own variables see no file and no change.
+ * The first import of server/index.ts, importing nothing of the server's, so it runs before server/env.ts parses
+ * `process.env`; a variable the environment sets always wins over the file. It acts only in production with no
+ * secrets set, or with a launch code: development, the test harness and self-hosts with their own variables see none.
  */
 
 const INSTANCE_ENV_FILE = 'instance.env'

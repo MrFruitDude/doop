@@ -172,7 +172,7 @@ function checkParam(param: ShaderParam, value: unknown): string | null {
     case 'colors': {
       if (!Array.isArray(value) || !value.length) return 'must be a list of CSS colours'
       if (value.length > param.max) return `takes at most ${param.max} colours`
-      const bad = value.find((item) => !isShaderColor(item))
+      const bad = (value as unknown[]).find((item) => !isShaderColor(item))
       return bad === undefined ? null : `${JSON.stringify(bad)} is not a CSS colour`
     }
     case 'enum':

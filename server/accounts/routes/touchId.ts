@@ -19,6 +19,7 @@ import { touchIdDevices } from '../../db/schema.ts'
 import { rememberPending, takePending } from './editorConnect.ts'
 import { rateLimiter } from '../../http/rateLimit.ts'
 import { refuse, routesOn, signedIn } from '../../http/apiRoute.ts'
+import { recordOf } from '../../../shared/isRecord.ts'
 
 /**
  * Touch ID sign-in on the desktop app (shared/touchId.ts has the flow).
@@ -127,10 +128,11 @@ async function sessionCookie(req: Request, userId: string): Promise<string> {
 /** Routes the session gate must not cover: the shell calls them with the device secret. */
 export function mountTouchIdPublicRoutes(app: Express): void {
   app.post(TOUCH_ID_ENROLL_PATH, async (req: Request, res: Response) => {
-    const entry = takePending(enrollTickets, req.body?.ticket)
+    const body = recordOf(req.body)
+    const entry = takePending(enrollTickets, body.ticket)
     if (!entry) return res.status(400).json({ error: 'this set-up expired — turn Touch ID on again in Settings' })
     if (await isBanned(entry.userId)) return res.status(403).json({ error: 'account suspended' })
-    const device = await addDevice(entry.userId, deviceName(req.body?.name))
+    const device = await addDevice(entry.userId, deviceName(body.name))
     if (!device)
       return res.status(409).json({ error: `Touch ID is on for ${MAX_DEVICES} Macs already — remove one in Settings` })
     res.json(device)

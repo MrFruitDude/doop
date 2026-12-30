@@ -1,11 +1,8 @@
 /**
- * The Design panel's finer type controls, as pure CSS: OpenType features,
- * variable font axes and the underline's shape. Features are listed
- * in groups and named; a
- * feature with a CSS keyword is written through `font-variant-*` (or
- * `font-kerning`), any other through `font-feature-settings`, `"tag"` for on
- * and `"tag" 0` for off. Registered axes go to their own properties (weight
- * to `font-weight`, width to `font-stretch`, slant to `font-style: oblique`,
+ * The Design panel's finer type controls, as pure CSS: OpenType features, variable font axes and the underline's
+ * shape. Features are listed in groups and named; a feature with a CSS keyword is written through `font-variant-*`
+ * (or `font-kerning`), any other through `font-feature-settings`, `"tag"` for on and `"tag" 0` for off. Registered
+ * axes go to their own properties (weight to `font-weight`, width to `font-stretch`, slant to `font-style: oblique`,
  * italic to `font-style`), the rest to `font-variation-settings`.
  */
 

@@ -17,9 +17,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../server/agents/imageOps.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../server/agents/imageOps.ts')>()
-  return { ...original, runImageOp: (op: ImageOp, context: { signal?: AbortSignal }) => mocks.run(op, context) }
+  return {
+    ...original,
+    runImageOp: (op: ImageOp, context: { signal?: AbortSignal }): unknown => mocks.run(op, context),
+  }
 })
-vi.mock('../server/canvas/canvasWrites.ts', () => ({ runCanvasWrite: (...args: unknown[]) => mocks.write(...args) }))
+vi.mock('../server/canvas/canvasWrites.ts', () => ({
+  runCanvasWrite: (...args: unknown[]): unknown => mocks.write(...args),
+}))
 vi.mock('../server/canvas/store.ts', () => ({
   store: {
     loadForFrames: async () => undefined,

@@ -47,18 +47,13 @@ import { activateSession, closeSessionTab } from '../lib/desktopSessions'
 import { type StripGroup, stripGroups, teamPath } from '../lib/teamDirectory'
 
 /**
- * Figma-style tab strip, desktop shell only. It sits where the title bar
- * would be (the shell's title bar is an overlay: just the traffic lights,
- * floating over this strip) — so the strip doubles as the window's drag
- * handle via data-tauri-drag-region, which Tauri only honours on the exact
- * element carrying the attribute, leaving the tabs themselves clickable.
- * On Windows the page replaces the native frame too (src/lib/windowFrame.ts)
- * and the strip ends in the caption buttons.
+ * Figma-style tab strip, desktop shell only. It sits where the title bar would be (the shell's title bar is an
+ * overlay of just the traffic lights), so the strip doubles as the window's drag handle via data-tauri-drag-region,
+ * which Tauri only honours on the exact element carrying it, leaving the tabs clickable. On Windows the page replaces
+ * the native frame too (src/lib/windowFrame.ts) and the strip ends in the caption buttons.
  *
- * With several servers or accounts open in the window (src/lib/desktopSessions.ts)
- * the strip shows every session's tabs, grouped by the team they live in like
- * this page's own: the server is never named, only the team. Another
- * session's tab shows that session at the canvas.
+ * With several servers or accounts open (src/lib/desktopSessions.ts) the strip shows every session's tabs, grouped by
+ * team like this page's own: the server is never named. Another session's tab shows that session at the canvas.
  */
 export function DesktopTabs({ path }: { path: string }) {
   const t = useT()

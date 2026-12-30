@@ -4,14 +4,13 @@ import { canChooseServer, chooseServer, serverHost } from './desktopServer'
 import type { Me } from '../../shared/api/me'
 
 /**
- * The account menu's Teams list: the Doop instance this page came from, the
- * other teams' instances its operator lists (`team` on /api/me,
- * shared/teamServers.ts) and, in the desktop app, every server the app has
- * connected to before (`servers_list`, desktop/src-tauri/src/server.rs). Each
- * instance keeps its own accounts and sign-in, so switching never mixes them.
+ * The account menu's Teams list: the Doop instance this page came from, the other teams' instances its operator lists
+ * (`team` on /api/me, shared/teamServers.ts) and, in the desktop app, every server the app has connected to before
+ * (`servers_list`, desktop/src-tauri/src/server.rs). Each instance keeps its own accounts and sign-in, so switching
+ * never mixes them.
  *
- * Shells that remember servers advertise `__DOOP_SERVERS__`; older shells
- * still switch through `server_choose`, with its trust prompt each time.
+ * Shells that remember servers advertise `__DOOP_SERVERS__`; older shells still switch through `server_choose`, with
+ * its trust prompt each time.
  */
 
 type Bridge = {

@@ -1,14 +1,11 @@
 import type { CanvasPageInfo } from './types.ts'
 
 /**
- * How a page list shows in the Pages panel, besides the page names: an icon
- * per page, and dividers between pages, which split the list into groups.
- * Neither changes what is on a page.
+ * How a page list shows in the Pages panel, besides the page names: an icon per page, and dividers between pages,
+ * which split the list into groups. Neither changes what is on a page.
  *
- * The icons are a fixed set so every client can draw them (the browser maps
- * each name to a glyph in `src/components/pageIcons.tsx`); a page without one
- * shows the plain page glyph. The names are fixed (an
- * import can carry them); the glyphs are Lucide's.
+ * The icons are a fixed set of names so every client can draw them (an import can carry them); the browser maps each
+ * to a Lucide glyph in `src/components/pageIcons.tsx`, and a page without one shows the plain page glyph.
  */
 export const PAGE_ICONS = [
   'arrow',
@@ -51,18 +48,13 @@ export function withPageIcon(page: CanvasPageInfo, icon: PageIconName | null): C
 }
 
 /* ── dividers ──────────────────────────────────────────────────────────────
- * Dividers are rows of their own between pages. A canvas's dividers are its
- * divider slots: one count per gap in the page list, `slots[k]` dividers
- * right above page k and `slots[pages.length]` after the last page, so a list
- * of n pages has n + 1 slots. Rows in one slot are alike, so a divider has no
- * id: its place is its identity.
+ * Dividers are rows of their own between pages. A canvas's dividers are its divider slots: one count per gap in the
+ * page list, `slots[k]` dividers right above page k and `slots[pages.length]` after the last page, so n pages have
+ * n + 1 slots. Rows in one slot are alike, so a divider has no id: its place is its identity.
  *
- * Dividers stay where they are when pages move: a page dragged out from
- * between two dividers leaves them next to each other. So the slots belong to
- * the list's gaps, not to pages (`carryDividerSlots` keeps them across a
- * page-list edit). They are stored on the pages all the same (`dividersAbove`,
- * and `dividersBelow` on the last page), which keeps them in the page list a
- * canvas already saves and copies.
+ * Dividers stay where they are when pages move, so the slots belong to the list's gaps, not to pages
+ * (`carryDividerSlots` keeps them across a page-list edit). They are stored on the pages all the same
+ * (`dividersAbove`, and `dividersBelow` on the last page), so they travel in the page list a canvas already saves.
  */
 
 /** The most dividers on a canvas: enough to group a list, few enough that a

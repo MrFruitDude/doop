@@ -8,9 +8,8 @@ import { getImagePref } from './imagePrefs.ts'
 import { workspaceNames } from '../workspaces/workspaces.ts'
 import { workspaceRolesOf } from '../workspaces/workspaceMembers.ts'
 import { customProviderFetch, reachableUrl } from '../models/customProviderFetch.ts'
-import { ACCOUNT_KIND_LABELS, IMAGE_MODELS } from '../../shared/modelMenu.ts'
+import { ACCOUNT_KIND_LABELS, GATEWAY_CAPABILITIES, IMAGE_MODELS } from '../../shared/modelMenu.ts'
 import { drawsOnly } from '../../shared/customProvider.ts'
-import { GATEWAY_CAPABILITIES } from '../../shared/modelMenu.ts'
 import type { AccountKindName, ImageCapabilities, ImageModelOption } from '../../shared/modelMenu.ts'
 import { interact, serverVertexTarget } from '../models/geminiImages.ts'
 import type { GeminiImageAnswer, GeminiImageCall, GeminiTarget } from '../models/geminiImages.ts'
@@ -26,43 +25,13 @@ import {
 } from '../models/openaiAgent.ts'
 
 /**
- * AI image generation for design agents (the generate_image tool, MCP and
- * resident). Powers the same "make me a hero illustration" moment other design
- * tools offer, as a tool call that returns a stored asset.
- *
- * There is no image model of our own: the user picks one from the shared
- * IMAGE_MODELS registry in Settings (else the server default), and each
- * entry's provider names the credentials that can run it:
- *
- *  - `openai` (GPT Image) rides the Responses API's hosted `image_generation`
- *    tool — a connected ChatGPT subscription through the Codex backend or an
- *    OpenAI key, else the server's OPENAI_API_KEY. The Codex backend ignores
- *    the tool's `model` (ChatGPT picks), so the subscription has no choice;
- *  - `openai-api` (the GPT Image API row: 2.6, 2.5, chatgpt-image-latest, 1.5, 1 Mini) calls OpenAI's Image API
- *    (`/v1/images/generations`) on an OpenAI key only — the user's, else the
- *    server's — where those models are documented and the model id is
- *    honoured;
- *  - `gemini` (Nano Banana) calls the Interactions API (server/models/geminiImages.ts) —
- *    a connected Gemini key, else the server's GEMINI_API_KEY, else the
- *    server's Google Cloud project (GOOGLE_CLOUD_PROJECT and a service
- *    account), billed to that project. The same client runs the image
- *    operations beyond drawing (server/agents/imageOps.ts);
- *  - `ark` (Seedream, BytePlus ModelArk) — server-only via ARK_API_KEY; there
- *    is no ByteDance BYO account.
- *
- * Any catalogue entry can also run on a custom provider (an OpenAI-compatible
- * gateway the person connected) that lists it among its image models: Doop
- * calls that endpoint's Images API (`{base}/images/generations`) with the id
- * the endpoint knows the model by. A connected account of the model's own
- * provider goes first, then such a gateway, then a server key.
- *
- * Whoever pays for the agent run pays for its images; nobody's subscription
- * ever draws for someone else, and an unavailable choice refuses with the fix
- * rather than quietly billing a different key.
- *
- * The Codex path is Codex's current app behaviour, not a published contract:
- * keep every request detail in this one module so a change upstream is a
- * local fix.
+ * AI image generation for generate_image. The chosen IMAGE_MODELS entry's provider names who can run it: `openai`,
+ * the Responses API's `image_generation` tool on a ChatGPT subscription (Codex backend, ignores `model`) or OpenAI
+ * key, else OPENAI_API_KEY; `openai-api`, `/v1/images/generations` on an OpenAI key only; `gemini`, the Interactions
+ * API (server/models/geminiImages.ts) on a Gemini key, GEMINI_API_KEY or the server's Google Cloud project; `ark`
+ * (Seedream), ARK_API_KEY only. Order: the model's own connected account, a custom gateway listing it, a server key.
+ * The run's payer pays for its images; an unavailable choice refuses with the fix, never billing another key. The
+ * Codex path is app behaviour, not a published contract: keep its request details in this module.
  */
 
 /* the registry entry used when a user never picked one */

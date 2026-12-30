@@ -144,7 +144,7 @@ describe('a Linear-compatible server', () => {
         raw += String(chunk)
       })
       req.on('end', () => {
-        const { query } = JSON.parse(raw)
+        const { query }: { query: string } = JSON.parse(raw)
         const token = req.headers.authorization ?? ''
         calls.push({ path: req.url ?? '', token, query })
         res.setHeader('Content-Type', 'application/json')

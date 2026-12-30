@@ -1,15 +1,11 @@
 /**
- * The CloudFormation template behind the AWS target (.context/reference/launch.md, Hosting targets). AWS has no sign-in a
- * third party can act through, so the person opens a quick-create link in their own console, reviews this stack and
- * clicks Create. The instance starts the team server in Docker with its launch code; the server's claim is what tells
- * the launch host it worked, since the launch host never sees into the account.
- *
- * The launch host serves it at /launch/aws-template.yaml, and an operator uploads that file to S3: a quick-create link
- * only takes a template from an S3 URL (LAUNCH_AWS_TEMPLATE_URL).
- *
- * Written as text rather than built from an object: the short-form tags (`!Ref`, `!Sub`) are not plain YAML, and a
- * person reviewing the stack reads it as it is here. Every `${...}` CloudFormation substitutes is escaped below so the
- * template literal leaves it alone.
+ * The CloudFormation template behind the AWS target (.context/reference/launch.md, Hosting targets). AWS has no
+ * sign-in a third party can act through, so the person opens a quick-create link in their own console, reviews this
+ * stack and clicks Create. The instance starts the team server in Docker with its launch code, and the server's claim
+ * tells the launch host it worked. The launch host serves it at /launch/aws-template.yaml for an operator to upload
+ * to S3, since quick-create only takes an S3 URL (LAUNCH_AWS_TEMPLATE_URL). Written as text, not built from an object:
+ * the short-form tags (`!Ref`, `!Sub`) are not plain YAML, and a reviewer reads it as it is here. Every `${...}`
+ * CloudFormation substitutes is escaped below so the template literal leaves it alone.
  */
 export function awsTemplate(): string {
   return `AWSTemplateFormatVersion: '2010-09-09'

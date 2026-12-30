@@ -253,7 +253,7 @@ async function restoreIcons(canvasId: string, remembered: CanvasPageInfo[], rest
     const page = current.canvas && canvasPages(current.canvas).find((p) => p.id === id)
     if (page?.icon === icon) current.setPageIconLocal(id, null)
   }
-  const reason = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')?.reason
+  const reason: unknown = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')?.reason
   const what = `${failed.length === 1 ? 'A page’s icon' : `${failed.length} pages’ icons`} could not be put back`
   tellEditFailed(what, { error: reason, canvasId, says: what, shown: here })
 }

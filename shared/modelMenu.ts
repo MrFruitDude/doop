@@ -231,16 +231,13 @@ export const LECHAT_MODELS: ModelOption[] = [
 export const DEFAULT_LECHAT_MODEL = 'mistral-large-4-0'
 
 /**
- * The image-model registry. `provider` names the credential family that can
- * run it — imageGen resolves a generator per provider (user account first,
- * then a server key). Adding a model later is one entry here, plus a new
- * generator in server/agents/imageGen.ts only if it introduces a new provider.
+ * The image-model registry. `provider` names the credential family that can run it: imageGen resolves a generator per
+ * provider (user account first, then a server key). A new model is one entry here, plus a generator in
+ * server/agents/imageGen.ts only if it brings a new provider.
  *
- * `openai` runs on a ChatGPT subscription or an OpenAI key; `openai-api` on an
- * OpenAI key only. The ChatGPT (Codex) backend ignores the image tool's
- * `model` (a made-up id draws the same image, probed 2026-11-12), so a
- * subscription cannot choose: it gets the one `openai` entry, and the models
- * an API key can pick are their own family.
+ * `openai` runs on a ChatGPT subscription or an OpenAI key; `openai-api` on an OpenAI key only. The ChatGPT (Codex)
+ * backend ignores the image tool's `model`, so a subscription cannot choose: it gets the one `openai` entry, and the
+ * models an API key can pick are their own family.
  */
 export type ImageProvider = 'openai' | 'openai-api' | 'gemini' | 'ark' | 'quiver'
 

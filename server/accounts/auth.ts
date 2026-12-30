@@ -350,14 +350,11 @@ export function signupRoute(
 }
 
 /**
- * Admin → Sign-in can turn sign-up off, which makes the instance invite-only
- * rather than closed: an address with a pending workspace invite may still
- * create its account (the invite email links to the sign-up form, and the
- * invitee may as well press "Continue with Google"). The switch covers the
- * form and every social provider, since anyone has a Google account; SSO is
- * left to its identity provider. Checked here, at the user row's creation,
- * because only here is the email known. An existing account signing in with
- * Google for the first time is linked, not created, so it is never refused.
+ * Admin → Sign-in can turn sign-up off, which makes the instance invite-only rather than closed: an address with a
+ * pending workspace invite may still create its account, by the form or "Continue with Google". The switch covers
+ * the form and every social provider, since anyone has a Google account; SSO is left to its identity provider.
+ * Checked here, at the user row's creation, because only here is the email known. An existing account signing in
+ * with Google for the first time is linked, not created, so it is never refused.
  */
 async function assertSignupOpen(email: string, route: ReturnType<typeof signupRoute>): Promise<void> {
   if ((route !== 'email' && route !== 'social') || (await getInstanceSettings()).emailPasswordSignup) return

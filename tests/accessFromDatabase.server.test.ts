@@ -269,7 +269,8 @@ it('answers an error and leaves access as it was when the database refuses the c
 
 it('persists the selected thumbnail and falls back after its frame is removed', async () => {
   const canvas = (await (await owner.post('/api/canvases', { name: 'Cover test' })).json()).id
-  const add = async (name: string) => (await (await owner.post(`/api/canvases/${canvas}/frames`, { name })).json()).id
+  const add = async (name: string): Promise<string> =>
+    ((await (await owner.post(`/api/canvases/${canvas}/frames`, { name })).json()) as { id: string }).id
   const first = await add('First')
   const second = await add('Second')
   const thumbnail = async () =>

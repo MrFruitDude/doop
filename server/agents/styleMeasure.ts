@@ -1,18 +1,11 @@
 /*
- * measure_style: what a page's style really is, read from what renders
- * (fonts, type styles by use, ink and fills by share, borders, radii,
- * shadows, gradients, spacing, widths, transitions, the keyframes in use,
- * root variables), plus how the first screen's actions change on hover.
- * The /extract-taste skill (server/workspaces/builtinSkills.ts) builds from it.
- *
- * The digest and the hover pick are ported from measure.mjs in extract-taste
- * by Julien Thibeaut (github.com/ibelick/skills), MIT License, Copyright (c)
- * 2026 Julien Thibeaut. Permission is hereby granted, free of charge, to any
- * person obtaining a copy of this software and associated documentation
- * files, to deal in the Software without restriction, subject to the above
- * copyright notice and this permission notice being included in all copies
- * or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
- * WITHOUT WARRANTY OF ANY KIND.
+ * measure_style: what a page's style really is, read from what renders (fonts, type, colours, borders, radii,
+ * shadows, spacing, motion, root variables), plus how the first screen's actions change on hover; /extract-taste
+ * builds from it. The digest and the hover pick are ported from measure.mjs in extract-taste by Julien Thibeaut
+ * (github.com/ibelick/skills), MIT License, Copyright (c) 2026 Julien Thibeaut. Permission is hereby granted, free of
+ * charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software
+ * without restriction, subject to the above copyright notice and this permission notice being included in all copies
+ * or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
  */
 import type { Page } from 'puppeteer-core'
 import type { Frame } from '../../shared/types.ts'

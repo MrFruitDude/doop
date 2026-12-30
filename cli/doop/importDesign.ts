@@ -639,8 +639,11 @@ async function importFromDesktop(
         short: false,
         listed: {
           text: file.pages
-            .filter((page) => page.artboards.length)
-            .flatMap((page) => [`${page.name}`, ...artboardTable(page.artboards).map((row) => `  ${row}`), ''])
+            .flatMap((page) =>
+              page.artboards.length
+                ? [`${page.name}`, ...artboardTable(page.artboards).map((row) => `  ${row}`), '']
+                : [],
+            )
             .join('\n')
             .trimEnd(),
           data: { file: file.fileName, pages: file.pages },

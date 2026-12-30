@@ -38,7 +38,7 @@ async function call(name: string, args: Record<string, unknown>): Promise<{ data
 async function frame(name: string, body: string): Promise<string> {
   const html = `<!doctype html><html><body>${body}</body></html>`
   const { data } = await call('create_frame', { name, width: 400, height: 300, html })
-  return data.id ?? data.frame?.id
+  return (data.id ?? data.frame?.id) as string
 }
 
 const htmlOf = (id: string) => store.getFrame(id)!.html
@@ -226,11 +226,14 @@ describe('token usage, dry runs and undo', () => {
     await frame('Plain', '<p style="color:var(--ink-soft, #333)">x</p>')
     const { data } = await call('get_tokens', { usage: true })
     const used = Object.fromEntries(
-      data.tokens.map((token: { name: string; used_by: unknown }) => [token.name, token.used_by]),
+      (data.tokens as { name: string; used_by: { frame_list: { frame_id: string }[] } }[]).map((token) => [
+        token.name,
+        token.used_by,
+      ]),
     )
     /* the page through the alias, the shelf through its card, and the card's own main frame */
     expect(used['--ground']).toMatchObject({ frames: 3, components: ['Card'], aliased_by: ['--panel'] })
-    expect(used['--ground'].frame_list.map((f: { frame_id: string }) => f.frame_id)).toEqual(
+    expect(used['--ground']!.frame_list.map((f) => f.frame_id)).toEqual(
       expect.arrayContaining([page, shelf, card.mainFrameId]),
     )
     expect(used['--panel']).toMatchObject({ frames: 1, components: [] })

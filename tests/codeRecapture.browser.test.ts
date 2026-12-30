@@ -47,7 +47,8 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     dataOf<{ built: { code: unknown } | null }>(
       await agent.callTool({ name: 'get_code_changes', arguments: { frame_id: frameId } }),
     )
-  const frames = async (): Promise<Frame[]> => (await (await owner.get(`/api/canvases/${canvasId}`)).json()).frames
+  const frames = async (): Promise<Frame[]> =>
+    ((await (await owner.get(`/api/canvases/${canvasId}`)).json()) as { frames: Frame[] }).frames
   const ingested = (page: Page) =>
     page.waitForResponse(
       (response: HTTPResponse) => response.url().includes('/ingest/') && response.request().method() === 'POST',
@@ -92,7 +93,7 @@ describe.skipIf(!findBrowserPath())('code round trip through the sync snippet', 
     const memo = await page.evaluate(() =>
       Object.keys(localStorage)
         .filter((key) => key.startsWith('__doopSync:'))
-        .map((key) => JSON.parse(localStorage.getItem(key)!)),
+        .map((key): unknown => JSON.parse(localStorage.getItem(key)!)),
     )
     expect(memo).toEqual([expect.objectContaining({ s: 1 })])
 

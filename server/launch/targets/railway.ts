@@ -2,15 +2,13 @@ import { env } from '../../env.ts'
 import type { DeployContext, TargetAdapter } from '../types.ts'
 
 /*
- * Railway (.context/reference/launch.md, Hosting targets): the person signs in with "Login with Railway" (OAuth 2.0 with
- * PKCE), picks the workspace on Railway's consent screen, and the launch host makes one project there holding one
- * service from the team server image with a volume at /app/data. The server reaches the internet through its own
+ * Railway (.context/reference/launch.md, Hosting targets): the person signs in with "Login with Railway" (OAuth 2.0
+ * with PKCE), picks the workspace on Railway's consent screen, and the launch host makes one project there holding
+ * one service from the team server image with a volume at /app/data. The server reaches the internet through its own
  * Cloudflare tunnel, so the service needs no Railway domain or port.
  *
- * Checked against Railway's docs (docs.railway.com/integrations/oauth/*, Dec 2026), its discovery document
- * (backboard.railway.com/oauth/.well-known/openid-configuration) and the public GraphQL schema read by
- * introspection: every mutation, query and input field used below exists with these names and types. What the
- * schema cannot say, how Railway behaves when a call lands, is marked where it matters.
+ * Every mutation, query and input field used below matches Railway's OAuth docs, discovery document and public
+ * GraphQL schema. What the schema cannot say, how Railway behaves when a call lands, is marked where it matters.
  */
 
 const OAUTH_BASE = 'https://backboard.railway.com/oauth'

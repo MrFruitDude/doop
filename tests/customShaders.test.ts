@@ -254,7 +254,7 @@ describe('create_shader over MCP', () => {
     expect(text(clash)).toContain('replace: true')
     const replaced = await call('create_shader', { frame_id: frame.id, ...INPUT, name: 'Other bands', replace: true })
     expect(replaced.isError).toBeFalsy()
-    expect(JSON.parse(text(replaced)).frames.sort()).toEqual(['other-frame', 'shader-frame'])
+    expect((JSON.parse(text(replaced)) as { frames: string[] }).frames.sort()).toEqual(['other-frame', 'shader-frame'])
     for (const id of [frame.id, 'other-frame'])
       expect(frameShaders(store.getFrame(id)!.html)[0]?.name).toBe('Other bands')
   })

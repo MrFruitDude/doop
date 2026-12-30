@@ -2,19 +2,15 @@ import { readFileSync } from 'node:fs'
 import type { Express, Response } from 'express'
 import { env } from '../../env.ts'
 
-/* The desktop app this server hands out (spec: desktop/README.md, "A fork's own releases").
-
-   With DESKTOP_RELEASES_REPO set, a fork's server installs the fork's own desktop app: the one built for this server,
-   which updates itself from the fork's releases. Everything is public, ahead of the session gate:
-
+/* The desktop app this server hands out (spec: desktop/README.md, "A fork's own releases"). With
+   DESKTOP_RELEASES_REPO set, a fork's server installs the fork's own app, updated from the fork's releases, through
+   public routes ahead of the session gate:
    - GET /download              a page with the one-line installs and the installers
    - GET /download/:asset       a redirect to that installer in the newest desktop release (DOWNLOAD_ASSETS)
    - GET /install.sh            installs on macOS and Linux: curl -fsSL <server>/install.sh | sh
    - GET /install.ps1           installs on Windows: irm <server>/install.ps1 | iex
-
-   The newest release is read from the update feed the release workflow publishes (desktop-release.yml), the same
-   file installed apps update from, so a download and an update never disagree. Unset, /download and /download/*
-   send people to doop.design, which is where the app's links went before. */
+   The newest release comes from the update feed installed apps update from (desktop-release.yml), so a download and
+   an update never disagree. Unset, /download and /download/* send people to doop.design. */
 
 /** The feed's shape, as desktop-release.yml writes it. */
 type UpdateFeed = { version: string; platforms: Record<string, { url: string } | undefined> }

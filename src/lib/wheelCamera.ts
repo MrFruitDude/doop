@@ -1,16 +1,11 @@
 /* How the wheel moves the canvas camera.
 
-   A trackpad's turns (each delta at most WHEEL_NOTCH) move a target camera,
-   and the camera shown glides toward it: a fraction 1 - (1 - SMOOTHING)^(dt /
-   SMOOTHING_FRAME_MS) of the way each frame, about 84% at 60 Hz, so the jitter
-   between events is smoothed away without a glide anyone sees. A mouse wheel's
-   notch (a delta past WHEEL_NOTCH) lands at once. Every event composes on the
-   target, so turns arriving mid-glide add up exactly.
-
-   A turn pans or zooms by its gesture, not by each event: what the modifiers
-   say when a gesture starts holds until the next one (a pause, a turn the
-   other way or a sudden jump starts one). A pinch (a wheel with ctrlKey and
-   the Ctrl key not down) always zooms. */
+   A trackpad's turns (each delta at most WHEEL_NOTCH) move a target camera, and the camera shown glides toward it:
+   a fraction 1 - (1 - SMOOTHING)^(dt / SMOOTHING_FRAME_MS) of the way each frame, about 84% at 60 Hz, which smooths
+   the jitter between events without a visible glide. A mouse wheel's notch (a delta past WHEEL_NOTCH) lands at once.
+   Every event composes on the target, so turns arriving mid-glide add up exactly. A turn pans or zooms by its
+   gesture, not by each event: the modifiers at a gesture's start hold until the next one (a pause, a turn the other
+   way or a sudden jump starts one). A pinch (a wheel with ctrlKey and the Ctrl key not down) always zooms. */
 
 export interface Camera {
   x: number
