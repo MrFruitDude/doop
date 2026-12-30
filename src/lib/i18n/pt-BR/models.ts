@@ -199,6 +199,7 @@ export const models: Catalog['models'] = {
   imageChatgptLatestBlurb: 'O modelo de imagem que o ChatGPT usa agora, mantido atual pela OpenAI.',
   imageGpt15Blurb: 'O modelo de imagem da geração anterior da OpenAI.',
   imageGpt1MiniBlurb: 'O modelo de imagem de baixo custo da OpenAI, para rascunhos e volume.',
+  imageNanoBanana21Blurb: 'Modelo de imagem eficiente do Google — saídas em 1K–4K e consistência em múltiplas rodadas.',
   imageNanoBananaBlurb: 'O modelo de imagem do Google — cenas fotorrealistas, edição, 4K.',
   imageNanoBanana3Blurb:
     'O modelo de imagem mais novo do Google — edições no lugar, recortes, camadas, designs editáveis, 8K.',

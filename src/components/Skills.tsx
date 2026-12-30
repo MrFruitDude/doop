@@ -61,7 +61,7 @@ export function Skills({ workspaceId }: { workspaceId?: string }) {
   )
   const failures = (
     <>
-      <LoadFailed query={query} fallback={t('skills.loadFailed')} />
+      <LoadFailed queries={[query]} fallback={t('skills.loadFailed')} />
       {remove.error && <Note tone="error">{errorMessage(remove.error, t('skills.removeFailed'))}</Note>}
     </>
   )
@@ -170,7 +170,7 @@ function Toolkits({
     <>
       {(query.error || toggle.error) && (
         <CardRow label={t('skills.builtIn')}>
-          <LoadFailed query={query} fallback={t('skills.toolkitLoadFailed')} />
+          <LoadFailed queries={[query]} fallback={t('skills.toolkitLoadFailed')} />
           {toggle.error && <Note tone="error">{errorMessage(toggle.error, t('skills.toolkitSaveFailed'))}</Note>}
         </CardRow>
       )}
