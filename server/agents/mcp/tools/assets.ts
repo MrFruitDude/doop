@@ -123,12 +123,12 @@ export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
         })
         const upload_url = `${env.BETTER_AUTH_URL}/u/${token}`
         return text({
-            ok: true,
-            upload_url,
-            command: `${CURL_UPLOAD} "<path-to-board.json>" ${upload_url}`,
-            expires_at: new Date(expiresAt).toISOString(),
-            note: 'One-time upload URL (single use, 15 min). Run the curl command with the board document; its JSON response lists the frames created, any links left out and the canvas URL.',
-          })
+          ok: true,
+          upload_url,
+          command: `${CURL_UPLOAD} "<path-to-board.json>" ${upload_url}`,
+          expires_at: new Date(expiresAt).toISOString(),
+          note: 'One-time upload URL (single use, 15 min). Run the curl command with the board document; its JSON response lists the frames created, any links left out and the canvas URL.',
+        })
       }
       try {
         const { importBoard, parseBoardDocument } = await import('../../boardImport.ts')

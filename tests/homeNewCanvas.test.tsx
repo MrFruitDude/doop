@@ -80,13 +80,19 @@ afterEach(async () => {
   host.remove()
 })
 
+/* the top bar's New canvas (the fork's grid has no New canvas tile); its label is two spans, one per width */
+const newCanvas = () =>
+  act(async () =>
+    [...document.querySelectorAll('button')].find((el) => el.textContent?.trim().startsWith('New canvas'))!.click(),
+  )
+
 async function importFigma() {
   await click('Import')
   await click('Figma')
 }
 
 const ways: [string, () => PromiseLike<void>, string][] = [
-  ['the New canvas button', () => click('Create a new canvas'), 'Couldn’t create the canvas'],
+  ['the New canvas button', newCanvas, 'Couldn’t create the canvas'],
   ['a prompt', () => click('Prompt'), 'Couldn’t start the canvas'],
   ['an import', importFigma, 'Couldn’t start the import'],
 ]

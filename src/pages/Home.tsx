@@ -22,12 +22,7 @@ import { Callout } from '../components/ui/callout'
 import { DashContent, DashHeader, DashLayout, DashMain } from '../components/ui/dash'
 import { reportPersonal } from '../lib/desktopSessions'
 import { usePromptBoxHidden } from '../lib/homePreferences'
-import {
-  isHomeScope,
-  newCanvasWorkspace as landsIn,
-  scopeParts,
-  type HomeScope,
-} from '../lib/homeScope'
+import { isHomeScope, newCanvasWorkspace as landsIn, scopeParts, type HomeScope } from '../lib/homeScope'
 import { mergePersonal, otherPersonalCanvases, type PersonalItem } from '../lib/personalEverywhere'
 import { ownSessionId, useSessions } from '../lib/sessionState'
 import { readLastTeam } from '../lib/teams'

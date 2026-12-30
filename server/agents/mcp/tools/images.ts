@@ -36,9 +36,9 @@ export function registerImageTools(server: McpServer, ctx: ToolContext): void {
       })
       if (answer.error) return err(answer.error)
       return imageResult(
-          answer,
-          'Preview above — judge it before embedding. If it misses, refine the prompt (say what was wrong) rather than regenerating blind. The URL is permanent and safe to reference in any frame.',
-        )
+        answer,
+        'Preview above — judge it before embedding. If it misses, refine the prompt (say what was wrong) rather than regenerating blind. The URL is permanent and safe to reference in any frame.',
+      )
     },
   )
 
