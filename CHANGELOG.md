@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.59.0](https://github.com/MrFruitDude/doop/compare/v0.58.0...v0.59.0) (2026-12-30)
+
+
+### Features
+
+* **images:** add Nano Banana 3 and 2.1 to Gemini image model family ([#1194](https://github.com/MrFruitDude/doop/issues/1194)) ([1f9e7f8](https://github.com/MrFruitDude/doop/commit/1f9e7f82062f0d7fb292a4fe51a3c7461c07f696))
+* **images:** add Nano Banana 3 and 2.1 to Gemini image model family (doop-design/doop[#1194](https://github.com/MrFruitDude/doop/issues/1194)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+
+
+### Bug Fixes
+
+* **accounts:** keep active people signed in and never open their canvas as a guest (doop-design/doop[#1223](https://github.com/MrFruitDude/doop/issues/1223)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **canvas:** delete a canvas's GitHub tokens and sync keys with it (doop-design/doop[#1212](https://github.com/MrFruitDude/doop/issues/1212)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **sync:** name Nano Banana 2.1 among the models that edit with AI ([40ab775](https://github.com/MrFruitDude/doop/commit/40ab775b0e521ba364c47e2ed3f5f1a1c1c83ff2))
+* **webhooks:** connect to the address that was checked ([#1231](https://github.com/MrFruitDude/doop/issues/1231)) ([a9301d0](https://github.com/MrFruitDude/doop/commit/a9301d0709d0f7cc18676a33eb640c6a97305777))
+* **webhooks:** connect to the address that was checked (doop-design/doop[#1231](https://github.com/MrFruitDude/doop/issues/1231)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+
+
+### Documentation
+
+* **accounts:** prune sign-in and model connection comments (doop-design/doop[#1213](https://github.com/MrFruitDude/doop/issues/1213)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **agents:** correct frame delivery and style guide wording (doop-design/doop[#1227](https://github.com/MrFruitDude/doop/issues/1227)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **agents:** trim provider and resident task comments (doop-design/doop[#1216](https://github.com/MrFruitDude/doop/issues/1216)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **api:** remove stale response and frame delivery examples (doop-design/doop[#1226](https://github.com/MrFruitDude/doop/issues/1226)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **auth:** trim desktop, CLI and editor sign-in comments (doop-design/doop[#1224](https://github.com/MrFruitDude/doop/issues/1224)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **canvas:** correct frame playback and history comments ([#1230](https://github.com/MrFruitDude/doop/issues/1230)) ([2a05f3e](https://github.com/MrFruitDude/doop/commit/2a05f3e857b3be94959beacd8b0722d1af30e7c2))
+* **canvas:** correct frame playback and history comments (doop-design/doop[#1230](https://github.com/MrFruitDude/doop/issues/1230)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **canvas:** trim component and frame storage comments (doop-design/doop[#1220](https://github.com/MrFruitDude/doop/issues/1220)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **editor:** clarify frame readiness and remove stale store comments (doop-design/doop[#1218](https://github.com/MrFruitDude/doop/issues/1218)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **editor:** prune layer editing and style transfer comments (doop-design/doop[#1215](https://github.com/MrFruitDude/doop/issues/1215)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **editor:** prune stage, panel and prototype comments (doop-design/doop[#1222](https://github.com/MrFruitDude/doop/issues/1222)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **editor:** remove long UI and runtime walkthroughs ([#1234](https://github.com/MrFruitDude/doop/issues/1234)) ([cfeb0c6](https://github.com/MrFruitDude/doop/commit/cfeb0c61b1ede230ed490280e25bad2bc5c9881d))
+* **editor:** remove long UI and runtime walkthroughs (doop-design/doop[#1234](https://github.com/MrFruitDude/doop/issues/1234)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **ops:** correct stall attribution and heartbeat comments ([#1228](https://github.com/MrFruitDude/doop/issues/1228)) ([9916b24](https://github.com/MrFruitDude/doop/commit/9916b24ea5a75b2fe8042a7f6dd7c1d51ba3bdd7))
+* **ops:** correct stall attribution and heartbeat comments (doop-design/doop[#1228](https://github.com/MrFruitDude/doop/issues/1228)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* remove long comment blocks from core modules ([#1232](https://github.com/MrFruitDude/doop/issues/1232)) ([793c5f7](https://github.com/MrFruitDude/doop/commit/793c5f7fa14a24c9579c061c69fa29113e0d6908))
+* remove long comment blocks from core modules (doop-design/doop[#1232](https://github.com/MrFruitDude/doop/issues/1232)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **render:** prune screenshot, import and export comments (doop-design/doop[#1217](https://github.com/MrFruitDude/doop/issues/1217)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **server:** clarify workspace and integration access comments (doop-design/doop[#1221](https://github.com/MrFruitDude/doop/issues/1221)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **server:** condense actor and persistence comments (doop-design/doop[#1225](https://github.com/MrFruitDude/doop/issues/1225)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **server:** remove long walkthroughs and keep short safety notes ([#1235](https://github.com/MrFruitDude/doop/issues/1235)) ([ad13888](https://github.com/MrFruitDude/doop/commit/ad13888bec2882bacc3ad997b8776198899ebe28))
+* **server:** remove long walkthroughs and keep short safety notes (doop-design/doop[#1235](https://github.com/MrFruitDude/doop/issues/1235)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **shared:** prune component engine and canvas type comments (doop-design/doop[#1211](https://github.com/MrFruitDude/doop/issues/1211)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+* **shared:** remove long implementation summaries ([#1233](https://github.com/MrFruitDude/doop/issues/1233)) ([f007fb7](https://github.com/MrFruitDude/doop/commit/f007fb765d404a4e757cf25e96822c0485a288ee))
+* **shared:** remove long implementation summaries (doop-design/doop[#1233](https://github.com/MrFruitDude/doop/issues/1233)) ([b849d15](https://github.com/MrFruitDude/doop/commit/b849d156bd9256243bf2c0616c1fc14e55bda2f4))
+
 ## [0.58.0](https://github.com/MrFruitDude/doop/compare/v0.57.1...v0.58.0) (2026-12-30)
 
 
