@@ -2,7 +2,16 @@ import type { Page } from 'puppeteer-core'
 import type { WireComponentDef } from '../shared/components'
 import type { DesignToken } from '../shared/designTokens'
 import type { CanvasLibrary } from '../shared/api/components.ts'
-import type { AgentTask, Canvas, CanvasPageInfo, ElementComment, Frame, Presence } from '../shared/types'
+import type {
+  AgentTask,
+  Canvas,
+  CanvasPageInfo,
+  DesignDecision,
+  ElementComment,
+  Frame,
+  MemoryProposal,
+  Presence,
+} from '../shared/types'
 import type { EditFailure } from '../src/lib/editFailures'
 import { fixtureUrl } from './browser'
 
@@ -20,6 +29,8 @@ declare global {
       setTasks: (tasks: AgentTask[]) => void
       /** the canvas's comments as the room's init would carry them */
       setComments: (comments: ElementComment[]) => void
+      /** Design memory as the room would send it after a change */
+      remember: (memory: { decisions?: DesignDecision[]; proposals?: MemoryProposal[] }) => void
       join: (presence: Presence) => void
       leave: (clientId: string) => void
       /** a frame changed as a peer's drag step or an agent's streamed chunk changes it */
@@ -118,7 +129,14 @@ export async function showCanvasPage(
   await pageOpened(page)
 }
 
-/** Until the page is in sight: the stage takes no input before the designs in view are drawn. */
+/** Until the page is in sight and at rest. The stage takes no input before the designs in view are drawn, and an event
+ *  can miss what is on it while Chromium captures it to change their density (`waitForFrameZoom`). */
 export async function pageOpened(page: Page): Promise<void> {
-  await page.waitForFunction(() => !!document.querySelector('.stage') && !document.querySelector('[data-page-cover]'))
+  await page.waitForFunction(() => {
+    const stage = document.querySelector<HTMLElement>('.stage')
+    if (!stage || document.querySelector('[data-page-cover]') || stage.matches(':active-view-transition')) return false
+    const density = Math.max(1, Math.ceil(Number(stage.style.getPropertyValue('--zoom'))))
+    const inView = [...document.querySelectorAll<HTMLIFrameElement>('.world iframe[data-doop-frame]')]
+    return inView.every((el) => Number(el.style.zoom || 1) === density)
+  })
 }

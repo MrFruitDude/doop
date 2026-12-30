@@ -12,6 +12,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import doopSource from '../cli/doop-vite.ts'
 import { findBrowserPath } from '../server/render/screenshot'
 import { pagePerTest, serveBuilt, screenshotPath, type BuiltServer } from './browser'
+import { pageOpened } from './canvasPageFixture'
 import { freePort, startServer, type Server } from './harness'
 
 /* Element to source in the editor (.context/reference/code-round-trip.md, item 4), in the real app against a real Vite
@@ -103,6 +104,8 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
   async function rightClickButton(): Promise<void> {
     const doc = (await (await page.waitForSelector('iframe[data-doop-frame]'))!.contentFrame())!
     await doc.waitForSelector('button')
+    /* the stage takes no press until the designs in view are drawn */
+    await pageOpened(page)
     const box = (await (await page.$('iframe[data-doop-frame]'))!.boundingBox())!
     await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.7, { button: 'right' })
     await page.waitForFunction(() =>
