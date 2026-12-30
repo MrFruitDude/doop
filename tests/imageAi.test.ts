@@ -147,7 +147,7 @@ describe('imageActionState', () => {
     const state = imageActionState('edit')
     expect(state.enabled).toBe(false)
     expect(state.reason).toBe(
-      'Edit with AI needs Nano Banana 3 or Nano Banana 2: pick it in Settings → Zoop Agent → Image model',
+      'Edit with AI needs Nano Banana 3, Nano Banana 2.1, or Nano Banana 2: pick it in Settings → Zoop Agent → Image model',
     )
   })
 })
