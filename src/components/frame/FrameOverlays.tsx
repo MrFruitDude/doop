@@ -11,6 +11,7 @@ import { selectionBox } from '../../lib/elementRotate'
 import type { FrameSession } from '../../lib/frameSession'
 import { FrameResizeHandles } from '../FrameResizeHandles'
 import { DashedOutlines, HoverHighlight } from '../HoverHighlight'
+import { FrameLandingOutlines } from '../LandingDrawings'
 import { LayoutHandles } from '../LayoutHandles'
 import { PrintGuides } from './PrintGuides'
 import type { useFrameEditing } from './useFrameEditing'
@@ -165,6 +166,7 @@ export function FrameOverlays({
           primary !== shellSel &&
           showElements &&
           !resizing && <DashedOutlines rects={[selection.parentRect]} data-pick-parent="" />}
+        <FrameLandingOutlines frameId={frame.id} className={OUTLINE} />
         <PickedElements
           frame={frame}
           session={session}
