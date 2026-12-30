@@ -115,6 +115,10 @@ export const canvas: Catalog['canvas'] = {
   hideCursors: '隐藏多人光标',
   showComments: '显示评论',
   hideComments: '隐藏评论',
+  commentsVisible: '评论已显示',
+  commentsHidden: '评论已隐藏',
+
+  /* onboarding */
   gettingStarted: '快速上手',
   gettingStartedDescription: '只需两步，把你的 Agent 带到画布上。',
   stepConnect: '连接你自己的 Agent',

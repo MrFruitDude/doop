@@ -7,6 +7,7 @@ import { isCanvasElement } from '../../lib/drawing'
 import { FRAME_BOOTSTRAP } from '../../lib/frameRuntime'
 import { FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY, counterZoom, layoutZoomFor, MAX_ZOOM } from '../../lib/layoutZoom'
 import { imageBoxStyle } from '../../lib/imageCrop'
+import { FrameLandings } from '../LandingDrawings'
 import { PixelGrid } from '../PixelGrid'
 import { LayoutGuidesOverlay } from '../FrameLayoutGuides'
 import { cn } from '@/lib/utils'
@@ -255,6 +256,7 @@ export function FrameSurface({
             }}
           />
         </div>
+        <FrameLandings frameId={frame.id} />
         {/* a standalone element is see-through: the paper's grid shows */}
         {!standalone && <PixelGrid />}
         {/* the frame's layout guides: over its document, never in it */}

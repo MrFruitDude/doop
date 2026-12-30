@@ -17,6 +17,7 @@ import {
 } from './drawingPage'
 import type { Frame } from '../shared/types'
 import { screenshotPath } from './browser'
+import { pageOpened } from './canvasPageFixture'
 
 describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }, () => {
   drawingPage()
@@ -53,6 +54,7 @@ describe.skipIf(!findBrowserPath())('drawing on the canvas', { timeout: 30_000 }
       await page.waitForFunction((x) => window.drawingHarness.state().frames[0]?.x === x, {}, original!.x)
       expect(saved).toEqual([original])
       if (reason === 'page') await page.evaluate(() => window.drawingHarness.page('first'))
+      await pageOpened(page)
     }
   })
 
