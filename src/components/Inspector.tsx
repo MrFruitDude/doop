@@ -76,7 +76,8 @@ import {
 } from '../lib/frameBridge'
 import { isCanvasElement } from '../lib/drawing'
 import { SlotDraftRecovery } from './ComponentSection'
-import { DesignTab, FillSection } from './ElementPanel'
+import { DesignTab } from './element/DesignTab'
+import { FillSection } from './element/FillSection'
 import { LayoutGuidesSection } from './FrameLayoutGuides'
 import { FrameTurnButtons } from './FrameSizeControls'
 
