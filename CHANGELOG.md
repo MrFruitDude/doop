@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.59.1](https://github.com/MrFruitDude/doop/compare/v0.59.0...v0.59.1) (2026-12-30)
+
+
+### Documentation
+
+* **sync:** name the stage hooks that run the wheel glide and zoom ladder ([8925860](https://github.com/MrFruitDude/doop/commit/8925860d340bdd485e238300ba5b90f145668cf6))
+
 ## [0.59.0](https://github.com/MrFruitDude/doop/compare/v0.58.0...v0.59.0) (2026-12-30)
 
 
