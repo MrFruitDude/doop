@@ -199,8 +199,8 @@ page: [INDEX.md](INDEX.md).
   panel, which could leave gaps under graphics memory pressure. Tests: `frameHover.browser.test.ts`,
   `canvasRenders.browser.test.ts`, `viewFit.fast.test.ts`,
   `fitSelection.browser.test.ts`.
-- The wheel and the zoom keys (`src/lib/wheelCamera.ts`): a turn moves a target camera and the
-  camera shown glides to it, 1 − 0.4^(dt / 8.33 ms) of the way per screen frame (84% at 60 Hz), its pan on
+- The wheel and the zoom keys (`src/lib/wheelCamera.ts`, run by `stage/useWheelCamera.ts`; the zoom pill, keys and
+  View menu by `stage/useZoomCommands.ts`): a turn moves a target camera and the camera shown glides to it, 1 − 0.4^(dt / 8.33 ms) of the way per screen frame (84% at 60 Hz), its pan on
   whole device px, landing once nothing left would move a device px; a turn arriving mid-glide composes on
   the target. A delta past 100 px is a mouse wheel's notch and lands at once. Pan: a trackpad ×1.5, a notch ×1;
   ⇧ turns the wheel sideways off the Mac only. Zoom: `1.04^(−deltaY · k / 10)` about the pointer, k 4 for a
