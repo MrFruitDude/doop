@@ -15,14 +15,11 @@ import { memberRemoved } from '../canvas/canvasSharing.ts'
 import { removeMember as leaveWorkspace, workspaceRolesOf } from '../workspaces/workspaceMembers.ts'
 
 /**
- * What a user owns or belongs to, before better-auth removes the user row (App
- * Store rule 5.1.1(v) requires in-app account deletion). Postgres removes with
- * that row all that is theirs alone, by foreign keys: keys, connections,
- * webhooks, preferences, and the fork's Touch ID devices, linked accounts and
- * launches (0104). The prompts of pictures they paid for name them as payer,
- * with no key, and go here. Canvases only the user could reach are deleted;
- * canvases shared with other people or living in a workspace stay with them,
- * with the user removed from the member list.
+ * What a user owns or belongs to, before better-auth removes the user row (App Store rule 5.1.1(v) requires in-app
+ * account deletion). Postgres removes what is theirs alone with that row, by foreign keys: keys, connections,
+ * webhooks, preferences, and the fork's Touch ID devices, linked accounts and launches. The prompts of pictures they
+ * paid for name them as payer, with no key, and go here. Canvases only the user could reach are deleted; canvases
+ * shared with others or in a workspace stay, with the user removed from the member list.
  */
 export async function purgeUserData(userId: string): Promise<{ deletedCanvases: number }> {
   /* The agent installations go first: left behind, a Slack or Linear

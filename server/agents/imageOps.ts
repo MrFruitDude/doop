@@ -28,16 +28,12 @@ import { costOf, holdFor, reserveServerImageSpend } from '../workspaces/imageBud
 import { DOOP_ATTR } from '../../shared/doopAttrs.ts'
 
 /**
- * Image work beyond drawing from a prompt: edit a picture in place (a region of it, with references), cut a
- * subject out, split it into layers, make a flat design editable (named layers and live text), upscale it. One
- * entry, `runImageOp`, for the editor's route, MCP's edit_image and the resident, on the image model the payer
- * picked and the credentials that pay for it (`generatorFor`, server/agents/imageGen.ts). An operation the model cannot
- * do is refused with the fix, never run on another model.
- *
- * Inputs are Doop's own pictures, read in-process: an /a/ asset, a hosted photo or icon, or an element of a frame
- * on the same canvas. Nothing is fetched from an address a caller chose. Every result is a new asset, so undo and
- * version history bring the old picture back; a row in image_generations records where it came from.
- *
+ * Image work beyond drawing from a prompt: edit a picture in place (a region, with references), cut a subject out,
+ * split it into layers, make a flat design editable, upscale it. One entry, `runImageOp`, for the editor's route,
+ * MCP's edit_image and the resident, on the payer's image model and credentials (`generatorFor`,
+ * server/agents/imageGen.ts). An operation the model cannot do is refused with the fix, never run on another model.
+ * Inputs are Doop's own pictures, read in-process; nothing is fetched from an address a caller chose. Every result
+ * is a new asset, so undo and version history bring the old picture back; an image_generations row records it.
  * Spec: .context/reference/fonts-and-assets.md#design-ai-image-editing.
  */
 
@@ -690,6 +686,8 @@ const scaledFor = (size: { width: number; height: number }, max: number) => {
 /** The model call, results stored, provenance written. Throws ImageOpError for a request to fix, the provider's
  *  error otherwise. */
 export async function runImageOp(op: ImageOp, context: ImageOpContext): Promise<ImageOpResult> {
+  /* a prompt with nothing in it is refused before the person's accounts are read */
+  if (op.kind === 'generate') checkPrompt(op.prompt)
   const generator = await generatorFor(context.payerId)
   if (!generator.ok) throw new ImageOpError(generator.reason)
   const refusal = refusalFor(op, generator)

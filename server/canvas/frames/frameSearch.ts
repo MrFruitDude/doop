@@ -10,16 +10,12 @@ import { isDeleted } from '../../../shared/components.ts'
 import type { Actor, Canvas, Frame } from '../../../shared/types.ts'
 
 /**
- * Find and replace across a canvas's frames, for find_in_frames and replace_in_frames (server/agents/mcp.ts). A change that
- * reaches many frames (a colour retired, a product renamed) took a get_frame per frame and an edit_frame_html per
- * occurrence; here one call finds every frame and one call changes them.
+ * Find and replace across a canvas's frames, for find_in_frames and replace_in_frames (server/agents/mcp.ts).
+ * Both match the form get_frame answers (compactFrameHtml: instances as <doop-use>), so what is found is what an agent
+ * can edit; text inside a component's own markup is a change to the component (update_component), listed apart.
+ * Each frame's stored source is checked first with the same matcher, and only a match is parsed into that form.
  *
- * Both match the form get_frame answers (compactFrameHtml: component instances as <doop-use>), so what is found is
- * what an agent reads and can edit; text inside a component's own markup is a change to the component
- * (update_component) and is listed apart. Each frame's stored source is checked first with the same matcher, and
- * only a frame that passes is put in that form, which parses it.
- *
- * Text matches literally (case-insensitive unless asked); a colour matches every spelling of it (shared/colourMatch.ts).
+ * Text matches literally, case-insensitive unless asked; a colour matches every spelling (shared/colourMatch.ts).
  * No regular expressions: a pattern that backtracks would hold the event loop across every frame of the canvas.
  */
 

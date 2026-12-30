@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { Canvas, CanvasGuide } from '../shared/types'
+import type { Canvas, CanvasGuide, CanvasPageInfo } from '../shared/types'
 
 const api = vi.hoisted(() => ({
-  setPages: vi.fn(),
-  setPageBackground: vi.fn(),
-  setPageIcon: vi.fn(),
-  setPageDividers: vi.fn(),
-  putGuide: vi.fn(),
+  setPages: vi.fn<typeof import('../src/lib/api').api.setPages>(),
+  setPageBackground: vi.fn<typeof import('../src/lib/api').api.setPageBackground>(),
+  setPageIcon: vi.fn<typeof import('../src/lib/api').api.setPageIcon>(),
+  setPageDividers: vi.fn<typeof import('../src/lib/api').api.setPageDividers>(),
+  putGuide: vi.fn<typeof import('../src/lib/api').api.putGuide>(),
   deleteGuide: vi.fn(),
   duplicatePage: vi.fn(),
   createFrame: vi.fn(),
@@ -112,7 +112,7 @@ it('restores the guides of a duplicated page when the copy is redone', async () 
 })
 
 it('does not record a guide save that finishes under another history', async () => {
-  const save = deferred()
+  const save = deferred<CanvasGuide>()
   api.putGuide.mockReturnValueOnce(save.promise)
   const pending = commitGuide('c', onFirst, { ...onFirst, at: 99 })
   /* leave the canvas and come back: a fresh history */
@@ -125,7 +125,7 @@ it('does not record a guide save that finishes under another history', async () 
 })
 
 it('writes one guide in order and keeps a newer move when an older save fails', async () => {
-  const first = deferred()
+  const first = deferred<CanvasGuide>()
   api.putGuide.mockReturnValueOnce(first.promise)
   const a = commitGuide('c', onFirst, { ...onFirst, at: 20 })
   const b = commitGuide('c', { ...onFirst, at: 20 }, { ...onFirst, at: 30 })
@@ -260,7 +260,7 @@ it('leaves a fresh visit alone when a color save from before it finishes', async
   pending.reject(new Error('offline'))
   await expect(task).rejects.toThrow('offline')
   expect(background('second')).toBeUndefined()
-  const landed = deferred<unknown[]>()
+  const landed = deferred<CanvasPageInfo[]>()
   api.setPageBackground.mockReturnValueOnce(landed.promise)
   const late = setPageBackground(useStore.getState().canvas!, 'second', '#2e2e2e')
   await vi.waitFor(() => expect(api.setPageBackground).toHaveBeenCalledTimes(2))
@@ -291,7 +291,7 @@ it('brings a page back with the color a teammate gave it after the step was reco
 it('paints a restored page at once and lets an edit made meanwhile stand', async () => {
   useStore.getState().setPageBackgroundLocal('second', '#1e1e1e')
   await savePages(useStore.getState().canvas!, [pages[0]!])
-  const restore = deferred<unknown[]>()
+  const restore = deferred<CanvasPageInfo[]>()
   api.setPageBackground.mockReturnValueOnce(restore.promise).mockResolvedValue([])
   const task = undo()
   await vi.waitFor(() => expect(background('second')).toBe('#1e1e1e'))
@@ -302,7 +302,7 @@ it('paints a restored page at once and lets an edit made meanwhile stand', async
 })
 
 it('goes back to a teammate’s color that arrived between two of its own edits', async () => {
-  const first = deferred<unknown[]>()
+  const first = deferred<CanvasPageInfo[]>()
   api.setPageBackground.mockReturnValueOnce(first.promise).mockResolvedValue([])
   const one = setPageBackground(useStore.getState().canvas!, 'first', '#111111')
   await vi.waitFor(() => expect(api.setPageBackground).toHaveBeenCalledTimes(1))
@@ -455,8 +455,8 @@ it('brings a deleted page back with its icon, and its dividers where they were',
 })
 
 it('puts back the icon the server holds when picks fail, never a pick that did not save', async () => {
-  const first = deferred()
-  const second = deferred()
+  const first = deferred<CanvasPageInfo[]>()
+  const second = deferred<CanvasPageInfo[]>()
   api.setPageIcon.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise)
   const arrow = setPageIcon(useStore.getState().canvas!, 'second', 'arrow')
   const table = setPageIcon(useStore.getState().canvas!, 'second', 'table')
@@ -491,7 +491,7 @@ it('keeps a divider a teammate added when a rename is undone', async () => {
 
 it('keeps a page list that arrived after a divider edit was refused', async () => {
   const { ApiError } = await import('../src/lib/api')
-  const refused = deferred()
+  const refused = deferred<CanvasPageInfo[]>()
   api.setPageDividers.mockImplementationOnce(() => refused.promise)
   const task = setPageDividers(useStore.getState().canvas!, (current) => addDivider(current, 1))
   await vi.waitFor(() => expect(api.setPageDividers).toHaveBeenCalled())
@@ -533,7 +533,7 @@ it('redoes a copy of the last page with the dividers that end the list still aft
 })
 
 it('saves background writes in order across a revisit without restoring old history', async () => {
-  const slow = deferred()
+  const slow = deferred<CanvasPageInfo[]>()
   api.setPageBackground.mockReturnValueOnce(slow.promise).mockResolvedValue([])
   const paint = (color: string) => setPageBackground(useStore.getState().canvas!, 'first', color)
   const one = paint('#111111')
@@ -553,7 +553,7 @@ it('saves background writes in order across a revisit without restoring old hist
 })
 
 it('orders writes for the same guide across visits', async () => {
-  const slow = deferred()
+  const slow = deferred<CanvasGuide>()
   api.putGuide.mockReturnValueOnce(slow.promise)
   const at = (position: number) => ({ ...onFirst, at: position })
   const one = commitGuide('c', onFirst, at(20))

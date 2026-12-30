@@ -24,10 +24,10 @@ import type { CanvasWrite, LibraryWrite } from '../canvasWrites.ts'
 import { detachAllInstances, instancesIn } from '../components/componentActions.ts'
 import * as persist from '../../db/persist.ts'
 import { refreshResident } from '../frames/compactResident.ts'
-import { frameMeta, htmlLoaded } from '../frames/frameHtml.ts'
+import { frameMeta, htmlKey, htmlLoaded, mentionsAny } from '../frames/frameHtml.ts'
 import { libraryDryRunCommand } from '../components/libraryAttachment.ts'
 import { renderActorFrame, sameDefinitions } from './actorRender.ts'
-import { WORKER_THRESHOLD } from '../frames/frameThread.ts'
+import { frameSnapshots } from '../frames/frameSnapshot.ts'
 import type { FrameOutcome, FrameTurn } from '../frames/propagation.ts'
 import { planPageCopy, type PageCopy, type PageCopyPlan } from '../canvasCopies.ts'
 import { store } from '../store.ts'
@@ -205,8 +205,8 @@ function streamRecord(
     escaped: stream.escaped,
     lastActivity: stream.lastActivity,
     tail: stream.tail,
-    issues: stream.issues as StreamRecord['issues'],
-    renames: stream.renames as StreamRecord['renames'],
+    issues: stream.issues,
+    renames: stream.renames,
   }
 }
 
@@ -323,7 +323,7 @@ export function tokenOutcome(
   if (!tokens) return undefined
   const { themes, restyled } = tokens
   if (type === 'set-token-themes') return { ok: true, type, themes, changed, restyled }
-  return { ok: true, type, results: (tokens.results ?? []) as TokenResult[], restyled }
+  return { ok: true, type, results: tokens.results ?? [], restyled }
 }
 
 /** The answer of a stream command, or undefined for any other. */
@@ -410,21 +410,15 @@ async function rerenderInMemory(
     const rendered = asFeeder(() => actions.rerenderFromActor(canvasId, frameId, refresh, actor))
     return rendered ? { touched: { id: rendered.id, name: rendered.name, approvalLost: false } } : {}
   }
-  if (!followed.some((id) => frame.html.includes(id))) return {}
-  const prior = frame.html
-  let html: string | undefined
-  if (
-    prior.length >= WORKER_THRESHOLD ||
-    followed.some((id) => defs.some((def) => def.id === id && def.template.length >= WORKER_THRESHOLD))
-  ) {
-    const snapshot = [...defs]
-    html = await renderActorFrame({ canvasId, frameId, html: prior, defs: snapshot }, turn)
-    turn?.signal.throwIfAborted()
-    if (store.getFrame(frameId) !== frame || !htmlLoaded(frame)) return {}
-    if (actions.isFrameMidStream(frameId)) return { defer: true }
-    if (frame.html !== prior || !sameDefinitions(store.getComponents(canvasId), snapshot)) return { requeue: true }
-  } else html = store.wakeHtml(canvasId, prior, frameId)
-  if (html === undefined || html === prior) return {}
+  if (!mentionsAny(frame, followed)) return {}
+  const version = htmlKey(frame)
+  const snapshot = [...defs]
+  const html = await renderActorFrame({ canvasId, frameId, document: frameSnapshots()(frame), defs: snapshot }, turn)
+  turn?.signal.throwIfAborted()
+  if (store.getFrame(frameId) !== frame || !htmlLoaded(frame)) return {}
+  if (actions.isFrameMidStream(frameId)) return { defer: true }
+  if (htmlKey(frame) !== version || !sameDefinitions(store.getComponents(canvasId), snapshot)) return { requeue: true }
+  if (html === undefined) return {}
   const rendered = asFeeder(() => actions.rerenderFromActor(canvasId, frameId, html, actor))
   if (!rendered) return {}
   /* a main in this frame built from what changed: the frames using it follow next, as

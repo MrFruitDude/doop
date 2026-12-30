@@ -134,6 +134,8 @@ export function attachRealtime(server: http.Server): WebSocketServer {
               { activePageId: msg.activePageId, frameIds: msg.frameIds, element: msg.element },
             )
           break
+        case 'room:limits':
+          return
         case 'cursor':
           presence.cursor = { x: msg.x, y: msg.y }
           broadcast(canvasId, { type: 'cursor', clientId: presence.clientId, x: msg.x, y: msg.y }, presence.clientId)

@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../src/lib/api', () => ({
   api: { createSkill: mocks.createSkill, setSkillToolkit: mocks.setSkillToolkit },
   /* the card's two reads: its own skills, and the toolkits that ship with Zoop */
-  call: (key: string, ...input: unknown[]) =>
+  call: (key: string, ...input: unknown[]): unknown =>
     key === 'GET /api/skills/toolkits' ? mocks.listSkillToolkits(...input) : mocks.listSkills(key, ...input),
   errorMessage: () => 'failed',
 }))

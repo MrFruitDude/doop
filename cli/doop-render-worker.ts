@@ -247,7 +247,7 @@ export function startWorker(options: WorkerOptions): { stop: () => Promise<void>
     socket.addEventListener('message', (event) => {
       let message: { type?: unknown; session?: unknown }
       try {
-        message = JSON.parse(String(event.data))
+        message = JSON.parse(String(event.data)) as { type?: unknown; session?: unknown }
       } catch {
         return
       }

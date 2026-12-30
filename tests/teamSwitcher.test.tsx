@@ -176,7 +176,7 @@ it('in the desktop app adds the teams it has used, names this one, and opens thr
 
 it('opens Join a team with the reason when the shell cannot reach a team', async () => {
   state.me = { team: lumo }
-  desktop([], () => Promise.reject('No Zoop server answered at https://doop.frontlineiq.com.'))
+  desktop([], () => Promise.reject(new Error('No Zoop server answered at https://doop.frontlineiq.com.')))
   await openSwitcher()
   await act(async () => {})
   await pick(elsewhere()[0]!.row)

@@ -1,17 +1,13 @@
 import { z } from 'zod'
 
 /**
- * A board brought in from another design tool (Figma, Paper, …), in a form
- * that names no tool: frames, each a tree of layers or a finished HTML
- * document, plus the images they use and the prototype links between them.
- * A source adapter (scripts/board-import/) reads the tool and writes this;
- * `shared/boardHtml.ts` turns a layer tree into frame HTML; the server lands
+ * A board brought in from another design tool (Figma, Paper, …), in a form that names no tool: frames, each a tree
+ * of layers or a finished HTML document, plus their images and prototype links. A source adapter
+ * (scripts/board-import/) writes this, `shared/boardHtml.ts` turns a layer tree into frame HTML, and the server lands
  * the frames (server/agents/boardImport.ts). Spec: .context/reference/import-export.md#design-board-import.
  *
- * Geometry is in the source's px. A layer's `x`/`y` are relative to its
- * parent layer's box (a frame's to the board's origin); `transform`, when a
- * layer is turned or flipped, replaces them as the 2×3 matrix
- * [a, b, c, d, e, f] from its parent's box to its own.
+ * Geometry is in the source's px. A layer's `x`/`y` are relative to its parent layer's box (a frame's to the board's
+ * origin); `transform`, when a layer is turned or flipped, replaces them as the 2×3 matrix [a, b, c, d, e, f].
  */
 
 const BOARD_VERSION = 1

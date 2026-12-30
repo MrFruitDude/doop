@@ -5,14 +5,13 @@ import * as t from '../db/schema.ts'
 import type { ImageOpKind, ImageSize } from '../../shared/modelMenu.ts'
 
 /**
- * What this server's own image keys may spend in a calendar month (UTC), `IMAGE_SERVER_BUDGET_USD`: a hard stop
- * on image operations the server pays for, so a team's Google Cloud credits (or its Gemini key) are not run down
- * past what the operator allows. People's own connected accounts are never counted or limited here.
+ * What this server's own image keys may spend in a calendar month (UTC), `IMAGE_SERVER_BUDGET_USD`: a hard stop on
+ * image operations the server pays for, so a team's Google Cloud credits or Gemini key are not run down past what the
+ * operator allows. People's own connected accounts are never counted or limited here.
  *
- * Cost is worked out from the token counts each answer reports, at Google's published Nano Banana prices
- * (`IMAGE_PRICE_*_PER_M`, dollars per million tokens), and recorded on the picture's image_generations row; an
- * answer with no counts (a GPT Image or Seedream call) is charged a flat estimate. Before a call the cost it may
- * reach is held, so calls running at once cannot together pass the limit by more than one call's worth.
+ * Cost comes from each answer's token counts at Google's Nano Banana prices (`IMAGE_PRICE_*_PER_M`, dollars per
+ * million tokens), recorded on the image_generations row; an answer with no counts is charged a flat estimate. A
+ * call's maximum cost is held before it runs, so concurrent calls overshoot the limit by at most one call.
  */
 
 export interface ImageUsage {

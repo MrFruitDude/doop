@@ -1,12 +1,9 @@
 /**
- * This page's side of the desktop window's sessions (desktop/src-tauri/src/sessions.rs):
- * several Doop servers and accounts open at once, each a webview of its own,
- * one of them showing. The page tells the shell about its own session (team,
- * account, tabs, where it is), hears the whole list back as a `doop-sessions`
- * DOM event, opens a path when another page's strip sends it here
- * (`doop-session-open`) and closes a tab another page's strip closed
- * (`doop-session-close-tab`). In a browser, or a shell without sessions,
- * every call is a no-op.
+ * This page's side of the desktop window's sessions (desktop/src-tauri/src/sessions.rs): several Doop servers and
+ * accounts open at once, each a webview of its own, one of them showing. The page tells the shell about its own
+ * session (team, account, tabs, where it is), hears the whole list back as a `doop-sessions` DOM event, opens a path
+ * when another page's strip sends it here (`doop-session-open`) and closes a tab another page's strip closed
+ * (`doop-session-close-tab`). In a browser, or a shell without sessions, every call is a no-op.
  */
 import { navigate } from './navigate'
 import { closeTab, useTabs } from './desktop'

@@ -44,7 +44,7 @@ export async function linearQuery<T>(
     if (error instanceof CustomProviderUrlError) throw new LinearError(error.message, 400)
     throw new LinearError('Could not reach Linear. Try again.')
   }
-  const body = await response.json().catch(() => null)
+  const body: unknown = await response.json().catch(() => null)
   const envelope = z
     .object({
       data: z.unknown().optional(),

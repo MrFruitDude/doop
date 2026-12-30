@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../server/agents/imageTools.ts', () => ({
-  runEditorImageOp: (...args: unknown[]) => mocks.run(...args),
+  runEditorImageOp: (...args: unknown[]): unknown => mocks.run(...args),
   imageJobById: (canvasId: string, id: string) => {
     const job = mocks.jobs.get(id)
     return job?.canvasId === canvasId ? job : undefined

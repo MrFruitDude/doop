@@ -315,23 +315,19 @@ export function releaseEnd(layer: PlacedLayer, axis: Axis): StylePatch {
  *  before it left it: two axes' pins both rewrite the one `translate`, so
  *  the second has to start from what the first wrote. */
 export function combine<T extends PlacedLayer>(layer: T, steps: ((layer: T) => StylePatch | null)[]): StylePatch {
-  let current = layer
-  let out: StylePatch = {}
+  /* a copy of its own, rewritten step by step: the layer passed in stays as it was */
+  const current: T = { ...layer, inline: { ...layer.inline } }
+  const out: StylePatch = {}
   for (const step of steps) {
     const patch = step(current)
     if (!patch) continue
-    out = { ...out, ...patch }
-    const inline = { ...current.inline }
+    Object.assign(out, patch)
     for (const [key, value] of Object.entries(patch)) {
-      if (value) inline[key] = value
-      else delete inline[key]
+      if (value) current.inline[key] = value
+      else delete current.inline[key]
     }
     const p = current.placement
-    current = {
-      ...current,
-      inline,
-      placement: p && 'translate' in patch ? { ...p, translate: patch.translate || 'none' } : p,
-    }
+    if (p && 'translate' in patch) current.placement = { ...p, translate: patch.translate || 'none' }
   }
   return out
 }

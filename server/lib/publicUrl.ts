@@ -233,21 +233,14 @@ function browserResponseHeaders(response: Response, document: boolean): Record<s
   return headers
 }
 
-/** Chromium requests are fulfilled through pinned Node connections. Merely
- * validating and then calling request.continue() would let Chromium resolve an
- * attacker-controlled hostname again after a DNS rebind.
+/** Chromium requests are fulfilled through pinned Node connections: validating and then calling request.continue()
+ * would let Chromium resolve an attacker-controlled hostname again after a DNS rebind.
  *
- * `offNetwork` is a browser that cannot reach the server's private network
- * (REMOTE_BROWSER_ISOLATED, a hosted provider): no address it can resolve is
- * one of ours, so the pinned proxy protects nothing, and shipping every
- * response body back to it over the DevTools socket made heavy pages time
- * out. Its public http(s) requests continue in the browser; other schemes are
- * still refused. Being remote is not enough: a self-hosted renderer may sit on
- * the same private network, so this is an explicit declaration.
- *
- * A page on a render worker (`server/lib/renderWorkers.ts`) is never off the network, since a worker
- * sits on somebody's own network, and fetches nothing itself: every request it makes is answered
- * here, an allowed one through `fetchAllowed` (refused when none is given). */
+ * `offNetwork` declares a browser that cannot reach the server's private network (REMOTE_BROWSER_ISOLATED, a hosted
+ * provider). There the pinned proxy protects nothing and made heavy pages time out, so its public http(s) requests
+ * continue in the browser; other schemes are still refused. Being remote is not enough: a self-hosted renderer may
+ * share the private network. A page on a render worker (`server/lib/renderWorkers.ts`) is never off the network and
+ * fetches nothing itself: every request is answered here, an allowed one through `fetchAllowed` (refused without). */
 export async function guardPublicPageRequests(
   page: Page,
   options: {

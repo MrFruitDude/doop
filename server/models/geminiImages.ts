@@ -6,18 +6,12 @@ import type { ImageSize } from '../../shared/modelMenu.ts'
 
 /**
  * Google's image models on the Interactions API, the one transport every Gemini image model uses: Nano Banana 3's
- * edits, masks, transparent backgrounds, follow-ups and the `upscale` and `svg_layering` tasks exist only there,
- * and it serves Nano Banana 2 as well (spike, 2026-12-08; .context/reference/fonts-and-assets.md#design-ai-image-editing).
- *
- * Two ways in, the same body:
- *  - the Gemini Developer API (`GEMINI_INTERACTIONS_URL`), on an API key, with the API revision pinned
- *    (`GEMINI_API_REVISION`) so a revision change is a commit;
- *  - Google Cloud (Vertex AI, `v1beta1`, location `global`), billed to a project, on a service account's
- *    access token, minted here from its key (a JWT signed with node:crypto), so no Google SDK is needed. `v1`
- *    refuses `image_config` and a text block after images, so the version is part of the address.
- *
- * Answers are heavy: the thought step carries a signature of about 4 MB. Only the image and text blocks of the
- * model's output are read; nothing logs or keeps a whole answer.
+ * edits, masks, transparent backgrounds, follow-ups and `upscale` and `svg_layering` tasks exist only there
+ * (.context/reference/fonts-and-assets.md#design-ai-image-editing). Two ways in, the same body:
+ *  - the Gemini Developer API (`GEMINI_INTERACTIONS_URL`) on an API key, its revision pinned (`GEMINI_API_REVISION`);
+ *  - Vertex AI (`v1beta1`, location `global`) on a service account token minted here (a JWT signed with node:crypto,
+ *    no Google SDK). `v1` refuses `image_config` and a text block after images, so the version is in the address.
+ * Answers are heavy (the thought signature is about 4 MB): only image and text blocks are read, none logged or kept.
  */
 
 /** A Google service account's key file, the fields the token exchange needs. */

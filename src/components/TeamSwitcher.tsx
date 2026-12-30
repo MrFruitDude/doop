@@ -40,17 +40,13 @@ function teamPlan(team: WorkspaceSummary): 'pro' | 'free' {
 }
 
 /**
- * The team switcher at the top of the rail, in place of the Doop logo: the
- * team in view (its name in the full rail, its picture in the collapsed one, its plan beside it) is
- * the trigger, and its menu upgrades the team, opens its settings, switches to another team (on this server or
- * another) or the person's own space and makes a new team; the plan badge beside it opens the
- * upgrade too, and Team settings opens the team's people and settings.
+ * The team switcher at the top of the rail, in place of the Doop logo. The team in view (its name in the full rail,
+ * its picture in the collapsed one, its plan beside it) is the trigger; its menu upgrades the team, opens its
+ * settings, switches to another team or the person's own space and makes a new team. The plan badge opens the upgrade.
  *
- * Every team the person can reach is in this one list, whichever server it
- * lives on: the teams of the other servers and accounts open in the desktop
- * window (src/lib/teamDirectory.ts) and team servers used before. The server
- * is the app's business, never the person's: a pick shows that team at once,
- * and Join a team opens a team from its link.
+ * Every team the person can reach is in this one list, whichever server it lives on: the teams of the other servers
+ * and accounts open in the desktop window (src/lib/teamDirectory.ts) and team servers used before. The server is the
+ * app's business, never the person's: a pick shows that team at once, and Join a team opens a team from its link.
  */
 export function TeamSwitcher({
   current,

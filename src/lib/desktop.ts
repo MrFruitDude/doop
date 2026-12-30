@@ -1,3 +1,4 @@
+import { isRecord } from '../../shared/isRecord'
 import { create } from 'zustand'
 import { navigate } from '../lib/navigate'
 import { authClient } from './auth'
@@ -60,7 +61,7 @@ function load(id: string): CanvasTab[] {
     const parsed: unknown = JSON.parse(localStorage.getItem(storageKey(id)) ?? '[]')
     if (!Array.isArray(parsed)) return []
     return parsed
-      .filter((t): t is CanvasTab => typeof t?.id === 'string')
+      .filter((t: unknown): t is CanvasTab => isRecord(t) && typeof t.id === 'string')
       .map(({ id, name, team, pageId }) => ({
         id,
         name: typeof name === 'string' ? name : 'Untitled canvas',

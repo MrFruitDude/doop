@@ -27,7 +27,7 @@ beforeAll(async () => {
       raw += String(chunk)
     })
     req.on('end', () => {
-      const { query, variables } = JSON.parse(raw)
+      const { query, variables }: { query: string; variables: Record<string, unknown> } = JSON.parse(raw)
       const token = req.headers.authorization ?? ''
       requests.push({ token, query, variables })
       res.setHeader('Content-Type', 'application/json')
@@ -144,7 +144,7 @@ describe('a Linear-compatible server', () => {
         raw += String(chunk)
       })
       req.on('end', () => {
-        const { query } = JSON.parse(raw)
+        const { query }: { query: string } = JSON.parse(raw)
         const token = req.headers.authorization ?? ''
         calls.push({ path: req.url ?? '', token, query })
         res.setHeader('Content-Type', 'application/json')

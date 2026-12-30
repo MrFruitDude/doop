@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../server/agents/imageOps.ts', () => ({
   IMAGE_OP_NAMES: { layers: 'Splitting into layers', design: 'Making editable' },
-  runImageOp: (...args: unknown[]) => mocks.run(...args),
+  runImageOp: (...args: unknown[]): unknown => mocks.run(...args),
 }))
 vi.mock('../server/canvas/actions.ts', () => ({
   resolveActor: (raw: { name: string; owner?: string }) => ({
@@ -26,10 +26,10 @@ vi.mock('../server/canvas/actions.ts', () => ({
     kind: 'agent',
     color: '#000',
   }),
-  startProgressTask: (...args: unknown[]) => mocks.start(...args),
-  advanceProgressTask: (...args: unknown[]) => mocks.advance(...args),
-  finishProgressTask: (...args: unknown[]) => mocks.finish(...args),
-  heartbeatAgent: (...args: unknown[]) => mocks.heartbeat(...args),
+  startProgressTask: (...args: unknown[]): unknown => mocks.start(...args),
+  advanceProgressTask: (...args: unknown[]): unknown => mocks.advance(...args),
+  finishProgressTask: (...args: unknown[]): unknown => mocks.finish(...args),
+  heartbeatAgent: (...args: unknown[]): unknown => mocks.heartbeat(...args),
 }))
 vi.mock('../server/canvas/workBudget.ts', () => ({
   runOperation: (name: string, _canvas: string, work: () => unknown) => {
@@ -98,7 +98,11 @@ describe('image jobs', () => {
       op,
       context,
       {},
-      { land: async () => Promise.reject(new Error('shows another picture now')) },
+      {
+        land: async () => {
+          throw new Error('shows another picture now')
+        },
+      },
     )
     await waitForImageJob(job, 1000)
     expect(imageJobView(job)).toMatchObject({

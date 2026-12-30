@@ -413,7 +413,7 @@ function AddressScreen({
             onChange={(e) => setHostname(e.target.value)}
           />
           <div className="flex flex-col gap-1.5 rounded-row bg-sub p-3 text-body">
-            <span className="text-ink-soft">Add this record where your domain's DNS lives:</span>
+            <span className="text-ink-soft">Add this record where your domain’s DNS lives:</span>
             <CodeBlock text={`${label}  CNAME  ${launch.sharedHost}`} />
             <span className="flex gap-3 text-ink-soft">
               <a

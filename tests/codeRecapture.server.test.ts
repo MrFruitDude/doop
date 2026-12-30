@@ -28,7 +28,8 @@ const capture = (html: string) =>
     body: JSON.stringify({ page: '/home', title: 'Home', html, width: 1280, height: 800 }),
   })
 
-const frames = async (): Promise<Frame[]> => (await (await owner.get(`/api/canvases/${canvasId}`)).json()).frames
+const frames = async (): Promise<Frame[]> =>
+  ((await (await owner.get(`/api/canvases/${canvasId}`)).json()) as { frames: Frame[] }).frames
 
 type ToolResult = Awaited<ReturnType<McpClient['callTool']>>
 const dataOf = <T>(result: ToolResult): T => JSON.parse((result.content as { text?: string }[])[0]?.text ?? 'null') as T
@@ -115,8 +116,8 @@ it('lands dev captures of a baselined screen in a built frame beside the design,
   expect(changes.built?.frameId).toBe(landed.frameId)
 
   /* the built frame is not one of the app's screens: not counted, not in the flow map */
-  const keys = await (await owner.get(`/api/canvases/${canvasId}/sync-keys`)).json()
-  expect(keys.find((k: { id: string }) => k.id === keyId).frames).toBe(1)
+  const keys: { id: string; frames: number }[] = await (await owner.get(`/api/canvases/${canvasId}/sync-keys`)).json()
+  expect(keys.find((k) => k.id === keyId)!.frames).toBe(1)
   expect((await frames()).length).toBe(2)
 }, 60_000)
 
@@ -147,9 +148,9 @@ describe('before a baseline, inside the grace window', () => {
     expect((await (await send(stampedPage('v2'))).json()).updated).toBe(true)
 
     const read = async (): Promise<Frame> =>
-      (await (await person.get(`/api/canvases/${canvas.id}`)).json()).frames.find(
-        (f: Frame) => f.id === created.frameId,
-      )
+      ((await (await person.get(`/api/canvases/${canvas.id}`)).json()) as { frames: Frame[] }).frames.find(
+        (f) => f.id === created.frameId,
+      )!
     const designed = (await read()).html.replace('>v2</h1>', '>Designed</h1>')
     expect((await person.patch(`/api/frames/${created.frameId}`, { html: designed })).status).toBe(200)
     const before = (await read()).html
@@ -252,10 +253,10 @@ describe('an MCP agent runs the loop with no CLI and no person', () => {
     )
     expect(again.key).toMatchObject({ id: first.key.id, reused: true })
     expect(again.env).toBe(first.env)
-    const listed = await (await owner.get(`/api/canvases/${loopCanvas}/sync-keys`)).json()
-    expect(listed.map((k: { id: string; name: string }) => [k.id, k.name])).toEqual([
-      [first.key.id, 'Dev server · Coder'],
-    ])
+    const listed: { id: string; name: string }[] = await (
+      await owner.get(`/api/canvases/${loopCanvas}/sync-keys`)
+    ).json()
+    expect(listed.map((k) => [k.id, k.name])).toEqual([[first.key.id, 'Dev server · Coder']])
 
     /* the key it was given is the one the snippet posts with */
     const secret = new URL(url).searchParams.get('key')!
@@ -317,9 +318,9 @@ describe('an MCP agent runs the loop with no CLI and no person', () => {
     }
 
     /* someone designs: the heading's words change */
-    const html = (await (await owner.get(`/api/canvases/${loopCanvas}`)).json()).frames.find(
-      (f: Frame) => f.id === design.id,
-    ).html as string
+    const html = ((await (await owner.get(`/api/canvases/${loopCanvas}`)).json()) as { frames: Frame[] }).frames.find(
+      (f) => f.id === design.id,
+    )!.html
     expect(
       (await owner.patch(`/api/frames/${design.id}`, { html: html.replace('>Hello</h1>', '>Welcome back</h1>') }))
         .status,

@@ -156,6 +156,8 @@
       "when": 1798659055649,
       "tag": "0100_task_feedback_and_memory_proposals_out_of_schema",
       "breakpoints": true
-    }
+    },
+    { "idx": 108, "version": "7", "when": 1798667011680, "tag": "0101_component_dependencies", "breakpoints": true },
+    { "idx": 109, "version": "7", "when": 1798668856156, "tag": "0102_verified_frame_placements", "breakpoints": true }
   ]
 }

@@ -1,13 +1,11 @@
 /**
- * What changed in a frame since its code baseline (`set_code_baseline`), said the way a coding agent
- * writes it back: per element, keyed by where the element lives in the person's app
- * (`data-doop-source`, stamped by the doop CLI's dev plugin), as CSS properties, classes,
- * attributes and text; per stylesheet rule; per token. Pure: both sides are a frame's HTML as the
- * store holds it plus the canvas's tokens. Spec: .context/reference/code-round-trip.md.
+ * What changed in a frame since its code baseline (`set_code_baseline`), said the way a coding agent writes it back:
+ * per element, keyed by where it lives in the person's app (`data-doop-source`, stamped by the doop CLI's dev
+ * plugin), as CSS properties, classes, attributes and text; per stylesheet rule; per token. Pure: both sides are a
+ * frame's stored HTML plus the canvas's tokens. Spec: .context/reference/code-round-trip.md.
  *
- * Markup, not computed styles: a change made through a rule shows as that rule, and through a token
- * as that token, which is how the code is written too. Doop's own bookkeeping (element ids stamped
- * for a comment, layer names, locks, component markers) is never a change.
+ * Markup, not computed styles: a change made through a rule or a token shows as that rule or token, as the code is
+ * written. Doop's own bookkeeping (stamped element ids, layer names, locks, component markers) is never a change.
  */
 import { parse, serializeOuter, type DefaultTreeAdapterTypes as Tree } from 'parse5'
 import type { AtRule, ChildNode, Container, Root, Rule } from 'postcss'
@@ -284,7 +282,7 @@ function ruleChanges(before: string[], after: string[]): RuleChange[] {
     const was = a.get(key)
     const now = b.get(key)
     const entry = (now ?? was) as { selector: string; context: string[] }
-    for (const change of diffMaps(was?.props ?? new Map(), now?.props ?? new Map()))
+    for (const change of diffMaps(was?.props ?? new Map<string, string>(), now?.props ?? new Map<string, string>()))
       out.push({ selector: entry.selector, ...(entry.context.length ? { context: entry.context } : {}), ...change })
   }
   return out

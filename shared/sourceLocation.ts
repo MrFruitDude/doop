@@ -1,12 +1,11 @@
 /**
  * Where an element lives in the person's code (.context/reference/code-round-trip.md, item 4). The doop CLI's Vite
  * plugin stamps `data-doop-source="<file>:<line>:<col>"` on every host element, the file relative to the repository
- * with forward slashes. The editor reads it to copy the location or open it in the person's code editor, through the
- * dev server's `@doop/open` route, which the plugin answers by handing the file to Vite's own open-in-editor.
+ * with forward slashes. The editor reads it to copy the location or open it through the dev server's `@doop/open`
+ * route, which hands the file to Vite's own open-in-editor.
  *
- * A stamp is frame HTML, which anyone who edits the canvas can write, and a frame's `<base href>` (the page it was
- * captured from) likewise. So both sides check: the editor only asks a dev server on this computer, and the dev server
- * only opens an existing file inside its repository.
+ * A stamp is frame HTML, which anyone who edits the canvas can write, as is a frame's `<base href>`. So the editor
+ * only asks a dev server on this computer, and the dev server only opens an existing file inside its repository.
  */
 
 export interface SourceLocation {

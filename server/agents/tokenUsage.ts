@@ -11,12 +11,11 @@ function valuesOf(token: Pick<DesignToken, 'value' | 'themes'>): string[] {
 /**
  * Where a canvas's tokens are used, and what a set_tokens call would change or did change: get_tokens `usage`,
  * set_tokens `dry_run`, and the `undo` set_tokens answers. A token change restyles every frame naming it at once and
- * files no frame version (the values are composed in where a frame renders, server/canvas/frames/frameCompose.ts), so before one
- * an agent sees what it reaches, and after one it holds the call that puts it back.
+ * files no frame version (values are composed in at render, server/canvas/frames/frameCompose.ts), so an agent sees
+ * what it reaches before, and holds the call that puts it back after.
  *
- * A frame uses a token when its markup names it as var(--name), when it holds an instance of a component whose
- * markup or stylesheet names it (a component's stylesheet is composed in, not stored in the frame), or through
- * another token that aliases it.
+ * A frame uses a token when its markup names it as var(--name), through an instance of a component whose markup or
+ * stylesheet names it (composed in, not stored in the frame), or through another token that aliases it.
  */
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

@@ -5,21 +5,13 @@ import type { AgentFeedbackCategory, AgentFeedbackSource } from '../../shared/ag
 import packageJson from '../../package.json' with { type: 'json' }
 
 /**
- * Papercuts on GitHub. With `AGENT_ISSUES_REPO` and `AGENT_ISSUES_GITHUB_TOKEN` set, every
- * report_issue an agent sends (over MCP or as the resident Doop Agent) is also filed as an issue
- * on that repository, labelled `agent-papercut`, so the team fixes Doop from what agents ran into.
- *
- * The same problem is counted rather than filed twice: a report's fingerprint (its category,
- * tool and summary, as words) rides in the issue body as a hidden marker, and a later report with
- * the same fingerprint becomes a "seen again" comment. A sighting of an issue closed as completed
- * reopens it, since the fix did not hold; one closed as not planned or a duplicate stays closed.
- *
- * The repository may be public, so only what an agent wrote about Doop's behaviour goes out, with
- * its client's name and Doop's version: never the account, the agent's chosen name, the canvas or
- * anything on it. A report that looks like it holds a
- * key, a token or an email address stays in the admin-only store and is not filed. Agent text
- * cannot @mention anyone or forge the marker. An instance-wide daily cap bounds what a runaway
- * agent can file, beside the per-account 20 an hour every report shares.
+ * Papercuts on GitHub: with `AGENT_ISSUES_REPO` and `AGENT_ISSUES_GITHUB_TOKEN` set, every report_issue is also filed
+ * there, labelled `agent-papercut`. A report's fingerprint (category, tool and summary) rides in the body as a hidden
+ * marker, so a repeat becomes a "seen again" comment and reopens an issue closed as completed (not one closed as not
+ * planned or a duplicate). The repository may be public: only what the agent wrote about Doop goes out, with its
+ * client and Doop's version, never the account, agent name or canvas. A report that looks like it holds a key, token
+ * or email is not filed. Agent text cannot @mention anyone or forge the marker. A daily instance cap bounds a runaway
+ * agent, beside the per-account 20 an hour every report shares.
  */
 
 export const PAPERCUT_LABEL = 'agent-papercut'

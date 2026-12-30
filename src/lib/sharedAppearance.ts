@@ -5,24 +5,13 @@ import { hasSessions, sessionInvoke } from './sessionState'
 import { applyTheme, getTheme, isTheme } from './theme'
 
 /**
- * One appearance for the whole desktop window. The theme, colour scheme and
- * panel layout are the device's, not a server's, but they live in browser
- * storage, which belongs to a server: each server (and each second account on
- * one) would keep a look of its own, and switching teams could change it. A
- * shell with sessions keeps the window's appearance
- * (desktop/src-tauri/src/sessions.rs): it hands it to each page before its
- * first paint as `window.__DOOP_APPEARANCE__` (index.html paints it) and sends
- * every change to every page with the session list.
- *
- * A part the window has no value for yet (nobody picked it since the shell
- * started keeping one) is filled in from the first page that starts, so the
- * look never stays per server waiting for a pick. `rev` counts the shell's
- * changes: the page keeps the last one it applied in storage, so a reload,
- * whose webview still carries the value it was built with, never paints an
- * older look than the one it had.
- *
- * Shells from 0.24 to 0.25 also offered "Only here" (`shared: false`); it is
- * read as shared, and turned back on in the shell the first time a page starts.
+ * One appearance for the whole desktop window. Theme, colour scheme and panel layout are the device's, but browser
+ * storage belongs to a server, so each server (and second account) would keep its own look. A shell with sessions
+ * (desktop/src-tauri/src/sessions.rs) keeps the window's appearance, hands it to each page before first paint as
+ * `window.__DOOP_APPEARANCE__` (index.html paints it) and sends every change to every page with the session list.
+ * A part the window has no value for yet is filled in from the first page that starts. `rev` counts the shell's
+ * changes; the page stores the last one it applied, so a reload never paints an older look than it had. Shells from
+ * 0.24 to 0.25 also offered "Only here" (`shared: false`): it is read as shared, and turned back on in the shell.
  */
 
 export interface ShellAppearance {

@@ -1,27 +1,11 @@
 /**
- * Linked accounts: one MCP connection that reaches every Doop account the
- * person has, whichever server it lives on.
- *
- * A person connects their agent to one server (their home: Lumo, say) and,
- * in Settings → Agent keys, links their other Doop accounts there: a team's
- * own server, a second account, doop.design. Each link is an ordinary OAuth
- * grant on the other server, approved once by the person on that server's own
- * consent page: this server registers itself there as an MCP client (dynamic
- * client registration, a public client with PKCE), and keeps the tokens the
- * grant answers, sealed at rest (`sealedText`), refreshing them as an MCP
- * client would. Nothing about the other server changes: it sees one more
- * agent connection, which its Settings list and can disconnect.
- *
- * An MCP call that names a linked account (`account` on every tool, or a
- * canvas or frame this server learned lives on one) goes to that account's
- * own `/mcp` as a plain `tools/call` with its token (server/agents/mcp.ts), so its
- * permissions, transactions and human feedback are that server's.
- *
- * Every request to another server goes through `linkedFetch`: https to a
- * public address, pinned, no redirects, as custom providers are reached
- * (server/models/customProviderFetch.ts). Private hosts and plain http are allowed
- * outside production and where the operator allows them
- * (DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS), for local servers and tests.
+ * Linked accounts: one MCP connection that reaches every Doop account the person has, whichever server it lives on.
+ * Each link is an OAuth grant approved on the other server, where this one registers as an MCP client (dynamic
+ * registration, public client, PKCE) and keeps the tokens sealed (`sealedText`), refreshing them as a client would.
+ * A call naming a linked account (`account`, or a canvas or frame known to live there) goes to that account's `/mcp`
+ * as a plain `tools/call` (server/agents/mcp.ts), so permissions, transactions and feedback are that server's. All
+ * requests go through `linkedFetch`: https, public address, pinned, no redirects (models/customProviderFetch.ts);
+ * private hosts and plain http only outside production or via DOOP_CUSTOM_PROVIDER_PRIVATE_HOSTS.
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
@@ -420,7 +404,7 @@ const routes = new Map<string, Map<string, string>>()
 
 export function rememberRoutes(userId: string, linkId: string, ids: Iterable<string>) {
   let mine = routes.get(userId)
-  if (!mine) routes.set(userId, (mine = new Map()))
+  if (!mine) routes.set(userId, (mine = new Map<string, string>()))
   for (const id of ids) {
     mine.delete(id)
     mine.set(id, linkId)

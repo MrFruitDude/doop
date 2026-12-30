@@ -24,7 +24,8 @@ interface RendererHealth {
   workers: { enabled: boolean; connected: number; browsers: number; sessionsStarted: number }
 }
 
-const health = async (): Promise<RendererHealth> => (await fetch(`${server.base}/healthz/renderer`)).json()
+const health = async (): Promise<RendererHealth> =>
+  (await fetch(`${server.base}/healthz/renderer`)).json() as Promise<RendererHealth>
 
 async function until(check: () => Promise<boolean>, what: string, ms = 15_000): Promise<void> {
   const deadline = Date.now() + ms

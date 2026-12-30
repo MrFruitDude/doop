@@ -6,6 +6,7 @@
  * for the whole playbook.
  */
 
+import { UPLOADS_PER_MIN, UPLOAD_BATCH_SIZE, UPLOAD_CONCURRENCY } from './mcp/rateLimits.ts'
 import { AGENT_ROLES } from '../../shared/agents.ts'
 import { FREE_UPLOAD_BYTES, PRO_UPLOAD_BYTES } from '../../shared/billing.ts'
 import { MAX_DECISION_CHARS } from '../../shared/designDecisions.ts'
@@ -272,10 +273,10 @@ needs a reusable piece the system lacks, add it, then use it.
         <doop-use component="Button" label="Upgrade"></doop-use>
       </template></doop-use>
   A plain child goes to the first slot; <doop-use slot="actions" …> names one directly.
-- get_frame returns instances in this short form, so a screen of forty buttons reads as forty
-  lines. Keep the id="…" when you write one back: comments and links point at it. Pass
-  expand_components=true only if you must read the full markup. edit_frame_html matches either
-  form.
+- get_frame returns instances in this short form. To find one on a long screen, pass
+  query="Upgrade" and copy the exact HTML from matches. Use offset and limit to read a page.
+  Keep the id="…" when you write one back because comments and links point at it. Pass
+  expand_components=true to read the full markup. edit_frame_html matches either form.
 - Write a reusable piece as a component the first time, not after the third copy. Adding to a
   canvas whose pages already repeat a block: make the block a component from one existing copy
   (create_component with its frame_id and element) and use it in
@@ -462,9 +463,8 @@ Viewers watch designs assemble live. Stream with append_frame_html:
 - End chunks at element boundaries. If one lands mid-element anyway, the server heals it
   (closes an open <style>, trims a half-written tag, drops an unfinished <script>), so
   never hold a chunk back to "finish" something.
-- For small tweaks (copy, a color, one element's spacing) use edit_frame_html — an exact
-  find/replace that morphs into the rendered frame in place, with no re-render. Resending
-  a whole document via set_frame_html is for genuine redesigns.
+- For a small tweak, find the exact HTML with get_frame and query="visible text", then
+  use edit_frame_html for an exact find/replace in place. Use set_frame_html for a redesign.
 - Many frames: find_in_frames finds text or a colour (mode "colour": all spellings);
   replace_in_frames changes it: dry_run, then send the expect it gives.
 - Replacing the whole design of a frame others have worked on (set_frame_html, or
@@ -646,10 +646,10 @@ gives PNG, JPG or PDF, export_layer one element (get_guide export).
 - You act with the canvas role of the account you connected through: a view link reads, a
   comment link reads and comments, and only edit access writes. A refused write means asking
   the human for access, not retrying.
-- Rate limits, per account and per minute unless the server raised them: uploads 15
+- Rate limits, per account and per minute unless the server raised them: uploads ${UPLOADS_PER_MIN}
   (upload_asset and upload_font together), searches 12 (images, logos, inspiration,
   view_website), image generation 6, imports 5; report_issue and share_feedback 20 an hour;
-  save_decision 500 characters a decision. Work one after another rather than in bursts.
+  save_decision 500 characters a decision.
 
 ## Problems with Doop itself — report_issue and share_feedback
 
@@ -1032,7 +1032,9 @@ any public image URL. Source images in this order:
   - Local (a file on your machine): pass local_file=true. You get a one-time upload URL
     and a ready curl command; run it in your shell, and the curl response JSON contains
     the permanent public URL. Preferred for local files — the bytes never enter your
-    context, so it is fast and cannot corrupt.
+    context, so it is fast and cannot corrupt. For multiple files, add count (1–${UPLOAD_BATCH_SIZE}).
+    Use each URL in upload_urls for one file, with up to ${UPLOAD_CONCURRENCY} uploads at a time.
+    Each URL counts toward the per-minute limit when issued.
   - base64 data: last resort for tiny files (under ~100 KB) when you cannot run shell
     commands.
   Either way you get a permanent URL on this origin (/a/<id>.<ext>) to use in <img> or

@@ -271,7 +271,7 @@ function install(): void {
       if (key === 'image') out[key] = value
       else if (typeof value === 'string' && isColorText(value)) out[key] = resolveColor(value, host)
       else if (Array.isArray(value))
-        out[key] = value.map((item) =>
+        out[key] = (value as unknown[]).map((item) =>
           typeof item === 'string' && isColorText(item) ? resolveColor(item, host) : item,
         )
       else out[key] = value

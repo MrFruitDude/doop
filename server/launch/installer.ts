@@ -1,12 +1,11 @@
 /**
- * The one-line installer for "This computer" and "Your own server" (.context/reference/launch.md): Docker starts the team
- * server with its launch code, the server claims it, and its tunnel gives it its address, so the machine needs no
- * open port. A nightly job pulls the newest image and starts it again with the same data.
+ * The one-line installer for "This computer" and "Your own server" (.context/reference/launch.md): Docker starts the
+ * team server with its launch code, the server claims it, and its tunnel gives it its address, so the machine needs
+ * no open port. A nightly job pulls the newest image and restarts it with the same data. The scripts are the same
+ * for every launch: what differs is in the two arguments, and the code is good once.
  *
  *   curl -fsSL https://<launch host>/launch/run.sh | sh -s -- <name> <code>
  *   $env:DOOP_NAME='<name>'; $env:DOOP_CODE='<code>'; irm https://<launch host>/launch/run.ps1 | iex
- *
- * The scripts are the same for every launch: what differs is in the two arguments, and the code is good once.
  */
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/

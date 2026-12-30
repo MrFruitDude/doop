@@ -2,19 +2,13 @@ import { firstBlock, withoutBlock } from './htmlBlocks.ts'
 import { placeInHead } from './htmlSlots.ts'
 
 /**
- * Design tokens: a canvas's named design values (colors, spacing, radii,
- * type), each a CSS custom property a frame uses by writing `var(--name)`.
- * The vocabulary is eleven token types, so an agent that knows another
- * design tool's token tools can call ours with the same payload, and the names follow
+ * Design tokens: a canvas's named design values (colors, spacing, radii, type), each a CSS custom property a frame
+ * uses as `var(--name)`. The eleven token types match other design tools' token payloads, and the names follow
  * Tailwind v4's `@theme` namespaces, so the Tailwind export is a pass-through.
  *
- * A frame stays self-contained: the values of the tokens it names live in its
- * own HTML, in one managed `<style data-doop-tokens>` block, so every renderer
- * that reads frame HTML (the canvas, screenshots, PDF export, the iOS app)
- * resolves them without knowing about the canvas. `withTokenBlock` writes
- * that block. It is composed in wherever a frame is rendered or handed on
- * (shared/frameCompose.ts), not kept in the frame's stored HTML, so a token's
- * value changes without a frame being written.
+ * Token values reach a frame in one managed `<style data-doop-tokens>` block (`withTokenBlock`), so every renderer of
+ * frame HTML resolves them without knowing the canvas. The block is composed in wherever a frame is rendered or handed
+ * on (shared/frameCompose.ts), never stored, so a token's value changes without a frame being written.
  */
 
 import { DependencyIndex } from './dependencyIndex.ts'
