@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import * as actions from '../server/canvas/actions.ts'
+import { detachWorkspace } from '../server/canvas/canvasSharing.ts'
 import { store } from '../server/canvas/store.ts'
 import * as persist from '../server/db/persist.ts'
 import { transaction } from '../server/db/writes/journal.ts'
@@ -24,7 +25,10 @@ vi.mock('../server/db/persist.ts', async () => (await import('./support/persistS
 
 afterEach(() => vi.restoreAllMocks())
 
-function visitor(user: { id: string; name: string } | null = { id: 'ada', name: 'Ada' }) {
+function visitor(
+  user: { id: string; name: string } | null = { id: 'ada', name: 'Ada' },
+  session = Promise.resolve(user && { user, session: {} }) as Parameters<typeof joinRoom>[2],
+) {
   const { id: canvasId } = store.createCanvas('Joining')
   const messages: ServerMessage[] = []
   const socket = {
@@ -38,9 +42,12 @@ function visitor(user: { id: string; name: string } | null = { id: 'ada', name: 
     },
   }
   const ws = socket as unknown as WebSocket
-  const session = Promise.resolve(user && { user, session: {} }) as Parameters<typeof joinRoom>[2]
-  const join = () =>
-    joinRoom(ws, { type: 'join', canvasId, clientId: 'a', name: 'Ada', kind: 'user', composesFrames: true }, session)
+  const join = (asks: { signedIn?: boolean } = {}) =>
+    joinRoom(
+      ws,
+      { type: 'join', canvasId, clientId: 'a', name: 'Ada', kind: 'user', composesFrames: true, ...asks },
+      session,
+    )
   return { canvasId, ws, join, messages, closed: () => socket.closed }
 }
 
@@ -129,6 +136,26 @@ it('closes a join whose canvas cannot be read, so the browser retries instead of
   expect(messages).toEqual([])
 })
 
+it('refuses a signed-in page whose session is gone, and lets a guest in to look', async () => {
+  const lost = visitor(null)
+  await lost.join({ signedIn: true })
+  expect(lost.closed()).toBe(4401)
+  expect(lost.messages).toEqual([])
+
+  const guest = visitor(null)
+  await guest.join({ signedIn: false })
+  expect(guest.messages[0]).toMatchObject({ type: 'init', canvas: { role: 'view' } })
+  guest.ws.close()
+})
+
+it('has the browser try again when its session cannot be read, never joining it as a guest', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { join, messages, closed } = visitor(undefined, Promise.reject(new Error('the database is away')))
+  await join()
+  expect(closed()).toBe(1011)
+  expect(messages).toEqual([])
+})
+
 it('tells a room its new team although the operation that stored the change fails later', async () => {
   const { canvasId, ws, join, messages } = visitor()
   const types = () => messages.map((message) => message.type)
@@ -136,7 +163,7 @@ it('tells a room its new team although the operation that stored the change fail
   startAccessChecks()
   await join()
   const operation = transaction(async () => {
-    store.detachWorkspace([canvasId])
+    detachWorkspace([canvasId])
     /* the room is decided again, and then hears its team, while the operation is still at work */
     await vi.waitFor(() => expect(types()).toContain('role'))
     await new Promise((resolve) => setTimeout(resolve, 20))

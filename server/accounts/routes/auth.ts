@@ -5,9 +5,10 @@ import { analyticsConfig } from '../../ops/analytics.ts'
 import { anyone, redirect, routesOn } from '../../http/apiRoute.ts'
 import express from 'express'
 import { eq } from 'drizzle-orm'
-import { toNodeHandler, fromNodeHeaders } from 'better-auth/node'
+import { toNodeHandler } from 'better-auth/node'
 import { firstCanvasOf } from '../../canvas/canvasRows.ts'
 import { auth, loginProvidersConfig } from '../auth.ts'
+import { readSession } from '../sessions.ts'
 import { loginPolicy } from '../instanceSettings.ts'
 import { legacyOAuthRequest, OAuthRequestError } from '../mcpOAuth.ts'
 import { db } from '../../db/index.ts'
@@ -54,7 +55,7 @@ export function mountAuthRoutes(app: express.Express): void {
        social providers are refused there too). */
     const restricted = MCP_OAUTH_PATHS.test(req.path) || (req.method !== 'GET' && !VIEW_AS_ALLOWED.test(req.path))
     if (restricted) {
-      const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)
+      const session = await readSession(req).catch(() => null)
       if (session && (session.session as { impersonatedBy?: string | null }).impersonatedBy) {
         return res.status(403).json({ error: 'viewing as another user — read only' })
       }
@@ -74,7 +75,7 @@ export function mountPublicAccountRoutes(app: express.Express): void {
      own any more, the dashboard will do. Ahead of the /api session guard:
      a browser arrives here, so a missing session is a redirect, not a 401. */
   on('GET /api/welcome', anyone, async ({ req, query: { connect, signup } }) => {
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) }).catch(() => null)
+    const session = await readSession(req).catch(() => null)
     /* ?connect=1 rides along: the lifecycle emails link here with a static URL
        and the canvas page opens the Connect AI modal on it. Signed out (an
        email opened in a fresh browser), the sign-in page gets this URL as its

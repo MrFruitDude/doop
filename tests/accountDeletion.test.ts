@@ -34,6 +34,7 @@ vi.mock('../server/integrations/slack/jobs.ts', () => ({ disconnectAgent: vi.fn(
 vi.mock('../server/integrations/linear/jobs.ts', () => ({ disconnectAgent: vi.fn(), startLinearWorker: vi.fn() }))
 vi.mock('../server/accounts/linkedAccounts.ts', () => ({ dropLinkedAccounts: vi.fn() }))
 vi.mock('../server/integrations/automations.ts', () => ({ deleteAutomationsOf: vi.fn() }))
+import { addMember } from '../server/canvas/canvasSharing.ts'
 import { store } from '../server/canvas/store.ts'
 import { purgeUserData } from '../server/accounts/accountDeletion.ts'
 import { disconnectAgent as disconnectSlack } from '../server/integrations/slack/jobs.ts'
@@ -53,10 +54,10 @@ beforeEach(() => {
 it('deletes the canvases nobody else can reach, and takes the user off the rest', async () => {
   const mine = store.createCanvas('Private board', 'alice')
   const shared = store.createCanvas('Shared board', 'alice')
-  await store.addMember(shared.id, 'bob', 'alice')
+  await addMember(shared.id, 'bob', 'alice')
   const inWorkspace = store.createCanvas('Team board', 'alice', 'ws1')
   const theirs = store.createCanvas("Bob's board", 'bob')
-  await store.addMember(theirs.id, 'alice', 'bob')
+  await addMember(theirs.id, 'alice', 'bob')
   rig.workspaces.set('ws1', new Set(['alice', 'bob']))
   rig.onlyTheirs = [mine.id]
   rig.invitedTo = [theirs.id]

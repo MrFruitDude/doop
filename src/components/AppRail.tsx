@@ -68,9 +68,7 @@ const RAIL_STORAGE_KEY = 'doop-rail'
 
 type RailLists = { userId?: string; canvases: CanvasMeta[]; workspaces: WorkspaceSummary[] }
 
-/* the lists the last rail showed: moving between pages remounts the rail, and
-   starting from these instead of empty keeps its rows from blinking out until
-   the next fetch answers */
+/* Keep lists across rail remounts to avoid flashing an empty navigation panel. */
 let lastLists: RailLists | null = null
 
 function readRailOpen(): boolean {

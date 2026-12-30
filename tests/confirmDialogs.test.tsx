@@ -35,9 +35,10 @@ vi.mock('../src/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/lib/api')>()
   return {
     ...actual,
+    /* the one route a screen here reads by its key */
+    call: mocks.listAgentKeys,
     api: {
       ...actual.api,
-      listAgentKeys: mocks.listAgentKeys,
       deleteAgentKey: mocks.deleteAgentKey,
       listWebhooks: mocks.listWebhooks,
       rotateWebhookSecret: mocks.rotateWebhookSecret,
@@ -57,6 +58,7 @@ vi.mock('../src/lib/api', async (importOriginal) => {
 import { AgentKeys } from '../src/components/AgentKeys'
 import { Webhooks } from '../src/components/Webhooks'
 import { Admin } from '../src/pages/Admin'
+import { withQueries } from './support/queries'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let root: Root
@@ -77,7 +79,7 @@ async function mount(node: ReactNode) {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => root.render(node))
+  await act(async () => root.render(withQueries(node)))
 }
 
 const key = (id: string, name: string): AgentKeyInfo => ({ id, name, start: 'dpk_abc', createdAt: 0, lastUsedAt: null })
@@ -121,7 +123,8 @@ afterEach(() => {
 })
 
 it('revokes an agent key only after the dialog is confirmed', async () => {
-  mocks.listAgentKeys.mockResolvedValue([key('k1', 'ci'), key('k2', 'mastra')])
+  mocks.listAgentKeys.mockResolvedValueOnce([key('k1', 'ci'), key('k2', 'mastra')])
+  mocks.listAgentKeys.mockResolvedValue([key('k1', 'ci')])
   await mount(<AgentKeys />)
 
   await click('Revoke mastra')
