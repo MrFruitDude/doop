@@ -299,7 +299,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
     // Frame is at (40, 40). A double-click goes one level in:
     // from the hero, the layer a click there picks, to the title
     await page.mouse.click(40 + h1Rect.x, 40 + h1Rect.y, { count: 2 })
-    await page.waitForFunction(() => (window as unknown as CropWindow).elementPanelHarness.picked().includes('#title'))
+    await page.waitForFunction(() => window.elementPanelHarness.picked().includes('#title'))
     expect(await page.$('[data-crop-editor]')).toBeNull()
     // and a double-click on the title, which has nothing inside to go into, edits it
     await page.mouse.click(40 + h1Rect.x, 40 + h1Rect.y, { count: 2 })

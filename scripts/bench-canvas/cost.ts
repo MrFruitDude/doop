@@ -49,16 +49,15 @@ try {
   await warm.page.browserContext().close()
   const { page, cdp } = await openPage(browser, served.base, cookies)
   const cpu = async () => {
-    const { processInfo } = (await browserCdp.send('SystemInfo.getProcessInfo')) as {
-      processInfo: { id: number; type: string; cpuTime: number }[]
-    }
+    const { processInfo }: { processInfo: { id: number; type: string; cpuTime: number }[] } =
+      await browserCdp.send('SystemInfo.getProcessInfo')
     const by: Record<string, number> = {}
     for (const p of processInfo) by[p.type] = (by[p.type] ?? 0) + p.cpuTime * 1000
     return by
   }
   /** editor's own main thread, from the DevTools counters of its page */
   const editorTask = async () => {
-    const { metrics } = (await cdp.send('Performance.getMetrics')) as { metrics: { name: string; value: number }[] }
+    const { metrics }: { metrics: { name: string; value: number }[] } = await cdp.send('Performance.getMetrics')
     const read = (name: string) => (metrics.find((m) => m.name === name)?.value ?? 0) * 1000
     return { task: read('TaskDuration'), script: read('ScriptDuration'), style: read('RecalcStyleDuration') }
   }

@@ -186,7 +186,7 @@ describe.skipIf(!findBrowserPath())('page camera and snapping', { timeout: 30_00
     }
     await load(canvas([source]), '?frame=rows')
     const host = (await page.waitForSelector('iframe[title="rows"]'))!
-    const doc = (await host.contentFrame())!
+    const doc = await host.contentFrame()
     /* a layer's box on the page, through the frame's place and scale on it */
     const boxOf = async (selector: string) => {
       const node = (await doc.waitForSelector(selector))!

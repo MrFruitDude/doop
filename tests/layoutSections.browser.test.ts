@@ -51,7 +51,7 @@ describe.skipIf(!findBrowserPath())('layout sections', () => {
     const fixture = String(++seedId)
     saved = { ...saved, html: html.replace('<body', `<body data-panel-fixture="${fixture}"`) }
     await page.evaluate((value) => window.elementPanelHarness.seed(value), saved)
-    const frame = (await (await page.waitForSelector('iframe'))!.contentFrame())!
+    const frame = await (await page.waitForSelector('iframe'))!.contentFrame()
     await frame.waitForFunction((fixture) => document.body.dataset.panelFixture === fixture, {}, fixture)
     await frame.waitForSelector(selector)
     await page.evaluate(async (value) => {
@@ -71,8 +71,7 @@ describe.skipIf(!findBrowserPath())('layout sections', () => {
     })
   const inline = (frame: PageFrame, selector: string, prop: string) =>
     frame.$eval(selector, (el, prop) => (el as HTMLElement).style.getPropertyValue(prop), prop)
-  const selectValue = (label: string) =>
-    page.$eval(`select[aria-label="${label}"]`, (el) => (el as HTMLSelectElement).value)
+  const selectValue = (label: string) => page.$eval(`select[aria-label="${label}"]`, (el) => el.value)
 
   const PLACED = `<!doctype html><html><head><style>
     body { margin: 0 }

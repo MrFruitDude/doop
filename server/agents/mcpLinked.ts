@@ -65,7 +65,7 @@ function idsIn(result: ToolResult): string[] {
 /** The canvases and frames a call names, as list_canvases and get_canvas answer them. */
 function namedIds(args: Record<string, unknown>): string[] {
   const ids: string[] = []
-  for (const key of ['canvas_id', 'frame_id']) if (typeof args[key] === 'string') ids.push(args[key] as string)
+  for (const key of ['canvas_id', 'frame_id']) if (typeof args[key] === 'string') ids.push(args[key])
   if (Array.isArray(args.frame_ids)) for (const id of args.frame_ids) if (typeof id === 'string') ids.push(id)
   return ids
 }
@@ -129,7 +129,7 @@ export function routeLinkedAccounts(server: McpServer, userId: string | undefine
     const all = await myLinks()
     if (!all.length) return local
     const here = local.content[0]?.text
-    let mine: unknown[] = []
+    let mine: unknown[]
     try {
       mine = JSON.parse(here ?? '[]') as unknown[]
     } catch {
@@ -171,13 +171,13 @@ export function routeLinkedAccounts(server: McpServer, userId: string | undefine
       ...config,
       inputSchema: { ...config.inputSchema, account: z.string().max(200).optional().describe(ACCOUNT_DESCRIPTION) },
     }
-    return register(name, routed, (async (args: Record<string, unknown>, extra: unknown) => {
+    return register(name, routed, async (args: Record<string, unknown>, extra: unknown) => {
       const to = await target(args)
       if (typeof to === 'string') return text(`Error: ${to}`, true)
       if (to) return forward(to, name, args)
-      const local = (await (callback as (a: unknown, e: unknown) => Promise<ToolResult>)(args, extra)) as ToolResult
+      const local = await (callback as (a: unknown, e: unknown) => Promise<ToolResult>)(args, extra)
       return name === 'list_canvases' && !args.account && !local.isError ? everyCanvas(local) : local
-    }) as unknown as Callback)
+    })
   }) as unknown as Register
 
   register(

@@ -442,7 +442,7 @@ export function makeGcpTarget(overrides: Partial<GcpDeps> = {}): TargetAdapter {
       const state = readState(launch.targetState)
       const save = async (patch: Partial<GcpState>) => {
         Object.assign(state, patch)
-        await context.saveState(patch as Record<string, unknown>)
+        await context.saveState(patch)
       }
       const labels = labelFor(launch.id)
 

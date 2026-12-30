@@ -102,7 +102,7 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
   }
 
   async function rightClickButton(): Promise<void> {
-    const doc = (await (await page.waitForSelector('iframe[data-doop-frame]'))!.contentFrame())!
+    const doc = await (await page.waitForSelector('iframe[data-doop-frame]'))!.contentFrame()
     await doc.waitForSelector('button')
     /* the stage takes no press until the designs in view are drawn */
     await pageOpened(page)

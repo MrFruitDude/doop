@@ -8,7 +8,7 @@
  * written. Doop's own bookkeeping (stamped element ids, layer names, locks, component markers) is never a change.
  */
 import { parse, serializeOuter, type DefaultTreeAdapterTypes as Tree } from 'parse5'
-import type { AtRule, ChildNode, Container, Root, Rule } from 'postcss'
+import type { ChildNode, Container, Root } from 'postcss'
 import safeParse from 'postcss-safe-parser'
 import { DOOP_ATTR } from '../../shared/doopAttrs.ts'
 import type { DesignToken } from '../../shared/designTokens.ts'
@@ -255,10 +255,10 @@ function ruleMap(css: string[]): Map<string, { selector: string; context: string
   const walk = (container: Container<ChildNode>, context: string[]) => {
     container.each((node) => {
       if (node.type === 'atrule') {
-        const at = node as AtRule
+        const at = node
         if (at.nodes) walk(at, [...context, `@${at.name}${at.params ? ` ${at.params}` : ''}`])
       } else if (node.type === 'rule') {
-        const rule = node as Rule
+        const rule = node
         const selector = collapse(rule.selector)
         const key = [...context, selector].join(' ⟩ ')
         const entry = out.get(key) ?? { selector, context, props: new Map<string, string>() }

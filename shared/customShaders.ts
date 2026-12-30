@@ -144,8 +144,7 @@ function storedParam(value: unknown): ShaderParam | null {
   if (!isRecord(value) || typeof value.name !== 'string' || RESERVED_PARAM_NAMES.has(value.name)) return null
   const name = value.name
   const description = typeof value.description === 'string' ? value.description : ''
-  const num = (key: string) =>
-    typeof value[key] === 'number' && Number.isFinite(value[key]) ? (value[key] as number) : undefined
+  const num = (key: string) => (typeof value[key] === 'number' && Number.isFinite(value[key]) ? value[key] : undefined)
   switch (value.type) {
     case 'number': {
       const range = Array.isArray(value.range) && value.range.length === 2 ? value.range : undefined

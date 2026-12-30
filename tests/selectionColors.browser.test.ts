@@ -49,7 +49,7 @@ describe.skipIf(!findBrowserPath())('selection colors and stroke position', () =
       html,
     }
     await page.evaluate((frame) => window.elementPanelHarness.seed(frame), saved)
-    const frame = (await (await page.waitForSelector('iframe'))!.contentFrame())!
+    const frame = await (await page.waitForSelector('iframe'))!.contentFrame()
     await frame.waitForSelector(selector)
     await page.evaluate((value) => window.elementPanelHarness.select(value), selector)
     return frame
@@ -137,14 +137,10 @@ describe.skipIf(!findBrowserPath())('selection colors and stroke position', () =
     )
     const select = 'select[aria-label="Stroke position"]'
     await page.waitForSelector(select)
-    expect(await page.$eval(select, (el) => (el as HTMLSelectElement).value)).toBe('above')
+    expect(await page.$eval(select, (el) => el.value)).toBe('above')
     await page.select(select, 'below')
     await frame.waitForFunction(() => getComputedStyle(document.querySelector('path')!).paintOrder.startsWith('stroke'))
-    await page.waitForFunction(
-      (s) => (document.querySelector(s) as HTMLSelectElement | null)?.value === 'below',
-      {},
-      select,
-    )
+    await page.waitForFunction((s) => document.querySelector<HTMLSelectElement>(s)?.value === 'below', {}, select)
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(saved.html).toMatch(/<path[^>]*paint-order:\s*stroke/)
 

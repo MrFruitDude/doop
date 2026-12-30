@@ -190,7 +190,7 @@ async function changedOutsideMask(base: Image, result: Image, mask: Buffer) {
   for (let i = 0; i < a.length; i += 3) {
     if ((m[i] ?? 0) > 127) continue
     outside++
-    const delta = Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!)
+    const delta = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])
     if (delta > 30) moved++
   }
   return +(moved / Math.max(outside, 1)).toFixed(4)
@@ -426,7 +426,7 @@ async function lastImage(name: string): Promise<Image | undefined> {
 const tasks: string[] = []
 const taskError = JSON.stringify((report['enum-task'] as { error?: string } | undefined)?.error ?? '')
 for (const match of taskError.matchAll(/\b([a-z]+(?:_[a-z]+)+)\b/g))
-  if (/layer|upscale|svg|segment|decompos/.test(match[1]!)) tasks.push(match[1]!)
+  if (/layer|upscale|svg|segment|decompos/.test(match[1])) tasks.push(match[1])
 report.tasksSeen = [...new Set(tasks)]
 
 const round2: Promise<unknown>[] = []

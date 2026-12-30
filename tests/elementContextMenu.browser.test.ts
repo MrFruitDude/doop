@@ -351,7 +351,7 @@ describe.skipIf(!findBrowserPath())('frame and element context menus', () => {
   it('keeps a picked container when the right-click lands on a child inside it', async () => {
     saved = { ...saved, html: saved.html.replace('>First</div>', '><span id="inner">First</span></div>') }
     await page.evaluate((frame) => window.contextMenuHarness.seed([frame]), saved)
-    await (await frameDoc())!.waitForSelector('#inner')
+    await (await frameDoc()).waitForSelector('#inner')
     await page.evaluate(() => window.contextMenuHarness.pick(['#box']))
     await rightClick('#inner')
     expect(await page.evaluate(() => window.contextMenuHarness.selection())).toEqual({ frameId: 'f', selector: '#box' })
