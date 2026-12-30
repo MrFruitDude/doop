@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.59.2](https://github.com/MrFruitDude/doop/compare/v0.59.1...v0.59.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **desktop:** zoom the canvas with a touchpad pinch on Linux (doop-design/doop[#1254](https://github.com/MrFruitDude/doop/issues/1254)) ([5c02601](https://github.com/MrFruitDude/doop/commit/5c02601bc39116a6bf15136740e1fb30bed3c29b))
+* **ios:** align Live Activity spacing with Apple guidelines (doop-design/doop[#1256](https://github.com/MrFruitDude/doop/issues/1256)) ([5c02601](https://github.com/MrFruitDude/doop/commit/5c02601bc39116a6bf15136740e1fb30bed3c29b))
+* **server:** keep deleted frames deleted while a save is on its way (doop-design/doop[#1240](https://github.com/MrFruitDude/doop/issues/1240)) ([5c02601](https://github.com/MrFruitDude/doop/commit/5c02601bc39116a6bf15136740e1fb30bed3c29b))
+* **sync:** keep the fork's Home and team dialog tests passing on upstream's split ([457e760](https://github.com/MrFruitDude/doop/commit/457e760e86f5fa9dd22b8c1dab576cb5a7a3f0a5))
+
+
+### Performance
+
+* **server:** duplicate a canvas from its stored frames (doop-design/doop[#1247](https://github.com/MrFruitDude/doop/issues/1247)) ([5c02601](https://github.com/MrFruitDude/doop/commit/5c02601bc39116a6bf15136740e1fb30bed3c29b))
+* **server:** open a canvas without its frame html unless a route reads it (doop-design/doop[#1242](https://github.com/MrFruitDude/doop/issues/1242)) ([5c02601](https://github.com/MrFruitDude/doop/commit/5c02601bc39116a6bf15136740e1fb30bed3c29b))
+
 ## [0.59.1](https://github.com/MrFruitDude/doop/compare/v0.59.0...v0.59.1) (2026-12-30)
 
 
