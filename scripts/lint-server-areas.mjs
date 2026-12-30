@@ -88,6 +88,6 @@ export const POINTING_UP = {
     'accounts/avatars', // this fork's team picture
     'canvas/actor/actorFrames',
     'canvas/canvasRows',
-    'canvas/store',
+    'canvas/canvasSharing',
   ],
 }

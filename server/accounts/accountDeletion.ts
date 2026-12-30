@@ -11,7 +11,7 @@ import {
 import { imageGenerations } from '../db/schema.ts'
 import { dropPersonalAgents } from '../workspaces/customAgents.ts'
 import { dropPersonalSkills } from '../workspaces/skills.ts'
-import { store } from '../canvas/store.ts'
+import { memberRemoved } from '../canvas/canvasSharing.ts'
 import { removeMember as leaveWorkspace, workspaceRolesOf } from '../workspaces/workspaceMembers.ts'
 
 /**
@@ -49,7 +49,7 @@ export async function purgeUserData(userId: string): Promise<{ deletedCanvases: 
     /* one this server does not hold: what it stored goes too, on its actor included */
     if (!dropCanvas(canvasId)) deleteStoredCanvas(canvasId, deleted.onActor)
   }
-  for (const canvasId of await accessWrite(deleteMemberships(userId))) store.memberRemoved(canvasId, userId)
+  for (const canvasId of await accessWrite(deleteMemberships(userId))) memberRemoved(canvasId, userId)
   for (const workspaceId of (await workspaceRolesOf(userId)).keys()) await leaveWorkspace(workspaceId, userId)
   await dropPersonalAgents(userId)
   await dropPersonalSkills(userId)

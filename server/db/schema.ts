@@ -458,7 +458,9 @@ export const syncKeys = pgTable(
   {
     id: text('id').primaryKey(),
     secret: text('secret').notNull(),
-    canvasId: text('canvas_id').notNull(),
+    canvasId: text('canvas_id')
+      .notNull()
+      .references(() => canvases.id, { onDelete: 'cascade' }),
     /** Also used as the actor name for synced frames. */
     name: text('name').notNull(),
     createdBy: text('created_by').notNull(),
@@ -489,7 +491,9 @@ export const storybookSources = pgTable(
 export const syncLinks = pgTable(
   'sync_links',
   {
-    keyId: text('key_id').notNull(),
+    keyId: text('key_id')
+      .notNull()
+      .references(() => syncKeys.id, { onDelete: 'cascade' }),
     page: text('page').notNull(),
     toPage: text('to_page').notNull(),
     x: doublePrecision('x').notNull(),
@@ -505,7 +509,9 @@ export const syncLinks = pgTable(
 export const syncEdges = pgTable(
   'sync_edges',
   {
-    keyId: text('key_id').notNull(),
+    keyId: text('key_id')
+      .notNull()
+      .references(() => syncKeys.id, { onDelete: 'cascade' }),
     fromPage: text('from_page').notNull(),
     toPage: text('to_page').notNull(),
     count: integer('count').notNull().default(0),
@@ -588,7 +594,9 @@ export const githubConnections = pgTable(
   'github_connections',
   {
     id: text('id').primaryKey(),
-    canvasId: text('canvas_id').notNull(),
+    canvasId: text('canvas_id')
+      .notNull()
+      .references(() => canvases.id, { onDelete: 'cascade' }),
     /** "owner/name" */
     repo: text('repo').notNull(),
     branch: text('branch').notNull(),

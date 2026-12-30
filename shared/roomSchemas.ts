@@ -29,6 +29,7 @@ const join = z.object({
   /* neither is read: the server names a visitor from their session */
   name: z.string(),
   kind: z.enum(['user', 'agent']),
+  signedIn: z.boolean().optional(),
   frameViews: z
     .object({
       mode: z.enum(['composed', 'source']),
