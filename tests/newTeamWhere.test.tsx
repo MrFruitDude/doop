@@ -23,6 +23,7 @@ vi.mock('../src/lib/api', async (original) => ({
   api: { createWorkspace: state.createWorkspace },
 }))
 import { CreateWorkspaceModal } from '../src/components/WorkspaceModals'
+import { withQueries } from './support/queries'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let root: Root
@@ -44,7 +45,7 @@ afterEach(() => {
 async function open() {
   const onClose = vi.fn()
   const onCreated = vi.fn()
-  await act(async () => root.render(<CreateWorkspaceModal onClose={onClose} onCreated={onCreated} />))
+  await act(async () => root.render(withQueries(<CreateWorkspaceModal onClose={onClose} onCreated={onCreated} />)))
   return { onClose, onCreated }
 }
 const text = () => document.body.textContent ?? ''

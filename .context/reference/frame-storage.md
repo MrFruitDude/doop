@@ -107,9 +107,13 @@ page: [INDEX.md](INDEX.md).
   is copied from what is stored: a frame held as its references is stored as those, links between the copies remapped
   as text, and the copy's frames are out of memory from the start, read on a worker with their page. A frame is stored
   written out when its references do not say all it shows, or when it shows a link to a copied frame that is written in
-  a component's markup, a prop, an override or a slot (`linksThroughInstances`, the actor's `copiedHtml` rule). A
-  Community copy has the import identity taken out of large frames on a worker (`withoutImports`). The rows go in
-  statements of at most `readBatchChars`. The answer and `frame:created` then carry the frames' fields without HTML:
+  a component's markup, a prop, an override or a slot (`linksThroughInstances`, the actor's `copiedHtml` rule).
+  A copied canvas reads no frame into memory: a frame that is there is copied as above, and any other from its stored
+  text (`readStored` of its backend), read again if the frame changes meanwhile. Links are remapped in that text, in
+  what its instances keep of their own (`remapStoredTargets`), and in the copied components and their revisions
+  (`componentLinksFollowing`). A Community copy has the import
+  identity taken out of large frames on a worker (`withoutImports`). The rows go in statements of at most
+  `readBatchChars`. The answer and `frame:created` then carry the frames' fields without HTML:
   the browser reads the page when it shows it, and a connection that joined without `pagesOnDemand` is sent each frame
   whole after it (`followWithHtml`, `server/realtime/broadcast.ts`). The page route answers whole to a request without
   `pagesOnDemand`, a tab on an older bundle, which redoes the copy from the answer. Tests: `frameCopies.test.ts`,
@@ -323,10 +327,11 @@ page: [INDEX.md](INDEX.md).
   loads in flight and holds, and under `byStore` the Postgres and actor canvases apart: for each, how many are loaded,
   their pages and the characters of frame HTML in memory; for actor canvases also how many are open and how many still have their components and tokens in the actor
   alone (`contentAsleep`). It walks the canvases in memory only, so its canvas counts are of canvases in memory. Entry points load and hold for their length, and the rest stays synchronous.
-  REST handlers run after the session gate and hold their reads until the response closes. Each canvas
-  route declares its middleware from `server/http/middleware/canvasLoading.ts`. Use `loadCanvasContent` for
-  metadata, components and tokens without frame HTML, and `loadCanvas` for all pages. Frame creation
-  loads the target page and stacking loads the named frames' pages. An actor ticket loads the requested
+  REST handlers run after the session gate and hold their reads until the response closes. The gate of a
+  canvas route (`canvas`, `durableCanvas` in `server/http/middleware/gates.ts`) opens the canvas with its metadata,
+  components and tokens and no frame HTML. A route that reads some also declares middleware from
+  `server/http/middleware/canvasLoading.ts`: `loadWholeCanvas` for all pages, which takes seconds on a large canvas
+  that is not in memory. Frame creation loads the target page and stacking loads the named frames' pages. An actor ticket loads the requested
   frame's page, no HTML for an actor read, or the whole canvas for a legacy client.
   Frame routes use `loadForFrames` except deletion and instance edits, which load the whole canvas.
   Comment routes load the pinned frame and any destination frame.

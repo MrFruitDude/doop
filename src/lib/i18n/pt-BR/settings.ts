@@ -19,7 +19,6 @@ export const settings: Catalog['settings'] = {
   appearanceTitle: 'Aparência',
 
   freeTasksLeftLabel: 'Tarefas gratuitas restantes do Zoop Agent',
-  meterGeminiCloud: 'Piloto do Gemini na nuvem selecionado — conexão gerenciada pelo seu operador.',
   meterNoFreeTasks: 'Este servidor não oferece tarefas gratuitas — conecte uma conta para usar o Zoop Agent.',
   meterUsedUp: 'Suas tarefas gratuitas acabaram.',
   meterLeft: {

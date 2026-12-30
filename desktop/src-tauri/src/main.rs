@@ -66,6 +66,8 @@ mod codex;
 mod external;
 mod fonts;
 mod host_env;
+#[cfg(all(chromium, target_os = "linux"))]
+mod pinch;
 mod server;
 mod sessions;
 mod touch_id;

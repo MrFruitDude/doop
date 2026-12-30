@@ -123,7 +123,6 @@ export const home = {
   connectDesigns: 'Connect your existing designs for better results',
 
   /* agent allowance */
-  meterGeminiCloud: 'Zoop Agent on your Gemini cloud connection',
   meterClaudeLocal: 'Zoop Agent on your local Claude CLI',
   meterCliAgent: 'Zoop Agent on your local {agent}',
   meterChatgpt: 'Zoop Agent on your ChatGPT',
@@ -167,6 +166,7 @@ export const home = {
     'A workspace is your team’s shared home: everyone in it can open every canvas inside. You can move existing canvases in afterwards.',
   workspaceNameAria: 'Workspace name',
   creating: 'Creating…',
+  workspacesLoadFailed: 'Could not load your workspaces.',
   createWorkspace: 'Create workspace',
   createWorkspaceFailed: 'Couldn’t create the workspace',
 

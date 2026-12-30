@@ -36,7 +36,6 @@ import { text, err } from './mcp/responses.ts'
 
 export { INSTRUCTIONS }
 export { mcpAgentKey } from './mcp/context.ts'
-export { claimAfterWrite, describeFeedback } from './mcp/feedback.ts'
 
 export function handleMcpRequest(req: Request, res: Response) {
   return serveMcpRequest(req, res, buildMcpServer)

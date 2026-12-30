@@ -48,6 +48,8 @@ export {
   saveLibraryComponent,
   deleteLibraryComponent,
   libraryCanvasIds,
+  readLibraryLinksIn,
+  readPublishedIn,
   saveToken,
   deleteToken,
 } from './persist/componentsAndTokens.ts'
@@ -58,16 +60,7 @@ export {
   listGuidelineVersions,
   guidelineCounts,
 } from './persist/guidelines.ts'
-export {
-  saveDecision,
-  setDecisionSummary,
-  deleteDecision,
-  readDecisions,
-  hasDecision,
-  insertProposal,
-  answerProposal,
-  readProposals,
-} from './persist/memory.ts'
+export { saveDecision, deleteDecision, readDecisions, hasDecision } from './persist/memory.ts'
 export {
   type WorkOf,
   type DecideWork,
@@ -86,14 +79,6 @@ export {
   canvasesWithOpenTasks,
   canvasesWithWaitingCards,
 } from './persist/tasks.ts'
-export {
-  readFeedback,
-  readWaitingFeedback,
-  insertFeedback,
-  changeFeedback,
-  readFeedbackEntry,
-  canvasesWithWaitingFeedback,
-} from './persist/feedback.ts'
 export {
   readComments,
   readComment,

@@ -20,6 +20,10 @@ export const home: Catalog['home'] = {
   reasonAddCanvas: '向工作区添加画布需要 Pro 套餐。',
   reasonMoveCanvas: '将画布移入工作区需要 Pro 套餐。',
   reasonWorkspaceReady: '“{name}”已就绪——请选择套餐以开始使用。',
+
+  /* scopes */
+
+  /* a workspace without a plan */
   ownedByMe: '我拥有的',
   sharedWithMe: '与我共享',
   allCanvases: '全部画布',
@@ -99,7 +103,8 @@ export const home: Catalog['home'] = {
   draftsCustomAria: '自定义草稿数量',
   send: '发送',
   connectDesigns: '连接你现有的设计以获得更佳效果',
-  meterGeminiCloud: 'Zoop Agent 正在使用你的 Gemini 云端连接',
+
+  /* agent allowance */
   meterClaudeLocal: 'Zoop Agent 正在使用本机 Claude CLI',
   meterCliAgent: 'Zoop Agent 正在使用本机 {agent}',
   meterChatgpt: 'Zoop Agent 正在使用你的 ChatGPT',
@@ -134,6 +139,7 @@ export const home: Catalog['home'] = {
   createWorkspaceLede: '工作区是团队的共享空间：所有成员都能打开其中的每个画布。创建后也可以将现有画布移入。',
   workspaceNameAria: '工作区名称',
   creating: '创建中…',
+  workspacesLoadFailed: '无法加载你的工作区。',
   createWorkspace: '创建工作区',
   createWorkspaceFailed: '无法创建工作区',
   plansFor: '{name} 的套餐方案',
