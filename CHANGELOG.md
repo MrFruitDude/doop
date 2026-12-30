@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.57.1](https://github.com/MrFruitDude/doop/compare/v0.57.0...v0.57.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **canvas:** keep a drawn shape on screen until its frame shows it (doop-design/doop[#1187](https://github.com/MrFruitDude/doop/issues/1187)) ([ac45036](https://github.com/MrFruitDude/doop/commit/ac450368ceefe2dc66354431bd73ea32c97524d7))
+* **comments:** keep new comment pins on the canvas (doop-design/doop[#1204](https://github.com/MrFruitDude/doop/issues/1204)) ([ac45036](https://github.com/MrFruitDude/doop/commit/ac450368ceefe2dc66354431bd73ea32c97524d7))
+* **components:** detach, style and reset an instance after its text was edited (doop-design/doop[#1189](https://github.com/MrFruitDude/doop/issues/1189)) ([ac45036](https://github.com/MrFruitDude/doop/commit/ac450368ceefe2dc66354431bd73ea32c97524d7))
+* **editor:** show a page's designs together once they are drawn (doop-design/doop[#1202](https://github.com/MrFruitDude/doop/issues/1202)) ([ac45036](https://github.com/MrFruitDude/doop/commit/ac450368ceefe2dc66354431bd73ea32c97524d7))
+
 ## [0.57.0](https://github.com/MrFruitDude/doop/compare/v0.56.0...v0.57.0) (2026-12-29)
 
 
