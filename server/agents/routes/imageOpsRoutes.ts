@@ -7,7 +7,7 @@ import { ImageJobBusyError } from '../imageJobs.ts'
 import { cancelImageJob, imageJobById, imageJobView, runEditorImageOp, type ImageTarget } from '../imageTools.ts'
 import { IMAGE_OP_KINDS, MAX_IMAGE_REFERENCES, type ImageOpKind } from '../../../shared/modelMenu.ts'
 import { refuse, routesOn } from '../../http/apiRoute.ts'
-import { loadCanvasContent, loadImageOpFrames } from '../../http/middleware/canvasLoading.ts'
+import { loadImageOpFrames } from '../../http/middleware/canvasLoading.ts'
 import { canvas } from '../../http/middleware/gates.ts'
 
 /**
@@ -135,12 +135,12 @@ export function mountImageOpRoutes(app: express.Express): void {
   })
 
   /* an image job is read and cancelled from memory; the frame it lands in is loaded when it lands */
-  on('GET /api/canvases/:id/image-jobs/:jobId', canvas('edit', loadCanvasContent), ({ canvas, params }) => {
+  on('GET /api/canvases/:id/image-jobs/:jobId', canvas('edit'), ({ canvas, params }) => {
     const job = imageJobById(canvas.id, params.jobId)
     return job ? { job: imageJobView(job) } : refuse(404, 'no such job')
   })
 
-  on('DELETE /api/canvases/:id/image-jobs/:jobId', canvas('edit', loadCanvasContent), async ({ canvas, params }) => {
+  on('DELETE /api/canvases/:id/image-jobs/:jobId', canvas('edit'), async ({ canvas, params }) => {
     const job = imageJobById(canvas.id, params.jobId)
     if (!job) return refuse(404, 'no such job')
     /* a job already placing its result is past stopping: it answers with how that went */

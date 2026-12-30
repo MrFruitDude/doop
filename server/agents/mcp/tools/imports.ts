@@ -20,7 +20,6 @@ export function registerWebsiteTools(server: McpServer, ctx: ToolContext): void 
     frameFor,
     noFrame,
     arrive,
-    withFeedback,
     withStatusNudge,
     previewMeta,
     withPreview,
@@ -155,11 +154,7 @@ export function registerWebsiteTools(server: McpServer, ctx: ToolContext): void 
             '\n\nThe editable snapshot is now on the canvas. If it is source material for a separate design, leave it unchanged; if the import itself is the requested deliverable, it is ready to use or edit.',
         })
         const result = { content }
-        return withPreview(
-          await withStatusNudge(await withFeedback(result, canvas_id, actor), canvas_id, actor),
-          canvas_id,
-          [frame],
-        )
+        return withPreview(await withStatusNudge(result, canvas_id, actor), canvas_id, [frame])
       } catch (e) {
         /* a refused write fails the tool call, which undoes it */
         if (isImportWriteFailure(e)) throw e

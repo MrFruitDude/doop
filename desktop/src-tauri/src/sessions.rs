@@ -518,6 +518,8 @@ fn load(app: &AppHandle, session: &Session, url: Url, visible: bool, launch: boo
     let webview = window
         .add_child(builder.auto_resize(), tauri::LogicalPosition::new(0.0, 0.0), size)
         .map_err(|e| e.to_string())?;
+    #[cfg(all(chromium, target_os = "linux"))]
+    crate::pinch::hear(&webview);
     if !visible {
         let _ = webview.hide();
     }

@@ -17,7 +17,6 @@ export const settings: Catalog['settings'] = {
   accountTab: 'Аккаунт',
   appearanceTitle: 'Оформление',
   freeTasksLeftLabel: 'Остаток бесплатных задач Zoop Agent',
-  meterGeminiCloud: 'Выбрана пробная версия Gemini в облаке. Подключением управляет оператор.',
   meterNoFreeTasks: 'На сервере нет бесплатных задач. Подключите аккаунт для Zoop Agent.',
   meterUsedUp: 'Бесплатные задачи закончились.',
   meterLeft: {

@@ -16,8 +16,8 @@ export const settings: Catalog['settings'] = {
   accountTitle: '你的账号',
   accountTab: '账号',
   appearanceTitle: '外观',
+
   freeTasksLeftLabel: '剩余免费 Zoop Agent 任务次数',
-  meterGeminiCloud: '已选择 Gemini 云端试点——连接由管理员托管。',
   meterNoFreeTasks: '此服务器未提供免费任务——请连接账号以使用 Zoop Agent。',
   meterUsedUp: '你的免费任务次数已用完。',
   meterLeft: { one: '剩余 {left} / {count} 次免费任务。', other: '剩余 {left} / {count} 次免费任务。' },

@@ -14,7 +14,7 @@ import { takeUploadSlot, UPLOADS_PER_MIN } from '../rateLimits.ts'
 import { agentName, type ToolContext } from '../context.ts'
 
 export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
-  const { owner, ownerId, actorFrom, canvasFor, noCanvas, withFeedback } = ctx
+  const { owner, ownerId, actorFrom, canvasFor, noCanvas } = ctx
 
   server.registerTool(
     'upload_asset',
@@ -52,17 +52,13 @@ export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
           uploadedBy: agent_name,
         })
         const upload_url = `${env.BETTER_AUTH_URL}/u/${token}`
-        return await withFeedback(
-          text({
-            ok: true,
-            upload_url,
-            command: `${CURL_UPLOAD} "<path-to-your-file>" ${upload_url}`,
-            expires_at: new Date(expiresAt).toISOString(),
-            note: 'One-time upload URL (single use, 15 min). Run the curl command in your shell with your real file path — its JSON response contains the permanent public url to use in frame HTML. Request a fresh ticket for each file.',
-          }),
-          canvas_id,
-          actorFrom(agent_name),
-        )
+        return text({
+          ok: true,
+          upload_url,
+          command: `${CURL_UPLOAD} "<path-to-your-file>" ${upload_url}`,
+          expires_at: new Date(expiresAt).toISOString(),
+          note: 'One-time upload URL (single use, 15 min). Run the curl command in your shell with your real file path — its JSON response contains the permanent public url to use in frame HTML. Request a fresh ticket for each file.',
+        })
       }
       try {
         const cap = await uploadCap({ canvasId: canvas_id, userId: ownerId })
@@ -80,7 +76,7 @@ export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
           usage: `<img src="${url}" alt="">`,
           note: 'Permanent public URL — safe to reference in any frame on any canvas.',
         })
-        return await withFeedback(result, canvas_id, actorFrom(agent_name))
+        return result
       } catch (e) {
         return err(e instanceof Error ? e.message : 'upload failed')
       }
@@ -126,22 +122,18 @@ export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
           board,
         })
         const upload_url = `${env.BETTER_AUTH_URL}/u/${token}`
-        return withFeedback(
-          text({
+        return text({
             ok: true,
             upload_url,
             command: `${CURL_UPLOAD} "<path-to-board.json>" ${upload_url}`,
             expires_at: new Date(expiresAt).toISOString(),
             note: 'One-time upload URL (single use, 15 min). Run the curl command with the board document; its JSON response lists the frames created, any links left out and the canvas URL.',
-          }),
-          canvas_id,
-          actor,
-        )
+          })
       }
       try {
         const { importBoard, parseBoardDocument } = await import('../../boardImport.ts')
         const result = await importBoard(canvas_id, parseBoardDocument(document), { ...board, ownerId })
-        return withFeedback(text({ ok: true, ...result }), canvas_id, actor)
+        return text({ ok: true, ...result })
       } catch (e) {
         return err(e instanceof Error ? e.message : 'import failed')
       }
@@ -193,7 +185,7 @@ export function registerAssetTools(server: McpServer, ctx: ToolContext): void {
         const name =
           file_name ?? (source_url ? decodeURIComponent(new URL(source_url).pathname.split('/').pop() ?? '') : '')
         const font = await addCanvasFont(canvas_id, { id: ownerId, name: owner ?? agent_name }, buf, name || 'font')
-        return await withFeedback(text(uploadedFontResult(font)), canvas_id, actorFrom(agent_name))
+        return text(uploadedFontResult(font))
       } catch (e) {
         return err(e instanceof Error ? e.message : 'upload failed')
       }

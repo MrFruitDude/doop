@@ -486,8 +486,6 @@ export const api = {
     call('PUT /api/canvases/:id/decision-capture', { id: canvasId, body: { enabled } }),
   deleteDecision: (canvasId: string, decisionId: string) =>
     call('DELETE /api/canvases/:id/decisions/:decisionId', { id: canvasId, decisionId }),
-  resolveProposal: (canvasId: string, pid: string, accept: boolean) =>
-    call('POST /api/canvases/:id/proposals/:pid', { id: canvasId, pid, body: { accept } }),
   /* raw image bytes -> permanent /a/ URL (plan limit and type checked server-side) */
   uploadAsset: (canvasId: string, file: Blob) =>
     sendWithRetry(() => call('POST /api/canvases/:id/assets', { id: canvasId, file })).catch((error: unknown) => {
@@ -668,7 +666,6 @@ export const api = {
     }),
   updateLibraryEverywhere: (canvasId: string) =>
     call('POST /api/canvases/:id/library/update-consumers', { id: canvasId }),
-  workspaceLibraries: (workspaceId: string) => call('GET /api/workspaces/:id/libraries', { id: workspaceId }),
   /** `stands`: is the element still where `element` says? */
   createComponent: (canvasId: string, body: RouteBody<'POST /api/canvases/:id/components'>, stands: () => boolean) =>
     sendWhileBusy(() => call('POST /api/canvases/:id/components', { id: canvasId, body }), stands),
@@ -815,7 +812,6 @@ export const api = {
   /* workspaces: the shared, per-seat paid space for a team */
   listWorkspaces: () => call('GET /api/workspaces'),
   createWorkspace: (name: string) => call('POST /api/workspaces', { body: { name } }),
-  getWorkspace: (id: string) => call('GET /api/workspaces/:id', { id }),
   updateWorkspace: (id: string, change: RouteBody<'PATCH /api/workspaces/:id'>) =>
     call('PATCH /api/workspaces/:id', { id, body: change }),
   /* the workspace's frame statuses; null goes back to the defaults */
@@ -861,7 +857,6 @@ export const api = {
   revokeWorkspaceInvite: (id: string, inviteId: string) =>
     call('DELETE /api/workspaces/:id/invites/:inviteId', { id, inviteId }),
   /* billing: the catalogue, and the hosted Stripe pages */
-  billingPlans: () => call('GET /api/billing/plans'),
   /** `seats` is how many to pay for; the bill never counts fewer than the members */
   workspaceCheckout: (id: string, interval: BillingInterval, seats?: number) =>
     call('POST /api/workspaces/:id/billing/checkout', { id, body: { interval, seats } }),

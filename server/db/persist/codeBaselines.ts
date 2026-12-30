@@ -3,7 +3,7 @@ import type { CodeRef, StoredCodeRef } from '../../../shared/codeRef.ts'
 import type { PullRequestRef } from '../../../shared/pullRequest.ts'
 import { db } from '../index.ts'
 import * as t from '../schema.ts'
-import { pendingVersionWrites, queueVersionWrite } from '../writes/versionQueue.ts'
+import { pendingFrameWrites, queueFrameWrite } from '../writes/frameWrites.ts'
 
 /** A frame's code baseline (.context/reference/code-round-trip.md): its HTML written out, never as
  *  component references, so a component changed in Doop since shows as a change. */
@@ -71,7 +71,7 @@ export function saveCodeBaselinePullRequest(frameId: string, canvasId: string, p
 
 function queuedBaselineWrite<T>(frameId: string, canvasId: string, write: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) =>
-    queueVersionWrite(frameId, canvasId, () =>
+    queueFrameWrite(frameId, canvasId, () =>
       write().then(resolve, (err: unknown) => {
         reject(err instanceof Error ? err : new Error(String(err)))
         throw err
@@ -81,7 +81,7 @@ function queuedBaselineWrite<T>(frameId: string, canvasId: string, write: () => 
 }
 
 export async function readCodeBaseline(frameId: string): Promise<CodeBaseline | undefined> {
-  await pendingVersionWrites((id) => id === frameId)
+  await pendingFrameWrites((id) => id === frameId)
   const [row] = await db.select().from(t.codeBaselines).where(eq(t.codeBaselines.frameId, frameId)).limit(1)
   return row ? baselineOf(row) : undefined
 }

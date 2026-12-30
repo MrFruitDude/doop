@@ -149,6 +149,13 @@
       "when": 1798647723614,
       "tag": "0099_canvas_credentials_foreign_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798659055649,
+      "tag": "0100_task_feedback_and_memory_proposals_out_of_schema",
+      "breakpoints": true
     }
   ]
 }

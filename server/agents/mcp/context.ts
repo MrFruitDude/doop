@@ -10,7 +10,6 @@ import { roleAllows, type CanvasRole } from '../../../shared/canvasRole.ts'
 import { embedsPreview, previewToolMeta } from '../chatgptApp.ts'
 import type { Actor, Frame } from '../../../shared/types.ts'
 import { text, type ToolContent, appendStatusNudge, err, attachPreview } from './responses.ts'
-import { appendFeedback, appendFeedbackNotice } from './feedback.ts'
 
 export const agentName = z.string().describe(
   /* short: it is repeated on some 70 tools in every tools/list, and the server's instructions say the rest */
@@ -51,7 +50,7 @@ export function createToolContext(owner?: string, ownerId?: string, clientName?:
      write. Every tool that takes a canvas or frame id resolves it through
      these, naming the role it needs: 'view' to read, 'comment' for comment
      threads, 'edit' for everything that changes the canvas. */
-  /* Each gate reads the role from the database; what it read is kept, so the tool's feedback and
+  /* Each gate reads the role from the database; what it read is kept, so the tool's notices and
      notes go by what its own gate decided without reading again. */
   const roles = new Map<string, CanvasRole | null>()
   const roleOn = async (canvasId: string) => {
@@ -78,17 +77,9 @@ export function createToolContext(owner?: string, ownerId?: string, clientName?:
   const noFrame = (id: string) =>
     err(`no frame with id ${id} accessible to this account${readOnlyNote(store.getFrame(id)?.canvasId)}`)
 
-  /* Feedback is claimed, and set_status nudged, only for agents that may
-     act on it: claiming assigns a human's request to this agent, which a
-     read-only agent could never carry out. */
-  const withFeedback = async <T extends ToolContent>(result: T, canvasId: string, actor?: Actor): Promise<T> =>
-    roleAllows(knownRole(canvasId), 'edit') ? appendFeedback(result, canvasId, actor) : result
-  const withFeedbackNotice = async <T extends ToolContent>(result: T, canvasId: string, actor?: Actor): Promise<T> =>
-    roleAllows(knownRole(canvasId), 'edit')
-      ? appendRepoCardsNotice(await appendFeedbackNotice(result, canvasId, actor), canvasId)
-      : result
   /* repo import cards this account queued for its own agent (no Doop Agent plan) */
-  const appendRepoCardsNotice = async <T extends ToolContent>(result: T, canvasId: string): Promise<T> => {
+  const withRepoCardsNotice = async <T extends ToolContent>(result: T, canvasId: string): Promise<T> => {
+    if (!roleAllows(knownRole(canvasId), 'edit')) return result
     const mine = await actions.waitingOutsideCards(canvasId, ownerId)
     if (!mine.length) return result
     const repos = [...new Set(mine.map((c) => c.payload?.repo))].join(', ')
@@ -109,7 +100,7 @@ export function createToolContext(owner?: string, ownerId?: string, clientName?:
   }
 
   /** A tool's shared handler (server/agents/sharedToolHandlers.ts) behind what MCP does around any call: the account's
-   *  access to the canvas, the agent's presence, and the feedback waiting for it. */
+   *  access to the canvas, the agent's presence, and the repo cards waiting for it. */
   const sharedHandler = (name: SharedToolName) => {
     const handler = sharedToolHandler(name)
     if (!handler) throw new Error(`${name} has no shared handler`)
@@ -120,9 +111,8 @@ export function createToolContext(owner?: string, ownerId?: string, clientName?:
       const actor = actorFrom(args.agent_name)
       const outcome = await handler.run(args, { canvas, actor, userId: ownerId, surface: 'mcp' })
       if (!outcome.ok) return err(outcome.error)
-      return handler.access === 'view'
-        ? await withFeedbackNotice(text(outcome.data), canvas.id, args.agent_name ? actor : undefined)
-        : await withFeedback(text(outcome.data), canvas.id, actor)
+      const result = text(outcome.data)
+      return handler.access === 'view' ? await withRepoCardsNotice(result, canvas.id) : result
     }
   }
 
@@ -149,8 +139,7 @@ export function createToolContext(owner?: string, ownerId?: string, clientName?:
     frameFor,
     noCanvas,
     noFrame,
-    withFeedback,
-    withFeedbackNotice,
+    withRepoCardsNotice,
     withStatusNudge,
     arrive,
     sharedHandler,
