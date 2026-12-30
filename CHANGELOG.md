@@ -8,17 +8,13 @@
 * **mcp:** batch image upload tickets and check font limits before upload (doop-design/doop[#1264](https://github.com/MrFruitDude/doop/issues/1264)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
 * **mcp:** find and page through frame HTML with get_frame (doop-design/doop[#1271](https://github.com/MrFruitDude/doop/issues/1271)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
 * **ops:** add an opt-in independent availability and exit monitor ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
-* **ops:** add an opt-in independent availability and exit monitor ([8149854](https://github.com/MrFruitDude/doop/commit/8149854cd6812f2ad024732f1758b81033c42c6d))
-* **ops:** add an opt-in independent availability and exit monitor ([#1282](https://github.com/MrFruitDude/doop/issues/1282)) ([d74d842](https://github.com/MrFruitDude/doop/commit/d74d8426107143d8952de1d1fb4922ffc17a0aeb))
 
 
 ### Bug Fixes
 
-* **agents:** show current HTML after a missed frame edit ([#1272](https://github.com/MrFruitDude/doop/issues/1272)) ([679b63b](https://github.com/MrFruitDude/doop/commit/679b63b71c55ad9cc89b36cc0030c33c4e70fdfc))
 * **agents:** show current HTML after a missed frame edit (doop-design/doop[#1272](https://github.com/MrFruitDude/doop/issues/1272)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
 * **components:** keep assigned enum values when options change (doop-design/doop[#1269](https://github.com/MrFruitDude/doop/issues/1269)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
 * **deps:** align actor and S3 dependencies after the grouped update (doop-design/doop[#1270](https://github.com/MrFruitDude/doop/issues/1270)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
-* **frames:** keep compact pages within the browser worker expansion budget ([#1278](https://github.com/MrFruitDude/doop/issues/1278)) ([994a60b](https://github.com/MrFruitDude/doop/commit/994a60b59c7e44cea25c09a94a38f481883087ac))
 * **frames:** keep compact pages within the browser worker expansion budget (doop-design/doop[#1278](https://github.com/MrFruitDude/doop/issues/1278)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
 * **ios:** give the current Live Activity status room to wrap (doop-design/doop[#1259](https://github.com/MrFruitDude/doop/issues/1259)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
 * **mcp:** log request and tool failures and remove Glassray (doop-design/doop[#1268](https://github.com/MrFruitDude/doop/issues/1268)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
@@ -29,9 +25,7 @@
 
 ### Performance
 
-* **components:** persist direct dependencies and actor frame references ([#1275](https://github.com/MrFruitDude/doop/issues/1275)) ([8d00295](https://github.com/MrFruitDude/doop/commit/8d00295674ebebbbd3958c5ab45db7f8564208dd))
 * **components:** persist direct dependencies and actor frame references (doop-design/doop[#1275](https://github.com/MrFruitDude/doop/issues/1275)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
-* **components:** skip unrelated frames when editing components and updating libraries ([#1280](https://github.com/MrFruitDude/doop/issues/1280)) ([103eb74](https://github.com/MrFruitDude/doop/commit/103eb7421877450440943e8f231e2d37dff67e9d))
 * **components:** skip unrelated frames when editing components and updating libraries (doop-design/doop[#1280](https://github.com/MrFruitDude/doop/issues/1280)) ([ea3a59e](https://github.com/MrFruitDude/doop/commit/ea3a59ef829f48d8bbb7fe2ebb062f7090040ae0))
 
 ## [0.59.2](https://github.com/MrFruitDude/doop/compare/v0.59.1...v0.59.2) (2026-12-30)
