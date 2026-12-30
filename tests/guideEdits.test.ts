@@ -455,8 +455,8 @@ it('brings a deleted page back with its icon, and its dividers where they were',
 })
 
 it('puts back the icon the server holds when picks fail, never a pick that did not save', async () => {
-  const first = deferred()
-  const second = deferred()
+  const first = deferred<CanvasPageInfo[]>()
+  const second = deferred<CanvasPageInfo[]>()
   api.setPageIcon.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise)
   const arrow = setPageIcon(useStore.getState().canvas!, 'second', 'arrow')
   const table = setPageIcon(useStore.getState().canvas!, 'second', 'table')
@@ -491,7 +491,7 @@ it('keeps a divider a teammate added when a rename is undone', async () => {
 
 it('keeps a page list that arrived after a divider edit was refused', async () => {
   const { ApiError } = await import('../src/lib/api')
-  const refused = deferred()
+  const refused = deferred<CanvasPageInfo[]>()
   api.setPageDividers.mockImplementationOnce(() => refused.promise)
   const task = setPageDividers(useStore.getState().canvas!, (current) => addDivider(current, 1))
   await vi.waitFor(() => expect(api.setPageDividers).toHaveBeenCalled())

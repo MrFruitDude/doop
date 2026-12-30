@@ -1,5 +1,5 @@
 import { ModelAuthError, ModelUnavailableError } from '../models/openaiAgent.ts'
-import { reportCaughtToolError } from './mcp/diagnostics.ts'
+import { reportCaughtToolError } from './mcp/caughtErrors.ts'
 import * as assets from '../assets/assets.ts'
 import { store } from '../canvas/store.ts'
 import { runCanvasWrite } from '../canvas/canvasWrites.ts'
@@ -158,8 +158,9 @@ export async function generateImageTool(
       },
     }
   } catch (err) {
-    /* an MCP call reports what it did not expect (server/agents/mcp/diagnostics.ts); a missing sign-in is expected */
-    if (!(err instanceof ModelAuthError || err instanceof ModelUnavailableError)) reportCaughtToolError(err)
+    /* an MCP call reports what it did not expect (server/agents/mcp/diagnostics.ts); a refusal or a missing sign-in is expected */
+    if (!(err instanceof ImageOpError || err instanceof ModelAuthError || err instanceof ModelUnavailableError))
+      reportCaughtToolError(err)
     return fail(err instanceof Error ? err.message : 'image generation failed')
   }
 }
@@ -380,8 +381,9 @@ export async function editImageTool(
       ...(landing?.frame ? { appliedFrameId: landing.frame.id } : {}),
     }
   } catch (err) {
-    /* an MCP call reports what it did not expect (server/agents/mcp/diagnostics.ts); a missing sign-in is expected */
-    if (!(err instanceof ModelAuthError || err instanceof ModelUnavailableError)) reportCaughtToolError(err)
+    /* an MCP call reports what it did not expect (server/agents/mcp/diagnostics.ts); a refusal or a missing sign-in is expected */
+    if (!(err instanceof ImageOpError || err instanceof ModelAuthError || err instanceof ModelUnavailableError))
+      reportCaughtToolError(err)
     return fail(err instanceof Error ? err.message : 'image edit failed')
   }
 }

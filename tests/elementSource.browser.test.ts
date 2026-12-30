@@ -129,14 +129,14 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
     await page.goto(web.origin)
     const { canvasId, frameId, secret } = await page.evaluate(
       async (html) => {
-        const post = async (path: string, body: unknown) => {
+        const post = async (path: string, body: unknown): Promise<Record<string, string>> => {
           const answer = await fetch(path, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
           })
           if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`)
-          return answer.json() as Promise<unknown>
+          return answer.json() as Promise<Record<string, string>>
         }
         await post('/api/auth/sign-up/email', {
           name: 'Source Tester',
@@ -205,14 +205,14 @@ describe.skipIf(!findBrowserPath())('element to source', () => {
     await page.goto(web.origin)
     await rm(record, { force: true })
     const { canvasId, frameId } = await page.evaluate(async (html) => {
-      const post = async (path: string, body: unknown) => {
+      const post = async (path: string, body: unknown): Promise<Record<string, string>> => {
         const answer = await fetch(path, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         })
         if (!answer.ok) throw new Error(`${path}: ${await answer.text()}`)
-        return answer.json() as Promise<unknown>
+        return answer.json() as Promise<Record<string, string>>
       }
       await post('/api/auth/sign-up/email', {
         name: 'Remote Tester',

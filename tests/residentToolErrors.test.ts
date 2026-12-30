@@ -24,9 +24,10 @@ beforeEach(() => {
 })
 
 it('returns a provider failure to the agent', async ({ onTestFinished }) => {
-  const imageGen = await import('../server/agents/imageGen.ts')
+  /* the fork's generate_image runs through runImageOp (server/agents/imageTools.ts) */
+  const imageOps = await import('../server/agents/imageOps.ts')
   const detail = 'Gemini did not generate an image'
-  const generate = vi.spyOn(imageGen, 'generateImage').mockRejectedValue(new Error(detail))
+  const generate = vi.spyOn(imageOps, 'runImageOp').mockRejectedValue(new Error(detail))
   onTestFinished(() => generate.mockRestore())
   const result = await execTool(call('generate_image', { prompt: 'a tree' }), canvasId, actor(), newRunState())
   expect(result).toMatchObject({ is_error: true, content: detail })

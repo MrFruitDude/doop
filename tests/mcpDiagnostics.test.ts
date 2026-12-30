@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import * as keys from '../server/accounts/agentKeys.ts'
 import * as auth from '../server/accounts/auth.ts'
 import * as oauth from '../server/accounts/mcpOAuth.ts'
-import * as imageGen from '../server/agents/imageGen.ts'
+import * as imageOps from '../server/agents/imageOps.ts'
 import { createApp, mountFallbacks } from '../server/app.ts'
 import { store } from '../server/canvas/store.ts'
 import { RetryLaterError } from '../server/lib/retryLater.ts'
@@ -161,9 +161,10 @@ it('reports caught provider failures on the right call and keeps the tool reply 
   allowImageCalls()
   const failure = new Error('private-provider-detail')
   failure.stack = `${failure}\n    at provider (/app/server/agents/imageGen.ts:123:7)`
-  vi.spyOn(imageGen, 'generateImage').mockImplementation(async (_user, { prompt }) => {
+  /* the fork's generate_image runs through runImageOp (server/agents/imageTools.ts) */
+  vi.spyOn(imageOps, 'runImageOp').mockImplementation(async (op) => {
     await Promise.resolve()
-    if (prompt === 'private-prompt') throw failure
+    if (op.kind === 'generate' && op.prompt === 'private-prompt') throw failure
     throw new RetryLaterError('private-retry')
   })
   const response = await post([imageCall('board-one', 'private-prompt'), imageCall('board-two', 'retry')])

@@ -686,6 +686,8 @@ const scaledFor = (size: { width: number; height: number }, max: number) => {
 /** The model call, results stored, provenance written. Throws ImageOpError for a request to fix, the provider's
  *  error otherwise. */
 export async function runImageOp(op: ImageOp, context: ImageOpContext): Promise<ImageOpResult> {
+  /* a prompt with nothing in it is refused before the person's accounts are read */
+  if (op.kind === 'generate') checkPrompt(op.prompt)
   const generator = await generatorFor(context.payerId)
   if (!generator.ok) throw new ImageOpError(generator.reason)
   const refusal = refusalFor(op, generator)

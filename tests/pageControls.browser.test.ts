@@ -112,7 +112,8 @@ describe.skipIf(!findBrowserPath())('page list controls and keyboard history', (
     await page.waitForSelector('iframe[data-doop-frame]')
     expect(await page.$$('[data-page-id]')).toHaveLength(1)
     const data = await page.evaluate(
-      async () => (await fetch('/api/canvases/' + location.pathname.split('/').pop())).json() as Promise<unknown>,
+      async () =>
+        (await fetch('/api/canvases/' + location.pathname.split('/').pop())).json() as Promise<{ frames: unknown[] }>,
     )
     expect(data.frames).toHaveLength(1)
   }, 30_000)
