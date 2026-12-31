@@ -160,6 +160,8 @@ page: [INDEX.md](INDEX.md).
   `/?workspace=new` (only that opens the creation dialog, once); a canvas made from Recents goes to the last team
   picked (`src/lib/homeScope.ts`, with the scope rules; `homeScope.test.ts`). Signing in returns to the Home link;
   creating an account there still opens the first canvas. A missing folder falls back to its workspace.
+  While it shows, the rail reads the canvas list again every 30 s and when the tab comes back (the query's
+  `refetchInterval`), so agents at work appear; its folders are the picked team's, not only the page's.
   Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, and the
   rail opens with the team in view, the trigger of a menu that upgrades it (where
   the server bills; its Free or Pro badge sits beside the name, and a Free one opens the upgrade too),
