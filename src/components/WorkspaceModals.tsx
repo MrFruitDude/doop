@@ -9,7 +9,7 @@ import { authClient } from '../lib/auth'
 import { serverHost } from '../lib/desktopServer'
 import { useMe } from '../lib/me'
 import { posthog } from '../lib/posthog'
-import { routeQuery } from '../lib/queries'
+import { justRead, routeQuery } from '../lib/queries'
 import { Button } from './ui/button'
 import { Callout } from './ui/callout'
 import { DesktopIcon, PlusIcon, ServerIcon } from './ui/icons'
@@ -351,7 +351,7 @@ export function UpgradeModal({
     ? t('plans.defaultWorkspaceName', { name: firstName })
     : t('plans.fallbackWorkspaceName')
   /* only on a list just read: an older one could miss the workspace a failed checkout made, and make another */
-  const listed = !!pinned || (list.isSuccess && !list.isFetching)
+  const listed = !!pinned || justRead(list)
   const ready = listed && (naming || !!target)
   const alreadyPaid = !!target?.active && !!target.plan
 

@@ -1,27 +1,11 @@
 /**
- * `@doop-design/cli/vite`: the Vite plugin that stamps every host element of the person's own app
- * with `data-doop-source="<file>:<line>:<col>"` (cli/sourceStamp.ts), so screens captured onto a
- * Doop canvas know where each element lives in the code. Spec: .context/reference/code-round-trip.md.
- *
- *   import doopSource from '@doop-design/cli/vite'
- *   export default defineConfig({ plugins: [doopSource(), react()] })
- *
- * Dev server only unless `build: true`: file paths have no business in a production page. Runs
- * before the JSX transform (`enforce: 'pre'`). Bundled to cli/dist/vite.mjs by
- * scripts/doop-cli-bundle.mjs.
- *
- * On the dev server it also adds a small module to the page that asks the sync snippet for a capture
- * after each hot update, so a code change lands in the screen's built frame without a reload.
- *
- * The page carries the code state it was served from, `<meta name="doop-code-commit" content="<sha>[+dirty]">`
- * (shared/codeRef.ts), so a capture names the commit it shows. A hot update does not serve the page again, so the
- * capture module asks the dev server (`<base>@doop/commit`) for the state before each capture.
- *
- * With `DOOP_SYNC_URL` in the app's environment (`.env.local`; MCP `connect_live_app` answers it), the dev server's
- * page also carries the design-sync snippet, so the key stays out of committed files and out of production builds.
- *
- * The dev server answers `/@doop/open?file=<stamp>` (cli/openSource.ts): the Doop editor's "Open in editor" on an
- * element, opened through Vite's own open-in-editor in the code editor the person has running.
+ * `@doop-design/cli/vite`: stamps every host element of the person's app with `data-doop-source` (cli/sourceStamp.ts),
+ * so captured screens know where each element lives (.context/reference/code-round-trip.md). Usage:
+ * `plugins: [doopSource(), react()]`. Dev server only unless `build: true`; runs before the JSX transform.
+ * On the dev server it also asks the sync snippet for a capture after each hot update, serves the page's code state
+ * as `<meta name="doop-code-commit">` and at `<base>@doop/commit` (shared/codeRef.ts), adds the design-sync snippet
+ * when `DOOP_SYNC_URL` is set (so the key stays out of committed files), and answers `/@doop/open?file=<stamp>`
+ * through Vite's open-in-editor (cli/openSource.ts). Bundled to cli/dist/vite.mjs by scripts/doop-cli-bundle.mjs.
  */
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'

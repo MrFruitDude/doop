@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import type { CanvasMeta, WorkspaceSummary } from '../../shared/types'
 import type { FolderSummary } from '../../shared/folders'
-import { api } from '../lib/api'
 import { authClient } from '../lib/auth'
 import { navigate } from '../lib/navigate'
+import { routeQuery } from '../lib/queries'
 import { useRailDrawer } from '../lib/railDrawer'
 import { useCanvasPins } from '../lib/canvasPins'
 import { CanvasActivity } from './CanvasActivity'
@@ -18,6 +19,7 @@ import { offersUpgrade, useMe } from '../lib/me'
 import { openUpgrade } from '../lib/upgrade'
 import { CanvasSearchModal } from './CanvasSearchModal'
 import { ConnectModal } from './ConnectModal'
+import { LoadFailed } from './LoadFailed'
 import { NativeAppCard } from './NativeAppPromo'
 import { DashNavItem, DashSidebar, DashSidebarBrand } from './ui/dash'
 import { IconButton } from './ui/icon-button'
@@ -61,15 +63,11 @@ export function workspacePanesFor(role: WorkspaceSummary['role'] | undefined): W
   return WORKSPACE_PANES.filter((p) => role !== 'member' || (p !== 'billing' && p !== 'general' && p !== 'groups'))
 }
 
-/* the open workspace's folders the last rail drew: a remount starts from them */
-const lastFolders = new Map<string, FolderSummary[]>()
-
 const RAIL_STORAGE_KEY = 'doop-rail'
 
-type RailLists = { userId?: string; canvases: CanvasMeta[]; workspaces: WorkspaceSummary[] }
-
-/* Keep lists across rail remounts to avoid flashing an empty navigation panel. */
-let lastLists: RailLists | null = null
+const NO_CANVASES: CanvasMeta[] = []
+const NO_WORKSPACES: WorkspaceSummary[] = []
+const NO_FOLDERS: FolderSummary[] = []
 
 function readRailOpen(): boolean {
   try {
@@ -82,9 +80,6 @@ function readRailOpen(): boolean {
 /** The dashboard rail shares its team scope, drawer and search across pages. */
 export function AppRail({
   active,
-  canvases,
-  workspaces,
-  folders,
   onNewCanvas,
   onNewFolder,
   onScope,
@@ -95,12 +90,6 @@ export function AppRail({
   children,
 }: {
   active: RailActive
-  /** the lists the rail reads agents and the search palette from: fetched here when a page passes none
-   *  (undefined); null while the page is still loading its own, which shows the last lists drawn */
-  canvases?: CanvasMeta[] | null
-  workspaces?: WorkspaceSummary[] | null
-  /** the open workspace's folders, when the page has them (Home); fetched here otherwise */
-  folders?: FolderSummary[] | null
   onNewCanvas?: () => void
   onNewFolder?: () => void
   /** Home filters in place; any other page goes home with the scope in the URL */
@@ -117,31 +106,19 @@ export function AppRail({
   const t = useT()
   const { upgrade } = useRailOffers()
   const userId = authClient.useSession().data?.user.id
-  const [own, setOwn] = useState<RailLists | null>(() => (lastLists?.userId === userId ? lastLists : null))
-  const needsOwn = canvases === undefined || workspaces === undefined
-  useEffect(() => {
-    if (!needsOwn) return
-    let live = true
-    Promise.all([api.listCanvases(), api.listWorkspaces()])
-      .then(([c, w]) => {
-        if (live) setOwn({ userId, canvases: c, workspaces: w.workspaces })
-      })
-      .catch(console.error)
-    return () => {
-      live = false
-    }
-  }, [needsOwn, userId])
-  const current = own?.userId === userId ? own : null
-  const list = useMemo(() => canvases ?? current?.canvases ?? [], [canvases, current])
-  const spaces = useMemo(() => workspaces ?? current?.workspaces ?? [], [workspaces, current])
-  /* only real lists are kept: a page still loading passes null, never an empty stand-in */
-  useEffect(() => {
-    if ((canvases ?? current?.canvases) && (workspaces ?? current?.workspaces))
-      lastLists = { userId, canvases: list, workspaces: spaces }
-  }, [canvases, workspaces, current, list, spaces, userId])
+  const workspaces = useQuery(routeQuery('GET /api/workspaces'))
+  const spaces = workspaces.data?.workspaces ?? NO_WORKSPACES
 
   const [open, setOpen] = useState(readRailOpen)
   const drawer = useRailDrawer((s) => s.open)
+  /* an on-screen rail reads its list again every half minute and when the tab comes back, so agents at work show */
+  const shown = open || drawer
+  const canvases = useQuery({
+    ...routeQuery('GET /api/canvases'),
+    refetchInterval: shown && !!userId ? 30_000 : false,
+    refetchOnWindowFocus: shown,
+  })
+  const list = canvases.data ?? NO_CANVASES
   const setDrawer = useRailDrawer((s) => s.setOpen)
   const setMounted = useRailDrawer((s) => s.setMounted)
   /* tells DashHeader a rail is here to open; before paint, so the phone's
@@ -164,32 +141,6 @@ export function AppRail({
   /* `?connect` opens it on arrival: the Launch page's Ready screen links agents here */
   const [connecting, setConnecting] = useState(() => new URLSearchParams(window.location.search).has('connect'))
   const { pins } = useCanvasPins()
-  const [refresh, setRefresh] = useState<{ source: CanvasMeta[]; list: CanvasMeta[] } | null>(null)
-  // Only refresh an on-screen rail. Never apply a delayed snapshot to a new list.
-  useEffect(() => {
-    if ((!open && !drawer) || !userId) return
-    let cancelled = false
-    let pending = false
-    async function update() {
-      if (document.hidden || pending) return
-      pending = true
-      try {
-        const next = await api.listCanvases()
-        if (!cancelled) setRefresh({ source: list, list: next })
-      } catch (error) {
-        console.error(error)
-      } finally {
-        pending = false
-      }
-    }
-    const timer = window.setInterval(update, 30000)
-    document.addEventListener('visibilitychange', update)
-    return () => {
-      cancelled = true
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', update)
-    }
-  }, [list, userId, open, drawer])
   /* ⌘K opens the search palette from anywhere in the shell */
   useEffect(() => {
     if (!searchShortcut) return
@@ -252,7 +203,7 @@ export function AppRail({
   const teamSpace = team === PERSONAL ? undefined : spaces.find((w) => w.id === team)
   useEffect(() => rememberTeam(team), [team])
   /* the list the switcher draws is the one the tab strip groups by */
-  const spacesLoaded = Boolean(workspaces ?? current?.workspaces)
+  const spacesLoaded = !!workspaces.data
   useEffect(() => {
     if (spacesLoaded) setTeams(spaces)
   }, [spacesLoaded, spaces])
@@ -262,31 +213,12 @@ export function AppRail({
     scope(next === PERSONAL ? 'all' : `ws:${next}`)
   }
   const folderTeam = team === PERSONAL ? null : team
-  /* folders read for a team, kept with the team they belong to so a switch never shows the last team's */
-  const [fetched, setFetched] = useState<{ team: string; folders: FolderSummary[] } | null>(null)
-  const fetchedFolders =
-    (folderTeam && fetched?.team === folderTeam ? fetched.folders : undefined) ??
-    (folderTeam ? lastFolders.get(folderTeam) : undefined)
-  /* the page hands in its folders only for the workspace it shows */
-  const pageFolders = folderTeam === openWorkspace ? folders : undefined
-  useEffect(() => {
-    if (pageFolders !== undefined || !folderTeam) return
-    let live = true
-    api
-      .listFolders(folderTeam)
-      .then((res) => {
-        lastFolders.set(folderTeam, res.folders)
-        if (live) setFetched({ team: folderTeam, folders: res.folders })
-      })
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [pageFolders, folderTeam])
-  const openFolders = useMemo(() => pageFolders ?? fetchedFolders ?? [], [pageFolders, fetchedFolders])
-  useEffect(() => {
-    if (folderTeam && pageFolders) lastFolders.set(folderTeam, pageFolders)
-  }, [folderTeam, pageFolders])
+  /* the folders of the team in view, which need not be the workspace the page shows */
+  const folders = useQuery({
+    ...routeQuery('GET /api/workspaces/:id/folders', { id: folderTeam ?? '' }),
+    enabled: !!folderTeam,
+  })
+  const openFolders = folders.data?.folders ?? NO_FOLDERS
   /* the top-level folder the folder in view sits under, lit in the rail */
   const activeTop = useMemo(() => {
     let folder = openFolders.find((f) => f.id === activeFolder)
@@ -313,7 +245,7 @@ export function AppRail({
   }
 
   const teamIds = new Set(spaces.map((w) => w.id))
-  const visibleCanvases = (refresh?.source === list ? refresh.list : list).filter((c) =>
+  const visibleCanvases = list.filter((c) =>
     team === PERSONAL ? isPersonalCanvas(c, teamIds) : c.workspaceId === team,
   )
   const modals = (
@@ -435,6 +367,7 @@ export function AppRail({
           <PanelCollapseIcon size="rail" />
         </IconButton>
       </div>
+      <LoadFailed queries={[workspaces, folders, canvases]} fallback={t('rail.loadFailed')} className="mb-3" />
       <nav
         aria-label={t('rail.navigation')}
         className="flex flex-col gap-0.5 [&_button]:h-10 [&_button[data-active]]:bg-paper [&_button[data-active]]:font-semibold [&_button[data-active]]:shadow-ring"

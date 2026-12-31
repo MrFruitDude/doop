@@ -10,6 +10,7 @@ export const rail = {
   navigation: 'Navigation',
   showSidebar: 'Show sidebar',
   hideSidebar: 'Hide sidebar',
+  loadFailed: 'Could not load the sidebar.',
   searchCanvasesShortcut: 'Search canvases (⌘K)',
   personal: 'Personal',
   switchTeam: 'Switch team',

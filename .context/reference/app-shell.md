@@ -160,6 +160,8 @@ page: [INDEX.md](INDEX.md).
   `/?workspace=new` (only that opens the creation dialog, once); a canvas made from Recents goes to the last team
   picked (`src/lib/homeScope.ts`, with the scope rules; `homeScope.test.ts`). Signing in returns to the Home link;
   creating an account there still opens the first canvas. A missing folder falls back to its workspace.
+  While it shows, the rail reads the canvas list again every 30 s and when the tab comes back (the query's
+  `refetchInterval`), so agents at work appear; its folders are the picked team's, not only the page's.
   Teams (`src/components/TeamSwitcher.tsx`): to the person a workspace is a team, and the
   rail opens with the team in view, the trigger of a menu that upgrades it (where
   the server bills; its Free or Pro badge sits beside the name, and a Free one opens the upgrade too),
@@ -189,8 +191,10 @@ page: [INDEX.md](INDEX.md).
   section in `?pane=`.
   `useUrlParam` reads these choices on reload, Back and Forward. Picking a different section adds a history
   entry, correcting a stale link replaces it (`tests/dashboardNavigation.browser.test.ts`).
-  The rail keeps the last lists it drew (`lastLists`), so a page change does not
-  blink its rows out, and fades only when collapsed or expanded. Home reads the Workspace page's
+  Home and the rail load the same lists through `src/lib/queries.ts`, which keeps the last answers, so a page change
+  does not blink the rail's rows out; the rail fades only when collapsed or expanded. Only a list just read (`justRead`)
+  sends a stale link home or closes the desktop tabs of canvases that are gone. A list that fails to load says so with
+  Retry. Tests: `tests/homeLists.test.tsx`. Home reads the Workspace page's
   detail ahead while a workspace's canvases are in view (`prefetchQuery`), so its panes draw on
   the first frame instead of a skeleton; the page reads it again on arrival.
 - Desktop downloads (`server/http/routes/desktopDownloads.ts`, `server/desktopInstall/`): with `DESKTOP_RELEASES_REPO`

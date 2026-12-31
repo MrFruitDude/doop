@@ -7,7 +7,8 @@ vi.mock('../src/lib/navigate', () => ({ navigate: vi.fn() }))
 vi.mock('../src/lib/auth', () => ({ authClient: { useSession: () => ({ data: { user: { id: 'u', name: 'Uma' } } }) } }))
 vi.mock('../src/lib/shell', async (load) => ({ ...(await load<object>()), isDesktopShell: () => true }))
 vi.mock('../src/lib/api', () => ({
-  api: { createCanvas: () => new Promise(() => {}), listWorkspaces: async () => ({ workspaces: [] }) },
+  api: { createCanvas: () => new Promise(() => {}) },
+  call: async (key: string) => (key === 'GET /api/workspaces' ? { workspaces: [] } : Promise.reject(new Error(key))),
 }))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 

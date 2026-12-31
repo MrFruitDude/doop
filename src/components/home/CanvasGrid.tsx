@@ -1,5 +1,4 @@
 import type { CanvasMeta } from '../../../shared/types'
-import { api } from '../../lib/api'
 import { useT } from '../../lib/i18n'
 import type { PersonalItem } from '../../lib/personalEverywhere'
 import { timeAgo } from '../../lib/time'
@@ -36,7 +35,7 @@ export function CanvasGrid({
   workspaceName: (canvas: CanvasMeta) => string | undefined
   /** the person looking, left out of each tile's faces */
   me: string | undefined
-  onClaim: () => void
+  onClaim: (canvas: CanvasMeta) => void
 }) {
   return (
     <div
@@ -56,7 +55,11 @@ export function CanvasGrid({
               <TileBody className="flex items-start gap-2 pb-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-body font-medium">{item.canvas.name}</div>
-                  <Meta canvas={item.canvas} onClaim={onClaim} workspace={workspaceName(item.canvas)} />
+                  <Meta
+                    canvas={item.canvas}
+                    onClaim={() => onClaim(item.canvas)}
+                    workspace={workspaceName(item.canvas)}
+                  />
                 </div>
                 <span className="flex h-[18px] min-w-6 flex-none justify-end transition-opacity md:group-hover:opacity-0 md:group-has-[[data-state=open]]:opacity-0">
                   <PeopleStack canvas={item.canvas} besides={me} />
@@ -103,9 +106,8 @@ function Meta({ canvas: c, onClaim, workspace }: { canvas: CanvasMeta; onClaim: 
               tone="accent"
               interactive
               title={t('home.claimTitle')}
-              onClick={async (e) => {
+              onClick={(e) => {
                 e.stopPropagation()
-                await api.claimCanvas(c.id).catch(console.error)
                 onClaim()
               }}
             >

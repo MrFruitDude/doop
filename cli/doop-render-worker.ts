@@ -1,26 +1,11 @@
 /**
- * doop-render-worker: lends a Doop server this machine's Chrome, so the server renders (screenshots,
- * `/i/` images, thumbnails, inspection, fitting, PDF export, imports) without running a browser itself.
- *
- *   DOOP_RENDER_WORKER_TOKEN=… node doop-render-worker.mjs --server https://doop.example.com
- *   DOOP_RENDER_WORKER_TOKEN=… node doop-render-worker.mjs install --server https://doop.example.com
- *
- * `install` keeps it running as a login service (launchd on macOS, a systemd user unit on Linux), with
- * the token in a file only this user can read; `uninstall` removes it again.
- *
- * The server keeps every piece of render code; only the Chrome process runs here. The worker holds one
- * control socket (the lobby) to the server's `/render-worker`. When the server needs a browser it sends
- * `{ type: 'launch', session }`; the worker starts a headless Chrome on a DevTools pipe, in a throwaway
- * profile, and opens `/render-worker?session=<id>`, over which it relays the DevTools messages both ways.
- * When that socket closes, the Chrome is killed and its profile deleted. The server answers every
- * request the page makes itself, so this Chrome reaches nothing on this machine's network.
- *
- * Trust: the worker sees the HTML of every frame it renders. It signs in with the operator's
- * `RENDER_WORKER_TOKEN` (here `DOOP_RENDER_WORKER_TOKEN`), never a person's key: run it only on machines
- * the operator trusts. Server side: `server/lib/renderWorkers.ts`.
- *
- * One file with no dependencies (Node 22 or newer for its WebSocket), served by Doop at
- * `/cli/doop-render-worker.mjs`.
+ * doop-render-worker: lends a Doop server this machine's Chrome, so the server renders without a browser of its own.
+ *   DOOP_RENDER_WORKER_TOKEN=… node doop-render-worker.mjs [install | uninstall] --server https://doop.example.com
+ * `install` keeps it running as a login service (launchd, or a systemd user unit), the token in a user-only file.
+ * Only Chrome runs here: on the lobby socket's `launch` it starts a headless Chrome in a throwaway profile and relays
+ * DevTools over `/render-worker?session=<id>`; the server answers every request the page makes, so it reaches
+ * nothing on this network. It sees every frame it renders: run it only where the operator trusts (server side:
+ * server/lib/renderWorkers.ts). One file, no dependencies (Node 22+), served at `/cli/doop-render-worker.mjs`.
  */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import {

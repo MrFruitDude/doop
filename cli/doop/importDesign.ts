@@ -14,19 +14,10 @@ import { paperNodesToHtml } from './paperNodes.ts'
 import { slugOf } from './project.ts'
 
 /**
- * `doop import`: designs made elsewhere onto the canvas as frames, converted by rule and not by
- * a model. `import jsx` takes files of static JSX; `import paper` reads the artboards of a Paper
- * file from the Paper Desktop app on this machine when it runs with its DevTools port
- * (cli/doop/paperDesktop.ts: the editor's own records, written as HTML by cli/doop/paperNodes.ts,
- * with no Paper call and no weekly limit), else through Paper's own MCP server (`get_basic_info`,
- * then `get_jsx` per artboard, then `get_tokens` for the tokens they name). JSX becomes the HTML
- * React would render for it (shared/jsxToHtml.ts), its pictures go into Doop's asset store, and
- * each design lands as one frame at its own size.
- *
- * Paper's answers are read as its remote server (mcp.paper.design) gave them on 2026-12-07: two
- * text blocks, one naming the file and one with the answer; `get_basic_info` lists at most 100
- * artboards (`truncated`); `get_jsx` needs the file's id and answers `( <div style={{…}}>… )`
- * with colors and sizes as `var(--token)`. An answer that cannot be read is shown as it came.
+ * `doop import`: designs made elsewhere onto the canvas as frames, converted by rule, not by a model. `import paper`
+ * reads a Paper file from the Paper Desktop app over its DevTools port (cli/doop/paperDesktop.ts, no weekly limit),
+ * else through Paper's MCP server (`get_basic_info`, `get_jsx` per artboard, `get_tokens`) as it answered on
+ * 2026-12-07. JSX becomes the HTML React would render (shared/jsxToHtml.ts); its pictures go to the asset store.
  */
 
 const USAGE = [

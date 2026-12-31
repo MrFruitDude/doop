@@ -1,13 +1,4 @@
-/**
- * Announces a release in Slack: the release's section of a CHANGELOG.md that release-please wrote, shortened to fit
- * one message and posted to a channel's incoming webhook. release-please.yml runs it when it cuts a web release, and
- * desktop-release.yml once a desktop release has its installers.
- *
- * SLACK_RELEASE_WEBHOOK_URL is the channel's incoming webhook (a Slack app with Incoming Webhooks turned on, added to
- * the channel). Without it the message is printed and nothing is posted, so a fork or a dry run needs no secret.
- *
- * Usage: node scripts/slack-release.ts --title 'Doop v0.16.0' --url <release page> --changelog CHANGELOG.md --version 0.16.0
- */
+// Leave SLACK_RELEASE_WEBHOOK_URL unset to preview the announcement without posting it.
 
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'

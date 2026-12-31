@@ -7,18 +7,12 @@ import type { PaperArtboard, PaperToken } from './paperCache.ts'
 import type { PaperArtboardData, PaperNode } from './paperNodes.ts'
 
 /**
- * Reading a Paper file from the Paper Desktop app on this machine, for `doop import paper` without Paper's MCP
- * server: the designs are the person's own, already loaded in their own signed-in app, and an importer takes them
- * to another tool. Paper Desktop is Chromium (Electron); started with a DevTools port it answers the Chrome DevTools
- * Protocol on loopback, and one `Runtime.evaluate` per read hands back the editor's node records, which
- * cli/doop/paperNodes.ts writes as HTML. Nothing goes over the network, no Paper tool is called, and nothing is
- * written into the page: each read is one self-contained expression.
- *
- * The one thing a read changes is the page Paper shows: the editor keeps only the page on screen in full, so a read
- * of an artboard on another page switches to it and switches back after.
- *
- * Paper keeps these records for its own editor and documents none of it (read from 0.5.19 on 2026-12-10), so a
- * later Paper may move them; a read that finds the editor changed says so rather than guessing.
+ * Reads a Paper file from the Paper Desktop app on this machine, for `doop import paper` without Paper's MCP server.
+ * Started with a DevTools port, Paper Desktop (Electron) answers the Chrome DevTools Protocol on loopback; one
+ * self-contained `Runtime.evaluate` per read hands back the editor's node records (cli/doop/paperNodes.ts writes
+ * them as HTML). Nothing goes over the network or into the page, except that a read of an artboard on another page
+ * switches the editor to it and back. Paper documents none of this (read from 0.5.19 on 2026-12-10), so a read that
+ * finds the editor changed says so rather than guessing.
  */
 
 const PORT_FILE = 'DevToolsActivePort'
