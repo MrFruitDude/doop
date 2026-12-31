@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.60.2](https://github.com/MrFruitDude/doop/compare/v0.60.1...v0.60.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **editor:** keep a picked layer the same one when somebody else changes its frame ([doop-design/doop#1246](https://github.com/doop-design/doop/pull/1246)) ([42d6d35](https://github.com/MrFruitDude/doop/commit/42d6d359980b31b1c6342db696a5e2d64a4e29bb))
+* **sync:** answer the teams list through the workspaces route in the fork's tab tests ([6219cfc](https://github.com/MrFruitDude/doop/commit/6219cfc6e7ead8850c8e1197c9b0051b546c398c))
+* **sync:** keep the fork's file headers within upstream's nine-line comment limit ([3cf6f4e](https://github.com/MrFruitDude/doop/commit/3cf6f4e02ed41fd6feeec724d8d06af05290198d))
+* **sync:** leave the teams test's stand-in list loosely typed, as its partial teams are ([c9035e1](https://github.com/MrFruitDude/doop/commit/c9035e14e9fbe1108a6a47b0c668722231d54efd))
+* **sync:** read the teams list through the workspaces route that replaced api.listWorkspaces ([a496586](https://github.com/MrFruitDude/doop/commit/a49658663e9f9b9b522562a6a99c78a9e6702b26))
+* **sync:** read upstream's home list tests against the fork's team rail ([e67ff79](https://github.com/MrFruitDude/doop/commit/e67ff798109a06540d7cb5526f848467988a23b5))
+
+
+### Documentation
+
+* **app-shell:** say the rail reads its lists through queries and refreshes while shown ([5983689](https://github.com/MrFruitDude/doop/commit/5983689a3dff22131846210259f3363ee359a0f3))
+
+### Upstream changes
+
+* **db:** drop the feedback and memory_proposals tables and distilled_at ([doop-design/doop#1286](https://github.com/doop-design/doop/pull/1286))
+* **editor:** keep screenshots from disturbing the canvas in the frame edge tests ([doop-design/doop#1287](https://github.com/doop-design/doop/pull/1287))
+* **home:** load and save home and the side rail through the query module ([doop-design/doop#1288](https://github.com/doop-design/doop/pull/1288))
+* **lint:** enforce the nine-line comment limit across the repository ([doop-design/doop#1296](https://github.com/doop-design/doop/pull/1296))
+
 ## [0.60.1](https://github.com/MrFruitDude/doop/compare/v0.60.0...v0.60.1) (2026-12-31)
 
 
