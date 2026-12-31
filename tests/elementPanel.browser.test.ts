@@ -138,7 +138,9 @@ describe.skipIf(!findBrowserPath())('element design controls', () => {
     ['Pick border color', 'borderTopColor', 'Home', 'rgb(255, 0, 0)'],
   ] as const)('edits RGB in %s after setting opacity with %s %s', async (label, property, key, expected) => {
     const frame = await (await page.$('iframe'))!.contentFrame()
-    await page.click(`button[aria-label="${label}"]`)
+    /* the fork shows a layer without a stroke as the Stroke title and its + */
+    if (!(await page.$(`button[aria-label="${label}"]`))) await page.click('button[aria-label="Add stroke"]')
+    await (await page.waitForSelector(`button[aria-label="${label}"]`))!.click()
     const slider = await page.waitForSelector('input[type=range][aria-label="Opacity"]')
     await slider!.focus()
     await page.keyboard.press(key)
