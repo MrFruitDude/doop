@@ -44,7 +44,10 @@ import { isConflict } from './history/entries'
 import { getIdentity, tabId } from './identity'
 import { isLeaving, keptAlive, untilLeaving } from './leaving'
 import { editorSession } from './editorSession'
-import { saveInOrder } from './saveOrder'
+import { reserveFrameSave, saveInOrder } from './saveOrder'
+import type { SectionHandoffStatus } from '../../shared/sectionHandoff'
+import type { SectionFrameMove } from '../../shared/sectionMoves'
+import type { SectionChange } from '../../shared/sectionWrites'
 import { takeTurn, type Turn } from './saveTurns'
 import { watchTheirSaves } from './theirSaves'
 
@@ -502,10 +505,45 @@ export const api = {
     expectedPages: CanvasPageInfo[],
     /** the dividers between the new list's pages (shared/pageLook.ts slots); left out, they stay in their gaps */
     dividers?: number[],
-  ) =>
-    call('PUT /api/canvases/:id/pages', {
+  ) => {
+    const current = new Set(expectedPages.map((page) => page.id))
+    const kept = new Set(pages.map((page) => page.id))
+    return call('PUT /api/canvases/:id/pages', {
       id: canvasId,
-      body: { pages, expectedPages, ...(dividers ? { dividers } : {}) },
+      body: {
+        pages: pages.map(({ id, name, sections }) => (current.has(id) ? { id, name } : { id, name, sections })),
+        expectedPages: expectedPages.map(({ id, name, sections }) =>
+          kept.has(id) ? { id, name } : { id, name, sections },
+        ),
+        ...(dividers ? { dividers } : {}),
+      },
+    })
+  },
+  setSectionHandoff: (
+    canvasId: string,
+    pageId: string,
+    sectionId: string,
+    status: SectionHandoffStatus | null,
+    expectedVersion: string,
+    note?: string,
+  ) =>
+    call('PUT /api/canvases/:id/pages/:pageId/sections/:sectionId/handoff', {
+      id: canvasId,
+      pageId,
+      sectionId,
+      body: { status, expectedVersion, note },
+    }),
+  setSections: (
+    canvasId: string,
+    pageId: string,
+    changes: readonly SectionChange[],
+    frames: SectionFrameMove[],
+    clientId: string,
+  ) =>
+    call('PUT /api/canvases/:id/pages/:pageId/sections', {
+      id: canvasId,
+      pageId,
+      body: { changes: [...changes], frames, actor: { clientId } },
     }),
   setFlowStart: (canvasId: string, pageId: string, frameId: string | null) =>
     call('PUT /api/canvases/:id/pages/:pageId/flow-start', { id: canvasId, pageId, body: { frameId } }),
@@ -564,6 +602,8 @@ export const api = {
     /* only ever a frame's source leaves this browser: on a canvas on an actor the edit
        is stored as sent, with no server pass to take composed blocks out again */
     const sent = patch.html === undefined ? patch : { ...patch, html: frameSource(patch.html) }
+    // An element fallback already owns its turn. A later document in the placement queue can be waiting on it.
+    const placement = made.turn ? undefined : reserveFrameSave(frameId, patch)
     const turn = made.turn ?? (patch.html === undefined ? undefined : takeTurn(frameId, true))
     const versions: number[] = []
     try {
@@ -580,6 +620,7 @@ export const api = {
       const { canvas, overtaken } = made
       if (after) await after
       if (turn?.ready) await turn.ready
+      if (placement?.ready) await placement.ready
       const against = () => expectedUpdatedAt ?? overtaken()
       /* a page that is left opens no socket any more, and its requests outlive it */
       if (canvas?.frameStore === 'actor' && actorTakes(sent) && !isLeaving()) {
@@ -625,6 +666,7 @@ export const api = {
       throw error
     } finally {
       turn?.done()
+      placement?.finish()
       finish()
       settled(...versions)
     }

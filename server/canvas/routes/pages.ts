@@ -2,13 +2,17 @@ import type express from 'express'
 import { isGuideId } from '../../../shared/guides.ts'
 import { canvasPages, framePageId, hasPage, pageFrames, samePages } from '../../../shared/pages.ts'
 import { isPageIcon, readDividerSlots } from '../../../shared/pageLook.ts'
+import { sameSection } from '../../../shared/sectionWrites.ts'
 import { designColors } from '../../../shared/printColors.ts'
 import * as actions from '../actions.ts'
 import { refuse, routesOn, signedIn } from '../../http/apiRoute.ts'
 import { captureFeature } from '../../ops/featureEvents.ts'
+import { queuePageWrite } from '../canvasCopies.ts'
+import { setSectionHandoff } from '../sectionHandoff.ts'
+import { writeSections } from '../sectionWrites.ts'
 import { answeredCopies } from '../frames/frameCopies.ts'
 import { checkpoint } from '../../db/writes/journal.ts'
-import { loadWholeCanvas } from '../../http/middleware/canvasLoading.ts'
+import { loadStackFrames, loadWholeCanvas } from '../../http/middleware/canvasLoading.ts'
 import { canvas } from '../../http/middleware/gates.ts'
 import { store } from '../store.ts'
 import { writtenFrames } from '../frames/writeOut.ts'
@@ -22,9 +26,21 @@ export function mountPageRoutes(app: express.Express): void {
     /* the frames an actor canvas has now, which its rows can be behind on */
     await store.loadPages(canvas.id, [])
     const pages = canvasPages(canvas)
-    if (!samePages(body.expectedPages, pages))
+    const kept = new Set(body.pages.map(({ id }) => id))
+    const removingChangedSections = pages.some((page, i) => {
+      if (kept.has(page.id)) return false
+      const before = body.expectedPages?.[i]?.sections ?? []
+      const now = page.sections ?? []
+      return before.length !== now.length || now.some((section, index) => !sameSection(section, before[index] ?? null))
+    })
+    if (!samePages(body.expectedPages, pages) || removingChangedSections)
       return refuse(409, { error: 'Pages changed since you opened them. Please try again.', pages })
-    if (canvas.frames.some((frame) => !body.pages.some((page) => page.id === framePageId(canvas, frame))))
+    if (pages.some((page) => page.sectionHandoffs?.length && !kept.has(page.id)))
+      return refuse(403, {
+        error: 'An approver must clear the section handoffs before deleting this page.',
+        code: 'section_handoff',
+      })
+    if (canvas.frames.some((frame) => !kept.has(framePageId(canvas, frame))))
       return refuse(400, 'Move the frames to another page before deleting this page.')
     /* the dividers between the new list's pages, when the client laid them out
        itself (a page dragged past one); otherwise they stay in their gaps */
@@ -39,6 +55,11 @@ export function mountPageRoutes(app: express.Express): void {
     const remaining = pages.filter((page) => page.id !== params.pageId)
     if (remaining.length === pages.length) return refuse(404, 'Page not found.')
     if (!remaining.length) return refuse(400, 'Keep at least one page.')
+    if (pages.find((page) => page.id === params.pageId)?.sectionHandoffs?.length)
+      return refuse(403, {
+        error: 'An approver must clear the section handoffs before deleting this page.',
+        code: 'section_handoff',
+      })
     const ids = pageFrames(canvas, params.pageId).map((frame) => frame.id)
     const expected = body.expectedFrameIds
     if (!Array.isArray(expected)) return refuse(400, 'Confirm the frames to delete.')
@@ -47,6 +68,35 @@ export function mountPageRoutes(app: express.Express): void {
       return refuse(409, 'The frames on this page changed. Review the page and try again.')
     return actions.deletePopulatedPage(canvas.id, remaining, ids, actor)
   })
+
+  on(
+    'PUT /api/canvases/:id/pages/:pageId/sections/:sectionId/handoff',
+    editor,
+    async ({ canvas, params, body, actor, user }) => {
+      const result = await setSectionHandoff(canvas, params.pageId, params.sectionId, body, user, actor)
+      if (!result.ok) return refuse(result.status, result.error)
+      return { handoff: result.handoff, revision: result.revision }
+    },
+  )
+
+  on(
+    'PUT /api/canvases/:id/pages/:pageId/sections',
+    canvas('edit', loadStackFrames),
+    async ({ canvas, params, body, actor }) => {
+      const result = await queuePageWrite(canvas.id, () => writeSections(canvas, params.pageId, body, actor))
+      if (result.ok) return result.sections
+      const { status, error, sections } = result
+      if (status === 403) return refuse(status, { error, code: 'section_handoff' })
+      if (status !== 409) return refuse(status, error)
+      const positions = body.frames.flatMap(({ id }) => {
+        const frame = store.getFrame(id)
+        if (!frame || frame.canvasId !== canvas.id) return []
+        const { x, y, pageId, locked, updatedAt } = frame
+        return [{ id, x, y, pageId, locked, updatedAt }]
+      })
+      return refuse(status, { error, sections, positions })
+    },
+  )
 
   on('PUT /api/canvases/:id/pages/:pageId/background', editor, ({ canvas, params, body, actor, user }) => {
     const pages = actions.setPageBackground(canvas.id, params.pageId, body.color, actor)

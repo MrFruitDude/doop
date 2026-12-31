@@ -240,6 +240,7 @@ export function CanvasPage({
           layersOpen={layersSheet}
           agentsOpen={agentsOpen}
           inspectorOpen={properties.inspectorShown}
+          readOnly={readOnly}
           onLayersOpen={showLayersSheet}
           onAddFrame={addFrame}
         />

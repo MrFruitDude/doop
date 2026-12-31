@@ -9,6 +9,8 @@ export {
   setPageIcon,
   setPageDividers,
   deletePopulatedPage,
+  setSections,
+  saveSectionHandoff,
   setGuide,
   setPrintColors,
   deleteGuide,

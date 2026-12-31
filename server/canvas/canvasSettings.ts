@@ -11,7 +11,10 @@ import type { PrintColor } from '../../shared/printColors.ts'
 import type { Canvas, CanvasGuide, CanvasPageInfo } from '../../shared/types.ts'
 import { recordUndo, requireBoundary } from '../db/writes/journal.ts'
 import { InputError } from '../http/inputError.ts'
+import { markSectionRevision, sectionRevision } from '../db/pageRevisions.ts'
+import { appliedRevision } from './actor/actorWriters.ts'
 import { checkPropertyCommit } from './frames/propertyCommit.ts'
+import { withSections } from './pageSections.ts'
 import { store } from './store.ts'
 
 /** What a canvas's own row holds besides who can open it: its name, thumbnail, pages, guides and print colors. */
@@ -70,23 +73,16 @@ export function setPages(
       store.saveFrameLater(frame, true)
     }
   }
-  /* a page-list save renames, reorders, adds or deletes pages — it never
-     moves a flow start, recolors a page or changes its icon, which only
-     setFlowStart, setPageBackground and setPageIcon change; and dividers
-     stay in their gaps between pages (setPageDividers moves them) */
+  /* a page-list save renames, reorders, adds or deletes pages; dividers stay in their gaps
+     between pages unless the client laid them out (setPageDividers moves them) */
   const current = canvasPages(canvas)
-  const listed = pages.map(
-    ({ startFrameId: _start, background: _background, icon: _icon, dividersAbove: _a, dividersBelow: _b, ...page }) => {
-      const kept = current.find((p) => p.id === page.id)
-      return {
-        ...page,
-        ...(kept?.figmaSource && !page.figmaSource ? { figmaSource: kept.figmaSource } : {}),
-        ...(kept?.startFrameId ? { startFrameId: kept.startFrameId } : {}),
-        ...(kept?.background ? { background: kept.background } : {}),
-        ...(kept?.icon ? { icon: kept.icon } : {}),
-      }
-    },
-  )
+  const listed = pages.map(({ id, name, sections, figmaSource }) => {
+    const kept = current.find((page) => page.id === id)
+    const next: CanvasPageInfo = { ...kept, id, name }
+    if (figmaSource) next.figmaSource = figmaSource
+    if (kept) return markSectionRevision(next, sectionRevision(kept))
+    return markSectionRevision(sections?.length ? withSections(next, sections) : next, appliedRevision(canvasId))
+  })
   const slots =
     dividers?.length === listed.length + 1
       ? dividers
@@ -102,37 +98,15 @@ export function setPages(
 }
 
 export function setFlowStart(canvasId: string, pageId: string, frameId: string | null) {
-  const canvas = store.getCanvas(canvasId)
-  if (!canvas) return undefined
-  const pages = canvasPages(canvas)
-  if (!pages.some((p) => p.id === pageId)) return undefined
-  requireBoundary('setFlowStart')
-  store.remember(canvas, ['pages', 'updatedAt'])
-  canvas.pages = pages.map((page) => {
-    if (page.id !== pageId) return page
-    const { startFrameId: _previous, ...rest } = page
-    return frameId ? { ...rest, startFrameId: frameId } : rest
-  })
-  canvas.updatedAt = Date.now()
-  store.saveCanvasLater(canvas)
-  return canvas.pages
+  return store.updatePage(canvasId, pageId, ({ startFrameId: _previous, ...rest }) =>
+    frameId ? { ...rest, startFrameId: frameId } : rest,
+  )
 }
 
 export function setPageBackground(canvasId: string, pageId: string, background: string | null) {
-  const canvas = store.getCanvas(canvasId)
-  if (!canvas) return undefined
-  const pages = canvasPages(canvas)
-  if (!pages.some((p) => p.id === pageId)) return undefined
-  requireBoundary('setPageBackground')
-  store.remember(canvas, ['pages', 'updatedAt'])
-  canvas.pages = pages.map((page) => {
-    if (page.id !== pageId) return page
-    const { background: _previous, ...rest } = page
-    return background ? { ...rest, background } : rest
-  })
-  canvas.updatedAt = Date.now()
-  store.saveCanvasLater(canvas)
-  return canvas.pages
+  return store.updatePage(canvasId, pageId, ({ background: _previous, ...rest }) =>
+    background ? { ...rest, background } : rest,
+  )
 }
 
 /** Give a page its icon in the Pages panel, or take it off (null). */

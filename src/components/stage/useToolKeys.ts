@@ -41,10 +41,10 @@ export function useToolKeys(pageLoading: boolean) {
         state.setTool('zoom')
         return
       }
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
       /* an open menu's typeahead keeps its letters, and its Esc only closes it */
       if (isMenuTarget(e.target)) return
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.shiftKey) {
         if (isTypingTarget(e.target) && !e.target.closest('[data-comment-ui], [data-drawing-input]')) return
         if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('[data-slot=modal]'))) return
         const state = useStore.getState()
@@ -53,7 +53,7 @@ export function useToolKeys(pageLoading: boolean) {
         return
       }
       if (pageLoading || isTypingTarget(e.target)) return
-      const next = toolForKey(pressedKey(e))
+      const next = toolForKey(pressedKey(e), e.shiftKey)
       if (!next) return
       e.preventDefault()
       const previous = useStore.getState().tool

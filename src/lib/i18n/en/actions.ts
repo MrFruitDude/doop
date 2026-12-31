@@ -56,6 +56,7 @@ export const actions = {
 
   /* View */
   rulers: 'Rulers',
+  canvasSnapping: 'Canvas snapping',
   pixelGrid: 'Pixel grid',
   comments: 'Comments',
   outlines: 'Outlines',
@@ -79,6 +80,7 @@ export const actions = {
   /* Object */
   frameSelection: 'Frame selection',
   createComponent: 'Create component',
+  wrapInSection: 'Wrap in new section',
   group: 'Group selection',
   ungroup: 'Ungroup selection',
   groupName: 'Group',
