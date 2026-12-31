@@ -1,3 +1,5 @@
+import { expectText } from './support/expectText.ts'
+import { requestUrl } from './support/requestUrl.ts'
 import { describe, expect, it, vi } from 'vitest'
 import { Cloudflare, CloudflareError, sharedHostname } from '../server/launch/cloudflare.ts'
 
@@ -20,7 +22,11 @@ function client(...answers: Response[]) {
 
 const call = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>, n: number) => {
   const [url, init] = fetchImpl.mock.calls[n]!
-  return { url: String(url), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined }
+  return {
+    url: requestUrl(url),
+    method: init?.method,
+    body: init?.body ? JSON.parse(expectText(init.body)) : undefined,
+  }
 }
 
 describe('Cloudflare', () => {

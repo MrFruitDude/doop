@@ -74,7 +74,7 @@ function startImport(source: string) {
  * an import you start draws on them wherever it runs. The OAuth round trips
  * still land on /integrations, which opens Settings here.
  */
-export function IntegrationsPane({ openPane }: { openPane(pane: IntegrationsTarget): void }) {
+export function IntegrationsPane({ openPane }: { openPane: (pane: IntegrationsTarget) => void }) {
   const t = useT()
   const [status, setStatus] = useState<IntegrationsStatus | null>(null)
   const [agents, setAgents] = useState<McpConnectionInfo[] | null>(null)

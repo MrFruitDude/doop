@@ -93,7 +93,7 @@ export function CardMenu({ name, disabled, children }: { name: string; disabled?
   )
 }
 
-export function DisconnectItem({ onSelect }: { onSelect(): void }) {
+export function DisconnectItem({ onSelect }: { onSelect: () => void }) {
   const t = useT()
   return (
     <DropdownMenuItem tone="danger" onSelect={onSelect}>
@@ -119,9 +119,9 @@ export function DesignsHomeFact({
   integration: 'slack' | 'linear'
   designs: DesignsStatus
   busy: boolean
-  setBusy(busy: boolean): void
-  setStatus(status: IntegrationsStatus): void
-  onError(message: string | null): void
+  setBusy: (busy: boolean) => void
+  setStatus: (status: IntegrationsStatus) => void
+  onError: (message: string | null) => void
 }) {
   const t = useT()
   if (!designs.teams.length && designs.personal) return null
@@ -142,7 +142,9 @@ export function DesignsHomeFact({
     } catch (error) {
       onError(
         error instanceof ApiError
-          ? String(error.body.error ?? t('automations.designsSaveFailed'))
+          ? typeof error.body.error === 'string'
+            ? error.body.error
+            : t('automations.designsSaveFailed')
           : t('automations.designsSaveFailed'),
       )
     } finally {

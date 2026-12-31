@@ -1,3 +1,5 @@
+import { expectText } from './support/expectText.ts'
+import { requestUrl } from './support/requestUrl.ts'
 import { describe, expect, it } from 'vitest'
 import {
   fingerprintOf,
@@ -34,13 +36,13 @@ function fakeGithub() {
   })
   const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input))
+    const url = new URL(requestUrl(input))
     const method = init?.method ?? 'GET'
     calls.push(`${method} ${url.pathname}${url.search}`)
     expect(url.origin).toBe('https://api.github.test')
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer test-token')
     const path = url.pathname.replace('/repos/acme/doop', '')
-    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
+    const body = init?.body ? (JSON.parse(expectText(init.body)) as Record<string, unknown>) : {}
     if (method === 'GET' && path === '/issues') {
       const label = url.searchParams.get('labels')
       const page = Number(url.searchParams.get('page') ?? 1)

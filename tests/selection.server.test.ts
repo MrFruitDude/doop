@@ -1,3 +1,4 @@
+import { socketText } from '../server/lib/socketText.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
 import { Client as McpClient } from '@modelcontextprotocol/sdk/client/index.js'
@@ -43,7 +44,7 @@ async function openTab(client?: Client): Promise<WebSocket> {
       ws.send(JSON.stringify({ type: 'join', canvasId, clientId: `tab-${Math.random()}`, name: 't', kind: 'user' })),
     )
     ws.on('message', (raw) => {
-      if ((JSON.parse(String(raw)) as { type: string }).type === 'init') resolve()
+      if ((JSON.parse(socketText(raw)) as { type: string }).type === 'init') resolve()
     })
     ws.on('error', reject)
   })

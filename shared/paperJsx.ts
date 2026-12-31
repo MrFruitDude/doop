@@ -431,7 +431,7 @@ class Reader {
     if (raw === 'id') {
       const name = typeof value === 'string' ? this.options.names?.get(value) : undefined
       if (name !== undefined) return ['data-doop-name', name]
-      return this.options.keepIds ? ['id', String(value)] : undefined
+      return this.options.keepIds && typeof value !== 'object' ? ['id', String(value)] : undefined
     }
     if (raw === 'style') {
       if (typeof value !== 'object' || Array.isArray(value)) this.fail('a style that is not an object')

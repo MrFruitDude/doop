@@ -588,7 +588,7 @@ describe('the resident agent sets page icons and dividers', () => {
     const refused = async (input: unknown) => {
       const result = await execTool(call('set_page_look', input), canvasId, actor(), newRunState())
       expect(result.is_error).toBe(true)
-      return String(result.content)
+      return expectText(result.content)
     }
     await refused({ page_id: first, icon: 'star' })
     expect(await refused({ page_id: 'nope', icon: 'check' })).toContain('no page nope')

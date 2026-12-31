@@ -56,7 +56,8 @@ function stripPayloads(value: unknown, images: Image[], texts: string[], name: s
   const out: Record<string, unknown> = {}
   for (const [key, field] of Object.entries(record)) {
     if (key === 'data' && typeof field === 'string' && field.length > 200) {
-      const mime = String(record.mime_type ?? record.mimeType ?? 'application/octet-stream')
+      const named = record.mime_type ?? record.mimeType
+      const mime = typeof named === 'string' ? named : 'application/octet-stream'
       const bytes = Buffer.from(field, 'base64')
       const ext = mime.includes('svg') ? 'svg' : mime.includes('jpeg') ? 'jpg' : mime.includes('png') ? 'png' : 'bin'
       const file = `${String(++fileCount).padStart(2, '0')}-${name}.${ext}`
@@ -175,7 +176,8 @@ async function attempt(name: string, run: () => Promise<Call | void>) {
 }
 
 const interactionId = (call: Call | undefined) =>
-  call && typeof call.body === 'object' && call.body ? String((call.body as { id?: unknown }).id ?? '') : ''
+  call && typeof call.body === 'object' && call.body ? idOf((call.body as { id?: unknown }).id) : ''
+const idOf = (id: unknown) => (typeof id === 'string' || typeof id === 'number' ? String(id) : '')
 
 /** Share of pixels outside the mask that moved by more than a little, at the base's size. */
 async function changedOutsideMask(base: Image, result: Image, mask: Buffer) {
