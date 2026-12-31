@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { WorkspaceSummary } from '../../shared/types'
-import { api } from './api'
+import { call } from './api'
 import { useUserEvents } from '../hooks/use-user-events'
 
 /**
@@ -17,8 +17,7 @@ let loading: Promise<void> | null = null
 
 /** Read the list again; a call while one is in flight shares it. */
 function refreshTeams(): Promise<void> {
-  loading ??= api
-    .listWorkspaces()
+  loading ??= call('GET /api/workspaces')
     .then((res) => useTeams.setState({ teams: res.workspaces }))
     .catch(() => {}) // the last list stays; the next read tries again
     .finally(() => {

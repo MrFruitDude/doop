@@ -8,7 +8,7 @@
 import { navigate } from './navigate'
 import { closeTab, useTabs } from './desktop'
 import { isPersonalCanvas, useTeams } from './teams'
-import { api } from './api'
+import { api, call } from './api'
 import type { CanvasMeta } from '../../shared/types'
 import {
   type SessionAccount,
@@ -74,7 +74,7 @@ export function reportPersonal(canvases: readonly CanvasMeta[], teamIds: Readonl
 }
 
 async function refreshPersonal() {
-  const [canvases, spaces] = await Promise.all([api.listCanvases(), api.listWorkspaces()])
+  const [canvases, spaces] = await Promise.all([api.listCanvases(), call('GET /api/workspaces')])
   reportPersonal(canvases, new Set(spaces.workspaces.map((w) => w.id)))
 }
 
