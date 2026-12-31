@@ -192,7 +192,7 @@ describe.skipIf(!findBrowserPath())('fields password managers read', { timeout: 
   /** Every input of the form: its type, name, autocomplete hint and the text of the label that names it. */
   function fields() {
     return page.$$eval('form input', (inputs) =>
-      (inputs as HTMLInputElement[]).map((input) => ({
+      inputs.map((input) => ({
         type: input.type,
         name: input.name,
         autocomplete: input.getAttribute('autocomplete'),

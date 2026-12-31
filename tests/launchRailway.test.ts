@@ -20,7 +20,7 @@ function fakeFetch(answers: Array<{ status?: number; body: unknown }>): { fetch:
       headers: { 'content-type': 'application/json' },
     })
   }
-  return { fetch: fetcher as typeof fetch, calls }
+  return { fetch: fetcher, calls }
 }
 
 function graphqlOf(call: Call): { query: string; variables: Record<string, unknown> } {

@@ -52,7 +52,7 @@ describe.skipIf(!findBrowserPath())('frames asleep on a large page', { timeout: 
 
     await look(190)
     const iframe = (await page.waitForSelector('iframe[title="f190"]'))!
-    const doc = (await iframe.contentFrame())!
+    const doc = await iframe.contentFrame()
     await doc.waitForSelector('p')
     await doc.evaluate(() => Object.assign(window, { kept: true }))
     await look(0)
@@ -64,7 +64,7 @@ describe.skipIf(!findBrowserPath())('frames asleep on a large page', { timeout: 
     await seed(frames(20))
     await look(0)
     await page.waitForSelector('iframe[title="f19"]')
-    const doc = (await (await page.$('iframe[title="f19"]'))!.contentFrame())!
+    const doc = await (await page.$('iframe[title="f19"]'))!.contentFrame()
     await doc.waitForSelector('p')
     await doc.evaluate(() => Object.assign(window, { kept: true }))
     await seed(frames(200))

@@ -16,7 +16,7 @@ interface CropHarness {
   undo: () => Promise<void>
   redo: () => Promise<void>
 }
-type CropWindow = { elementPanelHarness: CropHarness }
+declare const window: typeof globalThis.window & { elementPanelHarness: CropHarness }
 
 /** A 200×100 (2:1 landscape) inline SVG image with distinct quadrants so naturalWidth/Height are deterministic. */
 const PHOTO_2X1 =
@@ -50,11 +50,11 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
       updatedBy: 'Tester',
       html,
     }
-    await page.evaluate((frame) => (window as unknown as CropWindow).elementPanelHarness.seed(frame), saved)
-    const frame = (await (await page.waitForSelector('iframe'))!.contentFrame())!
+    await page.evaluate((frame) => window.elementPanelHarness.seed(frame), saved)
+    const frame = await (await page.waitForSelector('iframe'))!.contentFrame()
     if (opts.select) {
       await frame.waitForSelector(opts.select)
-      await page.evaluate((sel) => (window as unknown as CropWindow).elementPanelHarness.select(sel), opts.select)
+      await page.evaluate((sel) => window.elementPanelHarness.select(sel), opts.select)
     }
     return frame
   }
@@ -79,7 +79,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
     const frame = await seed(html, { select: '#photo' })
 
     // Select the frame first so double-clicking enters element edit
-    await page.evaluate(() => (window as unknown as CropWindow).elementPanelHarness.selectFrame())
+    await page.evaluate(() => window.elementPanelHarness.selectFrame())
     // Double-click the image on the frame surface (frame is at 40,40; image is 0..160, 0..120)
     await page.mouse.click(100, 100, { count: 2 })
     await page.waitForSelector('[data-crop-editor]')
@@ -119,7 +119,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
     const croppedHtml = saved.html
 
     // One single undo step reverts BOTH zoom and pan back to the original CSS
-    await page.evaluate(() => (window as unknown as CropWindow).elementPanelHarness.undo())
+    await page.evaluate(() => window.elementPanelHarness.undo())
     await frame.waitForFunction(() => {
       const el = document.querySelector<HTMLElement>('#photo')!
       return !el.style.getPropertyValue('object-view-box') && getComputedStyle(el).objectPosition === '50% 50%'
@@ -175,7 +175,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
     expect(saved.html).not.toContain('data-v-crop-bg-hidden')
 
     // Single undo step restores background-size: cover
-    await page.evaluate(() => (window as unknown as CropWindow).elementPanelHarness.undo())
+    await page.evaluate(() => window.elementPanelHarness.undo())
     await frame.waitForFunction(() => getComputedStyle(document.querySelector('#hero')!).backgroundSize === 'cover')
   }, 20_000)
 
@@ -185,7 +185,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
       '<body style="width:100%;height:100%;margin:0;" data-doop-canvas-element="true">' +
       `<img data-doop-drawing="image" src="${PHOTO_2X1}" alt="shot" style="position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;margin:0;display:block;object-fit:contain;"></body></html>`
     await seed(shellHtml, { width: 200, height: 100 })
-    await page.evaluate(() => (window as unknown as CropWindow).elementPanelHarness.selectFrame())
+    await page.evaluate(() => window.elementPanelHarness.selectFrame())
 
     // Double-click the standalone image shell (at 40,40 size 200x100)
     await page.mouse.click(140, 90, { count: 2 })
@@ -209,7 +209,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
     expect(saved.html).toContain('overflow: hidden')
 
     // One undo step restores the original width, height & HTML
-    await page.evaluate(() => (window as unknown as CropWindow).elementPanelHarness.undo())
+    await page.evaluate(() => window.elementPanelHarness.undo())
     await expect.poll(() => saved.width).toBe(200)
     expect(saved.height).toBe(100)
   }, 20_000)
@@ -290,7 +290,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
   it('keeps double-clicking text inside a background-image container in text-edit mode', async () => {
     const html = `<!doctype html><html><head></head><body style="margin:0"><section id="hero" style="width:240px;height:140px;background-image:url('${PHOTO_2X1}');background-size:cover;padding:16px"><h1 id="title" style="margin:0;font-size:24px">Hello World</h1></section></body></html>`
     const frame = await seed(html, { select: '#hero' })
-    await page.evaluate(() => (window as unknown as CropWindow).elementPanelHarness.selectFrame())
+    await page.evaluate(() => window.elementPanelHarness.selectFrame())
 
     const h1Rect = await frame.$eval('#title', (el) => {
       const r = el.getBoundingClientRect()
@@ -299,7 +299,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
     // Frame is at (40, 40). A double-click goes one level in:
     // from the hero, the layer a click there picks, to the title
     await page.mouse.click(40 + h1Rect.x, 40 + h1Rect.y, { count: 2 })
-    await page.waitForFunction(() => (window as unknown as CropWindow).elementPanelHarness.picked().includes('#title'))
+    await page.waitForFunction(() => window.elementPanelHarness.picked().includes('#title'))
     expect(await page.$('[data-crop-editor]')).toBeNull()
     // and a double-click on the title, which has nothing inside to go into, edits it
     await page.mouse.click(40 + h1Rect.x, 40 + h1Rect.y, { count: 2 })
@@ -326,7 +326,7 @@ describe.skipIf(!findBrowserPath())('image crop mode', () => {
       html: saved.html.replace('width:160px', 'width:180px'),
       updatedAt: saved.updatedAt + 1,
     }
-    await page.evaluate((next) => (window as unknown as CropWindow).elementPanelHarness.remote(next), remoteFrame)
+    await page.evaluate((next) => window.elementPanelHarness.remote(next), remoteFrame)
     await page.waitForSelector('[data-crop-editor]', { hidden: true })
     await frame.waitForFunction(() =>
       getComputedStyle(document.querySelector('#hero')!).backgroundImage.startsWith('url('),

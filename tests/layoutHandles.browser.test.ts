@@ -57,12 +57,12 @@ describe.skipIf(!findBrowserPath())('spacing handles on a picked container', () 
     }
     await page.evaluate((frame) => (window as unknown as HarnessWindow).elementPanelHarness.seed(frame), saved)
     await page.evaluate(() => (window as unknown as HarnessWindow).elementPanelHarness.selectFrame())
-    const frame = (await (await page.$('iframe'))!.contentFrame())!
+    const frame = await (await page.$('iframe'))!.contentFrame()
     await frame.waitForSelector('#card')
   })
 
   async function frameDoc() {
-    return (await (await page.$('iframe'))!.contentFrame())!
+    return await (await page.$('iframe'))!.contentFrame()
   }
   async function centre(selector: string) {
     return page.$eval(selector, (el) => {

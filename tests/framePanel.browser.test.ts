@@ -40,7 +40,7 @@ describe.skipIf(!findBrowserPath())('frame panel', () => {
       ...frame,
     }
     await page.evaluate((f) => (window as unknown as PanelWindow).elementPanelHarness.seed(f), saved)
-    const doc = (await (await page.waitForSelector('iframe'))!.contentFrame())!
+    const doc = await (await page.waitForSelector('iframe'))!.contentFrame()
     await doc.waitForSelector('#content')
     await page.evaluate(() => (window as unknown as PanelWindow).elementPanelHarness.inspectFrame())
     /* the frame's Fill section has read the root: its color, or Add fill on an unpainted frame */
@@ -116,7 +116,7 @@ describe.skipIf(!findBrowserPath())('frame panel', () => {
     await expect.poll(() => saved.rotation).toBe(-90)
     await page.waitForFunction(() =>
       [...document.querySelectorAll('[data-frame-surface]')].some((el) =>
-        /rotate\(-90deg\)/.test((el.closest('[style*="rotate"]') as HTMLElement | null)?.style.transform ?? ''),
+        /rotate\(-90deg\)/.test(el.closest<HTMLElement>('[style*="rotate"]')?.style.transform ?? ''),
       ),
     )
   }, 30_000)

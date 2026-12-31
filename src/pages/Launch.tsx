@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { navigate } from '../lib/navigate'
 import { ApiError, call } from '../lib/api'
 import { urlOf } from '../lib/apiUrl'
-import type { RouteBody } from '../../shared/api'
 import { authClient } from '../lib/auth'
 import { cn } from '@/lib/utils'
 import { Button } from '../components/ui/button'
@@ -26,7 +25,6 @@ import {
 } from '../components/ui/icons'
 import {
   companyDomain,
-  type InviteMode,
   type LaunchConfig,
   type LaunchStep,
   type LaunchTarget,
@@ -520,7 +518,7 @@ function SignInScreen({
         <h2 className="mb-2.5 text-copy font-semibold">Invites are sent</h2>
         <Segmented
           value={launch.invites}
-          onValueChange={(value) => void update({ invites: value as InviteMode })}
+          onValueChange={(value) => void update({ invites: value })}
           aria-label="How invites are sent"
         >
           <SegmentedItem value="us" className="flex-1">
@@ -730,11 +728,7 @@ export function Launch({ email, launchId }: { email: string; launchId: string | 
   const update = useCallback(
     async (patch: Record<string, unknown>) => {
       if (!launch) return
-      setLaunch(
-        await launchApi(
-          call('PATCH /api/launch/:id', { id: launch.id, body: patch as RouteBody<'PATCH /api/launch/:id'> }),
-        ),
-      )
+      setLaunch(await launchApi(call('PATCH /api/launch/:id', { id: launch.id, body: patch })))
     },
     [launch],
   )

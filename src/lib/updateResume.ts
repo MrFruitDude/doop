@@ -76,7 +76,7 @@ let pendingCamera: ResumeNote['camera'] | null = null
 /** Take the note (it is gone afterwards, whatever it held) and answer it when
  *  it is fresh and this account's. Its camera waits for the Stage. */
 export function takeResumeNote(userId: string, now = Date.now()): ResumeNote | null {
-  let raw: string | null = null
+  let raw: string | null
   try {
     raw = localStorage.getItem(KEY)
     if (raw !== null) localStorage.removeItem(KEY)

@@ -32,7 +32,7 @@ describe.skipIf(!findBrowserPath())('the Papyrus colour scheme', () => {
       html: '<!doctype html><html><body style="padding:24px"><div id="box" style="width:120px;height:80px;background:#e0533f">Box</div></body></html>',
     }
     await page.evaluate((value) => window.elementPanelHarness.seed(value), frame)
-    const iframe = (await (await page.waitForSelector('iframe'))!.contentFrame())!
+    const iframe = await (await page.waitForSelector('iframe'))!.contentFrame()
     await iframe.waitForSelector('#box')
     await page.evaluate(() => window.elementPanelHarness.select('#box'))
     await page.waitForFunction(() => document.querySelector<HTMLInputElement>('[aria-label="Width"]')?.value === '120')

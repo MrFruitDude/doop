@@ -58,7 +58,7 @@ describe('sweepStaleProfiles', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
   /* a process id that was certainly in use and is certainly gone */
-  const deadPid = () => spawnSync(process.execPath, ['-e', '0']).pid!
+  const deadPid = () => spawnSync(process.execPath, ['-e', '0']).pid
 
   function profile(name: string, owner?: number, ageMs = 120_000): string {
     const at = join(dir, name)

@@ -9,7 +9,7 @@ export function paperPageLayout(rows: PaperRow[]): CanvasPageInfo[] {
   const slots = [0]
   for (const row of rows) {
     if (row.type === 'divider') {
-      slots[pages.length]!++
+      slots[pages.length] = (slots[pages.length] ?? 0) + 1
     } else if (row.type === 'page') {
       if (row.icon && !isPageIcon(row.icon)) throw new Error('Unsupported Paper page icon: ' + row.icon)
       pages.push({ id: row.id, name: row.name, ...(row.icon && isPageIcon(row.icon) ? { icon: row.icon } : {}) })

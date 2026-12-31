@@ -172,7 +172,7 @@ export function DesktopTabs({ path }: { path: string }) {
             : d.target < d.from && i >= d.target && i < d.from
               ? d.width
               : 0
-        ;(child as HTMLElement).style.transform = shift ? `translateX(${shift}px)` : ''
+        child.style.transform = shift ? `translateX(${shift}px)` : ''
       }
     }
     function scrolled() {

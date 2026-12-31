@@ -337,7 +337,7 @@ function attributes(el: Element, assetOrigin: string): string {
 function serializeNode(node: Node, assetOrigin: string): string {
   if (node.nodeName === '#text') return escapeText((node as Tree.TextNode).value)
   if (!('tagName' in node)) return ''
-  const el = node as Element
+  const el = node
   const name = CANONICAL.get(el.tagName.toLowerCase())
   if (!name) return ''
   if (name === 'style') {

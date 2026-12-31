@@ -255,8 +255,8 @@ function boxClasses(prefix: string, shorthand: string): string[] {
   const parts = shorthand.split(/\s+/)
   const [t, r = t, b = t, l = r] = parts as [string, string?, string?, string?]
   if (t === r && r === b && b === l) return [spaced(prefix, t)]
-  if (t === b && r === l) return [spaced(`${prefix}y`, t), spaced(`${prefix}x`, r!)]
-  return [spaced(`${prefix}t`, t), spaced(`${prefix}r`, r!), spaced(`${prefix}b`, b!), spaced(`${prefix}l`, l!)].filter(
+  if (t === b && r === l) return [spaced(`${prefix}y`, t), spaced(`${prefix}x`, r)]
+  return [spaced(`${prefix}t`, t), spaced(`${prefix}r`, r), spaced(`${prefix}b`, b), spaced(`${prefix}l`, l)].filter(
     (c) => !c.endsWith('-0'),
   )
 }
@@ -415,7 +415,7 @@ function tailwindFor(property: string, value: string): string[] {
       return boxClasses('m', value)
     case 'gap': {
       const [row, column = row] = value.split(/\s+/) as [string, string?]
-      return row === column ? [spaced('gap', row)] : [spaced('gap-y', row), spaced('gap-x', column!)]
+      return row === column ? [spaced('gap', row)] : [spaced('gap-y', row), spaced('gap-x', column)]
     }
     case 'width':
       return [sizeClass('w', value)]
