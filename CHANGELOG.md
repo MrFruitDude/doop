@@ -7,6 +7,13 @@
 
 * **sync:** hold the fork's own code to upstream's assertion and assignment rules ([f5f1f58](https://github.com/MrFruitDude/doop/commit/f5f1f58d4e0b98bf616081ad3bba9cb9c654e250))
 
+### Upstream changes
+
+* **lint:** enforce Cloudflare’s unnecessary type assertion check (doop-design/doop#1279)
+* **lint:** reject assignments overwritten before use (doop-design/doop#1284)
+* preserve frame types when copying HTML (doop-design/doop#1283)
+* **test:** type browser fixtures without chained assertions (doop-design/doop#1285)
+
 ## [0.60.0](https://github.com/MrFruitDude/doop/compare/v0.59.2...v0.60.0) (2026-12-30)
 
 
