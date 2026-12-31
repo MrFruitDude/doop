@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.60.1](https://github.com/MrFruitDude/doop/compare/v0.60.0...v0.60.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **sync:** hold the fork's own code to upstream's assertion and assignment rules ([f5f1f58](https://github.com/MrFruitDude/doop/commit/f5f1f58d4e0b98bf616081ad3bba9cb9c654e250))
+
 ## [0.60.0](https://github.com/MrFruitDude/doop/compare/v0.59.2...v0.60.0) (2026-12-30)
 
 
