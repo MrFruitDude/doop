@@ -41,8 +41,18 @@ let canvases: CanvasMeta[]
 let workspaces: WorkspaceSummary[]
 let folders: FolderSummary[]
 let offline: boolean
-const canvas = (id: string, name: string) =>
-  ({ id, name, ownerId: 'ada', createdAt: 1, updatedAt: 1, agents: [{ name: `${name} agent` }] }) as CanvasMeta
+/* an agent at work on it, so the fork's rail lists it among its team's canvases */
+const canvas = (id: string, name: string, workspaceId?: string) =>
+  ({
+    id,
+    name,
+    workspaceId,
+    ownerId: 'ada',
+    createdAt: 1,
+    updatedAt: 1,
+    agents: [{ name: `${name} agent` }],
+    activeTasks: [{ id: `t-${id}`, agentName: `${name} agent`, startedAt: 1, status: 'working' }],
+  }) as CanvasMeta
 const workspace = (id: string, name: string) =>
   ({ id, name, role: 'owner', memberCount: 2, active: true }) as WorkspaceSummary
 const folder = (id: string, name: string, parentId?: string) =>
@@ -73,6 +83,8 @@ const alerts = () => [...document.querySelectorAll('[role=alert]')].map((el) => 
 beforeEach(() => {
   mocks.call.mockReset()
   mocks.pruneTabs.mockReset()
+  /* the rail shows the team picked last: each test starts on Personal */
+  localStorage.removeItem('doop-team')
   offline = false
   canvases = [canvas('c1', 'Launch')]
   workspaces = [workspace('ws1', 'Acme')]
@@ -108,7 +120,7 @@ it('says that the lists could not be loaded, on the page and in the rail, and lo
   /* the two share their lists, so one Retry does for both */
   await click('Retry')
   expect(alerts()).toEqual([])
-  expect(rail()).toContain('Acme')
+  expect(rail()).toContain('Launch')
   expect(page()).toContain('Launch')
 })
 
@@ -125,10 +137,11 @@ it('says on the page that only the workspaces could not be loaded: the rail may 
 })
 
 it('draws the rail’s rows at once on the next page, from what the last one loaded', async () => {
+  canvases = [canvas('c1', 'Launch', 'ws1')]
   await openHome('?scope=ws:ws1')
   mocks.call.mockReturnValue(new Promise(() => {}))
   await show(<AppRail active="ws:ws1" />)
-  for (const row of ['Acme', 'Design', 'Launch agent']) expect(rail()).toContain(row)
+  for (const row of ['Acme', 'Design', 'Launch']) expect(rail()).toContain(row)
 })
 
 it('shows a new name on the page and in the rail', async () => {
@@ -141,7 +154,7 @@ it('shows a new name on the page and in the rail', async () => {
   await click('Save')
   expect(document.querySelector('[role=dialog]')).toBeNull()
   expect(page()).toContain('Landing')
-  expect(rail()).toContain('Landing agent')
+  expect(rail()).toContain('Landing')
 })
 
 it('opens a workspace and a folder made since the lists were last read', async () => {
