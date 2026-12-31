@@ -194,7 +194,7 @@ export function SectionActions({
       {multiple ? (
         editable && <ActionMenuItem dropdown={!context} id="paste-properties" />
       ) : (
-        <SectionSubmenu context={context} label={t('stage.copyAs')}>
+        <SectionSubmenu context={context} label={t('stage.copyPasteAs')}>
           <Item onSelect={() => void copySectionLink(section.id)}>
             {t('stage.copyLinkToSection')}
             <ActionHint id="copy-link" />

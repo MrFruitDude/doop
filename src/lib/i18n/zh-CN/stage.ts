@@ -130,6 +130,7 @@ export const stage: Catalog['stage'] = {
   copyLinkToSection: '复制分区链接',
   copyLinkToElement: '复制元素链接',
   linkCopied: '链接已复制',
+  copyPasteAs: '复制/粘贴为',
   copyAs: '复制为…',
   moveToPage: '移至页面',
   deleteElement: '删除元素',

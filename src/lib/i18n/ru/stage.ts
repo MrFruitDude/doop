@@ -134,6 +134,7 @@ export const stage: Catalog['stage'] = {
   copyLinkToSection: 'Копировать ссылку на секцию',
   copyLinkToElement: 'Копировать ссылку на элемент',
   linkCopied: 'Ссылка скопирована',
+  copyPasteAs: 'Копировать или вставить как',
   copyAs: 'Копировать как…',
   moveToPage: 'Перенести на страницу',
   deleteElement: 'Удалить элемент',
