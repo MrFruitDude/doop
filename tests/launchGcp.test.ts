@@ -1,3 +1,4 @@
+import { requestUrl } from './support/requestUrl.ts'
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it, vi } from 'vitest'
 import type { DeployContext, LaunchRow } from '../server/launch/types.ts'
@@ -64,7 +65,7 @@ function google(answers: Answer[]) {
   const calls: Call[] = []
   const queue = [...answers]
   const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = String(input)
+    const url = requestUrl(input)
     const method = init?.method ?? 'GET'
     calls.push({ method, url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
     const next = queue.shift()

@@ -12,6 +12,7 @@ import type { Duplex } from 'node:stream'
 import type { Browser, ConnectionTransport, Page } from 'puppeteer-core'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { env } from '../env.ts'
+import { socketText } from './socketText.ts'
 
 export const RENDER_WORKER_PATH = '/render-worker'
 
@@ -139,7 +140,7 @@ function socketTransport(ws: WebSocket): ConnectionTransport {
   }
   ws.on('message', (data, isBinary) => {
     if (isBinary) return
-    transport.onmessage?.(data.toString())
+    transport.onmessage?.(socketText(data))
   })
   ws.on('close', () => transport.onclose?.())
   ws.on('error', () => ws.terminate())
@@ -221,7 +222,7 @@ function joinLobby(ws: WebSocket, url: URL, socket: Duplex): void {
     /* the one thing a worker says in its lobby: that it could not start a browser */
     let message: { type?: string; session?: string; error?: string }
     try {
-      message = JSON.parse(data.toString()) as { type?: string; session?: string; error?: string }
+      message = JSON.parse(socketText(data)) as { type?: string; session?: string; error?: string }
     } catch {
       return
     }

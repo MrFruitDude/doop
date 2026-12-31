@@ -1,3 +1,5 @@
+import { expectText } from './support/expectText.ts'
+import { requestUrl } from './support/requestUrl.ts'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { stubEnv, unstubAllEnvs } from './envStub.ts'
 import { RAILWAY_SCOPES, RailwayError, railwayTarget } from '../server/launch/targets/railway.ts'
@@ -12,9 +14,9 @@ interface Call {
 function fakeFetch(answers: Array<{ status?: number; body: unknown }>): { fetch: typeof fetch; calls: Call[] } {
   const calls: Call[] = []
   const fetcher = async (input: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
-    calls.push({ url: String(input), init })
+    calls.push({ url: requestUrl(input), init })
     const answer = answers.shift()
-    if (!answer) throw new Error(`no answer queued for ${String(input)}`)
+    if (!answer) throw new Error(`no answer queued for ${requestUrl(input)}`)
     return new Response(JSON.stringify(answer.body), {
       status: answer.status ?? 200,
       headers: { 'content-type': 'application/json' },
@@ -24,7 +26,7 @@ function fakeFetch(answers: Array<{ status?: number; body: unknown }>): { fetch:
 }
 
 function graphqlOf(call: Call): { query: string; variables: Record<string, unknown> } {
-  return JSON.parse(String(call.init.body)) as { query: string; variables: Record<string, unknown> }
+  return JSON.parse(expectText(call.init.body)) as { query: string; variables: Record<string, unknown> }
 }
 
 function contextFor(fetcher: typeof fetch, targetState: Record<string, unknown> = {}) {
@@ -115,7 +117,7 @@ describe('Login with Railway', () => {
     const headers = token!.init.headers as Record<string, string>
     expect(headers.authorization).toBe(`Basic ${Buffer.from('client-id:client-secret').toString('base64')}`)
     expect(headers['content-type']).toBe('application/x-www-form-urlencoded')
-    expect(Object.fromEntries(new URLSearchParams(String(token!.init.body)))).toEqual({
+    expect(Object.fromEntries(new URLSearchParams(expectText(token!.init.body)))).toEqual({
       grant_type: 'authorization_code',
       code: 'c0de',
       redirect_uri: 'https://r',

@@ -1,3 +1,4 @@
+import { expectText } from './support/expectText.ts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentModel } from '../server/models/agentModel.ts'
 import { storedComments } from './support/persistStandIn.ts'
@@ -55,7 +56,7 @@ describe('blind_review', () => {
   it('says to self-review where the run has no reviewer (a desktop connection, a blind model)', async () => {
     const result = await execTool(call({ frame_id: frameId }), canvasId, actor(), newRunState())
     expect(result.is_error).toBe(true)
-    expect(String(result.content)).toContain('self-review')
+    expect(expectText(result.content)).toContain('self-review')
   })
 
   it.skipIf(!findBrowserPath())(
@@ -69,7 +70,7 @@ describe('blind_review', () => {
         newRunState({ vision: true, reviewer: reviewer(seen) }),
       )
       expect(result.is_error).toBeUndefined()
-      expect(String(result.content)).toContain('A night pharmacy')
+      expect(expectText(result.content)).toContain('A night pharmacy')
       /* nothing but the picture and one question: no brief, no canvas */
       expect(seen[0]!.messages).toHaveLength(1)
       expect(seen[0]!.messages[0]!.content.map((block) => block.type)).toEqual(['image', 'text'])

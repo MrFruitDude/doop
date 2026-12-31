@@ -1,3 +1,4 @@
+import { expectText } from './support/expectText.ts'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -108,7 +109,7 @@ describe('find_in_frames', () => {
       newRunState(),
     )
     expect(result.is_error).not.toBe(true)
-    expect(JSON.parse(String(result.content))).toMatchObject({ frames_matched: 1, matches: 1 })
+    expect(JSON.parse(expectText(result.content))).toMatchObject({ frames_matched: 1, matches: 1 })
   })
 })
 

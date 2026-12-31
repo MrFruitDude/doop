@@ -1,3 +1,5 @@
+import { expectText } from './support/expectText.ts'
+import { requestUrl } from './support/requestUrl.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createVerify, generateKeyPairSync } from 'node:crypto'
 import sharp from 'sharp'
@@ -140,7 +142,7 @@ describe('the call', () => {
     expect(result.images).toHaveLength(1)
     expect(result.usage).toEqual({ input: 46, output: 1120 })
     const [url, init] = fetchSpy.mock.calls[0]!
-    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/interactions')
+    expect(requestUrl(url)).toBe('https://generativelanguage.googleapis.com/v1beta/interactions')
     expect(init!.headers).toMatchObject({ 'x-goog-api-key': 'AIza1', 'Api-Revision': '2026-05-20' })
   })
 
@@ -182,15 +184,15 @@ describe('the call', () => {
     const body = { model: 'gemini-nano-banana-3', prompt: 'x', timeoutMs: 1000 }
     await interact({ kind: 'vertex', project: 'lumo-476523', credentials: account }, body)
     const [tokenUrl] = fetchSpy.mock.calls[0]!
-    expect(String(tokenUrl)).toBe('https://oauth2.googleapis.com/token')
+    expect(requestUrl(tokenUrl)).toBe('https://oauth2.googleapis.com/token')
     const [url, init] = fetchSpy.mock.calls[1]!
-    expect(String(url)).toBe(
+    expect(requestUrl(url)).toBe(
       'https://aiplatform.googleapis.com/v1beta1/projects/lumo-476523/locations/global/interactions',
     )
     expect(init!.headers).toMatchObject({ Authorization: 'Bearer ya29.token' })
     expect((init!.headers as Record<string, string>)['Api-Revision']).toBeUndefined()
     /* the body is the Developer API's, byte for byte */
-    expect(String(init!.body)).toBe(JSON.stringify(interactionBody(body)))
+    expect(expectText(init!.body)).toBe(JSON.stringify(interactionBody(body)))
   })
 })
 
@@ -203,7 +205,9 @@ describe('the service account token', () => {
       JSON.stringify({ type: 'authorized_user', client_id: 'cid', client_secret: 'sec', refresh_token: 'rt-123' }),
     )!
     expect(await vertexToken(adc)).toBe('ya29.user')
-    const body = new URLSearchParams(String(fetchSpy.mock.calls[0]![1]!.body))
+    const sent = fetchSpy.mock.calls[0]![1]!.body
+    if (!(sent instanceof URLSearchParams)) throw new TypeError('the token request is sent as a form')
+    const body = sent
     expect(Object.fromEntries(body)).toEqual({
       grant_type: 'refresh_token',
       client_id: 'cid',

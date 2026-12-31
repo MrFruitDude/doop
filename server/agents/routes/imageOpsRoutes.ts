@@ -90,9 +90,9 @@ export function parseImageOp(raw: unknown): ImageOp | string {
     case 'design':
       return { kind, source }
     case 'upscale': {
-      const size = String(body.size ?? '2K')
-      if (!['2K', '4K', '8K'].includes(size)) return 'size must be 2K, 4K or 8K'
-      return { kind, source, size: size as '2K' | '4K' | '8K' }
+      const size = body.size === undefined ? '2K' : body.size
+      if (size !== '2K' && size !== '4K' && size !== '8K') return 'size must be 2K, 4K or 8K'
+      return { kind, source, size }
     }
   }
 }
