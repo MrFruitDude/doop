@@ -1,27 +1,33 @@
-import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { useCanvasPins } from '../../lib/canvasPins'
-import type { CanvasMeta } from '../../../shared/types'
+import type { CanvasMeta, WorkspaceSummary } from '../../../shared/types'
 import { api } from '../../lib/api'
 import { useT } from '../../lib/i18n'
 import { posthog } from '../../lib/posthog'
 import type { CanvasActions } from './CanvasMenu'
 import { openCanvas } from './openCanvas'
 import type { HomeDialogsState } from './useHomeDialogs'
-import type { HomeLists } from './useHomeLists'
 
 /** What each canvas's menu does; an action the person may not take is left out. */
 export function useCanvasActions({
-  lists: { workspaces, reload },
+  workspaces,
   show,
   showToast,
 }: {
-  lists: HomeLists
+  workspaces: WorkspaceSummary[]
   show: HomeDialogsState['show']
   showToast: (message: string) => void
 }): (canvas: CanvasMeta) => CanvasActions {
-  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
   const { pins, toggle } = useCanvasPins()
   const t = useT()
+  const duplicate = useMutation({
+    mutationFn: async (canvas: CanvasMeta) => {
+      const copy = await api.duplicateCanvas(canvas.id)
+      posthog.capture('canvas_duplicated')
+      openCanvas(copy.id, copy.name)
+    },
+    onError: () => showToast(t('home.duplicateFailed')),
+  })
 
   /** delete and move are the owner's — and, in a workspace, its admins' */
   function canManage(c: CanvasMeta): boolean {
@@ -29,22 +35,6 @@ export function useCanvasActions({
     if (!c.shared) return true
     const ws = c.workspaceId ? workspaces.find((w) => w.id === c.workspaceId) : undefined
     return !!ws && ws.role !== 'member'
-  }
-
-  async function duplicate(canvas: CanvasMeta) {
-    if (duplicatingId) return
-    setDuplicatingId(canvas.id)
-    try {
-      const copy = await api.duplicateCanvas(canvas.id)
-      posthog.capture('canvas_duplicated')
-      reload()
-      openCanvas(copy.id, copy.name)
-    } catch (error) {
-      console.error(error)
-      showToast(t('home.duplicateFailed'))
-    } finally {
-      setDuplicatingId(null)
-    }
   }
 
   async function share(canvas: CanvasMeta) {
@@ -59,9 +49,9 @@ export function useCanvasActions({
   return (canvas) => ({
     pinned: pins.includes(canvas.id),
     onPin: () => toggle(canvas.id),
-    duplicating: duplicatingId === canvas.id,
+    duplicating: duplicate.isPending && duplicate.variables.id === canvas.id,
     onShare: () => void share(canvas),
-    onDuplicate: () => void duplicate(canvas),
+    onDuplicate: () => !duplicate.isPending && duplicate.mutate(canvas),
     onRename: () => show({ rename: canvas }),
     onMove: workspaces.length && canManage(canvas) ? () => show({ move: canvas }) : undefined,
     onMoveToFolder: canvas.workspaceId && canManage(canvas) ? () => show({ moveToFolder: canvas }) : undefined,

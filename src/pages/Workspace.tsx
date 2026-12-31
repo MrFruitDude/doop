@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { WorkspaceDetail, WorkspaceRole, WorkspaceSummary } from '../../shared/types'
 import { billedSeats, formatUsd, TEAM_SEAT_PRICE, type WorkspaceStatus } from '../../shared/billing'
 import { navigate } from '../lib/navigate'
@@ -135,7 +135,7 @@ export function Workspace({ workspaceId }: { workspaceId: string }) {
   const ws = query.data
   const missing = query.error instanceof ApiError && query.error.status === 404
   /* for the rail, so a rename or a new plan shows in its row too */
-  const spaces = useQuery(routeQuery('GET /api/workspaces'))
+  const client = useQueryClient()
 
   const pullSubscription = paidFor.mutate
   useEffect(() => {
@@ -204,12 +204,7 @@ export function Workspace({ workspaceId }: { workspaceId: string }) {
   return (
     <DashLayout className={railLayout}>
       {/* the app rail, lit on this workspace, its Team settings row lit on every pane */}
-      <AppRail
-        active={`ws:${workspaceId}`}
-        workspaces={spaces.data?.workspaces}
-        workspacePane={pane}
-        onWorkspacePane={setPane}
-      />
+      <AppRail active={`ws:${workspaceId}`} workspacePane={pane} onWorkspacePane={setPane} />
 
       <DashMain className="[background:var(--paper)]">
         <DashHeader variant="bare">
@@ -303,8 +298,7 @@ export function Workspace({ workspaceId }: { workspaceId: string }) {
           onClose={() => {
             /* a plan may have been bought meanwhile, in another tab */
             setUpgrade(null)
-            void query.refetch()
-            void spaces.refetch()
+            void client.invalidateQueries()
           }}
         />
       )}

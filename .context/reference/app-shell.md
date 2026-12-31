@@ -189,8 +189,10 @@ page: [INDEX.md](INDEX.md).
   section in `?pane=`.
   `useUrlParam` reads these choices on reload, Back and Forward. Picking a different section adds a history
   entry, correcting a stale link replaces it (`tests/dashboardNavigation.browser.test.ts`).
-  The rail keeps the last lists it drew (`lastLists`), so a page change does not
-  blink its rows out, and fades only when collapsed or expanded. Home reads the Workspace page's
+  Home and the rail load the same lists through `src/lib/queries.ts`, which keeps the last answers, so a page change
+  does not blink the rail's rows out; the rail fades only when collapsed or expanded. Only a list just read (`justRead`)
+  sends a stale link home or closes the desktop tabs of canvases that are gone. A list that fails to load says so with
+  Retry. Tests: `tests/homeLists.test.tsx`. Home reads the Workspace page's
   detail ahead while a workspace's canvases are in view (`prefetchQuery`), so its panes draw on
   the first frame instead of a skeleton; the page reads it again on arrival.
 - Desktop downloads (`server/http/routes/desktopDownloads.ts`, `server/desktopInstall/`): with `DESKTOP_RELEASES_REPO`

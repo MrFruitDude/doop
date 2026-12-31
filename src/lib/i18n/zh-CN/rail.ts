@@ -11,6 +11,7 @@ export const rail: Catalog['rail'] = {
   navigation: '导航',
   showSidebar: '显示侧边栏',
   hideSidebar: '隐藏侧边栏',
+  loadFailed: '无法加载侧边栏。',
   searchCanvasesShortcut: '搜索画布（⌘K）',
   personal: '个人',
   switchTeam: '切换团队',

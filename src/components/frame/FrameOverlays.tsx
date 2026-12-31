@@ -292,6 +292,7 @@ function PickedElements({
       )}
       {grips && primary !== undefined && (
         <ElementResizeHandles
+          key={primary}
           frame={frame}
           selector={primary}
           geometry={box}

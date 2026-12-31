@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { folderRoleAllows } from '../../shared/folders'
-import type { WorkspaceSummary } from '../../shared/types'
+import type { CanvasMeta, WorkspaceSummary } from '../../shared/types'
 import { AppRail, railLayout } from '../components/AppRail'
 import { folderPath } from '../components/FolderModals'
 import { CanvasGrid } from '../components/home/CanvasGrid'
@@ -15,6 +15,7 @@ import { askedImport, useHomeDialogs } from '../components/home/useHomeDialogs'
 import { useHomeLists } from '../components/home/useHomeLists'
 import { useNewCanvas } from '../components/home/useNewCanvas'
 import { HomeHero } from '../components/HomeHero'
+import { LoadFailed } from '../components/LoadFailed'
 import { IosAppPrompt } from '../components/NativeAppPromo'
 import { StarCard } from '../components/StarCard'
 import { Button } from '../components/ui/button'
@@ -31,11 +32,14 @@ import { PlusIcon, UploadIcon } from '../components/ui/icons'
 import { Toast } from '../components/ui/toast'
 import { useOnboardingAsk } from '../hooks/use-onboarding'
 import { useUrlParam } from '../hooks/use-url-param'
+import { api, errorMessage } from '../lib/api'
 import { authClient } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { pressedKey } from '../lib/keys'
 import { navigate } from '../lib/navigate'
-import { routeQuery } from '../lib/queries'
+import { justRead, routeQuery } from '../lib/queries'
+
+const NO_WORKSPACES: WorkspaceSummary[] = []
 
 /** where a new canvas made from this scope lands (lib/homeScope.ts) */
 function newCanvasWorkspace(scope: HomeScope, workspaces: readonly WorkspaceSummary[]): string | undefined {
@@ -65,7 +69,10 @@ export function Home() {
   const t = useT()
 
   const lists = useHomeLists(scopedWorkspace)
-  const { canvases, workspaces, workspacesLoaded, folders: folderList } = lists
+  const canvases = lists.canvases.data
+  const workspaces = lists.workspaces.data?.workspaces ?? NO_WORKSPACES
+  const workspacesLoaded = !!lists.workspaces.data
+  const folderList = lists.folders.data?.folders
   const currentWorkspace = scopedWorkspace ? workspaces.find((w) => w.id === scopedWorkspace) : undefined
   const currentFolder = scopedFolder ? folderList?.find((f) => f.id === scopedFolder) : undefined
   const path = folderList && scopedFolder ? folderPath(folderList, scopedFolder) : []
@@ -80,7 +87,11 @@ export function Home() {
     show,
     showToast,
   })
-  const actionsOf = useCanvasActions({ lists, show, showToast })
+  const actionsOf = useCanvasActions({ workspaces, show, showToast })
+  const claim = useMutation({
+    mutationFn: (canvas: CanvasMeta) => api.claimCanvas(canvas.id),
+    onError: (error) => showToast(errorMessage(error, t('home.claimFailed'))),
+  })
 
   function showToast(message: string) {
     setToast(message)
@@ -120,13 +131,14 @@ export function Home() {
       void queries.prefetchQuery(routeQuery('GET /api/workspaces/:id', { id: currentWorkspaceId }))
   }, [queries, currentWorkspaceId])
 
-  /* Wait for the lists before giving up on a link. Back must not reopen a vanished folder or workspace;
-     a workspace that is gone drops the view back to Recents. */
+  /* a link to what is gone falls back to what is there: a workspace to Recents, a folder to its workspace. Back must
+     not reopen a vanished folder or workspace. */
+  const workspaceGone = !!scopedWorkspace && !currentWorkspace && justRead(lists.workspaces)
+  const folderGone = !!scopedFolder && !currentFolder && justRead(lists.folders)
   useEffect(() => {
-    if (!scopedWorkspace || !workspacesLoaded) return
-    if (!currentWorkspace) setScope('recent', { replace: true })
-    else if (scopedFolder && folderList && !currentFolder) setScope(`ws:${scopedWorkspace}`, { replace: true })
-  }, [scopedWorkspace, workspacesLoaded, currentWorkspace, scopedFolder, folderList, currentFolder, setScope])
+    if (workspaceGone) setScope('recent', { replace: true })
+    else if (folderGone) setScope(`ws:${scopedWorkspace}`, { replace: true })
+  }, [workspaceGone, folderGone, scopedWorkspace, setScope])
 
   const visible = useMemo(
     () => canvasesInView(canvases ?? [], scope, folderList, sort, new Set(workspaces.map((w) => w.id))),
@@ -176,9 +188,6 @@ export function Home() {
     <DashLayout className={railLayout}>
       <AppRail
         active={scope}
-        canvases={canvases}
-        workspaces={workspacesLoaded ? workspaces : null}
-        folders={scopedWorkspace ? folderList : undefined}
         onNewCanvas={createCanvas}
         onNewFolder={mayAddFolder && !currentFolder ? () => show({ nameFolder: {} }) : undefined}
         onScope={setScope}
@@ -242,6 +251,12 @@ export function Home() {
               show={show}
             />
 
+            <LoadFailed
+              queries={[lists.canvases, lists.workspaces, lists.folders]}
+              fallback={t('home.loadFailed')}
+              className="mt-4"
+            />
+
             {shownFolders.length > 0 && (
               <FolderTiles
                 folders={shownFolders}
@@ -249,7 +264,7 @@ export function Home() {
               />
             )}
 
-            {canvases?.length === 0 && others.length === 0 ? (
+            {lists.canvases.isLoadingError ? null : canvases?.length === 0 && others.length === 0 ? (
               <EmptyState
                 className="mt-5"
                 title={t('home.emptyTitle')}
@@ -260,7 +275,7 @@ export function Home() {
                   </Button>
                 }
               />
-            ) : canvases !== null && items.length === 0 ? (
+            ) : canvases && items.length === 0 ? (
               shownFolders.length ? null : (
                 <p className="mt-7 text-copy text-ink-soft">
                   {currentFolder ? t('folders.emptyFolder') : t('home.nothingHere')}
@@ -269,14 +284,14 @@ export function Home() {
             ) : view === 'grid' ? (
               <CanvasGrid
                 items={items}
-                loading={canvases === null}
+                loading={!canvases}
                 belowFolders={shownFolders.length > 0}
                 actionsOf={actionsOf}
                 workspaceName={(canvas) =>
                   scopedWorkspace ? undefined : workspaces.find((w) => w.id === canvas.workspaceId)?.name
                 }
                 me={session?.user.id}
-                onClaim={lists.reload}
+                onClaim={claim.mutate}
               />
             ) : (
               <CanvasRows items={items} actionsOf={actionsOf} />
@@ -287,12 +302,12 @@ export function Home() {
       {onboarding.survey}
       <HomeDialogs
         dialogs={dialogs}
-        lists={lists}
+        workspaces={workspaces}
         scope={scope}
         setScope={setScope}
         workspace={currentWorkspace}
         folderPath={path}
-        onImport={(source) => void importInto(source)}
+        onImport={importInto}
         showToast={showToast}
       />
       {toast && <Toast>{toast}</Toast>}
