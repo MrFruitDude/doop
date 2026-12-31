@@ -205,7 +205,9 @@ describe('the service account token', () => {
       JSON.stringify({ type: 'authorized_user', client_id: 'cid', client_secret: 'sec', refresh_token: 'rt-123' }),
     )!
     expect(await vertexToken(adc)).toBe('ya29.user')
-    const body = new URLSearchParams(expectText(fetchSpy.mock.calls[0]![1]!.body))
+    const sent = fetchSpy.mock.calls[0]![1]!.body
+    if (!(sent instanceof URLSearchParams)) throw new TypeError('the token request is sent as a form')
+    const body = sent
     expect(Object.fromEntries(body)).toEqual({
       grant_type: 'refresh_token',
       client_id: 'cid',

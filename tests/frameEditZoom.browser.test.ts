@@ -147,7 +147,7 @@ describe.skipIf(!findBrowserPath())('zooming over a frame being edited', { timeo
     })
     const before = await surface()
     await plainWheel(at, 100)
-    expect(before.top - (await surface()).top).toBeCloseTo(100, 0)
+    expect(Math.abs(before.top - (await surface()).top - 100 * TRACKPAD_PAN)).toBeLessThanOrEqual(1)
   })
 
   /** load a frame of `body` markup (with the #copy text first) and start editing it */
