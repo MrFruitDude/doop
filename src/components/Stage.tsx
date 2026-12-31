@@ -181,7 +181,7 @@ export function Stage({
                   {!pageLoading && <CanvasSections key={activePageId} stage={ref} insets={insets} />}
                   <FrameStack
                     /* a page come back to starts from its nearest frames again */
-                    key={activePageId}
+                    key={`frames:${activePageId}`}
                     layoutZoom={layoutZoom}
                     onFollowLink={followFrameLink}
                     onDrawn={framesDrawn}
