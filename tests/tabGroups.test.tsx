@@ -15,7 +15,10 @@ const listWorkspaces = vi.hoisted(() =>
     ],
   })),
 )
-vi.mock('../src/lib/api', () => ({ api: { createCanvas: () => new Promise(() => {}), listWorkspaces } }))
+vi.mock('../src/lib/api', () => ({
+  api: { createCanvas: () => new Promise(() => {}) },
+  call: (key: string) => (key === 'GET /api/workspaces' ? listWorkspaces() : Promise.reject(new Error(key))),
+}))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: vi.fn() } }))
 
 const { navigate } = await import('../src/lib/navigate')
