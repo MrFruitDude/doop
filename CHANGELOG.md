@@ -5,9 +5,14 @@
 
 ### Bug Fixes
 
-* **actors:** type-check the actor where its deploy stages it (doop-design/doop[#1295](https://github.com/MrFruitDude/doop/issues/1295)) ([4a3e547](https://github.com/MrFruitDude/doop/commit/4a3e547731bfaa9e5c8d5870b942b4a0deafbb80))
+* **actors:** type-check the actor where its deploy stages it ([doop-design/doop#1295](https://github.com/doop-design/doop/pull/1295)) ([4a3e547](https://github.com/MrFruitDude/doop/commit/4a3e547731bfaa9e5c8d5870b942b4a0deafbb80))
 * **sync:** hold the fork's own code to upstream's method reference and stringification rules ([8f713bb](https://github.com/MrFruitDude/doop/commit/8f713bb687b3324183e7c8566339a395fda9b764))
 * **sync:** read the token form as form parameters and pan upstream's new test by the fork's factor ([840508a](https://github.com/MrFruitDude/doop/commit/840508a8c80e69d1dea0eac6d2920e0a9d506c8c))
+
+### Upstream changes
+
+* **lint:** enforce safe method references ([doop-design/doop#1300](https://github.com/doop-design/doop/pull/1300))
+* **lint:** prevent default object stringification ([doop-design/doop#1299](https://github.com/doop-design/doop/pull/1299))
 
 ## [0.60.2](https://github.com/MrFruitDude/doop/compare/v0.60.1...v0.60.2) (2026-12-31)
 
