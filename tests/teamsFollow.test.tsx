@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ listWorkspaces: vi.fn<() => Promise<{ workspaces: WorkspaceSummary[] }>>() }))
+const api = vi.hoisted(() => ({ listWorkspaces: vi.fn<() => Promise<unknown>>() }))
 vi.mock('../src/lib/api', () => ({
   call: (key: string) => (key === 'GET /api/workspaces' ? api.listWorkspaces() : Promise.reject(new Error(key))),
 }))
