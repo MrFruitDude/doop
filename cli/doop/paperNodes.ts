@@ -1,15 +1,9 @@
 /**
- * A Paper artboard as HTML, from the node records Paper Desktop keeps in memory (cli/doop/paperDesktop.ts reads
- * them). Paper's nodes are close to the DOM already: a `Frame` is a box, a `Text` a run of paragraphs, an `SVG` and
- * its `SVGVisualElement`s are SVG, and `styles` is CSS in React's camelCase. What CSS cannot hold as text sits in
- * `styleMeta`: fills, fonts, borders, shadows and SVG paint, each with colours in OKLCH.
- *
- * The HTML is written as Paper's own `get_jsx` writes it (tests/paperJsx.test.ts): every element `border-box`, text
- * in a `div`, a family as `"Name", system-ui, sans-serif`, the root without its place on Paper's canvas. What it
- * does not know how to write is left out and named in `notes`, never guessed.
- *
- * Read from Paper Desktop 0.5.19 on 2026-12-10: no documentation describes these records, so a later Paper may
- * store them differently; tests/paperNodes.test.ts holds one artboard as it was read then.
+ * A Paper artboard as HTML, from the node records Paper Desktop keeps in memory (cli/doop/paperDesktop.ts reads them).
+ * A `Frame` is a box, a `Text` paragraphs, an `SVG` SVG, `styles` camelCase CSS; `styleMeta` holds fills, fonts,
+ * borders, shadows and SVG paint in OKLCH. Written as Paper's own `get_jsx` writes it (tests/paperJsx.test.ts);
+ * what it cannot write is named in `notes`, never guessed. Read from Paper Desktop 0.5.19 on 2026-12-10, with no
+ * documentation, so a later Paper may differ; tests/paperNodes.test.ts holds one artboard as read then.
  */
 
 export interface PaperColor {

@@ -7,14 +7,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PAPER_SHADERS, presetsExport, reactStandIn, shaderId } from './paper-shaders.mjs'
 
 /*
- * Writes shared/shaderCatalog.ts (.context/reference/drawing.md#design-shader-fills): every shader's name, description, parameters
- * and presets, from the library's own parameter definitions (docs/src/shader-defs in paper-design/shaders, which the npm
- * packages do not carry) at the commit that published the pinned version, and the presets of the installed
- * @paper-design/shaders-react. Run it after bumping the packages; shaderCatalog.test.ts fails until then.
+ * Writes shared/shaderCatalog.ts (.context/reference/drawing.md#design-shader-fills): each shader's name, description,
+ * parameters and presets, from paper-design/shaders' docs/src/shader-defs (not in the npm packages) at the commit that
+ * published the pinned version, and the installed @paper-design/shaders-react's presets. Run it after a bump;
+ * shaderCatalog.test.ts fails until then. Needs `gh` signed in (it reads through the GitHub API).
  *
  *   node scripts/generate-shader-catalog.mjs
- *
- * Needs `gh` signed in (it reads the definitions through the GitHub API).
  */
 
 const VERSION = '0.0.84'

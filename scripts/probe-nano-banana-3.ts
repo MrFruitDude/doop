@@ -1,13 +1,11 @@
 /**
  * Phase 0 spike of .context/plans/ai-image-editing.md: asks Gemini's Interactions API what Nano Banana 3 does and
- * writes what it saw to <out>/report.json, with every image it got beside it. Not shipped, not run in CI, billed to
- * the key it is given (under a dollar a run at the Dec 2026 token prices).
+ * writes <out>/report.json with every image beside it. Not shipped or in CI; billed to the key (under a dollar a run).
  *
  *   GEMINI_API_KEY_FILE=/path/to/key node scripts/probe-nano-banana-3.ts [--out dir]
  *
- * With `--vertex <project>` it asks Google Cloud instead (the project's billing, location `global`), with the token
- * in VERTEX_ACCESS_TOKEN (`gcloud auth print-access-token`), and runs a short subset: the same bodies, to show they
- * are accepted unchanged.
+ * `--vertex <project>` asks Google Cloud instead (location `global`, token in VERTEX_ACCESS_TOKEN) with a short
+ * subset, to show the same bodies are accepted unchanged.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

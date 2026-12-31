@@ -1,19 +1,13 @@
 #!/usr/bin/env node
-/* Read a Paper page through a local Paper MCP server (one exposing `get_basic_info` and `get_jsx`,
- * such as paper-local) and write it as a Doop board document (shared/boardDocument.ts), ready for
- * MCP `import_board`.
+/* Read a Paper page through a local Paper MCP server (get_basic_info, get_jsx; $PAPER_MCP_COMMAND, else paper-local)
+ * and write it as a Doop board document (shared/boardDocument.ts) for MCP `import_board`.
  *
  *   node scripts/board-import/pull-paper.mjs [--file <id>] [--page <id>] [--artboards <id or name>,…]
  *        [--out board.json] [--server "<command that starts the MCP server over stdio>"]
  *
- * Without --file and --page it reads the page open in Paper; Paper answers get_jsx only for the
- * open file, with its team active. Each artboard lands as one HTML frame where Paper has it, with
- * its layer names and its images copied into the document. The file's design tokens come along for
- * new work on the canvas; the frames themselves carry literal values, since get_jsx resolves each
- * `var(--…)` to its value. The server defaults to $PAPER_MCP_COMMAND, else paper-local.
- *
- * Reads run side by side (READS_AT_ONCE): each Paper call costs its round trip, not its work, so
- * one after another a page of 46 artboards took minutes, and together it takes about a second. */
+ * Without --file and --page it reads the page open in Paper (get_jsx answers only for the open file). Frames carry
+ * literal values, since get_jsx resolves each var(--…); the tokens come along. Reads run side by side
+ * (READS_AT_ONCE): one after another, a page of 46 artboards took minutes; together it takes about a second. */
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'

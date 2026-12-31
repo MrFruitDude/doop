@@ -1,34 +1,10 @@
 /**
- * Brings doop-design/doop's main into this fork without losing what the fork has its own.
- *
- *   node scripts/upstream-sync.ts resolve        after `git merge upstream/main` stopped or finished
- *   node scripts/upstream-sync.ts check <ref>    the migration journal still holds every entry of <ref>
- *   node scripts/upstream-sync.ts notes [<ref>]  upstream's changes for the sync commit's message
- *   node scripts/upstream-sync.ts kept-out <ref>  lines since <ref> naming a word the fork keeps out
- *
- * `resolve` settles the parts of a merge that follow a rule, and leaves the rest to a person:
- *
- * - Migrations. Drizzle's migrator reads the newest `created_at` a database has applied, once, and runs
- *   only journal entries whose `when` is later (`migrate` in drizzle-orm/pg-core/dialect.js). A database
- *   that already ran the fork's own migrations would skip an upstream one written before them, with no
- *   error. So the fork's journal only grows at its end: upstream's new entries go after everything the
- *   fork has, each `when` raised past the one before it where it is not already later. Their SQL files
- *   keep upstream's names. Each one's snapshot is upstream's, plus the tables the fork added since the
- *   two split and the columns, indexes and constraints it added to tables both have, chained onto the
- *   fork's last snapshot, so `drizzle-kit generate` still sees the schema.
- * - Versions. Each repository releases on its own, so the fork keeps its own versions and changelogs.
- *
- * `notes` lists upstream's conventional commits that no release of the fork has had, one per paragraph,
- * for the bottom of the sync commit's message. release-please reads each as a change of its own (its
- * README, "What if my PR contains multiple fixes or features?"). It needs them there: it walks history
- * newest first and stops at the last release, and upstream's commits are usually older than that, so
- * it never reaches them, and a sync with only its own chore commit would never be released.
- *
- * `kept-out` reads the words the fork keeps out of its files from the environment, not from this
- * repository: `SYNC_KEPT_OUT` is a regular expression, `SYNC_KEPT_OUT_ALLOW` a comma-separated list of
- * path prefixes where a match is allowed. It lists every line the merge adds that matches, outside
- * those paths, for a person to reword; it changes nothing itself. Unset, it checks nothing.
- *
+ * Brings doop-design/doop's main into this fork without losing what the fork has (rules: .context/RELEASE.md).
+ *   node scripts/upstream-sync.ts resolve         settle a merge's rule-following parts; upstream migrations go
+ *                                                 last in the journal, each `when` past the one before
+ *   node scripts/upstream-sync.ts check <ref>     the migration journal still holds every entry of <ref>
+ *   node scripts/upstream-sync.ts notes [<ref>]   upstream's unreleased commits, for release-please to read
+ *   node scripts/upstream-sync.ts kept-out <ref>  added lines naming a word in SYNC_KEPT_OUT, outside SYNC_KEPT_OUT_ALLOW
  * Exit codes: 0 settled, 2 usage, 3 conflicts left for a person, 4 a rule could not be applied.
  */
 import { execFileSync } from 'node:child_process'

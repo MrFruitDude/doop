@@ -1,13 +1,9 @@
 /**
- * Source stamps: every host element a JSX file writes (`<div>`, `<button>`, `<my-element>`, not a
- * component like `<Card>`) gets `data-doop-source="<file>:<line>:<col>"`, the repository-relative
- * place it was written, so a screen of the running app captured onto a Doop canvas says where each
- * element lives in the code. `get_code_changes` reports a design change against it, and the
- * person's coding agent writes the change there. Spec: .context/reference/code-round-trip.md.
- *
- * The attribute is inserted after the tag name and nothing else moves, so lines keep their numbers
- * and the source map only shifts columns. A file that does not parse is left alone: the plugin
- * must never break the person's build.
+ * Source stamps: every host element a JSX file writes (`<div>`, `<my-element>`, not `<Card>`) gets
+ * `data-doop-source="<file>:<line>:<col>"`, so a captured screen says where each element lives in the code and
+ * `get_code_changes` reports a design change against it (.context/reference/code-round-trip.md).
+ * The attribute goes in after the tag name and nothing else moves, so lines keep their numbers and the source map
+ * only shifts columns. A file that does not parse is left alone: the plugin must never break the person's build.
  */
 import { existsSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'

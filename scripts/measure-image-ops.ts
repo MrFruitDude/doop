@@ -1,12 +1,9 @@
 /**
- * Every image operation once, end to end through server/agents/imageOps.ts and the edit_image tool, on a real key, with
- * the time each took, the tokens it used and what it stored. Not shipped and not in CI: it spends money (about
- * $0.50 a run). The plan's step 23 (.context/plans/ai-image-editing.md).
- *
- * Run from an empty directory (it keeps an embedded database and the stored assets under ./data there):
+ * Every image operation once, end to end through server/agents/imageOps.ts and edit_image, on a real key: time,
+ * tokens and what it stored. Not shipped or in CI: about $0.50 a run (.context/plans/ai-image-editing.md, step 23).
+ * Run from an empty directory (it keeps its database and assets under ./data):
  *   GEMINI_API_KEY_FILE=/path/to/key node <repo>/scripts/measure-image-ops.ts --scene a.png --poster b.png
- *   GOOGLE_CLOUD_PROJECT=my-project GOOGLE_APPLICATION_CREDENTIALS=~/.config/gcloud/application_default_credentials.json \
- *     node <repo>/scripts/measure-image-ops.ts --scene a.png --poster b.png
+ * or with GOOGLE_CLOUD_PROJECT and GOOGLE_APPLICATION_CREDENTIALS set in place of the key file.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
