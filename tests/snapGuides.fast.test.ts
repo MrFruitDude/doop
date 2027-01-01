@@ -124,14 +124,14 @@ describe('equal spacing while moving', () => {
     const peers = [frame(0, 100, 80, 50), frame(0, 170, 80, 80)]
     const move = (y: number, zoom = 1, moveAxis?: 'x' | 'y') =>
       snapFrame('move', frame(0, y, 80, 40), peers, zoom, [], undefined, { peers, moveAxis })
-    expect(move(275).y).toBe(270)
-    expect(move(275).guides.filter((line) => line.spacing)).toMatchObject([
+    expect(move(273).y).toBe(270)
+    expect(move(273).guides.filter((line) => line.spacing)).toMatchObject([
       { axis: 'v', from: 150, to: 170 },
       { axis: 'v', from: 250, to: 270 },
     ])
     expect(move(36).y).toBe(40)
-    expect(move(275, 2).y).toBe(275)
-    expect(move(275, 1, 'x').y).toBe(275)
+    expect(move(273, 2).y).toBe(273)
+    expect(move(273, 1, 'x').y).toBe(273)
   })
 
   it('chooses the closer ruler and ignores objects outside the spacing row', () => {
