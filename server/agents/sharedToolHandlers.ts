@@ -13,6 +13,7 @@ import { checkShaderInChrome } from '../render/shaderCheck.ts'
 import { customShaderInfo } from '../../shared/customShaders.ts'
 import { withShaderDef } from '../../shared/shaderMarkup.ts'
 import { canvasShaders, checkShaderDef, editShader, listShaders, shaderAnswer } from './shaderTools.ts'
+import { sectionToolHandlers } from './sectionTools.ts'
 import { tokenImpact } from '../canvas/components/tokenImpact.ts'
 import { store } from '../canvas/store.ts'
 import { previewTokenEdits, tokenUsage, undoOf } from './tokenUsage.ts'
@@ -66,7 +67,7 @@ type SharedToolOutcome =
 
 type SharedToolInput<Name extends SharedToolName> = z.output<z.ZodObject<(typeof TOOL_SHAPES)[Name]>>
 
-interface SharedToolHandler<Name extends SharedToolName> {
+export interface SharedToolHandler<Name extends SharedToolName> {
   /** what the account needs on the canvas: a read needs only to view it */
   access: CanvasRole
   run(input: SharedToolInput<Name>, context: SharedToolContext): SharedToolOutcome | Promise<SharedToolOutcome>
@@ -153,6 +154,7 @@ const HANDLERS: { [Name in SharedToolName]?: SharedToolHandler<Name> } = {
       return { ok: true, data: { ok: true, pages: saved.value }, arranged: true }
     },
   },
+  ...sectionToolHandlers,
   get_prototype: {
     access: 'view',
     async run(_input, { canvas }) {

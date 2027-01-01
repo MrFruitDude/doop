@@ -114,9 +114,10 @@ shapes they use, are in [DESIGN.md](DESIGN.md#components). Each primitive has a 
   is kept per browser under `doop-property-sections-v2` by section id (`src/lib/propertySections.ts`,
   which carries over the first version's folded ids); the header action stays reachable while
   folded and unfolds the section when used.
-- `ColorPicker` edits a six-digit sRGB color with a spectrum and Hex, RGB or HSL fields.
+- `ColorPicker` edits colors with a spectrum, Hex, RGB, HSL, HSB or CSS fields and page swatches.
   Embed it in a fill panel or use `ColorSwatch` to open it from a button. `ColorField` pairs
-  the button with inline hex editing. The caller owns any separate opacity control.
+  the button with inline hex editing. Pass an alpha callback for the opacity slider and a color library
+  to browse, create and bind tokens.
 - `rounded-feature` (24px) is a control's corner plus the 16px inset of a roomy card, such as an integration's, so
   the two stay concentric.
 - Sizing a primitive: a named step (`text-body`) where the box height is fixed or a `leading-*` sits

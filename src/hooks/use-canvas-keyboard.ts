@@ -1,16 +1,10 @@
 import { useEffect } from 'react'
+import { editorSession } from '../lib/editorSession'
 import { canEditOpenCanvas, useStore } from '../lib/store'
-import { isControlTarget, isMenuTarget, isTypingTarget, pressedKey } from '../lib/keys'
+import { ARROW_NUDGE, isControlTarget, isMenuTarget, isTypingTarget, pressedKey } from '../lib/keys'
 import { enterSelection, exitSelection, selectSibling } from '../lib/selectionKeys'
 import { dispatchActionKey, isCanvasChord } from '../lib/actions/registry'
 import { deleteSelection, nudgeSelection } from '../lib/layerEdits'
-
-const ARROW_NUDGE: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-}
 
 export function useCanvasKeyboard(presenting: boolean) {
   /* the canvas's keyboard: every chord in the action registry (the ⌘K
@@ -70,7 +64,7 @@ export function useCanvasKeyboard(presenting: boolean) {
       /* Escape goes up a level: a picked layer to its parent, a root layer
          to its frame, a frame to nothing; ⇧ or ⌃ with it lets go of
          everything at once */
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !editorSession().sectionPreview) {
         if (e.shiftKey || e.ctrlKey || !exitSelection()) useStore.getState().select(null)
         useStore.getState().setFollowing(null)
       }

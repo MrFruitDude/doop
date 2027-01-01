@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { rotateVector, turnedDropRect } from '../../../shared/frameRotation'
+import { rotatedBounds, rotateVector, turnedDropRect } from '../../../shared/frameRotation'
 import type { Frame } from '../../../shared/types'
 import { readCanvasLayout } from '../../hooks/use-mobile'
 import { useCamera } from '../../lib/camera'
+import { canvasSnapTargets, spacingPeers } from '../../lib/canvasSnap'
 import { isCanvasElement } from '../../lib/drawing'
 import { drawingDropFrame, moveDrawing } from '../../lib/drawingMove'
 import type { ResizeHandle } from '../../lib/elementResize'
@@ -28,7 +29,8 @@ import { replayWithKeys, snapBypassHeld, swallowAltKeyupOnce } from '../../lib/k
 import { standaloneSelector } from '../../lib/layerEdits'
 import { framePageId } from '../../../shared/pages'
 import { currentPageCanvas } from '../../lib/pages'
-import { boundsOf } from '../../lib/rulers'
+import { boundsOf } from '../../../shared/bounds'
+import { beginFrameSectionDrag } from '../../lib/sectionEdits'
 import { snapFrame } from '../../lib/snap'
 import { useStore } from '../../lib/store'
 import { tellEditFailed } from '../../lib/tellEditFailed'
@@ -182,9 +184,8 @@ export function useFrameDrag({
        Layers-panel selection may hold one); a resize is this frame only */
     const frames = currentPageCanvas()?.frames ?? []
     const selectedIds = mode === 'move' ? useStore.getState().selectedIds : [frame.id]
-    const group = frames
-      .filter((f) => selectedIds.includes(f.id) && !f.locked)
-      .map((f) => ({ id: f.id, orig: { x: f.x, y: f.y, width: f.width, height: f.height } }))
+    const moving = frames.filter((f) => selectedIds.includes(f.id) && !f.locked)
+    const group = moving.map((f) => ({ id: f.id, orig: { x: f.x, y: f.y, width: f.width, height: f.height } }))
     const groupIds = new Set(group.map((g) => g.id))
     /* the box around everything a move carries */
     const groupBox = boundsOf(group.map((g) => g.orig)) ?? orig
@@ -200,6 +201,8 @@ export function useFrameDrag({
     let target: Frame | null = null
     let cancelled = false
 
+    const sectionDrag = beginFrameSectionDrag(moving)
+    const previewSections = () => sectionDrag?.update(altHeld && moved ? 'copy' : target ? 'embed' : 'move')
     const copies = createDragCopies(frames, group, sendDrag)
     const setAlt = (held: boolean) => {
       if (held) altSeen = true
@@ -207,6 +210,7 @@ export function useFrameDrag({
       altHeld = held
       if (mode === 'move') setDuping(held)
       copies.sync(altHeld && moved)
+      if (moved) previewSections()
     }
     const { activePageId: pageId, canvas } = useStore.getState()
     const framePage = canvas && framePageId(canvas, frame)
@@ -222,6 +226,7 @@ export function useFrameDrag({
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('keyup', onKey, true)
       unsubscribe()
+      sectionDrag?.clear()
       if (imageAtPress) setImageDrag(null)
       const current = useStore.getState().canvas
       for (const g of group) {
@@ -308,28 +313,39 @@ export function useFrameDrag({
           : ev.altKey
             ? resized
             : keepAnchorTurned(handle, from, resized, turn)
-      const others = currentPageCanvas()?.frames.filter((f) => !f.hidden && !groupIds.has(f.id)) ?? []
       /* a turned frame's edges lie along nothing: no snapping while resizing it */
-      const free = (mode === 'move' ? snapBypassHeld(ev) : ev.altKey || (!imageAtPress && snapBypassHeld(ev))) || !!turn
+      const free =
+        !useStore.getState().viewOptions.canvasSnapping ||
+        (mode === 'move' ? snapBypassHeld(ev) : ev.altKey || (!imageAtPress && snapBypassHeld(ev))) ||
+        !!turn
+      const targets = free ? null : canvasSnapTargets({ frames: groupIds, includeSections: moved })
       /* a move snaps the group's box, below */
       let snapped =
-        free || mode === 'move' ? { ...raw, guides: [] } : snapFrame(mode, raw, others, zoom, visibleGuides(), handle)
+        targets && mode !== 'move'
+          ? snapFrame(mode, raw, targets.all, zoom, visibleGuides(), handle)
+          : { ...raw, guides: [] }
       /* with Shift the ratio wins: the snapped axis leads, the other follows */
       if (mode === 'resize' && keepRatio && !free) snapped = keepRatioAfterSnap(handle, from, raw, snapped)
       /* the guides and every frame of the group change in one store update: each one
          has every subscriber on the canvas check again */
       if (mode === 'move') {
-        /* the group moves as one box: its bounds snap, and ⇧ keeps it on the
-           axis it has moved further along, snapping along that one alone */
+        /* the group moves as one box: its bounds snap (a lone turned frame by the box it
+           covers), and ⇧ keeps it on the axis it has moved further along, snapping along that one alone */
         let tdx = raw.x - orig.x
         let tdy = raw.y - orig.y
         const lock = ev.shiftKey ? (Math.abs(tdx) >= Math.abs(tdy) ? 'x' : 'y') : null
         if (lock === 'x') tdy = 0
         if (lock === 'y') tdx = 0
-        const box = { ...groupBox, x: groupBox.x + tdx, y: groupBox.y + tdy }
-        const fitted = free ? { ...box, guides: [] } : snapFrame('move', box, others, zoom, visibleGuides())
-        const sdx = lock === 'y' ? 0 : fitted.x - groupBox.x
-        const sdy = lock === 'x' ? 0 : fitted.y - groupBox.y
+        const shifted = { ...groupBox, x: groupBox.x + tdx, y: groupBox.y + tdy }
+        const box = group.length === 1 && frame.rotation ? rotatedBounds(shifted, frame.rotation) : shifted
+        const fitted = targets
+          ? snapFrame('move', box, targets.all, zoom, visibleGuides(), undefined, {
+              moveAxis: lock ?? undefined,
+              peers: moved && group.length === 1 ? spacingPeers(box, targets, 'frame') : undefined,
+            })
+          : { ...box, guides: [] }
+        const sdx = lock === 'y' ? 0 : tdx + fitted.x - box.x
+        const sdy = lock === 'x' ? 0 : tdy + fitted.y - box.y
         snapped = {
           ...snapped,
           guides: fitted.guides.filter((g) => !lock || (lock === 'x' ? g.axis === 'v' : g.axis === 'h')),
@@ -365,6 +381,7 @@ export function useFrameDrag({
           setDropTarget(next && world ? { frame: next, world } : null)
         }
       }
+      previewSections()
     }
     function onUp(ev?: PointerEvent) {
       if (cancelled || (ev && ev.pointerId !== e.pointerId)) return
@@ -374,6 +391,7 @@ export function useFrameDrag({
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('keyup', onKey, true)
       unsubscribe()
+      sectionDrag?.clear()
       setDropTarget(null)
       setDragging(false)
       setShapeMoving(false)

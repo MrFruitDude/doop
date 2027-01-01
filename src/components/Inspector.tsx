@@ -484,16 +484,15 @@ function FrameFillSection({ frame }: { frame: Frame }) {
   if (fill.locked) return null
   const { selector } = fill
 
-  function showAfter(edit: Promise<unknown>) {
-    edit
-      .then(read)
+  function showAfter(result: Promise<FrameFill | null>) {
+    result
       .then((next) => {
         if (next) setFill(next)
       })
       .catch(console.error)
   }
-  const apply = (styles: StylePatch) => showAfter(styleElement(frame.id, selector, styles))
-  const scrub = (phase: 'begin' | 'commit' | 'cancel') => showAfter(styleGesture(frame.id, selector, phase))
+  const apply = (styles: StylePatch) => showAfter(readFrameFill(frame.id, { selector, styles }))
+  const scrub = (phase: 'begin' | 'commit' | 'cancel') => showAfter(styleGesture(frame.id, selector, phase).then(read))
 
   return (
     <PropertyScrubContext.Provider

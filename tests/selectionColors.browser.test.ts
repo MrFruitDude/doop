@@ -77,7 +77,7 @@ describe.skipIf(!findBrowserPath())('selection colors and stroke position', () =
     expect(await rowCount('rgb(0, 0, 0)')).toBe('1')
     /* a use declared as a variable shows the variable, not the red it resolves to */
     expect(await rowCount('var(--brand)')).toBe('1')
-    expect(await page.$eval('[data-selection-color="var(--brand)"]', (el) => el.textContent)).toContain('--brand')
+    expect(await page.$eval('[data-selection-color="var(--brand)"]', (el) => el.textContent)).toContain('brand')
     /* the most used first */
     expect(await page.$$eval('[data-selection-color]', (rows) => rows[0]!.getAttribute('data-selection-color'))).toBe(
       'rgb(255, 0, 0)',

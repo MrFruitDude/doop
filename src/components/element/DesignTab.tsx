@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react'
-import { frameTheme } from '../../../shared/designTokens'
 import { scriptsBlocked } from '../../../shared/shaderMarkup'
 import type { Frame } from '../../../shared/types'
 import type { ElementInfo, GeometryEdit, InspectedLayer } from '../../lib/frameBridge'
 import { useT } from '../../lib/i18n'
 import type { PartSelection } from '../../lib/partStyles'
 import { canFill, canFit, combine } from '../../lib/placement'
-import { useStore } from '../../lib/store'
 import { FilterSection, OutlineSection, ShadowSection } from '../EffectSections'
 import { SelectionColors } from '../SelectionColors'
 import { ShaderSection } from '../ShaderSection'
@@ -18,8 +16,7 @@ import { PositionSection } from './PositionSection'
 import { sizing } from './sizing'
 import { StrokeSection } from './StrokeSection'
 import { TextSection } from './TextSection'
-import { TokenMenu } from './TokenMenu'
-import { NO_TOKENS, useTokenFields } from './useTokenFields'
+import { useTokenFields } from './useTokenFields'
 
 /** The styles of one layer, or of several at once (`layers`, the last of them the primary). */
 export function DesignTab({
@@ -103,44 +100,7 @@ export function DesignTab({
       {!asFrame && selection.every((el) => el.hasText) && (
         <TextSection {...section} fields={fields} commitOnEnd={commitOnEnd} />
       )}
-      <SelectionColors
-        frame={frame}
-        selector={selector}
-        tokenMenu={(literal, onPick, open, onOpenChange) => (
-          <ColorTokenMenu frame={frame} literal={literal} onPick={onPick} open={open} onOpenChange={onOpenChange} />
-        )}
-      />
+      <SelectionColors frame={frame} selector={selector} />
     </>
-  )
-}
-
-/** A color token menu for Selection colors: picking a token rebinds every
- *  use of the colour to it, and nothing is bound to detach. */
-function ColorTokenMenu({
-  frame,
-  literal,
-  onPick,
-  open,
-  onOpenChange,
-}: {
-  frame: Frame
-  literal: string | null
-  onPick: (name: string) => void
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const tokens = useStore((state) => state.canvas?.tokens ?? NO_TOKENS)
-  return (
-    <TokenMenu
-      canvasId={frame.canvasId}
-      types={['color']}
-      tokens={tokens}
-      theme={frameTheme(frame.html) ?? undefined}
-      literal={literal}
-      open={open}
-      onOpenChange={onOpenChange}
-      onPick={onPick}
-      onDetach={() => {}}
-    />
   )
 }

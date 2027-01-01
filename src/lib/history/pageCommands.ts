@@ -1,3 +1,4 @@
+import { installSavedPages } from '../sectionEdits'
 import { applyPageChanges, canvasPages, samePages } from '../../../shared/pages'
 import { pageBackground } from '../../../shared/pageBackground'
 import type { ClientCanvas, CanvasGuide, CanvasPageInfo } from '../../../shared/types'
@@ -23,14 +24,16 @@ function rememberGuides(kept: CanvasGuide[] = [], departing: string[], now: Canv
 }
 
 /* Update the entry's copies of the pages a list change removes with the
-   color each wears now (a teammate may have repainted a page since the
+   color and sections it has now (a teammate may have edited it since the
    step was recorded), so the opposite direction restores that one. */
-function rememberBackgrounds(e: Command<'pages'>, current: CanvasPageInfo[], next: CanvasPageInfo[]) {
+function rememberPageDetails(e: Command<'pages'>, current: CanvasPageInfo[], next: CanvasPageInfo[]) {
   for (const page of current) {
     if (next.some((p) => p.id === page.id)) continue
     for (const list of [e.before, e.after]) {
       const copy = list.find((p) => p.id === page.id)
       if (!copy) continue
+      delete copy.sections
+      if (page.sections) copy.sections = page.sections
       delete copy.background
       if (page.background) copy.background = page.background
       /* and the icon it wears now, for the same reason */
@@ -113,9 +116,9 @@ export async function applyPages(e: Command<'pages'>, direction: Direction) {
   const expected = canvasPages(canvas)
   const next = applyPageChanges(expected, forward ? e.before : e.after, forward ? e.after : e.before)
   const leaving = guidesLeaving(canvas, next)
-  /* the colours and looks the departing pages wear now, so the way back
+  /* the colours, sections and looks the departing pages have now, so the way back
        brings those, not the ones remembered when the step was recorded */
-  rememberBackgrounds(e, expected, next)
+  rememberPageDetails(e, expected, next)
   /* the list as the step left it, in the same order, while nobody has
      moved a divider since the step: its dividers go back with it, where
      they were, rather than staying in their gaps; otherwise they stay,
@@ -133,7 +136,7 @@ export async function applyPages(e: Command<'pages'>, direction: Direction) {
   const current = useStore.getState()
   if (current.canvas?.id !== e.canvasId) throw new Error('ClientCanvas changed')
   if (samePages(canvasPages(current.canvas), expected) || samePages(canvasPages(current.canvas), saved)) {
-    current.setPages(saved, canvas.id)
+    installSavedPages(canvas.id, saved)
     const active = forward ? e.activeAfter : e.activeBefore
     if (active) current.setActivePage(active)
   }
