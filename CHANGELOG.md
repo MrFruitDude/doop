@@ -5,10 +5,8 @@
 
 ### Features
 
-* **canvas:** add nested sections for organizing design flows ([#1106](https://github.com/MrFruitDude/doop/issues/1106)) ([5a47090](https://github.com/MrFruitDude/doop/commit/5a470900f6ae937606317674d5c8165d081691d1))
-* **canvas:** add nested sections for organizing design flows (doop-design/doop[#1106](https://github.com/MrFruitDude/doop/issues/1106)) ([e1e9451](https://github.com/MrFruitDude/doop/commit/e1e945167ec40d8dab1c2958bb4a2bd646b9711b))
-* **editor:** add color libraries and streamline gradient dragging ([#1096](https://github.com/MrFruitDude/doop/issues/1096)) ([2955179](https://github.com/MrFruitDude/doop/commit/29551799f444bf13eb128150b0f6721f3c1a2466))
-* **editor:** add color libraries and streamline gradient dragging (doop-design/doop[#1096](https://github.com/MrFruitDude/doop/issues/1096)) ([4f1440b](https://github.com/MrFruitDude/doop/commit/4f1440b68b69b4dd502fe7502a684ed6513ba7c1))
+* **canvas:** add nested sections for organizing design flows ([doop-design/doop#1106](https://github.com/doop-design/doop/pull/1106)) ([e1e9451](https://github.com/MrFruitDude/doop/commit/e1e945167ec40d8dab1c2958bb4a2bd646b9711b))
+* **editor:** add color libraries and streamline gradient dragging ([doop-design/doop#1096](https://github.com/doop-design/doop/pull/1096)) ([4f1440b](https://github.com/MrFruitDude/doop/commit/4f1440b68b69b4dd502fe7502a684ed6513ba7c1))
 
 
 ### Bug Fixes
@@ -16,7 +14,6 @@
 * **sync:** give selection colors upstream's color library instead of the removed token slot ([dedcf2b](https://github.com/MrFruitDude/doop/commit/dedcf2b69d717abc427324add984f92a38c376fa))
 * **sync:** key the frame stack apart from upstream's section layer ([8779902](https://github.com/MrFruitDude/doop/commit/8779902002648aa60e0727e380fe892f984eccc0))
 * **sync:** label upstream's section Copy/Paste as submenu with its own catalog entry ([a9da083](https://github.com/MrFruitDude/doop/commit/a9da083ab26cc4a5f8acb8b146a42dfca2184c09))
-* **sync:** name upstream's section copy submenu with the fork's Copy as label ([8db624f](https://github.com/MrFruitDude/doop/commit/8db624fc6879e48ab0514abba595789831b3e384))
 
 ## [0.60.3](https://github.com/MrFruitDude/doop/compare/v0.60.2...v0.60.3) (2026-12-31)
 
